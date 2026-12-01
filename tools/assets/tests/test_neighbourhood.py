@@ -38,13 +38,12 @@ REGISTRY_PATH = TOOL_ROOT / "sources/sprites.json"
 
 
 def every_group():
-    """Every `Group` of every piece of every family, built fresh -- the tower's three heights and
-    the distant houses included, which belong to no option list of their own."""
-    from build_neighbourhood import families, extras
+    """Every `Group` of every piece of every family, built fresh -- the tower's three heights
+    included."""
+    from build_neighbourhood import families
     groups = []
     pieces = [piece for building in families().values() for slot in building.slots
               for piece in list(slot.options) + list(slot.heights)]
-    pieces += [piece for piece, _kind in extras()]
     for piece in pieces:
         for group, _x, _y in piece.ordered():
             groups.append(group)
@@ -97,10 +96,10 @@ class ShippedSetTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        from build_neighbourhood import families, extras
+        from build_neighbourhood import families
         from core import build_concept
         cls.out = TOOL_ROOT / "buildings" / "out"
-        _table, _pieces, cls.files = build_concept("mix", families(), cls.out, extras())
+        _table, _pieces, cls.files = build_concept("mix", families(), cls.out)
 
     def setUp(self):
         self.shipped = {p.stem for p in RUNTIME_DIR.glob("*.png")}
@@ -269,14 +268,12 @@ class ChristmasPlacesTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        from build_neighbourhood import families, extras, kotlin_table
+        from build_neighbourhood import families, kotlin_table
         from core import build_concept
         out = TOOL_ROOT / "buildings" / "out"
-        cls.table, cls.pieces, _files = build_concept("mix", families(), out, extras())
-        distant = [piece.name for piece, _ in extras()]
-        cls.kotlin = kotlin_table(cls.table, cls.pieces, distant)
-        cls.distant = distant
-        cls.tops = {o for t in cls.table.values() for o in t["slots"][-1]["options"] + t["slots"][-1]["heights"]} | set(distant)
+        cls.table, cls.pieces, _files = build_concept("mix", families(), out)
+        cls.kotlin = kotlin_table(cls.table, cls.pieces)
+        cls.tops = {o for t in cls.table.values() for o in t["slots"][-1]["options"] + t["slots"][-1]["heights"]}
         cls.grounds = {o for t in cls.table.values() for o in t["slots"][0]["options"] + t["slots"][0]["heights"]}
 
     def test_the_committed_table_is_what_the_generator_writes(self):
@@ -323,7 +320,7 @@ class ChristmasPlacesTest(unittest.TestCase):
                 self.assertIn(name, ("fire_station", "k1_roof_turret_b") if gaps else (name,), f"{name}: a gap {gaps}")
                 # About six units apart: every step but the
                 # one across the sky between half the spacing -- two bulbs either side of a step of the outline -- and
-                # half as much again as the spacing, the length shared out evenly (7.7 on the tall distant house).
+                # half as much again as the spacing, the length shared out evenly.
                 for step in steps:
                     if step > 2 * core.ROOF_BULB_SPACING:
                         continue

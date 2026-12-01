@@ -661,7 +661,9 @@ private fun OpenWeatherApiKeyScreen(apiKey: String, onApply: (String) -> Unit, o
             onValueChange = { text = it },
             label = { Text("API key") },
             singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
+            // Compose 1.13 marks the masked field's transformation deprecated: the key field stays as it is
+            // (decision 134).
+            visualTransformation = @Suppress("DEPRECATION") PasswordVisualTransformation(),
             modifier = Modifier.fillMaxWidth(),
         )
         Button(onClick = { onApply(text); onBack() }, modifier = Modifier.fillMaxWidth()) {
@@ -1036,7 +1038,9 @@ private fun WeatherApiComApiKeyScreen(apiKey: String, onApply: (String) -> Unit,
             label = { Text("API key") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
+            // Compose 1.13 marks the masked field's transformation deprecated: the key field stays as it is
+            // (decision 134).
+            visualTransformation = @Suppress("DEPRECATION") PasswordVisualTransformation(),
         )
         Button(onClick = { onApply(text); onBack() }, modifier = Modifier.fillMaxWidth()) {
             Text("Save API key")

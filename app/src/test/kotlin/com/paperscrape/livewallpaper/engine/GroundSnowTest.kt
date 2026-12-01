@@ -149,7 +149,7 @@ class GroundSnowTest {
         val c = defaultCustomizationFor("autumn")
         val scene = ThemePreviewScenes.forTheme(autumn, c, forceNight = true)
         val d = ThemePreviewScenes.cardPhase(autumn, true).dayBlend
-        val crowns = scene.items.flatMap { it.parts }.filter { it.resId == com.paperscrape.livewallpaper.R.drawable.tree_canopy }.map { it.tint }
+        val crowns = scene.items.flatMap { it.parts }.filter { it.resId in CROWNS }.map { it.tint }
         assertTrue(crowns.isNotEmpty())
         val allowed = SceneObjectRenderer.FALL_LEAF_TREE_PALETTE.map { SceneObjectRenderer.fallCrownColour(it, d) }.toSet()
         assertTrue("$crowns in $allowed", crowns.all { it in allowed })
@@ -168,6 +168,12 @@ class GroundSnowTest {
             }
         }
     }
+
+    /** The card's two leafy crowns: the oak, and the drop beside it. */
+    private val CROWNS = setOf(
+        com.paperscrape.livewallpaper.R.drawable.tree_canopy_oak,
+        com.paperscrape.livewallpaper.R.drawable.tree_canopy_drop,
+    )
 
     private fun nameOf(res: Int): String =
         com.paperscrape.livewallpaper.R.drawable::class.java.fields

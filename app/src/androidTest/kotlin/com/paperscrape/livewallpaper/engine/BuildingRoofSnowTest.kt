@@ -56,8 +56,14 @@ class BuildingRoofSnowTest {
         .flatMap { piece -> piece.parts.filter { it.role == PartRole.SNOW }.map { it.res } }
         .toSet()
 
-    private val ALL_ROOF_SNOW = BUILDING_SNOW + setOf(
-        R.drawable.tree_canopy_snowcap,
+    /** The snow of the three kinds of leafy tree (decision 126), each on its own crown. */
+    private val TREE_SNOW = setOf(
+        R.drawable.tree_canopy_oak_snowcap,
+        R.drawable.tree_canopy_drop_snowcap,
+        R.drawable.tree_canopy_poplar_snowcap,
+    )
+
+    private val ALL_ROOF_SNOW = BUILDING_SNOW + TREE_SNOW + setOf(
         R.drawable.tree_fir_snow,
         R.drawable.palmtree_fronds_frost,
     )
@@ -99,7 +105,7 @@ class BuildingRoofSnowTest {
     private val SNOW_BY_VARIANT: Map<SceneSpace.SceneVariant, Roofed> =
         NeighbourhoodTable.FAMILIES.keys.associateWith { buildingRoofed(it) } + mapOf(
             SceneSpace.SceneVariant.TREE to
-                Roofed(setOf(R.drawable.tree_canopy_snowcap), setOf(R.drawable.tree_trunk), true),
+                Roofed(TREE_SNOW, setOf(R.drawable.tree_trunk_limbs), true),
             SceneSpace.SceneVariant.FIR to
                 Roofed(setOf(R.drawable.tree_fir_snow), setOf(R.drawable.tree_fir), false),
             SceneSpace.SceneVariant.PALM_TREE to

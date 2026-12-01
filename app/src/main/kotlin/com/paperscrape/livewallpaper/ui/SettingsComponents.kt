@@ -844,6 +844,9 @@ internal fun PreferenceSlider(
 
     val displayed = SliderDragState.displayValue(value, inFlight, awaitingCommit)
     label?.invoke(displayed)
+    // The value-and-callbacks overload Compose 1.13 marks deprecated: the slider stays as it is drawn and behaves
+    // (decision 134).
+    @Suppress("DEPRECATION")
     Slider(
         value = displayed,
         onValueChange = { inFlight = it },

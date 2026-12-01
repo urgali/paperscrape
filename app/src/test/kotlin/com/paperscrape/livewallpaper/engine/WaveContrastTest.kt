@@ -24,9 +24,12 @@ import org.junit.Test
  *
  * **The gate** sits halfway between floor and signal, as `PRECIPITATION_MIN_LUMA_GAP` does.
  *
- * **The direction** is the cheaper carry, exactly `standOffFromSky`'s rule: toward black while
- * the surface is bright enough that black is the shorter road, toward white otherwise. The foam
- * always sits above the body by the foam gate, so the two papers never trade places.
+ * **The direction** is lighter than the water ([WaveTint]): the body at least
+ * [WaveTint.LIGHTER_BODY_MIN_GAP] or the aimed gap above the surface, the foam the foam gap above
+ * the surface and never less than [WaveTint.FOAM_OVER_BODY] above the body. Only where that foam
+ * would pass [WaveTint.WHITE_CEILING] do the papers take the cheaper carry, `standOffFromSky`'s
+ * rule: toward black while the surface is bright enough that black is the shorter road, toward
+ * white otherwise, the foam above the body, so the two papers never trade places.
  *
  * **The target.** The gate is a *floor* -- the least that can be told apart from the gradient. By
  * day the renderer aims at it; at night a wave at the floor reads weak, so the night end of
@@ -49,23 +52,24 @@ class WaveContrastTest {
     }
 
     /**
-     * The fraction of the band one wave stands over, **as the shipped gates are derived**.
-     *
-     * A wave 36 units tall on a 9 m, 132-unit canvas is 51.5 px against Beach's 345.6 px of water
-     * at the reference height. The fraction is the *provenance of the shipped constants*,
-     * reproduced here so the derivation can be checked rather than quoted. The shipped shape stands
-     * over more of the band, measured in
-     * `the shipped shape stands over more of the band than the derivation assumed`, and is left so
-     * on the maintainer's decision of 2026-09-28: raising the day gate would change every daytime
-     * frame he approved.
+     * The fraction of the band one wave stands over, **as the shipped gates are derived**: about 52 px
+     * against Beach's 345.6 px of water at the reference height. The fraction is the *provenance of
+     * the shipped constants*, reproduced here so the derivation can be checked rather than quoted.
+     * What the shipped crest stands over is measured in
+     * `the largest shipped crest stands inside the gradient the day gate beats`.
      */
     private val derivationBandFraction = 0.15f
 
-    /** How tall the shipped wave really stands, in pixels on the reference screen, at its largest. */
+    /**
+     * How tall the largest shipped crest stands, in pixels on the reference screen: its canvas
+     * ([WaveCrests.UNITS_TALL]) at `WaveCrests.gather`'s largest scale, the nearest row at a
+     * thunderstorm's size, fully risen.
+     */
     private val shippedWaveHeightPx =
-        PaperRenderer.WAVE_UNITS_TALL *
-            (PaperRenderer.WAVE_METRES_LONG * SceneSpace.LAKE_PIXELS_PER_METRE / PaperRenderer.WAVE_UNITS_WIDE) *
-            SceneSpace.sceneScale(REFERENCE_SCREEN_HEIGHT) * WAVE_MAX_LANE_SCALE
+        WaveCrests.UNITS_TALL *
+            (WaveCrests.METRES_LONG * SceneSpace.LAKE_PIXELS_PER_METRE / WaveCrests.UNITS_WIDE) *
+            SceneSpace.sceneScale(REFERENCE_SCREEN_HEIGHT) * WAVE_MAX_LANE_SCALE *
+            WaveCrests.sizeFactor(WaveCrests.STORM_STRENGTH)
 
     private val all: List<Situation> by lazy { situations() }
 
@@ -179,8 +183,13 @@ class WaveContrastTest {
         }
     }
 
+    /**
+     * The black-only body blacks out at night, so the papers stand lighter than the water wherever
+     * white allows, and take the cheaper carry only where it does not: every situation keeps the
+     * gaps the renderer aims at and the foam over the body.
+     */
     @Test
-    fun `one direction for the body does not hold along the day, and the cheaper side does`() {
+    fun `one direction for the body does not hold along the day, and the papers stand lighter wherever they fit`() {
         var darkestSurface = 255f
         var darkestAt: Situation? = null
         var blackOnlyFails = 0
@@ -188,6 +197,8 @@ class WaveContrastTest {
         var flipsWorst = 0
         var inverted = 0
         val invertedThemes = sortedSetOf<String>()
+        var fallback = 0
+        val fallbackThemes = sortedSetOf<String>()
         val perTheme = all.groupBy { it.theme to it.weather }
         for ((key, list) in perTheme) {
             var flips = 0
@@ -201,21 +212,32 @@ class WaveContrastTest {
                 // The body carried always toward black, by the signal's rule.
                 val phase2Body = l - phase2BodyGap(l)
                 if (phase2Body < 40f) blackOnlyFails++
-                val towardBlack = WaveTint.bodyTowardBlack(l, bodyGate)
-                if (last != null && last != towardBlack) flips++
-                last = towardBlack
                 if (WaveTint.inverted(l, foamGate)) { inverted++; invertedThemes += s.theme }
                 val body = WaveTint.bodyLuma(l, bodyGate, foamGate)
                 val foam = WaveTint.foamLuma(l, bodyGate, foamGate)
+                val towardBlack = body < l
+                if (last != null && last != towardBlack) flips++
+                last = towardBlack
                 assertTrue("${s.label}: body ${"%.1f".format(body)} within the gate of surface ${"%.1f".format(l)}", kotlin.math.abs(body - l) >= bodyGate - 0.01f)
                 assertTrue("${s.label}: foam ${"%.1f".format(foam)} within the gate of surface ${"%.1f".format(l)}", kotlin.math.abs(foam - l) >= foamGate - 0.01f)
-                assertTrue("${s.label}: foam ${"%.1f".format(foam)} and body ${"%.1f".format(body)} closer than the body gate", kotlin.math.abs(foam - body) >= bodyGate - 0.01f)
                 assertTrue("${s.label}: a luma left the 0..255 range", body in 0f..255f && foam in 0f..255f)
+                if (WaveTint.lighterFits(l, bodyGate, foamGate)) {
+                    // Lighter than the water: the body by the gap or the least lighter gap, the foam over both.
+                    assertTrue("${s.label}: body ${"%.1f".format(body)} not lighter than surface ${"%.1f".format(l)}", body - l >= maxOf(bodyGate, WaveTint.LIGHTER_BODY_MIN_GAP) - 0.01f)
+                    assertTrue("${s.label}: foam ${"%.1f".format(foam)} under the surface's foam gap", foam - l >= foamGate - 0.01f)
+                    assertTrue("${s.label}: foam ${"%.1f".format(foam)} and body ${"%.1f".format(body)} closer than ${WaveTint.FOAM_OVER_BODY}", foam - body >= WaveTint.FOAM_OVER_BODY - 0.01f)
+                    assertTrue("${s.label}: foam ${"%.1f".format(foam)} past white's ceiling", foam <= WaveTint.WHITE_CEILING + 0.01f)
+                } else {
+                    // The cheaper carry: both gaps kept, the foam over the body by the body gate.
+                    fallback++
+                    fallbackThemes += s.theme
+                    assertTrue("${s.label}: foam ${"%.1f".format(foam)} and body ${"%.1f".format(body)} closer than the body gate", foam - body >= bodyGate - 0.01f)
+                }
             }
             if (flips > flipsWorst) { flipsWorst = flips; flipsWorstTheme = "${key.first} ${key.second}" }
         }
-        println("WAVE darkest surface luma %.2f at %s | black-only body under 40 luma in %d of %d situations | most direction flips per day %d (%s) | papers inverted in %d situations, themes %s"
-            .format(darkestSurface, darkestAt?.label, blackOnlyFails, all.size, flipsWorst, flipsWorstTheme, inverted, invertedThemes))
+        println("WAVE darkest surface luma %.2f at %s | black-only body under 40 luma in %d of %d situations | most direction flips per day %d (%s) | papers inverted in %d situations, themes %s | cheaper carry in %d situations, themes %s"
+            .format(darkestSurface, darkestAt?.label, blackOnlyFails, all.size, flipsWorst, flipsWorstTheme, inverted, invertedThemes, fallback, fallbackThemes))
         assertTrue("the black-only rule really does black out at night", blackOnlyFails > 0)
         assertTrue("the direction changes at most twice a day", flipsWorst <= 2)
     }
@@ -281,21 +303,20 @@ class WaveContrastTest {
     }
 
     /**
-     * **What the shipped shape stands over, pinned because it is larger than the derivation above
-     * assumes.**
+     * **What the largest shipped crest stands over, measured on every lake theme.**
      *
      * The gates come from a floor measured with a wave covering 0.15 of Beach's band. The shipped
-     * wave is taller, and two of the three themes that draw a lake draw a much shallower one -- so
-     * on those the wave stands over more than half the water and the gradient under it varies by
-     * more than the gate it is asked to beat. This test does not fix that; it pins the numbers so
-     * the situation cannot quietly get worse. The wave stays: the maintainer's decision of
-     * 2026-09-28, taken on a photograph of a small lake.
+     * crest at its largest -- the nearest row, a thunderstorm's size, fully risen -- stands over a
+     * share of each theme's band, and the water's gradient under it varies by that share of the
+     * band's whole span: the local floor. The day gate must stay above the worst local floor, or
+     * a crest at the gate cannot be told from the water under it; the worst is pinned so a larger
+     * crest or a shallower lake has to be looked at.
      *
      * Three built-in themes show a lake by default, which is why the sweep is 2 592 situations:
      * 3 themes x 288 five-minute steps x 3 weathers.
      */
     @Test
-    fun `the shipped shape stands over more of the band than the derivation assumed`() {
+    fun `the largest shipped crest stands inside the gradient the day gate beats`() {
         val lakeThemes = ThemeCatalog.ALL.map { it.id to defaultCustomizationFor(it.id) }
             .filter { it.second.lake.visible }
         assertTrue("the sweep must cover exactly the themes that draw a lake", lakeThemes.size == 3)
@@ -307,22 +328,21 @@ class WaveContrastTest {
             val fraction = (shippedWaveHeightPx / band).coerceAtMost(1f)
             val span = all.filter { it.theme == id }.maxOf { kotlin.math.abs(luma(it.mirrorTop) - luma(it.lake)) }
             val localFloor = span * fraction
-            println("WAVE SHAPE %-8s lake height %.2f -> band %.1f px, wave %.1f px = %.3f of it; worst gradient %.2f luma, local floor %.2f"
+            println("WAVE SHAPE %-8s lake height %.2f -> band %.1f px, crest %.1f px = %.3f of it; worst gradient %.2f luma, local floor %.2f"
                 .format(id, c.lake.height, band, shippedWaveHeightPx, fraction, span, localFloor))
             if (localFloor > worstFloor) { worstFloor = localFloor; worstTheme = id }
         }
         println("WAVE SHAPE worst local floor %.2f on %s, against the shipped body gate %.2f"
             .format(worstFloor, worstTheme, PaperRenderer.WAVE_BODY_LUMA_GAP))
         assertTrue(
-            "The worst local floor measured is 33.40, on spring. If this has grown, the wave " +
-                "is standing over even more of the water than the decision of 2026-09-28 was taken on, and that " +
-                "decision needs re-reading, not a new tolerance here. Got $worstFloor on $worstTheme",
-            worstFloor <= 33.5f,
+            "The worst local floor measured is $WORST_FLOOR_PIN. If this has grown, the crest stands over more of the " +
+                "water than the gates were checked against. Got $worstFloor on $worstTheme",
+            worstFloor <= WORST_FLOOR_PIN,
         )
         assertTrue(
-            "this test exists because the local floor exceeds the day gate (left so on the " +
-                "maintainer's decision of 2026-09-28); if it stops doing so, this test should say so instead",
-            worstFloor > PaperRenderer.WAVE_BODY_LUMA_GAP,
+            "the day gate must stay above the gradient under the largest crest on every lake theme: " +
+                "got $worstFloor on $worstTheme against ${PaperRenderer.WAVE_BODY_LUMA_GAP}",
+            worstFloor < PaperRenderer.WAVE_BODY_LUMA_GAP,
         )
     }
 
@@ -330,8 +350,11 @@ class WaveContrastTest {
         /** The reference viewport the scene's own pixel figures are quoted at. */
         const val REFERENCE_SCREEN_HEIGHT = 2400f
 
-        /** The largest a wave slot is scaled by its lane in `gatherWaves`: 0.85 + 0.3. */
-        const val WAVE_MAX_LANE_SCALE = 1.15f
+        /** The largest a crest is scaled by its row in `WaveCrests.gather`: 0.5 + 0.75 x the nearest row's lane. */
+        val WAVE_MAX_LANE_SCALE = 0.5f + 0.75f * WaveCrests.ROW_LANES.last()
+
+        /** The worst local floor the sweep measures under the largest crest, rounded up to a tenth. */
+        const val WORST_FLOOR_PIN = 14.7f
 
         fun blendARGB(from: Int, to: Int, ratio: Float): Int {
             val r = ratio.coerceIn(0f, 1f)

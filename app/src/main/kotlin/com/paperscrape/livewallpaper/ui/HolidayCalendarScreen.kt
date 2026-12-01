@@ -405,7 +405,7 @@ private fun EasterWindowEditor(
  * preserve here, only typing and backspacing.
  */
 @Composable
-private fun DateEntryField(
+internal fun DateEntryField(
     label: String,
     text: String,
     onTextChange: (String) -> Unit,
@@ -427,7 +427,7 @@ private fun DateEntryField(
 
 // --- Wording -------------------------------------------------------------------------------
 
-private fun formatDay(day: MonthDay): String =
+internal fun formatDay(day: MonthDay): String =
     "${day.dayOfMonth} ${day.month.getDisplayName(TextStyle.FULL, Locale.getDefault())}"
 
 private fun formatFullDate(date: LocalDate): String =

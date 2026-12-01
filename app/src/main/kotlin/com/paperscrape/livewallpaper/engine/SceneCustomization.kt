@@ -87,7 +87,8 @@ data class LakeConfig(
 data class BirdColorWeight(val color: Int, val weight: Float)
 
 /**
- * Stars: a switch and a density, no colour (a fixed twinkle colour per theme), and *Shooting stars* ([shooting]): one
+ * Stars: a switch and a density, *# of Stars* ([StarAmount]: 0 none, else 4 to 400 stars), no colour (the four colours
+ * are the theme's sky, [SceneTheme.starSky], decision 120), and *Shooting stars* ([shooting]): one or two
  * crossing the night sky now and then while the stars show (`PaperRenderer.shootingStarsDrawn`), on in every theme
  * (decision 114).
  * A store, a saved theme or a theme file without it reads it on.
@@ -286,6 +287,11 @@ data class SceneCustomization(
      */
     val keepRoad: Boolean = false,
     /**
+     * *Parked cars* (decision 124): two cars standing along the far kerb, on in every theme. Drawn only while a car drives
+     * at some hour (`SceneObjectRenderer.parkedCarsDrawn`); a store, a saved theme or a file without it reads it on.
+     */
+    val parkedCars: Boolean = true,
+    /**
      * Whether the shops -- the restaurant, the bar and the shop -- keep opening hours. **Off by default, and off is
      * every shop always open**, its glass lit at night and its people at their windows, the hours below inert (editable
      * only while this is on). See [BusinessHours] for what open and closed do, and why the houses never keep hours.
@@ -329,9 +335,17 @@ data class SceneCustomization(
     val fallColorsEnabled: Boolean = false,
     val winterColorsEnabled: Boolean = false,
     /**
+     * *Winter clothes* (decision 130), on the People page: the people in the street, in the vehicles and in the near row
+     * wear their winter clothes (else their summer ones), whatever the palette. Every theme starts it where its palette is
+     * (the winter palette, winter clothes); a store, a saved theme or a file without it reads it as its own
+     * [winterColorsEnabled], the clothes it drew. The clothes calendar, when on, decides on the days it covers
+     * ([dressedFor]).
+     */
+    val winterClothes: Boolean = false,
+    /**
      * *Lights on the buildings*, one of the three Christmas switches (`DESIGN_NOTES.md` decision 76): bulbs along every
-     * roof and under the sills, a wreath on every front door, a star on every tower, three bulbs on every distant house
-     * (`SceneObjectRenderer.drawDecorations`, `drawWindowLights`, `PaperRenderer.drawDistantHouseLights`). **Stored under
+     * roof and under the sills, a wreath on every front door, a star on every tower, three bulbs on every roof of
+     * the villages (`SceneObjectRenderer.drawDecorations`, `drawWindowLights`, `DistantVillage`). **Stored under
      * the one switch's name the three replace** (`christmasDecorationsEnabled`, `christmas_decorations_enabled`), which
      * the other two read where they have no value. Neither this nor [winterColorsEnabled] implies the other; Santa
      * ([santaEnabled]) and the presents ([gifts]) keep their own switches; never on with the Halloween decorations
@@ -503,7 +517,7 @@ data class SceneCustomization(
             BirdColorWeight(0xFF4F8FBF.toInt(), 0.15f),
         ),
     ),
-    val stars: StarsConfig = StarsConfig(visible = true, density = 1f, shooting = true),
+    val stars: StarsConfig = StarsConfig(visible = true, density = StarAmount.FACTORY_DENSITY, shooting = true),
     // Placeholders: defaultCustomizationFor() derives the sky, sun and moon from each theme; these serve unknown ids.
     val sky: SkyConfig = SkyConfig(
         colorDayHigh = 0xFF6EC6FF.toInt(),
@@ -1282,7 +1296,7 @@ internal fun defaultCustomizationFor(themeId: String, theme: SceneTheme): SceneC
         shops = builtInShopColours(themeId) ?: SceneCustomization.DEFAULT.shops,
         publics = builtInPublicColours(themeId) ?: SceneCustomization.DEFAULT.publics,
     )
-    return when (themeId) {
+    val chosen = when (themeId) {
         "winter" -> base.copy(
             // The winter presentation: tree snow caps, roof snow, winter clothing.
             winterColorsEnabled = true,
@@ -1419,6 +1433,9 @@ internal fun defaultCustomizationFor(themeId: String, theme: SceneTheme): SceneC
             if (RandomSceneGenerator.isRandomThemeId(themeId)) own.offWhereBornWithout(RandomSceneGenerator.born(themeId)) else own
         }
     }
+    // The clothes start where the theme's palette is (decision 130): Winter, Christmas, Tundra and New Year's Eve dress
+    // for winter, as they always did.
+    return chosen.copy(winterClothes = chosen.winterColorsEnabled)
 }
 
 /**

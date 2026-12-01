@@ -112,6 +112,8 @@ notification/             the update notification's small icon's generator
 horseman/                 the Headless Horseman's generator
 scarecrow/                the Halloween scarecrow's generator
 halloween/                the Halloween decorations' generator: cobweb, jack-o'-lantern
+vehicles/                 the cars' and the bus's generator (build_cars.py)
+scene/                    the crests', the three trees', the paper stars' and the cloud's generator (build_scene.py)
 papercut.py               the paper-cutout geometry the sleigh's, the moon's and the Halloween generators share (cut edges, under-papers, the 3-px grid)
 concepts/                 the drawing scripts of the people, the lake and the sky, beside their proposals
 ```
@@ -186,10 +188,26 @@ notification's icon into `drawable`):
   art -- and writes `engine/HalloweenDecorationTable.kt` (where each blits from the point it hangs from
   or stands on, and `DECORATION_BAND_UNITS`). Every band 2.59 units, 2.1 px on the BV6600 at the farthest house of the
   built-in streets (0.28 deep, the smallest size roll: 0.812 px a piece unit; the farthest of the places among the houses
-  draws at 0.884 px a piece unit, and the decorations hang on no tower). `--check`, `--two-px` (the cobweb in both of its
-  tints, the jack-o'-lantern by day and at night); `tests/test_halloween_decorations.py` reads that house off the Kotlin
-  sources, holds the cobweb's threads' width, which a square test cannot see across the diagonal, and its two tints against
-  the renderer's.
+  draws at 0.884 px a piece unit, and the decorations hang on no tower). **But the cobweb's threads**: four out of the corner
+  and three rings across them, 2 units wide, 1.6 px at that house, an exception to the 2 px rule the maintainer chose
+  (decision 128). `--check`, `--two-px` (the cobweb in both of its tints, the jack-o'-lantern by day and at night);
+  `tests/test_halloween_decorations.py` reads that house off the Kotlin sources, holds the cobweb's threads at the width he
+  chose, which a square test cannot see across the diagonal, and its two tints against the renderer's.
+- **The cars and the bus.** `python3 vehicles/build_cars.py --res --registry` draws the compact, the saloon, the estate and
+  the bus, each cut from two papers (decision 121): `car_body_<kind>` and `bus_body` (tintable masks of the two papers), `car_frames_<kind>` (the cream frame round
+  every pane of a car, fixed art; the bus's frames and the bumpers are drawn by the renderer from `VehicleShapeTable`), `vehicle_wheel` and
+  `vehicle_wheel_fire_truck` (a wheel of each size, fixed art the renderer turns with the road), `car_window_<kind>` and `bus_window` (the glass, fixed art, a little larger than its hole, the
+  heads' air sized for the seated people at 90 % of a pedestrian, decision 122) and `<body>_snow` (the snow on the roof,
+  fixed art), every one on its body's canvas with a unit of guard; it writes `engine/VehicleShapeTable.kt` (each body's
+  blit origins, length, floor, wheels, panes, seats, belt and lamps, which `CarShell` reads) and, with `--registry`, the
+  rows of `sources/sprites.json`. `--check` writes nothing and fails on a stale file; `tests/test_cars.py`.
+- **The crests, the trees, the paper stars and the cloud.** `python3 scene/build_scene.py --res --registry` draws the sea's crests in bad
+  weather (`wave_crest_body`, `wave_crest_foam`, two masks on one canvas, decision 125), the three kinds of leafy tree
+  (`tree_canopy_oak`, `_drop`, `_poplar`, tintable masks, each with its snow `_snowcap` on one canvas and one origin, and
+  `tree_trunk_limbs`, decision 126), the paper stars (`star_paper_cross`, `star_paper_five`, white masks the renderer tints,
+  decision 120) and the cloud cut as the sun and the moon (`cloud_body`, decision 129); it retires the
+  drawings these replace. `--check`; `tests/test_scene.py`. Run `build_occluder_table.py` after it: the crowns are the
+  shop fronts' occluders.
 - **The update notification's small icon.** `python3 notification/build_glyph.py` writes `res/drawable/ic_stat_update.xml`,
   a vector drawable -- not a PNG, so it has no entry in `sources/sprites.json` -- with every gap and band 2 px or more at
   17 and 24 dp on the BV6600 (density 2); `--check`, `--preview DIR`, `tests/test_glyph.py`.
@@ -200,8 +218,8 @@ notification's icon into `drawable`):
   `concepts/people/README.md` has the rest.
 
 `concepts/people/`, `concepts/skywater/` and `concepts/rainbird/` hold the scripts that drew the
-people; the dolphin, the sailboat and the cloud; and the bird, the umbrella and the wave, each
-beside the proposals it drew. An SVG in `sources/svg/` that one of them drew names it in its
+people; the dolphin and the sailboat; and the bird and the umbrella, each beside the proposals it drew (the cloud and the
+crests come from `scene/build_scene.py`). An SVG in `sources/svg/` that one of them drew names it in its
 opening comment.
 
 ## The registry covers every sprite, and says where each one comes from
@@ -215,7 +233,7 @@ An entry's `source` says how to get its file back. A sprite rendered from a comm
 SVG names it:
 
 ```json
-{ "kind": "svg", "file": "tree_canopy.svg" }
+{ "kind": "svg", "file": "tree_canopy_oak.svg" }
 ```
 
 The other entries carry `source.kind = "none"`, which `validate` counts as gaps,
@@ -301,8 +319,8 @@ The V2 manifest is the source of truth for the artwork, not for what the code
 does with it, and it disagreed with the call sites twice. It declared
 `star_sparkle` `CANVAS_PIXELS`, which would draw the 180px sparkle three times too
 large; the registry keeps `SCENE_UNITS`, because a *convention* is a fact about the
-call site and `PaperRenderer.drawStars` is where it lives (the entry's `notes` say
-so). It declared `santa_sleigh_scene`, a sleigh that no longer ships, `SCENE_UNITS` where the call site then said
+call site, the gallery card's tree lights and baubles (`ThemePreviewScene`), and that is where it lives (the entry's
+`notes` say so). It declared `santa_sleigh_scene`, a sleigh that no longer ships, `SCENE_UNITS` where the call site then said
 `CANVAS_PIXELS`, and there the manifest was right — the sprite had been redrawn on
 the authoring grid — so the call site was changed to agree with it.
 
@@ -406,6 +424,11 @@ An empty list there would be a claim that every sprite can be normalised, which 
 not true: the canvas-anchored sky sprites are placed by the centre of their bitmap,
 and the sun, the four moon phases and the carved Halloween moon share one origin
 constant that would have to be split per sprite before any of them could be cropped.
+The drawings a generator writes with their origins in the same run are there too (the fir's snow,
+the cars' and the bus's glass and snow, the three crowns with their snow and the limbs, the crests,
+the cloud): each lies on another drawing's canvas or is placed by a constant the generator writes,
+with a unit of guard for the scissors on every side, and its test fails on any file that is not
+the generator's output.
 
 `normalize` runs in check form as part of `all`. Gradle never invokes this tooling,
 so `SpriteGeometryTest` on the Kotlin side repeats the part of the invariant that has
@@ -416,20 +439,20 @@ byte budget — where CI will actually run it.
 
 The concepts under `concepts/` and the drawings they became carry the names they were chosen
 under. The tooling and the code's comments use the English names; older commits use the Italian
-ones. The same drawing, under both names:
+ones. The same drawing, under both names (and where it no longer ships, the name that drew it):
 
 | English | Italian, in older commits | What it is |
 |---|---|---|
-| Broad Oak | «Quercia larga» | the tree |
+| Broad Oak | «Quercia larga» | a tree that no longer ships (three kinds since decision 126) |
 | Scissors | «Forbici» | the sun, moon and star sprites, concept B |
 | Relief | «Rilievo» | the people and the boats and dolphins, concept B |
 | Mirror | «Specchio» | the lake as a mirror of the sky, S1 |
-| Puff | «Batuffolo» | the cloud, C1 |
+| Puff | «Batuffolo» | a cloud that no longer ships (decision 129) |
 | Dove | «Colomba» | a bird that no longer ships, concept A |
 | Swallow | «Rondine» | the bird, B1 |
-| Tube | «Tubo» | the storm wave, WA3 |
+| Tube | «Tubo» | a storm wave that no longer ships (the crests, decision 125) |
 | Coconut | «Cocco» | the palm, concept A |
-| Cut-out | «Ritaglio» | the vehicles, D1 |
+| Cut-out | «Ritaglio» | the cars of before (decision 121 drew them again) |
 | stencil, relief, doll, relief_eyes | `stampino`, `rilievo`, `bambola`, `rilievo_occhi` | the people concepts' folders and styles |
 | silhouette, relief, openwork | `sagoma`, `rilievo`, `agiorno` | the sky-and-water concepts' folders and styles |
 

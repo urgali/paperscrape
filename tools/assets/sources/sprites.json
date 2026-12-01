@@ -1536,15 +1536,93 @@
    "notes": ""
   },
   {
+   "name": "bus_body",
+   "category": "vehicle",
+   "width": 642,
+   "height": 171,
+   "contentBox": [
+    1,
+    2,
+    640,
+    170
+   ],
+   "scale": "SCENE_UNITS",
+   "tint": "TINTABLE",
+   "usage": "referenced",
+   "anchorRule": "PART_LOCAL",
+   "anchor": [
+    0,
+    0
+   ],
+   "season": "all",
+   "source": {
+    "kind": "svg",
+    "file": "bus_body.svg"
+   },
+   "notes": "Two papers over their under-papers, a white cabin over a light grey slab with a rocker band, the panes cut through both; a tintable mask. Drawn by vehicles/build_cars.py with its blit origin in VehicleShapeTable."
+  },
+  {
+   "name": "bus_body_snow",
+   "category": "vehicle",
+   "width": 615,
+   "height": 27,
+   "contentBox": [
+    5,
+    5,
+    611,
+    25
+   ],
+   "scale": "SCENE_UNITS",
+   "tint": "FIXED_ART",
+   "usage": "referenced",
+   "anchorRule": "PART_LOCAL",
+   "anchor": [
+    0,
+    0
+   ],
+   "season": "winter",
+   "source": {
+    "kind": "svg",
+    "file": "bus_body_snow.svg"
+   },
+   "notes": "The snow on the roof under the winter palette (decision 116), fixed art in the roof snow's three tones. Drawn by vehicles/build_cars.py with its blit origin in VehicleShapeTable."
+  },
+  {
+   "name": "bus_window",
+   "category": "vehicle",
+   "width": 570,
+   "height": 102,
+   "contentBox": [
+    6,
+    4,
+    566,
+    98
+   ],
+   "scale": "SCENE_UNITS",
+   "tint": "FIXED_ART",
+   "usage": "referenced",
+   "anchorRule": "PART_LOCAL",
+   "anchor": [
+    0,
+    0
+   ],
+   "season": "all",
+   "source": {
+    "kind": "svg",
+    "file": "bus_window.svg"
+   },
+   "notes": "The glass: a pane a little larger than its hole, a darker band along its top; fixed art. Drawn by vehicles/build_cars.py with its blit origin in VehicleShapeTable."
+  },
+  {
    "name": "car_body_compact",
    "category": "vehicle",
-   "width": 282,
-   "height": 132,
+   "width": 285,
+   "height": 126,
    "contentBox": [
-    3,
-    2,
-    280,
-    129
+    1,
+    1,
+    285,
+    125
    ],
    "scale": "SCENE_UNITS",
    "tint": "TINTABLE",
@@ -1559,18 +1637,18 @@
     "kind": "svg",
     "file": "car_body_compact.svg"
    },
-   "notes": "\u00abCut-out\u00bb: one sheet of paper with the window holes cut out of it (evenodd), the wheel's shadow crescent baked into the mask, and no arches -- the discs are drawn in front of the paper. A canvas 44 units tall: the roof at -16 and the floor at 26."
+   "notes": "Two papers over their under-papers, a white cabin over a light grey slab with a rocker band, the panes cut through both; a tintable mask. Drawn by vehicles/build_cars.py with its blit origin in VehicleShapeTable."
   },
   {
    "name": "car_body_compact_snow",
    "category": "vehicle",
-   "width": 177,
-   "height": 33,
+   "width": 156,
+   "height": 27,
    "contentBox": [
-    1,
-    1,
-    176,
-    31
+    6,
+    6,
+    154,
+    27
    ],
    "scale": "SCENE_UNITS",
    "tint": "FIXED_ART",
@@ -1585,18 +1663,18 @@
     "kind": "svg",
     "file": "car_body_compact_snow.svg"
    },
-   "notes": "Snow on the compact's roof under the winter palette, drawn over the body and the glass and under the taxi sign. Fixed art in the roof snow's three tones (white top, #DCE7EF band at the foot, #9FB0BD under-paper moved 1.2 units down and right), multiplied by the ground's snow colour with the winter palette, as the buildings' roof snow is. The foot is CUT along car_body_compact's own top outline (clips copied from its vertices, the under-paper half a unit into the body paper), so the cap follows the roof by construction and stays above the glass; if the body is redrawn the clips are copied again in the same pass. From roofFrontXUnits - 1.5 to roofRearXUnits + 1.5. Body-local units, trimmed to the snow: viewBox (-22,-25), 59x11 units, so its blit origin is (-22,-25), not the body's (-47,-17) -- the snow stands above the body's canvas."
+   "notes": "The snow on the roof under the winter palette (decision 116), fixed art in the roof snow's three tones. Drawn by vehicles/build_cars.py with its blit origin in VehicleShapeTable."
   },
   {
    "name": "car_body_estate",
    "category": "vehicle",
-   "width": 378,
-   "height": 132,
+   "width": 381,
+   "height": 126,
    "contentBox": [
-    2,
     1,
-    376,
-    130
+    1,
+    381,
+    124
    ],
    "scale": "SCENE_UNITS",
    "tint": "TINTABLE",
@@ -1611,18 +1689,18 @@
     "kind": "svg",
     "file": "car_body_estate.svg"
    },
-   "notes": "\u00abCut-out\u00bb: the same, on C's 124-unit plan; the third pane over the load bay is a hole in the paper like the other two."
+   "notes": "Two papers over their under-papers, a white cabin over a light grey slab with a rocker band, the panes cut through both; a tintable mask. Drawn by vehicles/build_cars.py with its blit origin in VehicleShapeTable."
   },
   {
    "name": "car_body_estate_snow",
    "category": "vehicle",
-   "width": 252,
-   "height": 33,
+   "width": 240,
+   "height": 27,
    "contentBox": [
-    1,
-    0,
-    251,
-    30
+    6,
+    6,
+    236,
+    27
    ],
    "scale": "SCENE_UNITS",
    "tint": "FIXED_ART",
@@ -1637,18 +1715,18 @@
     "kind": "svg",
     "file": "car_body_estate_snow.svg"
    },
-   "notes": "Snow on the estate's roof under the winter palette, the compact's cap (car_body_compact_snow) on C's roof: fixed art in the roof snow's three tones, the foot cut along car_body_estate's own top outline. From roofFrontXUnits - 1.5 to roofRearXUnits + 1.5. Body-local units, trimmed to the snow: viewBox (-25,-25), 84x11 units, so its blit origin is (-25,-25), not the body's (-63,-17)."
+   "notes": "The snow on the roof under the winter palette (decision 116), fixed art in the roof snow's three tones. Drawn by vehicles/build_cars.py with its blit origin in VehicleShapeTable."
   },
   {
    "name": "car_body_saloon",
    "category": "vehicle",
-   "width": 330,
-   "height": 132,
+   "width": 333,
+   "height": 126,
    "contentBox": [
-    3,
-    2,
-    328,
-    130
+    1,
+    1,
+    333,
+    125
    ],
    "scale": "SCENE_UNITS",
    "tint": "TINTABLE",
@@ -1663,18 +1741,18 @@
     "kind": "svg",
     "file": "car_body_saloon.svg"
    },
-   "notes": "\u00abCut-out\u00bb: the same three-card construction as the compact, on B's 108-unit plan. Also the fixed shell of the police car."
+   "notes": "Two papers over their under-papers, a white cabin over a light grey slab with a rocker band, the panes cut through both; a tintable mask. Drawn by vehicles/build_cars.py with its blit origin in VehicleShapeTable."
   },
   {
    "name": "car_body_saloon_snow",
    "category": "vehicle",
-   "width": 144,
-   "height": 33,
+   "width": 156,
+   "height": 27,
    "contentBox": [
-    1,
-    1,
-    143,
-    31
+    6,
+    6,
+    154,
+    27
    ],
    "scale": "SCENE_UNITS",
    "tint": "FIXED_ART",
@@ -1689,7 +1767,85 @@
     "kind": "svg",
     "file": "car_body_saloon_snow.svg"
    },
-   "notes": "Snow on the saloon's roof under the winter palette, the compact's cap (car_body_compact_snow) on B's roof, also the police car's, under its light bar: fixed art in the roof snow's three tones, the foot cut along car_body_saloon's own top outline. From roofFrontXUnits - 1.5 to roofRearXUnits + 1.5. Body-local units, trimmed to the snow: viewBox (-21,-25), 48x11 units, so its blit origin is (-21,-25), not the body's (-55,-17)."
+   "notes": "The snow on the roof under the winter palette (decision 116), fixed art in the roof snow's three tones. Drawn by vehicles/build_cars.py with its blit origin in VehicleShapeTable."
+  },
+  {
+   "name": "car_frames_compact",
+   "category": "vehicle",
+   "width": 207,
+   "height": 75,
+   "contentBox": [
+    9,
+    5,
+    199,
+    69
+   ],
+   "scale": "SCENE_UNITS",
+   "tint": "FIXED_ART",
+   "usage": "referenced",
+   "anchorRule": "PART_LOCAL",
+   "anchor": [
+    0,
+    0
+   ],
+   "season": "all",
+   "source": {
+    "kind": "svg",
+    "file": "car_frames_compact.svg"
+   },
+   "notes": "The cream frame round every pane, half over the paper and half over the hole; fixed art. Drawn by vehicles/build_cars.py with its blit origin in VehicleShapeTable."
+  },
+  {
+   "name": "car_frames_estate",
+   "category": "vehicle",
+   "width": 273,
+   "height": 75,
+   "contentBox": [
+    9,
+    5,
+    268,
+    69
+   ],
+   "scale": "SCENE_UNITS",
+   "tint": "FIXED_ART",
+   "usage": "referenced",
+   "anchorRule": "PART_LOCAL",
+   "anchor": [
+    0,
+    0
+   ],
+   "season": "all",
+   "source": {
+    "kind": "svg",
+    "file": "car_frames_estate.svg"
+   },
+   "notes": "The cream frame round every pane, half over the paper and half over the hole; fixed art. Drawn by vehicles/build_cars.py with its blit origin in VehicleShapeTable."
+  },
+  {
+   "name": "car_frames_saloon",
+   "category": "vehicle",
+   "width": 204,
+   "height": 75,
+   "contentBox": [
+    9,
+    5,
+    196,
+    69
+   ],
+   "scale": "SCENE_UNITS",
+   "tint": "FIXED_ART",
+   "usage": "referenced",
+   "anchorRule": "PART_LOCAL",
+   "anchor": [
+    0,
+    0
+   ],
+   "season": "all",
+   "source": {
+    "kind": "svg",
+    "file": "car_frames_saloon.svg"
+   },
+   "notes": "The cream frame round every pane, half over the paper and half over the hole; fixed art. Drawn by vehicles/build_cars.py with its blit origin in VehicleShapeTable."
   },
   {
    "name": "car_lamp_front",
@@ -1798,13 +1954,13 @@
   {
    "name": "car_window_compact",
    "category": "vehicle",
-   "width": 210,
-   "height": 81,
+   "width": 201,
+   "height": 69,
    "contentBox": [
-    1,
-    1,
-    208,
-    80
+    6,
+    4,
+    195,
+    64
    ],
    "scale": "SCENE_UNITS",
    "tint": "FIXED_ART",
@@ -1819,18 +1975,18 @@
     "kind": "svg",
     "file": "car_window_compact.svg"
    },
-   "notes": "\u00abCut-out\u00bb: the glass is a sheet BEHIND the body paper, seen through the holes, with a shadow band along the top and front edge of each hole -- which is what says the glass is behind. Three panes; the canvas carries half a unit of margin, so its blit origin (-28,-13) is not the pane's own top (-12)."
+   "notes": "The glass: a pane a little larger than its hole, a darker band along its top; fixed art. Drawn by vehicles/build_cars.py with its blit origin in VehicleShapeTable."
   },
   {
    "name": "car_window_estate",
    "category": "vehicle",
    "width": 267,
-   "height": 81,
+   "height": 69,
    "contentBox": [
-    1,
-    1,
-    266,
-    80
+    6,
+    4,
+    263,
+    64
    ],
    "scale": "SCENE_UNITS",
    "tint": "FIXED_ART",
@@ -1845,18 +2001,18 @@
     "kind": "svg",
     "file": "car_window_estate.svg"
    },
-   "notes": "\u00abCut-out\u00bb: three panes, the third over the load bay. Only the cabin pane is measured against the occupant criteria."
+   "notes": "The glass: a pane a little larger than its hole, a darker band along its top; fixed art. Drawn by vehicles/build_cars.py with its blit origin in VehicleShapeTable."
   },
   {
    "name": "car_window_saloon",
    "category": "vehicle",
-   "width": 183,
-   "height": 81,
+   "width": 198,
+   "height": 69,
    "contentBox": [
-    1,
-    1,
-    181,
-    80
+    6,
+    4,
+    192,
+    64
    ],
    "scale": "SCENE_UNITS",
    "tint": "FIXED_ART",
@@ -1871,7 +2027,7 @@
     "kind": "svg",
     "file": "car_window_saloon.svg"
    },
-   "notes": "\u00abCut-out\u00bb: two panes with a 3.5-unit paper pillar between them."
+   "notes": "The glass: a pane a little larger than its hole, a darker band along its top; fixed art. Drawn by vehicles/build_cars.py with its blit origin in VehicleShapeTable."
   },
   {
    "name": "cloud_body",
@@ -1879,9 +2035,9 @@
    "width": 798,
    "height": 396,
    "contentBox": [
-    0,
-    0,
-    798,
+    44,
+    11,
+    784,
     396
    ],
    "scale": "SCENE_UNITS",
@@ -1897,7 +2053,7 @@
     "kind": "svg",
     "file": "cloud_body.svg"
    },
-   "notes": "Concept C1 \"Puff\": one mass of four large round lobes over a wide low base, with no cut edge and no second sheet. Its tone is a single vertical ramp inside the one shape (white at the crown to #DEDEDE at the base) and the silhouette is feathered by a 1.5-unit Gaussian blur, so the edge is a passage of alpha rather than a line. A cloud is atmosphere, not an object standing on the ground, which is what lets it carry a gradient. CloudCoverage.CLOUD_CONTENT_HALF_UNITS, 133, is half this content box's width in units, so the two change together."
+   "notes": "The cloud, cut as the sun and the moon: one hand-cut paper in two tones over the paper's shadow lifted off the sky, a tintable mask. Drawn by scene/build_scene.py."
   },
   {
    "name": "deco_bulb",
@@ -1928,13 +2084,13 @@
   {
    "name": "deco_cobweb",
    "category": "decoration",
-   "width": 57,
-   "height": 57,
+   "width": 54,
+   "height": 54,
    "contentBox": [
-    2,
-    2,
-    55,
-    55
+    0,
+    0,
+    52,
+    52
    ],
    "scale": "SCENE_UNITS",
    "tint": "TINTABLE",
@@ -1949,7 +2105,7 @@
     "kind": "svg",
     "file": "deco_cobweb.svg"
    },
-   "notes": "A spider's web in the left corner of a roof, its corner at (0,0): three threads along the eave, down the wall and between, and one row of scallops sagging toward the corner, reaching 6.2 bands (16 units) from it -- one a building, in the corner its top piece's drawing chooses (HalloweenDecorations.cobwebCorner), mirrored in the right one. A white mask, tinted as the walls choose: #E8E6EE on a dark wall, #4E4963 on a light one (the wall's luminance over 0.45; HalloweenDecorations.webTintOn), the one turned into the other while the wall's luminance crosses 0.43 to 0.47 at dusk and dawn (HalloweenDecorations.webTintAt). Blitted at HalloweenDecorationTable.WEB_X/Y from its corner. Generated by tools/assets/halloween/build_halloween_deco.py as the set A1 (decision 85: no bats, one smaller cobweb); that script writes the three SVGs and HalloweenDecorationTable.kt (where each blits from the point it hangs from or stands on) from one geometry. Drawn on the building's piece units; every band 2.59 units or more, 2.1 px on the BV6600 at the farthest house (0.28 deep, the smallest size roll: 0.812 px a unit). On the houses and the three shops only (HalloweenDecorations.decorates)."
+   "notes": "A spider's web in the left corner of a roof, its corner at (0,0): four threads out of the corner (along the eave, down the wall and two between, at 0, 30, 60 and 90 degrees) and three rings across them sagging toward the corner, reaching 6.2 bands (16 units) from it -- one a building, in the corner its top piece's drawing chooses (HalloweenDecorations.cobwebCorner), mirrored in the right one (decision 128). A white mask, tinted as the walls choose: #E8E6EE on a dark wall, #4E4963 on a light one (the wall's luminance over 0.45; HalloweenDecorations.webTintOn), the one turned into the other while the wall's luminance crosses 0.43 to 0.47 at dusk and dawn (HalloweenDecorations.webTintAt). Blitted at HalloweenDecorationTable.WEB_X/Y from its corner. Generated by tools/assets/halloween/build_halloween_deco.py; that script writes the three SVGs and HalloweenDecorationTable.kt (where each blits from the point it hangs from or stands on) from one geometry. Drawn on the building's piece units; its threads 2 units wide, 1.6 px on the BV6600 at the farthest house (0.28 deep, the smallest size roll: 0.812 px a unit), an exception to the 2 px rule the maintainer chose (decision 128). On the houses and the three shops only (HalloweenDecorations.decorates)."
   },
   {
    "name": "deco_jack_o_lantern",
@@ -2782,318 +2938,6 @@
     "file": "horseman_rider_pumpkin.svg"
    },
    "notes": "The carved pumpkin lit from inside that the rider holds up and throws, in a frame a whole unit from its middle. Fixed art. Blitted by HeadlessHorsemanDrawer in his hand (HorsemanTable.PUMPKIN_X/Y from the seat, turned with the arm; growing from a third of its size after a throw) and, thrown, by drawThrownPumpkin at its middle, turning as it falls, from PUMPKIN_BLIT_X/Y. Drawn at HeadlessHorsemanScale.pxPerUnit, the rider (collar to boot) 1.3 times a pedestrian as Santa is: 1.235 px a unit on the BV6600, every band 2.02 units or more. Generated by tools/assets/horseman/build_horseman.py from the drawing B, the rider of Sleepy Hollow (decision 79); that script writes the SVGs and HorsemanTable.kt (where each piece blits, the seat and the bit in each pose, the rider's hand, shoulders and pumpkin, the group's extent, the rider's height and the size chosen) from one geometry."
-  },
-  {
-   "name": "house_distant_chalet_fx",
-   "category": "house",
-   "width": 93,
-   "height": 75,
-   "contentBox": [
-    0,
-    2,
-    93,
-    73
-   ],
-   "scale": "SCENE_UNITS",
-   "tint": "FIXED_ART",
-   "usage": "referenced",
-   "anchorRule": "PART_LOCAL",
-   "anchor": [
-    0,
-    0
-   ],
-   "season": "all",
-   "source": {
-    "kind": "none",
-    "reason": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one."
-   },
-   "notes": ""
-  },
-  {
-   "name": "house_distant_chalet_mg",
-   "category": "house",
-   "width": 57,
-   "height": 42,
-   "contentBox": [
-    2,
-    1,
-    57,
-    40
-   ],
-   "scale": "SCENE_UNITS",
-   "tint": "TINTABLE",
-   "usage": "referenced",
-   "anchorRule": "PART_LOCAL",
-   "anchor": [
-    0,
-    0
-   ],
-   "season": "all",
-   "source": {
-    "kind": "none",
-    "reason": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one."
-   },
-   "notes": ""
-  },
-  {
-   "name": "house_distant_chalet_mw",
-   "category": "house",
-   "width": 93,
-   "height": 75,
-   "contentBox": [
-    0,
-    2,
-    93,
-    73
-   ],
-   "scale": "SCENE_UNITS",
-   "tint": "TINTABLE",
-   "usage": "referenced",
-   "anchorRule": "PART_LOCAL",
-   "anchor": [
-    0,
-    0
-   ],
-   "season": "all",
-   "source": {
-    "kind": "none",
-    "reason": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one."
-   },
-   "notes": ""
-  },
-  {
-   "name": "house_distant_chalet_snow_fx",
-   "category": "house",
-   "width": 78,
-   "height": 48,
-   "contentBox": [
-    0,
-    2,
-    78,
-    46
-   ],
-   "scale": "SCENE_UNITS",
-   "tint": "FIXED_ART",
-   "usage": "referenced",
-   "anchorRule": "PART_LOCAL",
-   "anchor": [
-    0,
-    0
-   ],
-   "season": "winter",
-   "source": {
-    "kind": "none",
-    "reason": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one."
-   },
-   "notes": ""
-  },
-  {
-   "name": "house_distant_cottage_fx",
-   "category": "house",
-   "width": 75,
-   "height": 78,
-   "contentBox": [
-    2,
-    2,
-    73,
-    77
-   ],
-   "scale": "SCENE_UNITS",
-   "tint": "FIXED_ART",
-   "usage": "referenced",
-   "anchorRule": "PART_LOCAL",
-   "anchor": [
-    0,
-    0
-   ],
-   "season": "all",
-   "source": {
-    "kind": "none",
-    "reason": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one."
-   },
-   "notes": ""
-  },
-  {
-   "name": "house_distant_cottage_mg",
-   "category": "house",
-   "width": 15,
-   "height": 21,
-   "contentBox": [
-    0,
-    2,
-    15,
-    19
-   ],
-   "scale": "SCENE_UNITS",
-   "tint": "TINTABLE",
-   "usage": "referenced",
-   "anchorRule": "PART_LOCAL",
-   "anchor": [
-    0,
-    0
-   ],
-   "season": "all",
-   "source": {
-    "kind": "none",
-    "reason": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one."
-   },
-   "notes": ""
-  },
-  {
-   "name": "house_distant_cottage_mw",
-   "category": "house",
-   "width": 75,
-   "height": 78,
-   "contentBox": [
-    2,
-    2,
-    73,
-    77
-   ],
-   "scale": "SCENE_UNITS",
-   "tint": "TINTABLE",
-   "usage": "referenced",
-   "anchorRule": "PART_LOCAL",
-   "anchor": [
-    0,
-    0
-   ],
-   "season": "all",
-   "source": {
-    "kind": "none",
-    "reason": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one."
-   },
-   "notes": ""
-  },
-  {
-   "name": "house_distant_cottage_snow_fx",
-   "category": "house",
-   "width": 60,
-   "height": 45,
-   "contentBox": [
-    0,
-    2,
-    60,
-    44
-   ],
-   "scale": "SCENE_UNITS",
-   "tint": "FIXED_ART",
-   "usage": "referenced",
-   "anchorRule": "PART_LOCAL",
-   "anchor": [
-    0,
-    0
-   ],
-   "season": "winter",
-   "source": {
-    "kind": "none",
-    "reason": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one."
-   },
-   "notes": ""
-  },
-  {
-   "name": "house_distant_tall_fx",
-   "category": "house",
-   "width": 63,
-   "height": 99,
-   "contentBox": [
-    2,
-    2,
-    61,
-    97
-   ],
-   "scale": "SCENE_UNITS",
-   "tint": "FIXED_ART",
-   "usage": "referenced",
-   "anchorRule": "PART_LOCAL",
-   "anchor": [
-    0,
-    0
-   ],
-   "season": "all",
-   "source": {
-    "kind": "none",
-    "reason": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one."
-   },
-   "notes": ""
-  },
-  {
-   "name": "house_distant_tall_mg",
-   "category": "house",
-   "width": 18,
-   "height": 45,
-   "contentBox": [
-    0,
-    0,
-    18,
-    45
-   ],
-   "scale": "SCENE_UNITS",
-   "tint": "TINTABLE",
-   "usage": "referenced",
-   "anchorRule": "PART_LOCAL",
-   "anchor": [
-    0,
-    0
-   ],
-   "season": "all",
-   "source": {
-    "kind": "none",
-    "reason": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one."
-   },
-   "notes": ""
-  },
-  {
-   "name": "house_distant_tall_mw",
-   "category": "house",
-   "width": 63,
-   "height": 99,
-   "contentBox": [
-    2,
-    2,
-    61,
-    97
-   ],
-   "scale": "SCENE_UNITS",
-   "tint": "TINTABLE",
-   "usage": "referenced",
-   "anchorRule": "PART_LOCAL",
-   "anchor": [
-    0,
-    0
-   ],
-   "season": "all",
-   "source": {
-    "kind": "none",
-    "reason": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one."
-   },
-   "notes": ""
-  },
-  {
-   "name": "house_distant_tall_snow_fx",
-   "category": "house",
-   "width": 48,
-   "height": 45,
-   "contentBox": [
-    0,
-    0,
-    47,
-    43
-   ],
-   "scale": "SCENE_UNITS",
-   "tint": "FIXED_ART",
-   "usage": "referenced",
-   "anchorRule": "PART_LOCAL",
-   "anchor": [
-    0,
-    0
-   ],
-   "season": "winter",
-   "source": {
-    "kind": "none",
-    "reason": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one."
-   },
-   "notes": ""
   },
   {
    "name": "house_large_ground_fx",
@@ -12508,6 +12352,58 @@
    "notes": ""
   },
   {
+   "name": "star_paper_cross",
+   "category": "sky",
+   "width": 66,
+   "height": 66,
+   "contentBox": [
+    3,
+    9,
+    63,
+    57
+   ],
+   "scale": "SCENE_UNITS",
+   "tint": "TINTABLE",
+   "usage": "referenced",
+   "anchorRule": "PART_LOCAL",
+   "anchor": [
+    0,
+    0
+   ],
+   "season": "all",
+   "source": {
+    "kind": "svg",
+    "file": "star_paper_cross.svg"
+   },
+   "notes": "A paper star, the cross: two thin diamonds a quarter turn apart, a white mask (its centre point is a disc); ten units to its radius. Drawn by scene/build_scene.py."
+  },
+  {
+   "name": "star_paper_five",
+   "category": "sky",
+   "width": 66,
+   "height": 66,
+   "contentBox": [
+    4,
+    3,
+    62,
+    57
+   ],
+   "scale": "SCENE_UNITS",
+   "tint": "TINTABLE",
+   "usage": "referenced",
+   "anchorRule": "PART_LOCAL",
+   "anchor": [
+    0,
+    0
+   ],
+   "season": "all",
+   "source": {
+    "kind": "svg",
+    "file": "star_paper_five.svg"
+   },
+   "notes": "A paper star, the five-pointed one, a white mask; ten units to its radius. Drawn by scene/build_scene.py."
+  },
+  {
    "name": "star_sparkle",
    "category": "sky",
    "width": 180,
@@ -12531,7 +12427,7 @@
     "kind": "svg",
     "file": "star_sparkle.svg"
    },
-   "notes": "Concept B \"Scissors\", drawn for PaperRenderer.STAR_SPRITE_RADIUS_DIVISOR 16: a full waist of 24-28 units, four unequal points (N 82, E 78, S 74, W 76) and concave two-segment sides. SCENE_UNITS, not CANVAS_PIXELS: read as raw pixels the 180px sparkle would cover 180 local units against a star's own 16, three times too large. The scale follows PaperRenderer.drawStars, which is the source of truth for a convention; the scene blits it untinted, as its FIXED_ART tint class says. The gallery card also uses it, tinted, as Christmas baubles -- the only tinted uses, both on the preview: three on the fir (ThemePreviewScene.fir, at FirTable.BAUBLE_X/BAUBLE_Y, which tools/assets/fir/build_fir.py writes and tests/test_fir.py holds on the fir's paper) and one on a lit palm's crown (ThemePreviewScene.palmTree, placed by eye)."
+   "notes": "Concept B \"Scissors\": a full waist of 24-28 units, four unequal points (N 82, E 78, S 74, W 76) and concave two-segment sides, on a 60-unit canvas. SCENE_UNITS, not CANVAS_PIXELS: read as raw pixels the 180px sparkle would be three times too large. The wallpaper no longer blits it: its stars are drawn shapes since decision 120. Only the gallery card draws it, tinted, as Christmas baubles and tree lights: three on the fir (ThemePreviewScene.fir, at FirTable.BAUBLE_X/BAUBLE_Y, which tools/assets/fir/build_fir.py writes and tests/test_fir.py holds on the fir's paper), the lights on the leafy tree, and one on a lit palm's crown (ThemePreviewScene.palmTree, placed by eye), each placed by the centre of its ink (ThemePreviewScenes.SPARKLE_INK_X/Y). Its FIXED_ART class is the scene's old use; the card tints it."
   },
   {
    "name": "sun_body",
@@ -13600,15 +13496,15 @@
    "notes": ""
   },
   {
-   "name": "tree_canopy",
+   "name": "tree_canopy_drop",
    "category": "vegetation",
-   "width": 303,
-   "height": 198,
+   "width": 207,
+   "height": 234,
    "contentBox": [
-    0,
-    0,
-    303,
-    198
+    16,
+    18,
+    195,
+    234
    ],
    "scale": "SCENE_UNITS",
    "tint": "TINTABLE",
@@ -13621,20 +13517,20 @@
    "season": "all",
    "source": {
     "kind": "svg",
-    "file": "tree_canopy.svg"
+    "file": "tree_canopy_drop.svg"
    },
-   "notes": "'Broad Oak': a cushion of foliage wider than it is tall (101x66 u), a scalloped rim, three horizontal bands of paper plus the light on the top, so the tree does not read as a lollipop. Canvas trimmed to the content, viewBox at x=2. Crown and cap are re-derived together: the clip mask of tree_canopy_snowcap is the copy of this file's circles."
+   "notes": "The drop: an oval of one paper with a pointed top and a lighter half, a leaf-cut edge, a tintable mask. Drawn by scene/build_scene.py."
   },
   {
-   "name": "tree_canopy_snowcap",
+   "name": "tree_canopy_drop_snowcap",
    "category": "vegetation",
-   "width": 294,
-   "height": 114,
+   "width": 207,
+   "height": 90,
    "contentBox": [
-    18,
-    0,
-    294,
-    114
+    81,
+    16,
+    127,
+    52
    ],
    "scale": "SCENE_UNITS",
    "tint": "FIXED_ART",
@@ -13647,9 +13543,113 @@
    "season": "winter",
    "source": {
     "kind": "svg",
-    "file": "tree_canopy_snowcap.svg"
+    "file": "tree_canopy_drop_snowcap.svg"
    },
-   "notes": "Snow on the top of the 'Broad Oak'. The upper edge is not drawn but CUT OUT along the crown's silhouette - the clipPath copies every circle of tree_canopy, not only the upper ones, because the inner bands are shifted to the upper left and stand out by half a unit. So the cap repeats the crown by construction: zero pixels outside the crown, and the first 94 rows of 114 have the same first and last opaque column. The crown's canvas and origin (viewBox x=2, y=0, blit -50/-80): the two cannot slide over one another. If the crown changes, this mask is copied again in the same pass. Right side and bottom trimmed to the content; the 6 units of margin on the left stay because they are the origin shared with the crown (SNOWCAP_X == CANOPY_X)."
+   "notes": "The snow on the drop's top under the winter palette, fixed art. Drawn by scene/build_scene.py."
+  },
+  {
+   "name": "tree_canopy_oak",
+   "category": "vegetation",
+   "width": 303,
+   "height": 234,
+   "contentBox": [
+    5,
+    12,
+    303,
+    220
+   ],
+   "scale": "SCENE_UNITS",
+   "tint": "TINTABLE",
+   "usage": "referenced",
+   "anchorRule": "PART_LOCAL",
+   "anchor": [
+    0,
+    0
+   ],
+   "season": "all",
+   "source": {
+    "kind": "svg",
+    "file": "tree_canopy_oak.svg"
+   },
+   "notes": "The oak: three big lobes of one paper with a leaf-cut edge, a gap at the bottom where the limbs show, a tintable mask. Drawn by scene/build_scene.py."
+  },
+  {
+   "name": "tree_canopy_oak_snowcap",
+   "category": "vegetation",
+   "width": 294,
+   "height": 120,
+   "contentBox": [
+    45,
+    11,
+    264,
+    113
+   ],
+   "scale": "SCENE_UNITS",
+   "tint": "FIXED_ART",
+   "usage": "referenced",
+   "anchorRule": "PART_LOCAL",
+   "anchor": [
+    0,
+    0
+   ],
+   "season": "winter",
+   "source": {
+    "kind": "svg",
+    "file": "tree_canopy_oak_snowcap.svg"
+   },
+   "notes": "The snow on the tops of the oak's lobes under the winter palette, fixed art. Drawn by scene/build_scene.py."
+  },
+  {
+   "name": "tree_canopy_poplar",
+   "category": "vegetation",
+   "width": 183,
+   "height": 258,
+   "contentBox": [
+    25,
+    5,
+    160,
+    255
+   ],
+   "scale": "SCENE_UNITS",
+   "tint": "TINTABLE",
+   "usage": "referenced",
+   "anchorRule": "PART_LOCAL",
+   "anchor": [
+    0,
+    0
+   ],
+   "season": "all",
+   "source": {
+    "kind": "svg",
+    "file": "tree_canopy_poplar.svg"
+   },
+   "notes": "The poplar: tall and narrow, one paper with a leaf-cut edge and a lighter half, a tintable mask. Drawn by scene/build_scene.py."
+  },
+  {
+   "name": "tree_canopy_poplar_snowcap",
+   "category": "vegetation",
+   "width": 183,
+   "height": 90,
+   "contentBox": [
+    63,
+    3,
+    114,
+    43
+   ],
+   "scale": "SCENE_UNITS",
+   "tint": "FIXED_ART",
+   "usage": "referenced",
+   "anchorRule": "PART_LOCAL",
+   "anchor": [
+    0,
+    0
+   ],
+   "season": "winter",
+   "source": {
+    "kind": "svg",
+    "file": "tree_canopy_poplar_snowcap.svg"
+   },
+   "notes": "The snow on the poplar's top under the winter palette, fixed art. Drawn by scene/build_scene.py."
   },
   {
    "name": "tree_dead_branches",
@@ -13782,6 +13782,32 @@
    "notes": "The squat trunk of the 'Broad Oak' - a single silhouette, a flared base, a V fork whose arms enter the foliage cushion, a double root foot, a shadow band on the right flank. 32x62 u."
   },
   {
+   "name": "tree_trunk_limbs",
+   "category": "vegetation",
+   "width": 96,
+   "height": 186,
+   "contentBox": [
+    6,
+    0,
+    92,
+    186
+   ],
+   "scale": "SCENE_UNITS",
+   "tint": "FIXED_ART",
+   "usage": "referenced",
+   "anchorRule": "PART_LOCAL",
+   "anchor": [
+    0,
+    0
+   ],
+   "season": "all",
+   "source": {
+    "kind": "svg",
+    "file": "tree_trunk_limbs.svg"
+   },
+   "notes": "The trees' trunk: tapered, flared at the foot, three limbs rising into the oak's gap, fixed art. Drawn by scene/build_scene.py."
+  },
+  {
    "name": "umbrella_canopy",
    "category": "umbrella",
    "width": 144,
@@ -13806,6 +13832,58 @@
     "file": "umbrella_canopy.svg"
    },
    "notes": "Canopy U1 \"Tall\": a round dome of six alternating panels, 48x24 units. One blit in the walker's own transform, so it mirrors with the figure and costs nothing per season, family or tone. Tintable: the colour is dealt per pedestrian and per crossing from PedestrianCarry.PALETTE (PedestrianCarry.canopyColour). The handle is a rectangle drawn in code from the hand to the crown -- the parasol pole's recipe -- so the same pose can carry any object later without new artwork."
+  },
+  {
+   "name": "vehicle_wheel",
+   "category": "vehicle",
+   "width": 60,
+   "height": 60,
+   "contentBox": [
+    3,
+    3,
+    57,
+    57
+   ],
+   "scale": "SCENE_UNITS",
+   "tint": "FIXED_ART",
+   "usage": "referenced",
+   "anchorRule": "PART_LOCAL",
+   "anchor": [
+    0,
+    0
+   ],
+   "season": "all",
+   "source": {
+    "kind": "svg",
+    "file": "vehicle_wheel.svg"
+   },
+   "notes": "A wheel: a disc of ink, a smaller disc of cream card and a cut across it, turned by the renderer with the road; fixed art. Drawn by vehicles/build_cars.py."
+  },
+  {
+   "name": "vehicle_wheel_fire_truck",
+   "category": "vehicle",
+   "width": 72,
+   "height": 72,
+   "contentBox": [
+    3,
+    3,
+    69,
+    69
+   ],
+   "scale": "SCENE_UNITS",
+   "tint": "FIXED_ART",
+   "usage": "referenced",
+   "anchorRule": "PART_LOCAL",
+   "anchor": [
+    0,
+    0
+   ],
+   "season": "all",
+   "source": {
+    "kind": "svg",
+    "file": "vehicle_wheel_fire_truck.svg"
+   },
+   "notes": "A wheel: a disc of ink, a smaller disc of cream card and a cut across it, turned by the renderer with the road; fixed art. Drawn by vehicles/build_cars.py."
   },
   {
    "name": "water_splash0",
@@ -13860,15 +13938,15 @@
    "notes": "Dolphin re-entry, second frame: the crown collapsed to a low mound with the droplets thrown wider and higher. Same canvas as water_splash0."
   },
   {
-   "name": "wave_tube_body",
+   "name": "wave_crest_body",
    "category": "wave",
-   "width": 360,
-   "height": 132,
+   "width": 120,
+   "height": 42,
    "contentBox": [
+    2,
     11,
-    8,
-    299,
-    130
+    118,
+    42
    ],
    "scale": "SCENE_UNITS",
    "tint": "TINTABLE",
@@ -13881,20 +13959,20 @@
    "season": "all",
    "source": {
     "kind": "svg",
-    "file": "wave_tube_body.svg"
+    "file": "wave_crest_body.svg"
    },
-   "notes": "Wave WA3 \"Tube\", the body: the face under the lip, with the hollow beneath it. 120x44 units, the steep face to +x (the direction of travel) and the long back to -x. Tinted per frame to the luma WaveTint derives from the water under it -- see PaperRenderer.WAVE_BODY_LUMA_GAP and WaveContrastTest."
+   "notes": "A crest of the sea in bad weather, the body: a low wavelet leaning forward, a white mask over its under-paper. Drawn by scene/build_scene.py."
   },
   {
-   "name": "wave_tube_crest",
+   "name": "wave_crest_foam",
    "category": "wave",
-   "width": 360,
-   "height": 132,
+   "width": 120,
+   "height": 42,
    "contentBox": [
-    150,
-    0,
-    358,
-    104
+    39,
+    8,
+    99,
+    31
    ],
    "scale": "SCENE_UNITS",
    "tint": "TINTABLE",
@@ -13907,9 +13985,9 @@
    "season": "all",
    "source": {
     "kind": "svg",
-    "file": "wave_tube_crest.svg"
+    "file": "wave_crest_foam.svg"
    },
-   "notes": "Wave WA3 \"Tube\", the foam: the lip curling forward into a tube and the spray thrown ahead of it. Same 120x44 canvas as wave_tube_body so the two blit at one origin. Always the lighter of the two papers -- see WaveTint.foamLuma."
+   "notes": "A crest of the sea in bad weather, the foam: the cream cap on the crest, a white mask over its under-paper. Drawn by scene/build_scene.py."
   }
  ],
  "retiredBases": {}

@@ -42,7 +42,7 @@ import kotlin.math.sqrt
  * [GLOW_ALPHA_STEP], so the drawing matches the videos approved for decision 118.
  *
  * Nothing is allocated while drawing: the paint and the shape are built once, the effect's arrays are read by index and
- * the alpha is set with [setAlphaWithoutAllocating].
+ * the colour and its alpha are set with [setColourWithAlpha].
  */
 internal class FireworkDrawer(private val sprites: SpriteBlitter) {
 
@@ -266,14 +266,11 @@ internal class FireworkDrawer(private val sprites: SpriteBlitter) {
     }
 
     private fun fill(canvas: SceneCanvas, colour: Int, alpha: Int) {
-        paint.color = colour or OPAQUE
-        paint.setAlphaWithoutAllocating(alpha)
+        paint.setColourWithAlpha(colour, alpha)
         canvas.drawShape(shape, paint)
     }
 
     private companion object {
-        const val OPAQUE = 0xFF shl 24
-
         /** A paper piece's radius at size 1, and how far back along its way each trail disc stands, in seconds. */
         const val PIECE_RADIUS = 3.8f
         const val TRAIL_STEP = 0.05f

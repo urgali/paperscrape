@@ -60,7 +60,7 @@ class UnitFrameTest {
      * not.
      */
     private val frames = mapOf(
-        "car" to "1/3 px of car_body; 53 units is CAR_METRES_TALL",
+        "car" to "1/3 px of car_body_* and bus_body, one unit for the cars and the bus; CAR_UNIT_METRES a unit",
         "firetruck" to "1/3 px of firetruck_body; 68 units is FIRE_TRUCK_METRES_TALL",
         "bustCar" to "1/3 px of person_*_head_car, the shared 38x42 canvas",
         "bustWindow" to "1/3 px of person_*_head_window, the shared 49x57 canvas",
@@ -68,7 +68,7 @@ class UnitFrameTest {
         "building" to "1/3 px of that building's own sprite (house pane, shop, tower)",
         "preview" to "ThemePreviewScene's own 320x240 description canvas",
         "cloud" to "1/3 px of cloud_body",
-        "star" to "1/3 px of star_sparkle",
+        "star" to "a pixel of a 720-px-wide screen, scaled with the screen's width: the star field's own unit (StarField)",
         "celestial" to "1/3 px of the sun and moon discs",
         "sunGlow" to "the sun glow's own raw-pixel disc",
         "rainbow" to "1/3 px of rainbow",
@@ -82,7 +82,7 @@ class UnitFrameTest {
         "flower" to "1/3 px of ground_flowers_bloom / ground_flowers_dry (one canvas, two drawings)",
         "pile" to "1/3 px of leaf_pile",
         "lake" to "1/3 px of the lake band's own sprites",
-        "wave" to "1/3 px of wave_tube_body and wave_tube_crest, the wave's one canvas",
+        "wave" to "1/3 px of wave_crest_body and wave_crest_foam, the crest's one canvas",
         "objectLocal" to "any scene object's own local units -- a bound over all of them, " +
             "never a length of one of them",
         "metres" to "a metre of the depicted world",
@@ -159,6 +159,9 @@ class UnitFrameTest {
      * of `SpriteReachabilityTest`'s two-way check.
      */
     private val overrides: Map<String, Pair<Set<String>, String>> = mapOf(
+        "BUS_DRIVER_FORWARD_UNITS" to (setOf("car") to "how far forward the bus driver sits, in the vehicles' units"),
+        "INK_BOTTOM_Y_UNITS" to (setOf("car") to
+            "VehicleShapeTable's column: where each vehicle body's ink ends, in the vehicles' units"),
         "DECORATION_BAND_UNITS" to (setOf("building") to
             "HalloweenDecorationTable's narrowest band of the cobweb and the jack-o'-lantern, in the piece units of the house or the shop they hang on"),
         "M_UNITS" to (setOf("scarecrow") to
@@ -198,7 +201,25 @@ class UnitFrameTest {
         "ADULT_BOX_UNITS" to (setOf("walk") to
             "the adult walker's content box, 246.5 of the walk sprite's 252 px over three -- a " +
             "length on the walk canvas, named for the quantity"),
-    )
+        "CABIN_SPAN_MARGIN_CAR_UNITS" to (setOf("car") to
+            "VehicleOccupantScaleTest's reach either side of a car's pane, about a seated head's width, in the cars' frame"),
+        "GLASS_SPRITE_HEIGHT_CAR_UNITS" to (setOf("car") to
+            "VehicleOccupantScaleTest's height of the glass sprite's paper, 21 of its 23 units, in the cars' frame; named " +
+            "quantity-first, CAR is its frame"),
+    ) + VEHICLE_TABLE_LENGTHS.associateWith {
+        setOf("car") to "a generated column of VehicleShapeTable (or the door band drawCar redraws from it): a length of " +
+            "the cars' and the bus's one frame, named for the quantity"
+    }
+
+    /** VehicleShapeTable's lengths, and the door band's, all in the cars' and the bus's frame. */
+    private val VEHICLE_TABLE_LENGTHS
+        get() = listOf(
+            "BELT_Y_UNITS", "BODY_X_UNITS", "BODY_Y_UNITS", "BUMPER_BOTTOM_Y_UNITS", "BUMPER_TOP_Y_UNITS", "GLASS_X_UNITS",
+            "GLASS_Y_UNITS", "LAMP_FRONT_X_UNITS", "LAMP_FRONT_Y_UNITS", "LAMP_REAR_X_UNITS", "LAMP_REAR_Y_UNITS",
+            "LENGTH_UNITS", "NOSE_X_UNITS", "ROOF_CENTRE_X_UNITS", "ROOF_Y_UNITS", "SEAT_OFFSET_X_UNITS", "SILL_DROP_UNITS",
+            "SNOW_X_UNITS", "SNOW_Y_UNITS", "FRAMES_X_UNITS", "FRAMES_Y_UNITS", "TAIL_X_UNITS", "WHEEL_FRONT_X_UNITS", "WHEEL_RADIUS_UNITS", "WHEEL_REAR_X_UNITS",
+            "DOOR_BAND_OVERLAP_UNITS", "DOOR_CLIP_LEFT_UNITS", "DOOR_CLIP_RIGHT_UNITS",
+        )
 
     /** Names that end in `_UNITS` and are not lengths at all. */
     private val notLengths = mapOf(

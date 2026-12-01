@@ -93,6 +93,8 @@ class OccupantFacingTest {
         val customization = defaults.copy(
             cars = defaults.cars.copy(visible = true, density = 1f),
             people = defaults.people.copy(visible = false),
+            // The two parked cars (decision 124) stand still and carry lamps too: off, so the lamps read are the one car's.
+            parkedCars = false,
         )
         val layout = SceneObjectLayout(
             staticObjects = emptyList(),

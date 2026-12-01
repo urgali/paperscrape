@@ -11,6 +11,8 @@ import com.paperscrape.livewallpaper.engine.UnreadableThemeEntry
 import com.paperscrape.livewallpaper.engine.customThemeEntryFromJson
 import com.paperscrape.livewallpaper.engine.sceneCustomizationFromJson
 import com.paperscrape.livewallpaper.engine.seasonalCalendarFromJsonString
+import com.paperscrape.livewallpaper.engine.ClothesCalendar
+import com.paperscrape.livewallpaper.engine.clothesCalendarFromJson
 import com.paperscrape.livewallpaper.engine.themeKnownAs
 import com.paperscrape.livewallpaper.engine.toJson
 import com.paperscrape.livewallpaper.engine.toJsonString
@@ -104,6 +106,8 @@ data class AppBackup(
          * another version needs anyway. Empty string means the factory calendar.
          */
         val seasonalCalendarJson: String,
+        /** The clothes calendar (decision 130); a backup written without it reads the factory's, off. */
+        val clothesCalendar: ClothesCalendar = ClothesCalendar.DEFAULT,
     ) {
         /**
          * Every field but the three keys, which are shown only as their length: a data class's
@@ -125,7 +129,7 @@ data class AppBackup(
                 "updateNotificationsEnabled=$updateNotificationsEnabled, fixedHour=$fixedHour, " +
                 "parallaxStrength=$parallaxStrength, scrollBackground=$scrollBackground, " +
                 "swipeScroll=$swipeScroll, scrollSpeed=$scrollSpeed, autoThemeByDate=$autoThemeByDate, " +
-                "seasonalCalendarJson=$seasonalCalendarJson)"
+                "seasonalCalendarJson=$seasonalCalendarJson, clothesCalendar=$clothesCalendar)"
 
         private fun redacted(key: String): String = if (key.isEmpty()) "<none>" else "<${key.length} characters, hidden>"
     }
@@ -192,6 +196,7 @@ data class AppBackup(
                 autoThemeByDate = settings.autoThemeByDate,
                 seasonalCalendarJson =
                     if (settings.seasonalCalendar.isFactory) "" else settings.seasonalCalendar.toJsonString(),
+                clothesCalendar = settings.clothesCalendar,
             ),
             themeCustomizations = settings.themeCustomizations,
             customThemeData = customThemeData,
@@ -292,6 +297,7 @@ fun AppBackup.toJsonString(): String = JSONObject().apply {
             if (settings.seasonalCalendarJson.isNotEmpty()) {
                 put("seasonalCalendar", settings.seasonalCalendarJson)
             }
+            if (settings.clothesCalendar != ClothesCalendar.DEFAULT) put("clothesCalendar", settings.clothesCalendar.toJson())
         },
     )
     put(
@@ -451,6 +457,7 @@ fun parseAppBackup(raw: String?, defaults: WallpaperSettings = WallpaperSettings
                 // Absent means the factory calendar, which is also what a backup written without
                 // this field means. Both read back as the empty string.
                 seasonalCalendarJson = readCalendar(s.optString("seasonalCalendar", "")),
+                clothesCalendar = clothesCalendarFromJson(s.optJSONObject("clothesCalendar")),
             ),
             themeCustomizations = customizations,
             customThemeData = CustomThemeData(overrides = overrides, customThemes = customThemes, unreadable = unreadable),

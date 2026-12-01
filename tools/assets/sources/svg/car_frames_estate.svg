@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="273" height="75" viewBox="-34 -9 91 25">
+  <!-- car_frames_estate: the cream frame round every pane, half over the paper and half over the hole; fixed art. Drawn by tools/assets/vehicles/build_cars.py; do not edit by hand. -->
+  <path d="M -29.34,13.61 L -13.34,-5.29 L -15.01,-6.71 L -31.01,12.19 Z" fill="#F2E8D2"/>
+  <path d="M -14.18,-4.90 L 2.00,-4.90 L 2.00,-7.10 L -14.18,-7.10 Z" fill="#F2E8D2"/>
+  <path d="M 0.90,-6.00 L 0.90,12.90 L 3.10,12.90 L 3.10,-6.00 Z" fill="#F2E8D2"/>
+  <path d="M 2.00,11.80 L -30.18,11.80 L -30.18,14.00 L 2.00,14.00 Z" fill="#F2E8D2"/>
+  <path d="M 5.00,-4.90 L 25.78,-4.90 L 25.78,-7.10 L 5.00,-7.10 Z" fill="#F2E8D2"/>
+  <path d="M 24.68,-6.00 L 24.68,12.90 L 26.88,12.90 L 26.88,-6.00 Z" fill="#F2E8D2"/>
+  <path d="M 25.78,11.80 L 5.00,11.80 L 5.00,14.00 L 25.78,14.00 Z" fill="#F2E8D2"/>
+  <path d="M 6.10,12.90 L 6.10,-6.00 L 3.90,-6.00 L 3.90,12.90 Z" fill="#F2E8D2"/>
+  <path d="M 28.78,-4.90 L 49.00,-4.90 L 49.00,-7.10 L 28.78,-7.10 Z" fill="#F2E8D2"/>
+  <path d="M 47.96,-5.65 L 52.96,9.25 L 55.04,8.55 L 50.04,-6.35 Z" fill="#F2E8D2"/>
+  <path d="M 52.90,8.90 L 52.90,12.90 L 55.10,12.90 L 55.10,8.90 Z" fill="#F2E8D2"/>
+  <path d="M 54.00,11.80 L 28.78,11.80 L 28.78,14.00 L 54.00,14.00 Z" fill="#F2E8D2"/>
+  <path d="M 29.88,12.90 L 29.88,-6.00 L 27.68,-6.00 L 27.68,12.90 Z" fill="#F2E8D2"/>
+</svg>

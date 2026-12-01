@@ -19,7 +19,7 @@ import org.junit.Test
  *    sailboats, dolphins, the two mountain layers -- admit no candidate at 0, for every candidate and
  *    every effect offset;
  *  - the stars, by `PaperRenderer.starCountFor`, which the renderer and the settings screen both ask
- *    (none below 1/70, so *Show Stars* reads off there too); the rainbow and the theme's own rain, whose
+ *    (none at 0 % only: above it four stars at least, decision 120); the rainbow and the theme's own rain, whose
  *    rule sits inside `PaperRenderer`, by its source: the rainbow returns when its visibility, which
  *    multiplies the opacity, is 0. The renderer cannot be built on the JVM;
  *  - the distant houses on the mountains, switched on at 0 %: no place of any mountain stands
@@ -104,13 +104,14 @@ class NothingAtZeroTest {
     fun `the stars and the rainbow draw nothing at 0, by the renderer's own rule`() {
         val renderer = source("engine/PaperRenderer.kt")
         assertTrue(
-            "the star field must still be counted by starCountFor, which the settings screen asks too",
-            renderer.contains("val count = starCountFor(sceneCustomization.stars.density)"),
+            "the star field must still be counted by starCountFor's rule, which the settings screen asks too",
+            renderer.contains("starField.ensure(screenWidth, screenHeight, theme.starSky, sceneCustomization.stars.density)"),
         )
         assertEquals(0, PaperRenderer.starCountFor(0f))
-        assertEquals("below 1/70 no star stands, so Show Stars reads off there too", 0, PaperRenderer.starCountFor(1f / 71f))
-        assertEquals(1, PaperRenderer.starCountFor(1f / 70f + 1e-4f))
-        assertEquals(PaperRenderer.STAR_COUNT_AT_FULL_DENSITY, PaperRenderer.starCountFor(1f))
+        // Above 0 a star always stands (decision 120): four at the first step, 400 at the last.
+        assertEquals(StarAmount.FEWEST, PaperRenderer.starCountFor(1e-4f))
+        assertEquals(StarAmount.FEWEST, PaperRenderer.starCountFor(0.01f))
+        assertEquals(StarAmount.MOST, PaperRenderer.starCountFor(1f))
         val rainbow = renderer.substring(renderer.indexOf("private fun drawRainbow("))
         assertTrue(
             "the rainbow's visibility must still multiply its opacity, and return at 0",
@@ -126,33 +127,34 @@ class NothingAtZeroTest {
         )
     }
 
+    /**
+     * The wallpaper's village ([DistantVillage]) always holds two houses or more once it is laid out, so "none at 0 %" is
+     * the renderer's own guard: `drawDistantVillage` returns before laying anything out while *Distant houses* draws
+     * nothing. The card follows the same switch: no village on any mountain at 0 %, one on every mountain above it.
+     */
     @Test
     fun `switched on at 0 percent, no distant house stands on any mountain, in the scene or on the card`() {
         val atZero = DistantHousesConfig(visible = true, density = 0f)
         assertFalse(atZero.drawsAny)
         for (theme in ThemeCatalog.ALL) {
-            for (layer in listOf(EffectId.MOUNTAINS_BACK, EffectId.MOUNTAINS_FRONT)) {
-                val layerSeed = theme.id.hashCode() xor (layer * -0x61c88647)
-                for (mountain in 0 until PaperRenderer.MOUNTAIN_POOL_SIZE) {
-                    val seed = DistantHouses.seedFor(layerSeed, mountain)
-                    for (slot in DistantHouses.SLOTS.indices) {
-                        assertFalse("${theme.id}: a distant house at 0 %", DistantHouses.stands(seed, slot, 0f, leftFirst = true))
-                        assertFalse("${theme.id}: a distant house at 0 %", DistantHouses.stands(seed, slot, 0f, leftFirst = false))
-                    }
-                }
-            }
             val c = defaultCustomizationFor(theme.id).copy(distantHouses = atZero)
-            assertTrue("${theme.id}: the card stands one at 0 %", ThemePreviewScenes.forTheme(theme, c).peaks.all { it.houses.isEmpty() })
+            assertTrue("${theme.id}: the card stands a village at 0 %", ThemePreviewScenes.forTheme(theme, c).peaks.all { it.village == null })
             // ...and above 0 they do stand, or "none" would be saying nothing -- on the themes whose
             // mountains are on as they ship (Beach and Big City ship theirs off).
             val on = c.copy(distantHouses = DistantHousesConfig(visible = true, density = 1f))
             if (on.mountainsFront.drawsAny || on.mountainsBack.drawsAny) {
-                assertTrue("${theme.id}: none on the card at 100 %", ThemePreviewScenes.forTheme(theme, on).peaks.any { it.houses.isNotEmpty() })
+                val peaks = ThemePreviewScenes.forTheme(theme, on).peaks
+                assertTrue("${theme.id}: no village on the card at 100 %", peaks.isNotEmpty() && peaks.all { (it.village?.houses ?: 0) >= DistantVillage.FEWEST })
             }
         }
         val renderer = source("engine/PaperRenderer.kt")
-        val draw = renderer.substring(renderer.indexOf("private fun drawDistantHouses("))
-        assertTrue("the renderer must still return before drawing at 0 %", draw.contains("if (!config.drawsAny) return"))
+        val draw = renderer.substring(renderer.indexOf("private fun drawDistantVillage("))
+        val body = draw.substringBefore("\n    }\n").lines().map { it.trim() }
+        assertTrue("the renderer must still return before drawing at 0 %", "if (!config.drawsAny) return" in body)
+        assertTrue(
+            "the guard must come before the village is laid out",
+            body.indexOf("if (!config.drawsAny) return") < body.indexOfFirst { it.startsWith("distantVillage.layout(") },
+        )
     }
 
     private fun source(path: String): String {

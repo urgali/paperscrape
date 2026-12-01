@@ -29,10 +29,8 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * **Each reset does what it says** (v5.10E, inventory I-213, I-214, I-215 and I-294; the maintainer's
- * *sì* of 2026-09-30 to row 10 of the v5.10A table, *«oggi … reset che azzerano meno di quello che
- * dicono … dopo ognuno fa quello che dice, e chiede prima di farlo»*, and his *«3 - si»* of 2026-10-04 to
- * I-294: the palms come back with "Reset Trees to default").
+ * **Each reset does what it says** (decision 42): it takes what its page shows and asks first; the palms come back
+ * with "Reset Trees to default".
  *
  * On the app's own store, over a scratch file ([WallpaperPrefs]'s internal constructor), read back the
  * way the wallpaper and the gallery read it ([CustomThemeRegistry.resolveActiveCustomization]). The
@@ -80,10 +78,10 @@ class ResetsDoWhatTheySayTest {
         prefs.setFlowersEnabled(true, "christmas")
         prefs.setHalloweenEnabled(true, "christmas")
         prefs.setHorrorSkyEnabled(true, "christmas")
-        // The five Halloween switches of v5.16: the decorations can go on, the Christmas ones being off now.
+        // Five Halloween switches: the decorations can go on, the Christmas ones being off now.
         prefs.setLaughingMoonEnabled(true, "christmas")
         prefs.setNightSkyByDayEnabled(true, "christmas")
-        // And v5.17's still moon.
+        // And the still moon.
         prefs.setStillMoonEnabled(true, "christmas")
         prefs.setHalloweenDecorationsEnabled(true, "christmas")
         prefs.setBloodRainEnabled(true, "christmas")
@@ -115,7 +113,7 @@ class ResetsDoWhatTheySayTest {
         )
     }
 
-    /** I-294: the palms' switch is on the Trees page, and the decorations' reset no longer takes it. */
+    /** The palms' switch is on the Trees page, and the decorations' reset does not take it. */
     @Test
     fun `the decorations reset leaves the palms, the trees and the rest of the scene`() = runBlocking {
         prefs.setPalmsEnabled(true, "christmas")
@@ -134,7 +132,7 @@ class ResetsDoWhatTheySayTest {
     @Test
     fun `the decorations reset touches the theme it is pressed on and no other`() = runBlocking {
         // Christmas dressed, then Winter edited last: the theme under live edit is Winter, and the reset
-        // is pressed on Christmas -- the case `resetCategory` once got wrong (v5.8).
+        // is pressed on Christmas, the case a reset that wrote the wrong theme's scratch would get wrong.
         dressChristmas()
         prefs.setSnowPiles(0.5f, "winter")
         prefs.setFlowersEnabled(true, "winter")
@@ -144,7 +142,7 @@ class ResetsDoWhatTheySayTest {
         assertEquals("and missed Christmas", defaultCustomizationFor("christmas"), customizationOf("christmas"))
     }
 
-    // ------------------------------------------------------------ "Reset Trees to default" (I-294)
+    // ------------------------------------------------------------ "Reset Trees to default"
 
     @Test
     fun `Reset Trees to default brings Beach's palms back, and takes Christmas's away`() = runBlocking {
@@ -161,6 +159,15 @@ class ResetsDoWhatTheySayTest {
         assertEquals(defaultCustomizationFor("christmas"), customizationOf("christmas"))
     }
 
+    /** *Parked cars* stands on the Cars page, so *Reset Cars to default* takes it back to the theme's: on (decision 124). */
+    @Test
+    fun `Reset Cars to default brings the parked cars back`() = runBlocking {
+        prefs.setParkedCars(false, "autumn")
+        assertEquals(false, customizationOf("autumn").parkedCars)
+        prefs.resetCategory(ObjectCategory.CARS, "autumn")
+        assertEquals("the Cars page's reset takes its parked cars too", true, customizationOf("autumn").parkedCars)
+    }
+
     @Test
     fun `Reset Trees leaves the decorations, and another category's reset leaves the palms`() = runBlocking {
         prefs.setPalmsEnabled(true, "autumn")
@@ -172,7 +179,7 @@ class ResetsDoWhatTheySayTest {
         assertTrue("the houses' reset took the palms", customizationOf("autumn").palmsShown(layoutPlantsPalms = false))
     }
 
-    // ------------------------------------------------------------ "Reset this theme's scene" (I-213)
+    // ------------------------------------------------------------ "Reset this theme's scene"
 
     @Test
     fun `the scene reset leaves Motion, and its question says so`() = runBlocking {
@@ -193,7 +200,7 @@ class ResetsDoWhatTheySayTest {
         assertFalse("and no longer claims everything on this screen", question.contains("everything on this screen"))
     }
 
-    // ------------------------------------------------------------ the gallery's "Reset to default" (I-215)
+    // ------------------------------------------------------------ the gallery's "Reset to default"
 
     private fun savedVersionOf(id: String): CustomThemeEntry {
         val theme = ThemeCatalog.byId(id)

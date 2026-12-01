@@ -505,6 +505,49 @@ class SceneObjectRenderer(
             customization.cars.visible && (customization.cars.density > 0f || customization.carsNightDensity > 0f)
 
         /**
+         * Whether the two parked cars stand along the far kerb (decision 124): *Parked cars* on, and a car driving at
+         * some hour on a street with cars -- with *Show Cars* off or at 0 % by day and by night there are none, and the
+         * switch reads off with its line saying why (`SettingsUiModel.parkedCars`).
+         */
+        fun parkedCarsDrawn(layout: SceneObjectLayout, customization: SceneCustomization): Boolean =
+            customization.parkedCars && layout.cars.isNotEmpty() && carsDriveAtSomeHour(customization)
+
+        /** How far a wheel of [radius] has turned after [driven] units of road, in degrees: it rolls, never slides. */
+        fun wheelTurnDegrees(driven: Float, radius: Float): Float = -(driven / radius) * 57.29578f
+
+        /** How high a car stands off its wheels after [driven] units of road (decision 121): 0 to [CAR_BOUNCE_UNITS]. */
+        fun carBounceUnits(driven: Float): Float {
+            val s = kotlin.math.sin(driven * CAR_BOUNCE_RATE)
+            return s * s * CAR_BOUNCE_UNITS
+        }
+
+        /** The police car's and the taxi's fixed paint. */
+        val POLICE_BODY_COLOUR = 0xFFF0F0F2.toInt()
+        val TAXI_BODY_COLOUR = 0xFFFFC61A.toInt()
+
+        /**
+         * The door drawn again over the seated shoulders: the body clipped to a band across its whole length, from the belt
+         * to below the sill, each end a little past it so no seam opens.
+         */
+        const val DOOR_CLIP_LEFT_UNITS = -500f
+        const val DOOR_CLIP_RIGHT_UNITS = 500f
+        const val DOOR_BAND_OVERLAP_UNITS = 0.5f
+
+        /** The bus's seats: the middle of each pane, the driver's the first, set [BUS_DRIVER_FORWARD_UNITS] forward. */
+        internal val busSeatCentres: FloatArray = FloatArray(CarShell.BUS.panes.size) { i ->
+            val pane = CarShell.BUS.panes[i]
+            var sum = 0f
+            for (k in pane.indices step 2) sum += pane[k]
+            sum / (pane.size / 2) - if (i == 0) BUS_DRIVER_FORWARD_UNITS else 0f
+        }
+
+        /**
+         * How far forward of its pane's middle the bus driver sits: the windscreen is raked and its rear pillar upright, so
+         * the middle would put the widest head against the pillar.
+         */
+        const val BUS_DRIVER_FORWARD_UNITS = 1.5f
+
+        /**
          * Whether any tree may stand as a fir: *Christmas firs* on. The gallery card asks this before it
          * draws one (`ThemePreviewTruthTest`), so it never shows a fir its wallpaper does not draw.
          */
@@ -848,19 +891,45 @@ class SceneObjectRenderer(
         const val FIRE_TRUCK_INNER_WHEEL_X_UNITS = 9.325f
 
         /**
-         * The tyre and its hub: a whole disc of card glued on the body, no arch cut over it
-         * (`VehicleAndShopFrontTest`), its centre one radius above [VEHICLE_GROUND_Y_UNITS] whatever
-         * the radius. The appliance's wheel is bigger than the saloon's, so it does not read as a large
-         * car; the hub is 0.34 of the tyre on both, a filled disc 7.2 px across in the near lane, where
-         * a ring would be a stroke under a pixel.
+         * The tyre and its hub: a whole disc of card glued on the body, its centre one radius above
+         * [VEHICLE_GROUND_Y_UNITS] whatever the radius, and a cut across the paper hub that turns with
+         * the road ([drawWheel]): one drawing a size, `vehicle_wheel` and `vehicle_wheel_fire_truck`, which
+         * `tools/assets/vehicles/build_cars.py` draws with these numbers (`VehicleDrawingNumbersTest`). The appliance's wheel is
+         * bigger than a car's, so it does not read as a large car; the hub is the generator's share of the tyre on both.
          */
-        const val CAR_WHEEL_RADIUS_UNITS = 12f
+        const val CAR_WHEEL_RADIUS_UNITS = VehicleShapeTable.WHEEL_RADIUS_UNITS
         const val FIRE_TRUCK_WHEEL_RADIUS_UNITS = 11f
-        const val WHEEL_HUB_RATIO = 0.34f
 
-        /** The paper the discs are cut from: ink for the tyre, a light card for the hub. */
-        val WHEEL_TYRE_COLOUR = 0xFF2B2A33.toInt()
-        val WHEEL_HUB_COLOUR = 0xFFC9C3BA.toInt()
+        /** How far the wheels' drawings reach from the centre, their blit origin's distance: the radius and a unit, whole. */
+        const val CAR_WHEEL_SPRITE_REACH_UNITS = 10f
+        const val FIRE_TRUCK_WHEEL_SPRITE_REACH_UNITS = 12f
+
+        /** A parked car's wheels stand still: the cosine and the sine of no turn, as the canvas takes them. */
+        private val STILL_COS = SceneTransform.cosOf(0f)
+        private val STILL_SIN = SceneTransform.sinOf(0f)
+
+        /**
+         * The cream frame round every pane, and how far it reaches each side of the pane's edge, in units: the bus's, drawn
+         * from [frameShapes]; the cars' are drawings with the same numbers ([CarShell.framesRes]).
+         */
+        val CAR_FRAME_COLOUR = 0xFFF2E8D2.toInt()
+        const val CAR_FRAME_HALF_WIDTH_UNITS = 1.1f
+
+        /** The paper bumpers at the nose and the tail: their colour and how far they reach in and out, in units. */
+        val CAR_BUMPER_COLOUR = 0xFFD9D2C4.toInt()
+        const val CAR_BUMPER_IN_UNITS = 4.5f
+        const val CAR_BUMPER_OUT_UNITS = 1.2f
+
+        /**
+         * The bounce of a driving car (decision 121): `sin^2` of the road it has driven, [CAR_BOUNCE_UNITS] at its top
+         * (about 2 px in the near lane), at [CAR_BOUNCE_RATE] radians a unit of road. The fire engine does not bounce.
+         */
+        const val CAR_BOUNCE_UNITS = 2.4f
+        const val CAR_BOUNCE_RATE = 0.12f
+
+        /** The parked cars (decision 124): their lane, just behind the far lane, and where along a tile they stand. */
+        const val PARKED_LANE_OFFSET_FRACTION = -0.017f
+        internal val PARKED_TILE_X = floatArrayOf(0.3f, 0.78f)
 
         /**
          * The livery band on the doors, for the police car (the saloon) and the taxi (the compact):
@@ -875,10 +944,9 @@ class SceneObjectRenderer(
          * the taxi's body. The roof accessories are why the liveried types keep one body ([CarShell.forCar]).
          */
         const val TAXI_SIGN_WIDTH_UNITS = 14f
-        val TAXI_SIGN_X_UNITS =
-            (CarShell.COMPACT.roofFrontXUnits + CarShell.COMPACT.roofRearXUnits - TAXI_SIGN_WIDTH_UNITS) / 2f
+        val TAXI_SIGN_X_UNITS = CarShell.COMPACT.roofCentreXUnits - TAXI_SIGN_WIDTH_UNITS / 2f
         const val TAXI_SIGN_HEIGHT_UNITS = 6f
-        val TAXI_SIGN_Y_UNITS = -CarShell.COMPACT.unitsTall + VEHICLE_GROUND_Y_UNITS - TAXI_SIGN_HEIGHT_UNITS
+        val TAXI_SIGN_Y_UNITS = CarShell.COMPACT.roofYUnits - TAXI_SIGN_HEIGHT_UNITS
 
         /**
          * The lit parts of a vehicle, inside shapes drawn at every hour (the police bar's halves, the
@@ -908,13 +976,11 @@ class SceneObjectRenderer(
         const val POLICE_LIGHTBAR_WIDTH_UNITS = 20f
 
         /** Centred on the roof of the body a police car actually is, [CarShell.SALOON]. */
-        val POLICE_LIGHTBAR_X_UNITS =
-            (CarShell.SALOON.roofFrontXUnits + CarShell.SALOON.roofRearXUnits - POLICE_LIGHTBAR_WIDTH_UNITS) / 2f
+        val POLICE_LIGHTBAR_X_UNITS = CarShell.SALOON.roofCentreXUnits - POLICE_LIGHTBAR_WIDTH_UNITS / 2f
 
         /** The light bar's own height, so its base sits on the roof line rather than through it. */
         const val POLICE_LIGHTBAR_HEIGHT_UNITS = 6f
-        val POLICE_LIGHTBAR_Y_UNITS =
-            -CarShell.SALOON.unitsTall + VEHICLE_GROUND_Y_UNITS - POLICE_LIGHTBAR_HEIGHT_UNITS
+        val POLICE_LIGHTBAR_Y_UNITS = CarShell.SALOON.roofYUnits - POLICE_LIGHTBAR_HEIGHT_UNITS
 
         /**
          * The lit beacons, derived from the bar's own blit origin and from where
@@ -936,6 +1002,24 @@ class SceneObjectRenderer(
         const val LEGACY_EDGE_MARGIN_PX = 120f
 
         /**
+         * How far off each edge a vehicle starts and finishes, in canvas pixels: the widest vehicle at
+         * the nearest lane plus a tenth for its shadow and stroke, so it scales with the viewport (a
+         * fixed margin would pop a vehicle at the edge of a tall screen). [LEGACY_EDGE_MARGIN_PX] is the
+         * floor; the derived value, about 114 px at 2400, takes over from about 2520 px of height.
+         */
+        internal fun vehicleEdgeMarginPx(screenHeight: Float): Float {
+            // The widest vehicle, the fire engine or the bus (decision 123), so none appears or vanishes on screen.
+            val widest = maxOf(
+                FIRE_TRUCK_HALF_WIDTH_UNITS * SceneSpace.FIRE_TRUCK_BASE_SCALE,
+                CarShell.BUS.lengthUnits / 2f * SceneSpace.CAR_BASE_SCALE,
+            )
+            val scaled = widest *
+                SceneSpace.perspectiveScaleAt(SceneSpace.ROAD_LANE_NEAR_Y_FRACTION) *
+                SceneSpace.sceneScale(screenHeight)
+            return maxOf(LEGACY_EDGE_MARGIN_PX, scaled * 1.1f)
+        }
+
+        /**
          * The divisor `drawWindowOccupant` scales a bust by: a tuned value, **not** the canvas width
          * (49 units), so the bust is a little narrower than the nominal 85% of the pane, as the artwork
          * was judged. Never re-derive it from the canvas, which a crop changes without changing the
@@ -954,20 +1038,16 @@ class SceneObjectRenderer(
         const val WINDOW_HEAD_ANCHOR_Y_UNITS = 57f
 
         /**
-         * **The cabin's vertical layout, identical on all three bodies**, so an occupant is one size in
-         * every car. The pane is 25 units, -12 to the sill at 13, the bodies drawn around it: a
-         * table-sized bust (about 22.1 units drawn at [CAR_OCCUPANT_SCALE]) leaves about **12% of air**,
-         * inside the 10-25% band; the seats and the head-fit criteria are measured from it. The glass
-         * sprite is larger than the pane: «Cut-out» lays the glass *behind* the body paper, grown half a
-         * unit past the hole (or a seam opens) plus half a unit of canvas, blitted at -13, 27 tall.
+         * **The cabin's vertical layout, identical on every body** (decision 122), so a seated person is one size in
+         * every car and in the bus: the glass from [CAR_GLASS_TOP_Y_UNITS] down to the belt, where the door begins
+         * ([CarShell.beltYUnits], 12.9), and the people standing on a sill 3.5 units lower, [CAR_SILL_Y_UNITS], which
+         * the door covers, so their shoulders are behind it and the jaw is about at the belt. A seated person drawn at
+         * [CAR_OCCUPANT_SCALE] leaves about 14 % of the glass as air above the head, inside the 10-25 % band.
          */
-        const val CAR_GLASS_SPRITE_Y_UNITS = -13f
-        const val CAR_GLASS_SPRITE_HEIGHT_UNITS = 27f
-        const val CAR_GLASS_TOP_Y_UNITS = -12f
-        const val CAR_GLASS_HEIGHT_UNITS = 25f
+        const val CAR_GLASS_TOP_Y_UNITS = 16.5f - 25f * VehicleShapeTable.SEATED_SHARE
 
-        /** The window sill: the bottom edge of the drawn glass, and where a bust stands. */
-        const val CAR_SILL_Y_UNITS = CAR_GLASS_TOP_Y_UNITS + CAR_GLASS_HEIGHT_UNITS
+        /** Where a seated person stands: the full-size sill, 13, moved down [VehicleShapeTable.SILL_DROP_UNITS]. */
+        const val CAR_SILL_Y_UNITS = 13f + VehicleShapeTable.SILL_DROP_UNITS
 
         /**
          * The head part of a window bust, in its own local units: hair crown down to the neck.
@@ -1032,31 +1112,22 @@ class SceneObjectRenderer(
          * sized to fit the head (see [CAR_GLASS_TOP_Y_UNITS]), not the head to fit the pane.
          */
         val CAR_OCCUPANT_SCALE: Float
-            get() = OCCUPANT_SEATED_FIT * OCCUPANT_HEAD_METRES /
+            get() = VehicleShapeTable.SEATED_SHARE * OCCUPANT_SEATED_FIT * OCCUPANT_HEAD_METRES /
                 SceneSpace.CAR_UNIT_METRES / HEAD_CAR_HEAD_UNITS
         val FIRE_TRUCK_OCCUPANT_SCALE: Float
-            get() = OCCUPANT_SEATED_FIT * OCCUPANT_HEAD_METRES /
+            get() = VehicleShapeTable.SEATED_SHARE * OCCUPANT_SEATED_FIT * OCCUPANT_HEAD_METRES /
                 (SceneSpace.FIRE_TRUCK_METRES_TALL / SceneSpace.FIRE_TRUCK_SPRITE_UNITS_TALL) /
                 HEAD_CAR_HEAD_UNITS
 
         /**
-         * The two seats, **shared by all three bodies**: driver at -7.75, passenger at 13.75, a
-         * pitch of **21.5** units about a cabin centre of 3.
-         *
-         * Two 17-unit heads sit 4.5 units apart: wider, an outer head loses its pillar light on the
-         * saloons; narrower, two heads read as one mass (worst on the winter girl's bunches). Both seats
-         * move together, so the pair keeps its centre between the panes.
-         *
-         * Checked on the rendered artwork for every body, pairing and season, crown-to-chin: no occupant
-         * pixel outside the glass, pillar light at least **15%** of the head
-         * (`everyOccupantClearsItsPillarsByFifteenPercentOfItsHead`), a head gap above 12%, the glass
-         * over half filled. The floors are of the head, from legibility: in the far lane (~1.44 px a
-         * unit) glass under ~3 px reads as a seam, 2.1 units, 12% of a head. Below the chin the busts
-         * meet: the shoulders' overlap is the depth cue between the seats.
+         * The two seats, **shared by every car**: the full-size pair, driver at -7.75 and passenger at 13.75 about a cabin
+         * centre of 3, scaled to [VehicleShapeTable.SEATED_SHARE] about that centre -- driver at -6.675, passenger at
+         * 12.675, a pitch of 19.35 -- each body moving the pair by its [CarShell.seatOffsetXUnits]. In the bus each person
+         * sits at the middle of a pane, the driver behind the windscreen.
          */
-        const val CAR_HEAD_X_UNITS = -7.75f
+        const val CAR_HEAD_X_UNITS = 3f + (-7.75f - 3f) * VehicleShapeTable.SEATED_SHARE
         const val CAR_HEAD_Y_UNITS = CAR_SILL_Y_UNITS
-        const val CAR_PASSENGER_X_UNITS = 13.75f
+        const val CAR_PASSENGER_X_UNITS = 3f + (13.75f - 3f) * VehicleShapeTable.SEATED_SHARE
         const val CAR_PASSENGER_Y_UNITS = CAR_SILL_Y_UNITS
 
         /**
@@ -1067,9 +1138,9 @@ class SceneObjectRenderer(
 
         /**
          * The fire engine's cab glass, painted into `firetruck_body`: 19 units from -13 to the sill
-         * at 6, following the upright windscreen. The cab is long enough for a table-sized head to keep
-         * daylight to the A-pillar, and at 19 units a bust of at most 15.6 units leaves about 18% of
-         * air, inside the same 10-25% band the cars use.
+         * at 6, following the upright windscreen. Its driver sits at 90 % as every seated person
+         * (decision 122) and keeps the cab's glass as it is drawn, the maintainer's choice: about 26 %
+         * of air above the head, the one cabin past the 10-25 % band (decision 122 says so).
          */
         const val FIRE_TRUCK_GLASS_HEIGHT_UNITS = 19f
         const val FIRE_TRUCK_SILL_Y_UNITS = 6f
@@ -1103,11 +1174,6 @@ class SceneObjectRenderer(
          */
         internal val CHRISTMAS_LIGHT_X = floatArrayOf(-0.80f, -0.34f, 0.06f, 0.40f, 0.78f, -0.06f)
         internal val CHRISTMAS_LIGHT_Y = floatArrayOf(0.10f, -0.52f, 0.46f, -0.52f, 0.14f, -0.08f)
-
-        /** The leafy tree's foliage the lights are scattered across, in the canopy's lifted space ([drawTree]). */
-        const val TREE_LIGHTS_CENTRE_Y = -47f
-        const val TREE_LIGHTS_RADIUS_X = 38f
-        const val TREE_LIGHTS_RADIUS_Y = 24f
 
         /**
          * Upper bound on how far any static object reaches either side of its origin, in local units
@@ -1302,19 +1368,6 @@ class SceneObjectRenderer(
         }
     }
 
-    /**
-     * How far off each edge a vehicle starts and finishes, in canvas pixels: the widest vehicle at
-     * the nearest lane plus a tenth for its shadow and stroke, so it scales with the viewport (a
-     * fixed margin would pop a vehicle at the edge of a tall screen). [LEGACY_EDGE_MARGIN_PX] is the
-     * floor; the derived value, about 114 px at 2400, takes over from about 2520 px of height.
-     */
-    private fun vehicleEdgeMarginPx(screenHeight: Float): Float {
-        val widest = FIRE_TRUCK_HALF_WIDTH_UNITS * SceneSpace.FIRE_TRUCK_BASE_SCALE
-        val scaled = widest *
-            SceneSpace.perspectiveScaleAt(SceneSpace.ROAD_LANE_NEAR_Y_FRACTION) *
-            SceneSpace.sceneScale(screenHeight)
-        return maxOf(LEGACY_EDGE_MARGIN_PX, scaled * 1.1f)
-    }
 
     /**
      * A soft translucent ground-shadow ellipse beneath an object's base, drawn in the object's own
@@ -1503,7 +1556,7 @@ class SceneObjectRenderer(
      * fir's ([standsAsFir]) and not a crown *Halloween* has stripped to bare limbs or dead fronds ([shedsLeaves]).
      */
     private fun recordLeafSource(r: StaticRuntime, id: Long, x: Float, groundY: Float, scale: Float) {
-        if (shedsLeaves(r)) recordLeafSource(variantFor(r.spec), id, x, groundY, scale)
+        if (shedsLeaves(r)) recordLeafSource(variantFor(r.spec), id, x, groundY, scale, TreeSpecies.of(r.idleSeed))
     }
 
     /**
@@ -1516,7 +1569,7 @@ class SceneObjectRenderer(
         else -> false
     }
 
-    private fun recordLeafSource(variant: SceneSpace.SceneVariant, id: Long, x: Float, groundY: Float, scale: Float) {
+    private fun recordLeafSource(variant: SceneSpace.SceneVariant, id: Long, x: Float, groundY: Float, scale: Float, kind: Int) {
         if (leafSourceCount >= MAX_LEAF_SOURCES) return
         // The crown as each is actually blitted, derived from the call sites and the sprites, so a
         // change to either moves the leaves with it.
@@ -1526,10 +1579,11 @@ class SceneObjectRenderer(
         // How far the crown's centre sits from the trunk: the palm's leans.
         val centreXUnits: Float
         when (variant) {
-            // `tree_canopy`'s 101x66 u of content, blitted at (-50,-80) inside the -38 lift: x -50..51,
-            // y -118..-52, so centre -85, half-height 33, half-width 51 (the wider side).
+            // Each kind's crown as measured off its drawing ([TreeSpecies.CROWN_BOTTOM_Y]): the leaves come from its bottom
+            // edge, as wide as half the crown (decision 126).
             SceneSpace.SceneVariant.TREE -> {
-                centreUnits = -85f; halfHeightUnits = 33f; halfWidthUnits = 51f; centreXUnits = 0f
+                centreUnits = TreeSpecies.CROWN_BOTTOM_Y[kind]; halfHeightUnits = 0f
+                halfWidthUnits = TreeSpecies.CROWN_HALF_WIDTH[kind]; centreXUnits = 0f
             }
             // A 56x48-unit canvas (drawing and transparent guard) blitted at (-21,-82): x -21..35,
             // y -82..-34, so centre (7,-58), half-height 24, half-width 28 ([PalmSpriteLayout]).
@@ -1761,6 +1815,8 @@ class SceneObjectRenderer(
         // Drawn after the cars, the deepest figure, below a far-lane roof line, would paint its shoes
         // across the roof. `drawPeople` draws the walkers only, so this order decides nothing else.
         drawPeople(canvas, geom, screenWidth, screenHeight, elapsedSeconds, dayBlend, streetPavement)
+        // Behind the far lane, in front of the walkers (decision 124).
+        drawParkedCars(canvas, geom, screenWidth, screenHeight, dayBlend)
 
         for (carIndex in carRuntimes.indices) {
             val c = carRuntimes[carIndex]
@@ -1879,11 +1935,11 @@ class SceneObjectRenderer(
     private val personKinds = arrayOf("man", "woman", "boy", "girl")
 
     /**
-     * The season column the outdoor artwork reads: winter clothing where the theme asks for it.
-     * Only the street and the cars ask: the window busts have one season, because the hat belongs to
-     * the street, not to the room behind the pane.
+     * The season column the outdoor artwork reads: winter clothing while *Winter clothes* says so (decision 130), the
+     * palette not asked. Only the street and the vehicles ask: the window busts have one season, because the hat belongs
+     * to the street, not to the room behind the pane.
      */
-    private fun outdoorSeasonIndex(): Int = if (customization.winterColorsEnabled) 1 else 0
+    private fun outdoorSeasonIndex(): Int = if (customization.winterClothes) 1 else 0
 
     /**
      * One pavement's walkers and what is held for each of them between frames: the pavement behind the road
@@ -2635,8 +2691,7 @@ class SceneObjectRenderer(
     private fun drawPorchLight(canvas: SceneCanvas, x: Float, y: Float, lit: Float) {
         val glow = lampGlowAlpha(lit)
         if (glow > 0) {
-            fillPaint.color = LAMP_LIT
-            fillPaint.setAlphaWithoutAllocating(glow)
+            fillPaint.setColourWithAlpha(LAMP_LIT, glow)
             canvas.drawCircle(x, y, 6f, fillPaint)
         }
         fillPaint.color = lampBulbColour(lit)
@@ -2825,49 +2880,61 @@ class SceneObjectRenderer(
             drawFir(canvas, r, elapsed, dayBlend)
             return
         }
-        val sway = elapsed.sinAt(1.1f, r.idleSeed) * 4f
-        drawGroundShadow(canvas, 26f)
-        // `tree_trunk` is 32x62 units, blitted at the layout's trunk origin (-16,-62) so its foot
-        // is on the ground; the canopy's content bottom lands at -52, ten units below the stem's
-        // top, so the crown overlaps it.
-        drawSprite(canvas, R.drawable.tree_trunk, TreeSpriteLayout.TRUNK_X, TreeSpriteLayout.TRUNK_Y)
-        val leafColor = when {
-            customization.fallColorsEnabled -> fallCrownColour(fallLeafColorFor(r), dayBlend)
-            else -> customization.colorFor(r.spec, dayBlend)
-        }
-        canvas.save()
-        canvas.translate(0f, -38f)
-        canvas.rotate(sway)
-        // **Halloween strips the crown**: bare limbs on the canopy's own canvas and origin, so they meet
-        // the trunk and sway as the leaves do, and nothing that decorates a canopy (snow cap, lights).
+        // **Halloween strips the crown**: the bare tree as it always was, the old trunk and the bare limbs on the oak's canvas
+        // and origin, so they meet the trunk and sway as the leaves do, unmirrored, with nothing that decorates a crown.
         if (customization.halloweenEnabled) {
-            drawSprite(
-                canvas, R.drawable.tree_dead_branches,
-                TreeSpriteLayout.DEAD_BRANCHES_X, TreeSpriteLayout.DEAD_BRANCHES_Y,
-            )
+            drawGroundShadow(canvas, 26f)
+            drawSprite(canvas, R.drawable.tree_trunk, TreeSpriteLayout.TRUNK_X, TreeSpriteLayout.TRUNK_Y)
+            canvas.save()
+            canvas.translate(0f, TreeSpriteLayout.CANOPY_LIFT_Y)
+            canvas.rotate(elapsed.sinAt(1.1f, r.idleSeed) * 4f)
+            drawSprite(canvas, R.drawable.tree_dead_branches, TreeSpriteLayout.DEAD_BRANCHES_X, TreeSpriteLayout.DEAD_BRANCHES_Y)
             canvas.restore()
             return
         }
-        // canopy: local bbox (-50,-80)-(51,-14) in the lifted space, attached at local y=0 so it
-        // sits flush on the trunk whatever the sway.
-        drawTintedSprite(
-            canvas, R.drawable.tree_canopy,
-            TreeSpriteLayout.CANOPY_X, TreeSpriteLayout.CANOPY_Y, leafColor,
-        )
-        if (customization.winterColorsEnabled) {
-            // The cap's source clips its snow against `tree_canopy`'s own circles, so no green rim
-            // shows above it; same origin ([TreeSpriteLayout]): a canopy redraw re-derives both.
-            drawSnowSprite(
-                canvas, R.drawable.tree_canopy_snowcap,
-                TreeSpriteLayout.SNOWCAP_X, TreeSpriteLayout.SNOWCAP_Y,
+        // One of three kinds (decision 126), mirrored and shaded by the tree's seed ([TreeSpecies]).
+        val kind = TreeSpecies.of(r.idleSeed)
+        canvas.save()
+        if (TreeSpecies.mirrored(r.idleSeed)) canvas.scale(-1f, 1f)
+        drawGroundShadow(canvas, TreeSpecies.SHADOW_HALF_WIDTH[kind])
+        // `tree_trunk_limbs` is 32x62 units, blitted at the layout's trunk origin (-16,-62) so its foot is on the ground;
+        // its three limbs rise into the oak's gap.
+        drawSprite(canvas, R.drawable.tree_trunk_limbs, TreeSpriteLayout.TRUNK_X, TreeSpriteLayout.TRUNK_Y)
+        val base = when {
+            customization.fallColorsEnabled -> fallCrownColour(fallLeafColorFor(r), dayBlend)
+            else -> customization.colorFor(r.spec, dayBlend)
+        }
+        val shade = TreeSpecies.shade(r.idleSeed)
+        val leafColor = if (shade >= 0f) SceneColour.blendArgb(base, 0xFFFFFFFF.toInt(), shade)
+            else SceneColour.blendArgb(base, 0xFF000000.toInt(), -shade)
+        canvas.save()
+        canvas.translate(0f, TreeSpriteLayout.CANOPY_LIFT_Y)
+        canvas.rotate(elapsed.sinAt(1.1f, r.idleSeed) * TreeSpecies.SWAY_DEGREES[kind])
+        // Each crown and its snow on its own canvas in the oak's frame ([TreeSpriteLayout]): the cap is cut from the
+        // crown's top, so no leaf rim shows above it.
+        val snow = customization.winterColorsEnabled
+        when (kind) {
+            TreeSpecies.POPLAR -> {
+                drawTintedSprite(canvas, R.drawable.tree_canopy_poplar, TreeSpriteLayout.POPLAR_X, TreeSpriteLayout.CANOPY_Y, leafColor)
+                if (snow) drawSnowSprite(canvas, R.drawable.tree_canopy_poplar_snowcap, TreeSpriteLayout.POPLAR_X, TreeSpriteLayout.CANOPY_Y)
+            }
+            TreeSpecies.DROP -> {
+                drawTintedSprite(canvas, R.drawable.tree_canopy_drop, TreeSpriteLayout.DROP_X, TreeSpriteLayout.CANOPY_Y, leafColor)
+                if (snow) drawSnowSprite(canvas, R.drawable.tree_canopy_drop_snowcap, TreeSpriteLayout.DROP_X, TreeSpriteLayout.CANOPY_Y)
+            }
+            else -> {
+                drawTintedSprite(canvas, R.drawable.tree_canopy_oak, TreeSpriteLayout.CANOPY_X, TreeSpriteLayout.CANOPY_Y, leafColor)
+                if (snow) drawSnowSprite(canvas, R.drawable.tree_canopy_oak_snowcap, TreeSpriteLayout.CANOPY_X, TreeSpriteLayout.CANOPY_Y)
+            }
+        }
+        // A Christmas decoration with its own switch, *Lights on the trees*, not a winter one: across each kind's crown.
+        if (customization.christmasTreeLightsEnabled) {
+            drawChristmasLights(
+                canvas, r, elapsed, centerY = TreeSpecies.LIGHTS_CENTRE_Y[kind],
+                radiusX = TreeSpecies.LIGHTS_RADIUS_X[kind], radiusY = TreeSpecies.LIGHTS_RADIUS_Y[kind],
             )
         }
-        // Across the canopy's measured content: `tree_canopy` is 303x198 px with content filling it,
-        // centre (0.5,-47), half extents 50.5 x 33, the radii inset for the scalloped rim. A Christmas
-        // decoration with its own switch, *Lights on the trees*, not a winter one.
-        if (customization.christmasTreeLightsEnabled) {
-            drawChristmasLights(canvas, r, elapsed, centerY = TREE_LIGHTS_CENTRE_Y, radiusX = TREE_LIGHTS_RADIUS_X, radiusY = TREE_LIGHTS_RADIUS_Y)
-        }
+        canvas.restore()
         canvas.restore()
     }
 
@@ -3181,10 +3248,49 @@ class SceneObjectRenderer(
 
 
     /**
-     * A vehicle ([CarType]): its [CarShell]'s body and glass (and the snow on its roof under the winter palette), the
-     * plain car in the user's colour, the police car and the taxi in fixed colours with their accessories, or the fire
-     * truck's own body
-     * ([drawFireTruck]); wheels are discs ([drawWheel]) at each body's wheelbase.
+     * The cream frame of the panes as shapes, built once for the bodies without a frames drawing (the bus): one quad an
+     * edge, [CAR_FRAME_HALF_WIDTH_UNITS] each side of it. A body with a drawing has none.
+     */
+    private val frameShapes: Array<Array<SceneShape>> = Array(CarShell.entries.size) { b ->
+        if (CarShell.entries[b].framesRes != NO_FRAMES_DRAWING) return@Array emptyArray()
+        val panes = CarShell.entries[b].panes
+        val out = ArrayList<SceneShape>()
+        for (pane in panes) {
+            val n = pane.size / 2
+            var cx = 0f
+            var cy = 0f
+            for (i in 0 until n) { cx += pane[2 * i]; cy += pane[2 * i + 1] }
+            cx /= n; cy /= n
+            for (i in 0 until n) {
+                val ax = pane[2 * i]; val ay = pane[2 * i + 1]
+                val bx = pane[(2 * i + 2) % pane.size]; val by = pane[(2 * i + 3) % pane.size]
+                var nx = -(by - ay); var ny = bx - ax
+                val len = kotlin.math.sqrt(nx * nx + ny * ny)
+                nx /= len; ny /= len
+                // Outward: away from the pane's centre.
+                if ((ax - cx) * nx + (ay - cy) * ny < 0f) { nx = -nx; ny = -ny }
+                val w = CAR_FRAME_HALF_WIDTH_UNITS
+                out += SceneShape(4).apply {
+                    moveTo(ax - nx * w, ay - ny * w); lineTo(bx - nx * w, by - ny * w)
+                    lineTo(bx + nx * w, by + ny * w); lineTo(ax + nx * w, ay + ny * w); close()
+                }
+            }
+        }
+        out.toTypedArray()
+    }
+
+    /** The parked cars' colours: the street's second and third plain cars', else the one before ([drawParkedCars]); null where the street has too few. */
+    private val parkedColourSpecs: Array<CarObject?> = run {
+        val plain = layout.cars.filter { it.type == CarType.PLAIN }
+        Array(PARKED_TILE_X.size) { plain.getOrNull(it + 1) ?: plain.getOrNull(it) }
+    }
+
+    /**
+     * A vehicle ([CarType]): its [CarShell]'s two papers and glass (and the snow on its roof under the winter palette),
+     * the plain car and the bus in the user's colour, the police car and the taxi in fixed colours with their liveries,
+     * or the fire truck's own body ([drawFireTruck]); the paper bumpers, the lamps, the seated people, the door drawn
+     * again over their shoulders, the cream frames round the panes, then the wheels turning with the road it drove
+     * ([drawWheel]). A car bounces a little as it drives (decision 121); the shadow and the wheels do not.
      */
     private fun drawCar(canvas: SceneCanvas, c: CarRuntime, screenWidth: Float, screenHeight: Float, dayBlend: Float) {
         val margin = vehicleEdgeMarginPx(screenHeight)
@@ -3192,173 +3298,247 @@ class SceneObjectRenderer(
         val rawX = c.progress * travel - margin
         val x = if (c.spec.reverse) screenWidth - rawX else rawX
         val y = c.spec.laneYFraction * screenHeight
-        // **The vehicle artwork faces left** (the shells' long bonnet and the glass's raked edge are
-        // at their left end), so the unflipped blit drives leftward.
+        // **The vehicle artwork faces left** (the long bonnet and the raked windscreen are at its left end), so the
+        // unflipped blit drives leftward.
         val dir = if (c.spec.reverse) 1f else -1f
-
-        // Resolved once with the runtime ([CarShell.forCar]), never here.
         val shell = c.shell
         val isFireTruck = c.spec.type == CarType.FIRE_TRUCK
-
-        // Sized by the projection at its own lane, as everything on the ground; the three car bodies
-        // share one base scale, being one metre-per-unit ([SceneSpace.CAR_UNIT_METRES]).
+        // Sized by the projection at its own lane, as everything on the ground; the cars and the bus share one base
+        // scale, being one metre-per-unit ([SceneSpace.CAR_UNIT_METRES]).
         val vehicleScale = (
             if (isFireTruck) SceneSpace.FIRE_TRUCK_BASE_SCALE else SceneSpace.CAR_BASE_SCALE
             ) * SceneSpace.perspectiveScaleAt(c.spec.laneYFraction) * SceneSpace.sceneScale(screenHeight)
-
         val nightGlow = (1f - dayBlend).coerceIn(0f, 1f)
+        // The road this vehicle has driven, in its own units: what its wheels turn by and its bounce beats to.
+        val driven = c.progress * travel / vehicleScale
 
         canvas.save()
         canvas.translate(x, y)
         canvas.scale(dir * vehicleScale, vehicleScale)
         // The wheel-bottom is at local y=37 ([VEHICLE_GROUND_Y_UNITS]): lifted here, not renumbered.
         canvas.translate(0f, -VEHICLE_GROUND_Y_UNITS)
+        drawVehicleShadow(canvas, if (isFireTruck) FIRE_TRUCK_SHADOW_HALF_LENGTH_UNITS else shell.shadowHalfLengthUnits)
 
-        // On the road, not on the bonnet. See [VEHICLE_GROUND_Y_UNITS].
-        canvas.save()
-        canvas.translate(0f, VEHICLE_GROUND_Y_UNITS)
-        // Each body's own footprint: an estate is 32 units longer than a compact.
-        drawGroundShadow(
-            canvas,
-            if (isFireTruck) FIRE_TRUCK_SHADOW_HALF_LENGTH_UNITS else shell.shadowHalfLengthUnits,
-            4f,
-        )
-        canvas.restore()
-
+        val seasonIdx = outdoorSeasonIndex()
         if (isFireTruck) {
             drawFireTruck(canvas, nightGlow)
-        } else {
-            val bodyColor = when (c.spec.type) {
-                CarType.POLICE -> 0xFFF0F0F2.toInt()
-                CarType.TAXI -> 0xFFFFC61A.toInt()
-                else -> customization.colorFor(c.spec, dayBlend)
-            }
-            // Body and glass from the same [shell].
-            drawTintedSprite(canvas, shell.bodyRes, shell.bodyXUnits, shell.bodyYUnits, bodyColor)
-            drawSprite(canvas, shell.glassRes, shell.glassSpriteXUnits, CAR_GLASS_SPRITE_Y_UNITS)
-            // Snow on the roof under the winter palette, every car's -- the taxi's and the police car's too -- in the
-            // frame's snow colour (decision 116): after the glass, before the taxi's sign and the police light bar,
-            // which stand on it. Not on the fire engine, whose ladder is on its roof.
-            if (customization.winterColorsEnabled) drawSnowSprite(canvas, shell.snowRes, shell.snowXUnits, shell.snowYUnits)
-
-            when (c.spec.type) {
-                CarType.POLICE -> {
-                    // The livery stripe runs along the doors, standing on the sill.
-                    drawSprite(canvas, R.drawable.police_stripe, CAR_LIVERY_X_UNITS, CAR_SILL_Y_UNITS)
-                    drawSprite(
-                        canvas, R.drawable.police_lightbar,
-                        POLICE_LIGHTBAR_X_UNITS, POLICE_LIGHTBAR_Y_UNITS,
-                    )
-                    val lit = litVehicleAlpha(nightGlow)
-                    if (lit > 0) {
-                        // Colour, then alpha: the alpha lives in the colour, and set before it would be lost,
-                        // the beacons coming on whole instead of with the other lamps ([litVehicleAlpha]).
-                        fillPaint.color = BEACON_RED_LIT
-                        fillPaint.setAlphaWithoutAllocating(lit)
-                        canvas.drawRect(
-                            POLICE_LAMP_RED_LEFT_X, POLICE_LAMP_TOP_Y_UNITS,
-                            POLICE_LAMP_RED_RIGHT_X, POLICE_LAMP_BOTTOM_Y_UNITS, fillPaint,
-                        )
-                        fillPaint.color = BEACON_BLUE_LIT
-                        fillPaint.setAlphaWithoutAllocating(lit)
-                        canvas.drawRect(
-                            POLICE_LAMP_BLUE_LEFT_X, POLICE_LAMP_TOP_Y_UNITS,
-                            POLICE_LAMP_BLUE_RIGHT_X, POLICE_LAMP_BOTTOM_Y_UNITS, fillPaint,
-                        )
-                        fillPaint.setAlphaWithoutAllocating(255)
-                    }
-                }
-                // The chequer bands the doors, as the police stripe does.
-                CarType.TAXI -> {
-                    drawSprite(canvas, R.drawable.taxi_checker, CAR_LIVERY_X_UNITS, CAR_SILL_Y_UNITS)
-                    // The roof sign, centred on the compact's roof as the light bar on the saloon's.
-                    drawSprite(canvas, R.drawable.taxi_sign, TAXI_SIGN_X_UNITS, TAXI_SIGN_Y_UNITS)
-                    val lit = litVehicleAlpha(nightGlow)
-                    if (lit > 0) {
-                        // The "for hire" light.
-                        fillPaint.color = TAXI_SIGN_LIT
-                        fillPaint.setAlphaWithoutAllocating(lit)
-                        canvas.drawRect(
-                            TAXI_SIGN_BOX_LEFT_X, TAXI_SIGN_BOX_TOP_Y,
-                            TAXI_SIGN_BOX_RIGHT_X, TAXI_SIGN_BOX_BOTTOM_Y, fillPaint,
-                        )
-                        fillPaint.setAlphaWithoutAllocating(255)
-                    }
-                }
-                else -> {}
-            }
-            // The fleet's lamps, at this body's own seats.
-            drawVehicleLamps(
-                canvas, nightGlow,
-                shell.lampFrontXUnits, shell.lampFrontYUnits,
-                shell.lampRearXUnits, shell.lampRearYUnits,
-            )
-        }
-
-        // The occupants ([PeopleLayerTable.CAR]), sized off the height table ([CAR_OCCUPANT_SCALE]) and
-        // coloured at the blit like every figure. The driver is an adult, the passenger any family:
-        // the cabins and the pitch are measured on the widest bust, the winter girl's ([CAR_HEAD_X_UNITS]).
-        // The passenger is drawn first, so the one in front would occlude (their ink keeps 2.06 units
-        // apart today). After the livery, so no paint covers a person (`VehicleDrawOrderTest`). Who
-        // rides is dealt, not hashed, from the candidate's immutable slot ([SeatedOccupants]).
-        val driverKindIdx = SeatedOccupants.driverKind(c.spec)
-        val outfitIdx = SeatedOccupants.driverOutfit(c.spec)
-        val seasonIdx = outdoorSeasonIndex()
-        val occupantScale = if (isFireTruck) FIRE_TRUCK_OCCUPANT_SCALE else CAR_OCCUPANT_SCALE
-        if (isFireTruck) {
+            val kind = SeatedOccupants.driverKind(c.spec)
             drawSeatedOccupant(
-                canvas, FIRE_TRUCK_HEAD_X_UNITS, FIRE_TRUCK_HEAD_Y_UNITS, occupantScale,
-                PeopleLayerTable.CAR[driverKindIdx][seasonIdx],
-                carColours(c.spec, driverKindIdx, seasonIdx, 0, outfitIdx, SeatedOccupants.driverSkin(c.spec)),
+                canvas, FIRE_TRUCK_HEAD_X_UNITS, FIRE_TRUCK_HEAD_Y_UNITS, FIRE_TRUCK_OCCUPANT_SCALE,
+                PeopleLayerTable.CAR[kind][seasonIdx],
+                carColours(c.spec, kind, seasonIdx, 0, SeatedOccupants.driverOutfit(c.spec), SeatedOccupants.driverSkin(c.spec)),
             )
-        } else {
-            if (c.spec.type.seatsTwo) {
-                // **Never the driver's family, never the driver's outfit**: either would read as one
-                // person drawn twice ([SeatedOccupants]).
-                drawSeatedOccupant(
-                    canvas, CAR_PASSENGER_X_UNITS + shell.seatOffsetXUnits, CAR_PASSENGER_Y_UNITS,
-                    occupantScale,
-                    PeopleLayerTable.CAR[SeatedOccupants.passengerKind(c.spec)][seasonIdx],
-                    carColours(
-                        c.spec, SeatedOccupants.passengerKind(c.spec), seasonIdx, 1,
-                        SeatedOccupants.passengerOutfit(c.spec),
-                        SeatedOccupants.passengerSkin(c.spec),
-                    ),
-                )
-            }
-            // The pair moves together, by this body's offset ([CarShell.seatOffsetXUnits]): the pitch is shared.
-            drawSeatedOccupant(
-                canvas, CAR_HEAD_X_UNITS + shell.seatOffsetXUnits, CAR_HEAD_Y_UNITS, occupantScale,
-                PeopleLayerTable.CAR[driverKindIdx][seasonIdx],
-                carColours(c.spec, driverKindIdx, seasonIdx, 0, outfitIdx, SeatedOccupants.driverSkin(c.spec)),
-            )
-        }
-
-        // Wheels **after** the body and the occupants: in «Cut-out» a wheel is a whole disc glued on
-        // the paper. Each body has its own wheelbase (the estate's -42 and +40, a long load bay).
-        val wheelFrontX = if (isFireTruck) -FIRE_TRUCK_WHEEL_X_UNITS else shell.wheelFrontXUnits
-        val wheelRearX = if (isFireTruck) FIRE_TRUCK_WHEEL_X_UNITS else shell.wheelRearXUnits
-        val wheelRadius = if (isFireTruck) FIRE_TRUCK_WHEEL_RADIUS_UNITS else CAR_WHEEL_RADIUS_UNITS
-        val wheelY = VEHICLE_GROUND_Y_UNITS - wheelRadius
-        val hubRadius = wheelRadius * WHEEL_HUB_RATIO
-        if (isFireTruck) {
+            val wheelY = VEHICLE_GROUND_Y_UNITS - FIRE_TRUCK_WHEEL_RADIUS_UNITS
+            val turn = wheelTurnDegrees(driven, FIRE_TRUCK_WHEEL_RADIUS_UNITS)
+            // One turn for the axle set: its cosine and sine worked out once, for the three wheels.
+            val turnCos = SceneTransform.cosOf(turn)
+            val turnSin = SceneTransform.sinOf(turn)
             // The rear pair's inner wheel, under the outer one. See FIRE_TRUCK_INNER_WHEEL_X_UNITS.
-            drawWheel(canvas, FIRE_TRUCK_INNER_WHEEL_X_UNITS, wheelY, wheelRadius, hubRadius)
+            drawWheel(canvas, FIRE_TRUCK_INNER_WHEEL_X_UNITS, wheelY, FIRE_TRUCK_WHEEL_RADIUS_UNITS, turn, turnCos, turnSin)
+            drawWheel(canvas, -FIRE_TRUCK_WHEEL_X_UNITS, wheelY, FIRE_TRUCK_WHEEL_RADIUS_UNITS, turn, turnCos, turnSin)
+            drawWheel(canvas, FIRE_TRUCK_WHEEL_X_UNITS, wheelY, FIRE_TRUCK_WHEEL_RADIUS_UNITS, turn, turnCos, turnSin)
+            canvas.restore()
+            return
         }
-        drawWheel(canvas, wheelFrontX, wheelY, wheelRadius, hubRadius)
-        drawWheel(canvas, wheelRearX, wheelY, wheelRadius, hubRadius)
 
+        val bounce = carBounceUnits(driven)
+        canvas.save()
+        canvas.translate(0f, -bounce)
+        val bodyColor = when (c.spec.type) {
+            CarType.POLICE -> POLICE_BODY_COLOUR
+            CarType.TAXI -> TAXI_BODY_COLOUR
+            else -> customization.colorFor(c.spec, dayBlend)
+        }
+        drawCarShell(canvas, shell, bodyColor)
+        when (c.spec.type) {
+            CarType.POLICE -> drawPoliceLivery(canvas, shell, nightGlow)
+            CarType.TAXI -> drawTaxiLivery(canvas, shell, nightGlow)
+            else -> {}
+        }
+        // The fleet's lamps, at this body's own seats.
+        drawVehicleLamps(
+            canvas, nightGlow,
+            shell.lampFrontXUnits, shell.lampFrontYUnits, shell.lampRearXUnits, shell.lampRearYUnits,
+        )
+        drawCarOccupants(canvas, c.spec, shell, seasonIdx)
+        // The door over the shoulders: the body's own paper from the belt to a little below the people's sill, so the
+        // jaw is at the belt and nothing of the shoulders shows below it (decision 122).
+        sprites.drawClipped(
+            canvas, shell.bodyRes, shell.bodyXUnits, shell.bodyYUnits, SpriteScale.SCENE_UNITS, bodyColor, false,
+            DOOR_CLIP_LEFT_UNITS, shell.beltYUnits - DOOR_BAND_OVERLAP_UNITS, DOOR_CLIP_RIGHT_UNITS,
+            CAR_SILL_Y_UNITS + DOOR_BAND_OVERLAP_UNITS,
+        )
+        drawPaneFrames(canvas, shell)
+        canvas.restore()
+        val wheelY = VEHICLE_GROUND_Y_UNITS - CAR_WHEEL_RADIUS_UNITS
+        val turn = wheelTurnDegrees(driven, CAR_WHEEL_RADIUS_UNITS)
+        val turnCos = SceneTransform.cosOf(turn)
+        val turnSin = SceneTransform.sinOf(turn)
+        drawWheel(canvas, shell.wheelFrontXUnits, wheelY, CAR_WHEEL_RADIUS_UNITS, turn, turnCos, turnSin)
+        drawWheel(canvas, shell.wheelRearXUnits, wheelY, CAR_WHEEL_RADIUS_UNITS, turn, turnCos, turnSin)
+        canvas.restore()
+    }
+
+    /** A vehicle's ground shadow, on the road under its wheels rather than on its bonnet ([VEHICLE_GROUND_Y_UNITS]). */
+    private fun drawVehicleShadow(canvas: SceneCanvas, halfLength: Float) {
+        canvas.save()
+        canvas.translate(0f, VEHICLE_GROUND_Y_UNITS)
+        drawGroundShadow(canvas, halfLength, 4f)
         canvas.restore()
     }
 
     /**
-     * One wheel: a disc of ink and a smaller disc of light card, two fills and no stroke (a ring at
-     * 0.88 px a unit would be a grey pixel each side, noise).
+     * A body's papers in [colour], its glass behind them -- drawn after, the panes being holes through the papers -- the
+     * snow on its roof under the winter palette, in the frame's snow colour (decision 116), and the paper bumpers.
      */
-    private fun drawWheel(canvas: SceneCanvas, cx: Float, cy: Float, radius: Float, hubRadius: Float) {
-        fillPaint.color = WHEEL_TYRE_COLOUR
-        canvas.drawCircle(cx, cy, radius, fillPaint)
-        fillPaint.color = WHEEL_HUB_COLOUR
-        canvas.drawCircle(cx, cy, hubRadius, fillPaint)
+    private fun drawCarShell(canvas: SceneCanvas, shell: CarShell, colour: Int) {
+        drawTintedSprite(canvas, shell.bodyRes, shell.bodyXUnits, shell.bodyYUnits, colour)
+        drawSprite(canvas, shell.glassRes, shell.glassSpriteXUnits, shell.glassSpriteYUnits)
+        if (customization.winterColorsEnabled) drawSnowSprite(canvas, shell.snowRes, shell.snowXUnits, shell.snowYUnits)
+        fillPaint.color = CAR_BUMPER_COLOUR
+        canvas.drawRect(
+            shell.noseXUnits - CAR_BUMPER_OUT_UNITS, VehicleShapeTable.BUMPER_TOP_Y_UNITS[shell.ordinal],
+            shell.noseXUnits + CAR_BUMPER_IN_UNITS, VehicleShapeTable.BUMPER_BOTTOM_Y_UNITS[shell.ordinal], fillPaint,
+        )
+        canvas.drawRect(
+            shell.tailXUnits - CAR_BUMPER_IN_UNITS, VehicleShapeTable.BUMPER_TOP_Y_UNITS[shell.ordinal],
+            shell.tailXUnits + CAR_BUMPER_OUT_UNITS, VehicleShapeTable.BUMPER_BOTTOM_Y_UNITS[shell.ordinal], fillPaint,
+        )
+    }
+
+    /**
+     * The cream frame round every pane, half over the paper and half over the hole: a car's is one drawing
+     * ([CarShell.framesRes]); the bus's, whose drawing would take the textures past their ceiling (decision 64), is one
+     * quad an edge ([frameShapes]).
+     */
+    private fun drawPaneFrames(canvas: SceneCanvas, shell: CarShell) {
+        if (shell.framesRes != NO_FRAMES_DRAWING) {
+            drawSprite(canvas, shell.framesRes, shell.framesXUnits, shell.framesYUnits)
+            return
+        }
+        fillPaint.color = CAR_FRAME_COLOUR
+        val shapes = frameShapes[shell.ordinal]
+        for (i in shapes.indices) canvas.drawShape(shapes[i], fillPaint)
+    }
+
+    /** The police car's stripe along the doors, at the body's livery line, and its light bar on the roof. */
+    private fun drawPoliceLivery(canvas: SceneCanvas, shell: CarShell, nightGlow: Float) {
+        drawSprite(canvas, R.drawable.police_stripe, CAR_LIVERY_X_UNITS, shell.liveryYUnits)
+        drawSprite(canvas, R.drawable.police_lightbar, POLICE_LIGHTBAR_X_UNITS, POLICE_LIGHTBAR_Y_UNITS)
+        val lit = litVehicleAlpha(nightGlow)
+        if (lit > 0) {
+            // The alpha with the colour, in one call: the alpha lives in the colour, so a colour set after it would lose it
+            // and the beacons would come on whole instead of with the other lamps ([litVehicleAlpha]).
+            fillPaint.setColourWithAlpha(BEACON_RED_LIT, lit)
+            canvas.drawRect(POLICE_LAMP_RED_LEFT_X, POLICE_LAMP_TOP_Y_UNITS, POLICE_LAMP_RED_RIGHT_X, POLICE_LAMP_BOTTOM_Y_UNITS, fillPaint)
+            fillPaint.setColourWithAlpha(BEACON_BLUE_LIT, lit)
+            canvas.drawRect(POLICE_LAMP_BLUE_LEFT_X, POLICE_LAMP_TOP_Y_UNITS, POLICE_LAMP_BLUE_RIGHT_X, POLICE_LAMP_BOTTOM_Y_UNITS, fillPaint)
+            fillPaint.setAlphaWithoutAllocating(255)
+        }
+    }
+
+    /** The taxi's chequer along the doors, at the body's livery line, and its sign on the roof, lit at night. */
+    private fun drawTaxiLivery(canvas: SceneCanvas, shell: CarShell, nightGlow: Float) {
+        drawSprite(canvas, R.drawable.taxi_checker, CAR_LIVERY_X_UNITS, shell.liveryYUnits)
+        drawSprite(canvas, R.drawable.taxi_sign, TAXI_SIGN_X_UNITS, TAXI_SIGN_Y_UNITS)
+        val lit = litVehicleAlpha(nightGlow)
+        if (lit > 0) {
+            fillPaint.setColourWithAlpha(TAXI_SIGN_LIT, lit)
+            canvas.drawRect(TAXI_SIGN_BOX_LEFT_X, TAXI_SIGN_BOX_TOP_Y, TAXI_SIGN_BOX_RIGHT_X, TAXI_SIGN_BOX_BOTTOM_Y, fillPaint)
+            fillPaint.setAlphaWithoutAllocating(255)
+        }
+    }
+
+    /**
+     * The seated people ([PeopleLayerTable.CAR]), at 90 % of a pedestrian (decision 122), coloured at the blit like every
+     * figure. In a car the driver is an adult, the passenger any family, drawn first so the one in front occludes; who
+     * rides is dealt from the candidate's immutable slot ([SeatedOccupants]). In the bus the driver sits behind the
+     * windscreen and a passenger at the middle of each side pane ([SeatedOccupants.busPassengerKind]).
+     */
+    private fun drawCarOccupants(canvas: SceneCanvas, spec: CarObject, shell: CarShell, seasonIdx: Int) {
+        val driverKind = SeatedOccupants.driverKind(spec)
+        val driverOutfit = SeatedOccupants.driverOutfit(spec)
+        val driverSkin = SeatedOccupants.driverSkin(spec)
+        if (shell == CarShell.BUS) {
+            val centres = busSeatCentres
+            for (seat in 1 until centres.size) {
+                val kind = SeatedOccupants.busPassengerKind(spec, seat)
+                drawSeatedOccupant(
+                    canvas, centres[seat], CAR_SILL_Y_UNITS, CAR_OCCUPANT_SCALE,
+                    PeopleLayerTable.CAR[kind][seasonIdx],
+                    carColours(spec, kind, seasonIdx, 1 + seat, SeatedOccupants.busPassengerOutfit(spec, seat), SeatedOccupants.busPassengerSkin(spec, seat)),
+                )
+            }
+            drawSeatedOccupant(
+                canvas, centres[0], CAR_SILL_Y_UNITS, CAR_OCCUPANT_SCALE, PeopleLayerTable.CAR[driverKind][seasonIdx],
+                carColours(spec, driverKind, seasonIdx, 0, driverOutfit, driverSkin),
+            )
+            return
+        }
+        if (spec.type.seatsTwo) {
+            // **Never the driver's family, never the driver's outfit**: either would read as one person drawn twice.
+            val kind = SeatedOccupants.passengerKind(spec)
+            drawSeatedOccupant(
+                canvas, CAR_PASSENGER_X_UNITS + shell.seatOffsetXUnits, CAR_PASSENGER_Y_UNITS, CAR_OCCUPANT_SCALE,
+                PeopleLayerTable.CAR[kind][seasonIdx],
+                carColours(spec, kind, seasonIdx, 1, SeatedOccupants.passengerOutfit(spec), SeatedOccupants.passengerSkin(spec)),
+            )
+        }
+        // The pair moves together, by this body's offset ([CarShell.seatOffsetXUnits]): the pitch is shared.
+        drawSeatedOccupant(
+            canvas, CAR_HEAD_X_UNITS + shell.seatOffsetXUnits, CAR_HEAD_Y_UNITS, CAR_OCCUPANT_SCALE,
+            PeopleLayerTable.CAR[driverKind][seasonIdx], carColours(spec, driverKind, seasonIdx, 0, driverOutfit, driverSkin),
+        )
+    }
+
+    /**
+     * The parked cars (decision 124): a compact and a saloon standing along the far kerb at [PARKED_TILE_X] of every copy
+     * of the street, still, empty, their lamps unlit, in the colours of the street's second and third plain cars. Drawn while
+     * [parkedCarsDrawn] says so.
+     */
+    private fun drawParkedCars(canvas: SceneCanvas, geom: GroundGeometry, screenWidth: Float, screenHeight: Float, dayBlend: Float) {
+        if (!parkedCarsDrawn(layout, customization)) return
+        val lane = SceneSpace.ROAD_LANE_FAR_Y_FRACTION + PARKED_LANE_OFFSET_FRACTION
+        val scale = SceneSpace.CAR_BASE_SCALE * SceneSpace.perspectiveScaleAt(lane) * SceneSpace.sceneScale(screenHeight)
+        val reach = CarShell.ESTATE.lengthUnits * scale
+        for (k in PARKED_TILE_X.indices) {
+            val shell = if (k == 0) CarShell.COMPACT else CarShell.SALOON
+            val spec = parkedColourSpecs[k] ?: continue
+            val colour = customization.colorFor(spec, dayBlend)
+            var tile = firstVisibleTileOffset(geom.shiftXWrapped + PARKED_TILE_X[k] * geom.tileWidth, reach, geom.tileWidth)
+            while (true) {
+                val x = geom.shiftXWrapped + (tile + PARKED_TILE_X[k]) * geom.tileWidth
+                if (x - reach > screenWidth) break
+                canvas.save()
+                canvas.translate(x, lane * screenHeight)
+                canvas.scale(if (k == 0) -scale else scale, scale)
+                canvas.translate(0f, -VEHICLE_GROUND_Y_UNITS)
+                drawVehicleShadow(canvas, shell.shadowHalfLengthUnits)
+                drawCarShell(canvas, shell, colour)
+                drawVehicleLamps(canvas, 0f, shell.lampFrontXUnits, shell.lampFrontYUnits, shell.lampRearXUnits, shell.lampRearYUnits)
+                drawPaneFrames(canvas, shell)
+                val wheelY = VEHICLE_GROUND_Y_UNITS - CAR_WHEEL_RADIUS_UNITS
+                drawWheel(canvas, shell.wheelFrontXUnits, wheelY, CAR_WHEEL_RADIUS_UNITS, 0f, STILL_COS, STILL_SIN)
+                drawWheel(canvas, shell.wheelRearXUnits, wheelY, CAR_WHEEL_RADIUS_UNITS, 0f, STILL_COS, STILL_SIN)
+                canvas.restore()
+                tile++
+            }
+        }
+    }
+
+    /**
+     * One wheel: its drawing (a disc of ink, a smaller disc of cream card and a cut across the card), the car's or the fire
+     * engine's by [radius], one quad of the atlas turned [turnDegrees] about its centre -- the road the vehicle drove, so
+     * the wheel rolls with it; [turnCos] and [turnSin] its cosine and sine ([SceneTransform.cosOf]), worked out once for
+     * the vehicle's wheels.
+     */
+    private fun drawWheel(canvas: SceneCanvas, cx: Float, cy: Float, radius: Float, turnDegrees: Float, turnCos: Float, turnSin: Float) {
+        val fireTruck = radius == FIRE_TRUCK_WHEEL_RADIUS_UNITS
+        val reach = if (fireTruck) FIRE_TRUCK_WHEEL_SPRITE_REACH_UNITS else CAR_WHEEL_SPRITE_REACH_UNITS
+        canvas.save()
+        canvas.translate(cx, cy)
+        canvas.rotate(turnDegrees, turnCos, turnSin)
+        drawSprite(canvas, if (fireTruck) R.drawable.vehicle_wheel_fire_truck else R.drawable.vehicle_wheel, -reach, -reach)
+        canvas.restore()
     }
 }

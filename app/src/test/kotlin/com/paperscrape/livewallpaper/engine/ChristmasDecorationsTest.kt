@@ -8,7 +8,7 @@ import java.io.File
 /**
  * The Christmas decorations of the buildings (v5.14, the set the maintainer chose on 2026-10-14, *«C ma con aggiunta
  * di ghirlanda»*): a string of bulbs along every building's roof, a wreath on every front door, a star on every
- * tower, three bulbs on every distant house -- beside the sill strings of before -- and the fir A's ten lights.
+ * tower, three bulbs on every roof of the villages beside the sill strings, and the fir A's ten lights.
  *
  * **Every part 2 px or more where it stands farthest on the BV6600** (the rule every drawn detail of the scene is
  * held to): what a piece unit is worth -- the projection at the depth the building is drawn at, its size roll, the
@@ -111,9 +111,6 @@ class ChristmasDecorationsTest {
             for (piece in family.slots.first().options + family.slots.first().heights) {
                 assertTrue("$name has no front door", piece.door != null)
             }
-        }
-        for (piece in NeighbourhoodTable.DISTANT_HOUSES) {
-            assertTrue("a distant house carries fewer than three roof points", piece.roofX.size >= 3)
         }
     }
 

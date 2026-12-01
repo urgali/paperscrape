@@ -3,7 +3,7 @@ package com.paperscrape.livewallpaper.engine
 import com.paperscrape.livewallpaper.R
 
 /**
- * What each of the nine building families is made of, and the distant houses. **Generated** by
+ * What each of the nine building families is made of. **Generated** by
  * `tools/assets/buildings/build_neighbourhood.py`; edit that script, not this file.
  *
  * A family is a list of SLOTS, bottom-up. A slot holds the alternative PIECES the composer may
@@ -76,7 +76,7 @@ internal class BuildingPiece(
     /** The piece's front door, where it has one: see [BuildingDoor]. */
     val door: BuildingDoor? = null,
     /**
-     * Where a roof string's bulbs hang on a building's top piece and on a distant house: its roofline -- the
+     * Where a roof string's bulbs hang on a building's top piece: its roofline -- the
      * top outline of what the piece draws, parts narrower than 9 units (a chimney, a pole, a spire's needle) left
      * out -- every 6 units along it. Empty for the other pieces.
      */
@@ -610,57 +610,6 @@ internal object NeighbourhoodTable {
         topX = -0.17f, topY = -71.00f,
     )
 
-    private val HOUSE_DISTANT_COTTAGE = BuildingPiece(
-        23.00f,
-        listOf(
-        BuildingPart(R.drawable.house_distant_cottage_fx, -12.00f, -24.00f, PartRole.FIXED),
-        BuildingPart(R.drawable.house_distant_cottage_mw, -12.00f, -24.00f, PartRole.WALL_MASK),
-        BuildingPart(R.drawable.house_distant_cottage_mg, -6.00f, -11.00f, PartRole.GLASS_MASK),
-        BuildingPart(0, 0f, 0f, PartRole.OCCUPANTS),
-        BuildingPart(R.drawable.house_distant_cottage_snow_fx, -10.00f, -25.00f, PartRole.SNOW),
-        ),
-        listOf(),
-        listOf(),
-        0.00f, 0.00f, 0.00f, 0.00f,
-        roofX = floatArrayOf(-11.00f, -6.94f, -3.25f, 2.88f, 7.37f, 11.67f),
-        roofY = floatArrayOf(-13.00f, -17.55f, -20.33f, -20.12f, -15.96f, -11.67f),
-        topX = -0.50f, topY = -23.00f,
-    )
-
-    private val HOUSE_DISTANT_CHALET = BuildingPiece(
-        22.00f,
-        listOf(
-        BuildingPart(R.drawable.house_distant_chalet_fx, -15.00f, -23.00f, PartRole.FIXED),
-        BuildingPart(R.drawable.house_distant_chalet_mw, -15.00f, -23.00f, PartRole.WALL_MASK),
-        BuildingPart(R.drawable.house_distant_chalet_mg, -10.00f, -16.00f, PartRole.GLASS_MASK),
-        BuildingPart(0, 0f, 0f, PartRole.OCCUPANTS),
-        BuildingPart(R.drawable.house_distant_chalet_snow_fx, -13.00f, -24.00f, PartRole.SNOW),
-        ),
-        listOf(),
-        listOf(),
-        0.00f, 0.00f, 0.00f, 0.00f,
-        roofX = floatArrayOf(-14.67f, -10.06f, -5.35f, 0.61f, 6.21f, 10.82f, 15.33f),
-        roofY = floatArrayOf(-10.33f, -14.28f, -17.98f, -18.67f, -17.12f, -13.18f, -9.33f),
-        topX = 0.00f, topY = -22.33f,
-    )
-
-    private val HOUSE_DISTANT_TALL = BuildingPiece(
-        30.00f,
-        listOf(
-        BuildingPart(R.drawable.house_distant_tall_fx, -10.00f, -31.00f, PartRole.FIXED),
-        BuildingPart(R.drawable.house_distant_tall_mw, -10.00f, -31.00f, PartRole.WALL_MASK),
-        BuildingPart(R.drawable.house_distant_tall_mg, -3.00f, -19.00f, PartRole.GLASS_MASK),
-        BuildingPart(0, 0f, 0f, PartRole.OCCUPANTS),
-        BuildingPart(R.drawable.house_distant_tall_snow_fx, -8.00f, -32.00f, PartRole.SNOW),
-        ),
-        listOf(),
-        listOf(),
-        0.00f, 0.00f, 0.00f, 0.00f,
-        roofX = floatArrayOf(-9.00f, -3.19f, 4.55f, 9.67f),
-        roofY = floatArrayOf(-21.00f, -25.67f, -25.67f, -20.00f),
-        topX = 0.17f, topY = -30.00f,
-    )
-
     private val HOUSE_SMALL_FAMILY = BuildingFamily(
         67.434f, 30.0f, WindowBuildingKind.HOUSE,
         listOf(
@@ -768,11 +717,4 @@ internal object NeighbourhoodTable {
         Storefront.FIRE_STATION to FIRE_STATION_FAMILY,
         Storefront.POLICE_STATION to POLICE_STATION_FAMILY,
     )
-
-    /**
-     * The distant houses on the mountains, in the order `DistantHouses` deals them: the
-     * cottage, the chalet, the tall house. Each piece's `height` is its drawing's own, roof peak to
-     * foot, which is what `SceneSpace.distantHousePixelsTall` sizes.
-     */
-    val DISTANT_HOUSES: List<BuildingPiece> = listOf(HOUSE_DISTANT_COTTAGE, HOUSE_DISTANT_CHALET, HOUSE_DISTANT_TALL)
 }

@@ -16,18 +16,6 @@
     "fire_station_tower_mg": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "fire_station_tower_mw": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "fire_station_tower_snow_fx": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
-    "house_distant_chalet_fx": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
-    "house_distant_chalet_mg": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
-    "house_distant_chalet_mw": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
-    "house_distant_chalet_snow_fx": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
-    "house_distant_cottage_fx": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
-    "house_distant_cottage_mg": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
-    "house_distant_cottage_mw": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
-    "house_distant_cottage_snow_fx": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
-    "house_distant_tall_fx": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
-    "house_distant_tall_mg": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
-    "house_distant_tall_mw": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
-    "house_distant_tall_snow_fx": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "house_large_ground_fx": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "house_large_ground_mg": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "house_large_ground_mw": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
@@ -532,15 +520,138 @@
       ],
       "boundary_confined": true,
       "candidate_bbox": [
-        3,
+        1,
         2,
-        280,
-        129
+        640,
+        170
       ],
-      "candidate_padding_fraction": 0.05493767461852572,
+      "candidate_padding_fraction": 0.02213477619281845,
       "candidate_size": [
-        282,
-        132
+        642,
+        171
+      ],
+      "differing_pixels": 0,
+      "interior_alpha_mismatch": 0,
+      "max_alpha_diff": 0,
+      "max_rgb_diff_where_opaque": 0,
+      "mean_alpha_diff": 0.0,
+      "name": "bus_body",
+      "reference_bbox": [
+        1,
+        2,
+        640,
+        170
+      ],
+      "reference_padding_fraction": 0.02213477619281845,
+      "reference_size": [
+        642,
+        171
+      ],
+      "size_match": true,
+      "total_pixels": 109782,
+      "verdict": "PIXEL_IDENTICAL"
+    },
+    {
+      "alpha_iou": 1.0,
+      "bbox_delta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boundary_confined": true,
+      "candidate_bbox": [
+        5,
+        5,
+        611,
+        25
+      ],
+      "candidate_padding_fraction": 0.27009936766034326,
+      "candidate_size": [
+        615,
+        27
+      ],
+      "differing_pixels": 0,
+      "interior_alpha_mismatch": 0,
+      "max_alpha_diff": 0,
+      "max_rgb_diff_where_opaque": 0,
+      "mean_alpha_diff": 0.0,
+      "name": "bus_body_snow",
+      "reference_bbox": [
+        5,
+        5,
+        611,
+        25
+      ],
+      "reference_padding_fraction": 0.27009936766034326,
+      "reference_size": [
+        615,
+        27
+      ],
+      "size_match": true,
+      "total_pixels": 16605,
+      "verdict": "PIXEL_IDENTICAL"
+    },
+    {
+      "alpha_iou": 1.0,
+      "bbox_delta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boundary_confined": true,
+      "candidate_bbox": [
+        6,
+        4,
+        566,
+        98
+      ],
+      "candidate_padding_fraction": 0.0945992432060544,
+      "candidate_size": [
+        570,
+        102
+      ],
+      "differing_pixels": 0,
+      "interior_alpha_mismatch": 0,
+      "max_alpha_diff": 0,
+      "max_rgb_diff_where_opaque": 0,
+      "mean_alpha_diff": 0.0,
+      "name": "bus_window",
+      "reference_bbox": [
+        6,
+        4,
+        566,
+        98
+      ],
+      "reference_padding_fraction": 0.0945992432060544,
+      "reference_size": [
+        570,
+        102
+      ],
+      "size_match": true,
+      "total_pixels": 58140,
+      "verdict": "PIXEL_IDENTICAL"
+    },
+    {
+      "alpha_iou": 1.0,
+      "bbox_delta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boundary_confined": true,
+      "candidate_bbox": [
+        1,
+        1,
+        285,
+        125
+      ],
+      "candidate_padding_fraction": 0.019326093010303524,
+      "candidate_size": [
+        285,
+        126
       ],
       "differing_pixels": 0,
       "interior_alpha_mismatch": 0,
@@ -549,18 +660,18 @@
       "mean_alpha_diff": 0.0,
       "name": "car_body_compact",
       "reference_bbox": [
-        3,
-        2,
-        280,
-        129
+        1,
+        1,
+        285,
+        125
       ],
-      "reference_padding_fraction": 0.05493767461852572,
+      "reference_padding_fraction": 0.019326093010303524,
       "reference_size": [
-        282,
-        132
+        285,
+        126
       ],
       "size_match": true,
-      "total_pixels": 37224,
+      "total_pixels": 35910,
       "verdict": "PIXEL_IDENTICAL"
     },
     {
@@ -573,15 +684,15 @@
       ],
       "boundary_confined": true,
       "candidate_bbox": [
-        1,
-        1,
-        176,
-        31
+        6,
+        6,
+        154,
+        27
       ],
-      "candidate_padding_fraction": 0.10118130457113506,
+      "candidate_padding_fraction": 0.2621082621082621,
       "candidate_size": [
-        177,
-        33
+        156,
+        27
       ],
       "differing_pixels": 0,
       "interior_alpha_mismatch": 0,
@@ -590,18 +701,18 @@
       "mean_alpha_diff": 0.0,
       "name": "car_body_compact_snow",
       "reference_bbox": [
-        1,
-        1,
-        176,
-        31
+        6,
+        6,
+        154,
+        27
       ],
-      "reference_padding_fraction": 0.10118130457113506,
+      "reference_padding_fraction": 0.2621082621082621,
       "reference_size": [
-        177,
-        33
+        156,
+        27
       ],
       "size_match": true,
-      "total_pixels": 5841,
+      "total_pixels": 4212,
       "verdict": "PIXEL_IDENTICAL"
     },
     {
@@ -614,15 +725,15 @@
       ],
       "boundary_confined": true,
       "candidate_bbox": [
-        2,
         1,
-        376,
-        130
+        1,
+        381,
+        124
       ],
-      "candidate_padding_fraction": 0.033068783068783025,
+      "candidate_padding_fraction": 0.026371703537057867,
       "candidate_size": [
-        378,
-        132
+        381,
+        126
       ],
       "differing_pixels": 0,
       "interior_alpha_mismatch": 0,
@@ -631,18 +742,18 @@
       "mean_alpha_diff": 0.0,
       "name": "car_body_estate",
       "reference_bbox": [
-        2,
         1,
-        376,
-        130
+        1,
+        381,
+        124
       ],
-      "reference_padding_fraction": 0.033068783068783025,
+      "reference_padding_fraction": 0.026371703537057867,
       "reference_size": [
-        378,
-        132
+        381,
+        126
       ],
       "size_match": true,
-      "total_pixels": 49896,
+      "total_pixels": 48006,
       "verdict": "PIXEL_IDENTICAL"
     },
     {
@@ -655,15 +766,15 @@
       ],
       "boundary_confined": true,
       "candidate_bbox": [
-        1,
-        0,
-        251,
-        30
+        6,
+        6,
+        236,
+        27
       ],
-      "candidate_padding_fraction": 0.09812409812409817,
+      "candidate_padding_fraction": 0.25462962962962965,
       "candidate_size": [
-        252,
-        33
+        240,
+        27
       ],
       "differing_pixels": 0,
       "interior_alpha_mismatch": 0,
@@ -672,18 +783,18 @@
       "mean_alpha_diff": 0.0,
       "name": "car_body_estate_snow",
       "reference_bbox": [
-        1,
-        0,
-        251,
-        30
+        6,
+        6,
+        236,
+        27
       ],
-      "reference_padding_fraction": 0.09812409812409817,
+      "reference_padding_fraction": 0.25462962962962965,
       "reference_size": [
-        252,
-        33
+        240,
+        27
       ],
       "size_match": true,
-      "total_pixels": 8316,
+      "total_pixels": 6480,
       "verdict": "PIXEL_IDENTICAL"
     },
     {
@@ -696,15 +807,15 @@
       ],
       "boundary_confined": true,
       "candidate_bbox": [
-        3,
-        2,
-        328,
-        130
+        1,
+        1,
+        333,
+        125
       ],
-      "candidate_padding_fraction": 0.044995408631772316,
+      "candidate_padding_fraction": 0.018828352161685546,
       "candidate_size": [
-        330,
-        132
+        333,
+        126
       ],
       "differing_pixels": 0,
       "interior_alpha_mismatch": 0,
@@ -713,18 +824,18 @@
       "mean_alpha_diff": 0.0,
       "name": "car_body_saloon",
       "reference_bbox": [
-        3,
-        2,
-        328,
-        130
+        1,
+        1,
+        333,
+        125
       ],
-      "reference_padding_fraction": 0.044995408631772316,
+      "reference_padding_fraction": 0.018828352161685546,
       "reference_size": [
-        330,
-        132
+        333,
+        126
       ],
       "size_match": true,
-      "total_pixels": 43560,
+      "total_pixels": 41958,
       "verdict": "PIXEL_IDENTICAL"
     },
     {
@@ -737,15 +848,15 @@
       ],
       "boundary_confined": true,
       "candidate_bbox": [
-        1,
-        1,
-        143,
-        31
+        6,
+        6,
+        154,
+        27
       ],
-      "candidate_padding_fraction": 0.10353535353535348,
+      "candidate_padding_fraction": 0.2621082621082621,
       "candidate_size": [
-        144,
-        33
+        156,
+        27
       ],
       "differing_pixels": 0,
       "interior_alpha_mismatch": 0,
@@ -754,18 +865,141 @@
       "mean_alpha_diff": 0.0,
       "name": "car_body_saloon_snow",
       "reference_bbox": [
-        1,
-        1,
-        143,
-        31
+        6,
+        6,
+        154,
+        27
       ],
-      "reference_padding_fraction": 0.10353535353535348,
+      "reference_padding_fraction": 0.2621082621082621,
       "reference_size": [
-        144,
-        33
+        156,
+        27
       ],
       "size_match": true,
-      "total_pixels": 4752,
+      "total_pixels": 4212,
+      "verdict": "PIXEL_IDENTICAL"
+    },
+    {
+      "alpha_iou": 1.0,
+      "bbox_delta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boundary_confined": true,
+      "candidate_bbox": [
+        9,
+        5,
+        199,
+        69
+      ],
+      "candidate_padding_fraction": 0.21674718196457332,
+      "candidate_size": [
+        207,
+        75
+      ],
+      "differing_pixels": 0,
+      "interior_alpha_mismatch": 0,
+      "max_alpha_diff": 0,
+      "max_rgb_diff_where_opaque": 0,
+      "mean_alpha_diff": 0.0,
+      "name": "car_frames_compact",
+      "reference_bbox": [
+        9,
+        5,
+        199,
+        69
+      ],
+      "reference_padding_fraction": 0.21674718196457332,
+      "reference_size": [
+        207,
+        75
+      ],
+      "size_match": true,
+      "total_pixels": 15525,
+      "verdict": "PIXEL_IDENTICAL"
+    },
+    {
+      "alpha_iou": 1.0,
+      "bbox_delta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boundary_confined": true,
+      "candidate_bbox": [
+        9,
+        5,
+        268,
+        69
+      ],
+      "candidate_padding_fraction": 0.19042735042735037,
+      "candidate_size": [
+        273,
+        75
+      ],
+      "differing_pixels": 0,
+      "interior_alpha_mismatch": 0,
+      "max_alpha_diff": 0,
+      "max_rgb_diff_where_opaque": 0,
+      "mean_alpha_diff": 0.0,
+      "name": "car_frames_estate",
+      "reference_bbox": [
+        9,
+        5,
+        268,
+        69
+      ],
+      "reference_padding_fraction": 0.19042735042735037,
+      "reference_size": [
+        273,
+        75
+      ],
+      "size_match": true,
+      "total_pixels": 20475,
+      "verdict": "PIXEL_IDENTICAL"
+    },
+    {
+      "alpha_iou": 1.0,
+      "bbox_delta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boundary_confined": true,
+      "candidate_bbox": [
+        9,
+        5,
+        196,
+        69
+      ],
+      "candidate_padding_fraction": 0.21777777777777774,
+      "candidate_size": [
+        204,
+        75
+      ],
+      "differing_pixels": 0,
+      "interior_alpha_mismatch": 0,
+      "max_alpha_diff": 0,
+      "max_rgb_diff_where_opaque": 0,
+      "mean_alpha_diff": 0.0,
+      "name": "car_frames_saloon",
+      "reference_bbox": [
+        9,
+        5,
+        196,
+        69
+      ],
+      "reference_padding_fraction": 0.21777777777777774,
+      "reference_size": [
+        204,
+        75
+      ],
+      "size_match": true,
+      "total_pixels": 15300,
       "verdict": "PIXEL_IDENTICAL"
     },
     {
@@ -942,15 +1176,15 @@
       ],
       "boundary_confined": true,
       "candidate_bbox": [
-        1,
-        1,
-        208,
-        80
+        6,
+        4,
+        195,
+        64
       ],
-      "candidate_padding_fraction": 0.03862433862433867,
+      "candidate_padding_fraction": 0.18234912394548997,
       "candidate_size": [
-        210,
-        81
+        201,
+        69
       ],
       "differing_pixels": 0,
       "interior_alpha_mismatch": 0,
@@ -959,18 +1193,18 @@
       "mean_alpha_diff": 0.0,
       "name": "car_window_compact",
       "reference_bbox": [
-        1,
-        1,
-        208,
-        80
+        6,
+        4,
+        195,
+        64
       ],
-      "reference_padding_fraction": 0.03862433862433867,
+      "reference_padding_fraction": 0.18234912394548997,
       "reference_size": [
-        210,
-        81
+        201,
+        69
       ],
       "size_match": true,
-      "total_pixels": 17010,
+      "total_pixels": 13869,
       "verdict": "PIXEL_IDENTICAL"
     },
     {
@@ -983,15 +1217,15 @@
       ],
       "boundary_confined": true,
       "candidate_bbox": [
-        1,
-        1,
-        266,
-        80
+        6,
+        4,
+        263,
+        64
       ],
-      "candidate_padding_fraction": 0.031997040736116866,
+      "candidate_padding_fraction": 0.1630027682787819,
       "candidate_size": [
         267,
-        81
+        69
       ],
       "differing_pixels": 0,
       "interior_alpha_mismatch": 0,
@@ -1000,18 +1234,18 @@
       "mean_alpha_diff": 0.0,
       "name": "car_window_estate",
       "reference_bbox": [
-        1,
-        1,
-        266,
-        80
+        6,
+        4,
+        263,
+        64
       ],
-      "reference_padding_fraction": 0.031997040736116866,
+      "reference_padding_fraction": 0.1630027682787819,
       "reference_size": [
         267,
-        81
+        69
       ],
       "size_match": true,
-      "total_pixels": 21627,
+      "total_pixels": 18423,
       "verdict": "PIXEL_IDENTICAL"
     },
     {
@@ -1024,15 +1258,15 @@
       ],
       "boundary_confined": true,
       "candidate_bbox": [
-        1,
-        1,
-        181,
-        80
+        6,
+        4,
+        192,
+        64
       ],
-      "candidate_padding_fraction": 0.040680024286581684,
+      "candidate_padding_fraction": 0.18313570487483533,
       "candidate_size": [
-        183,
-        81
+        198,
+        69
       ],
       "differing_pixels": 0,
       "interior_alpha_mismatch": 0,
@@ -1041,18 +1275,18 @@
       "mean_alpha_diff": 0.0,
       "name": "car_window_saloon",
       "reference_bbox": [
-        1,
-        1,
-        181,
-        80
+        6,
+        4,
+        192,
+        64
       ],
-      "reference_padding_fraction": 0.040680024286581684,
+      "reference_padding_fraction": 0.18313570487483533,
       "reference_size": [
-        183,
-        81
+        198,
+        69
       ],
       "size_match": true,
-      "total_pixels": 14823,
+      "total_pixels": 13662,
       "verdict": "PIXEL_IDENTICAL"
     },
     {
@@ -1065,12 +1299,12 @@
       ],
       "boundary_confined": true,
       "candidate_bbox": [
-        0,
-        0,
-        798,
+        44,
+        11,
+        784,
         396
       ],
-      "candidate_padding_fraction": 0.0,
+      "candidate_padding_fraction": 0.09844054580896688,
       "candidate_size": [
         798,
         396
@@ -1082,12 +1316,12 @@
       "mean_alpha_diff": 0.0,
       "name": "cloud_body",
       "reference_bbox": [
-        0,
-        0,
-        798,
+        44,
+        11,
+        784,
         396
       ],
-      "reference_padding_fraction": 0.0,
+      "reference_padding_fraction": 0.09844054580896688,
       "reference_size": [
         798,
         396
@@ -1147,15 +1381,15 @@
       ],
       "boundary_confined": true,
       "candidate_bbox": [
-        2,
-        2,
-        55,
-        55
+        0,
+        0,
+        52,
+        52
       ],
-      "candidate_padding_fraction": 0.13542628501077258,
+      "candidate_padding_fraction": 0.07270233196159126,
       "candidate_size": [
-        57,
-        57
+        54,
+        54
       ],
       "differing_pixels": 0,
       "interior_alpha_mismatch": 0,
@@ -1164,18 +1398,18 @@
       "mean_alpha_diff": 0.0,
       "name": "deco_cobweb",
       "reference_bbox": [
-        2,
-        2,
-        55,
-        55
+        0,
+        0,
+        52,
+        52
       ],
-      "reference_padding_fraction": 0.13542628501077258,
+      "reference_padding_fraction": 0.07270233196159126,
       "reference_size": [
-        57,
-        57
+        54,
+        54
       ],
       "size_match": true,
-      "total_pixels": 3249,
+      "total_pixels": 2916,
       "verdict": "PIXEL_IDENTICAL"
     },
     {
@@ -5083,6 +5317,88 @@
       ],
       "boundary_confined": true,
       "candidate_bbox": [
+        3,
+        9,
+        63,
+        57
+      ],
+      "candidate_padding_fraction": 0.33884297520661155,
+      "candidate_size": [
+        66,
+        66
+      ],
+      "differing_pixels": 0,
+      "interior_alpha_mismatch": 0,
+      "max_alpha_diff": 0,
+      "max_rgb_diff_where_opaque": 0,
+      "mean_alpha_diff": 0.0,
+      "name": "star_paper_cross",
+      "reference_bbox": [
+        3,
+        9,
+        63,
+        57
+      ],
+      "reference_padding_fraction": 0.33884297520661155,
+      "reference_size": [
+        66,
+        66
+      ],
+      "size_match": true,
+      "total_pixels": 4356,
+      "verdict": "PIXEL_IDENTICAL"
+    },
+    {
+      "alpha_iou": 1.0,
+      "bbox_delta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boundary_confined": true,
+      "candidate_bbox": [
+        4,
+        3,
+        62,
+        57
+      ],
+      "candidate_padding_fraction": 0.28099173553719003,
+      "candidate_size": [
+        66,
+        66
+      ],
+      "differing_pixels": 0,
+      "interior_alpha_mismatch": 0,
+      "max_alpha_diff": 0,
+      "max_rgb_diff_where_opaque": 0,
+      "mean_alpha_diff": 0.0,
+      "name": "star_paper_five",
+      "reference_bbox": [
+        4,
+        3,
+        62,
+        57
+      ],
+      "reference_padding_fraction": 0.28099173553719003,
+      "reference_size": [
+        66,
+        66
+      ],
+      "size_match": true,
+      "total_pixels": 4356,
+      "verdict": "PIXEL_IDENTICAL"
+    },
+    {
+      "alpha_iou": 1.0,
+      "bbox_delta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boundary_confined": true,
+      "candidate_bbox": [
         14,
         8,
         168,
@@ -5288,35 +5604,35 @@
       ],
       "boundary_confined": true,
       "candidate_bbox": [
-        0,
-        0,
-        303,
-        198
+        16,
+        18,
+        195,
+        234
       ],
-      "candidate_padding_fraction": 0.0,
+      "candidate_padding_fraction": 0.201783723522854,
       "candidate_size": [
-        303,
-        198
+        207,
+        234
       ],
       "differing_pixels": 0,
       "interior_alpha_mismatch": 0,
       "max_alpha_diff": 0,
       "max_rgb_diff_where_opaque": 0,
       "mean_alpha_diff": 0.0,
-      "name": "tree_canopy",
+      "name": "tree_canopy_drop",
       "reference_bbox": [
-        0,
-        0,
-        303,
-        198
+        16,
+        18,
+        195,
+        234
       ],
-      "reference_padding_fraction": 0.0,
+      "reference_padding_fraction": 0.201783723522854,
       "reference_size": [
-        303,
-        198
+        207,
+        234
       ],
       "size_match": true,
-      "total_pixels": 59994,
+      "total_pixels": 48438,
       "verdict": "PIXEL_IDENTICAL"
     },
     {
@@ -5329,35 +5645,199 @@
       ],
       "boundary_confined": true,
       "candidate_bbox": [
-        18,
-        0,
-        294,
-        114
+        81,
+        16,
+        127,
+        52
       ],
-      "candidate_padding_fraction": 0.061224489795918324,
+      "candidate_padding_fraction": 0.9111111111111111,
       "candidate_size": [
-        294,
-        114
+        207,
+        90
       ],
       "differing_pixels": 0,
       "interior_alpha_mismatch": 0,
       "max_alpha_diff": 0,
       "max_rgb_diff_where_opaque": 0,
       "mean_alpha_diff": 0.0,
-      "name": "tree_canopy_snowcap",
+      "name": "tree_canopy_drop_snowcap",
       "reference_bbox": [
-        18,
-        0,
-        294,
-        114
+        81,
+        16,
+        127,
+        52
       ],
-      "reference_padding_fraction": 0.061224489795918324,
+      "reference_padding_fraction": 0.9111111111111111,
       "reference_size": [
-        294,
-        114
+        207,
+        90
       ],
       "size_match": true,
-      "total_pixels": 33516,
+      "total_pixels": 18630,
+      "verdict": "PIXEL_IDENTICAL"
+    },
+    {
+      "alpha_iou": 1.0,
+      "bbox_delta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boundary_confined": true,
+      "candidate_bbox": [
+        5,
+        12,
+        303,
+        220
+      ],
+      "candidate_padding_fraction": 0.12577924459112577,
+      "candidate_size": [
+        303,
+        234
+      ],
+      "differing_pixels": 0,
+      "interior_alpha_mismatch": 0,
+      "max_alpha_diff": 0,
+      "max_rgb_diff_where_opaque": 0,
+      "mean_alpha_diff": 0.0,
+      "name": "tree_canopy_oak",
+      "reference_bbox": [
+        5,
+        12,
+        303,
+        220
+      ],
+      "reference_padding_fraction": 0.12577924459112577,
+      "reference_size": [
+        303,
+        234
+      ],
+      "size_match": true,
+      "total_pixels": 70902,
+      "verdict": "PIXEL_IDENTICAL"
+    },
+    {
+      "alpha_iou": 1.0,
+      "bbox_delta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boundary_confined": true,
+      "candidate_bbox": [
+        45,
+        11,
+        264,
+        113
+      ],
+      "candidate_padding_fraction": 0.36683673469387756,
+      "candidate_size": [
+        294,
+        120
+      ],
+      "differing_pixels": 0,
+      "interior_alpha_mismatch": 0,
+      "max_alpha_diff": 0,
+      "max_rgb_diff_where_opaque": 0,
+      "mean_alpha_diff": 0.0,
+      "name": "tree_canopy_oak_snowcap",
+      "reference_bbox": [
+        45,
+        11,
+        264,
+        113
+      ],
+      "reference_padding_fraction": 0.36683673469387756,
+      "reference_size": [
+        294,
+        120
+      ],
+      "size_match": true,
+      "total_pixels": 35280,
+      "verdict": "PIXEL_IDENTICAL"
+    },
+    {
+      "alpha_iou": 1.0,
+      "bbox_delta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boundary_confined": true,
+      "candidate_bbox": [
+        25,
+        5,
+        160,
+        255
+      ],
+      "candidate_padding_fraction": 0.285169653069005,
+      "candidate_size": [
+        183,
+        258
+      ],
+      "differing_pixels": 0,
+      "interior_alpha_mismatch": 0,
+      "max_alpha_diff": 0,
+      "max_rgb_diff_where_opaque": 0,
+      "mean_alpha_diff": 0.0,
+      "name": "tree_canopy_poplar",
+      "reference_bbox": [
+        25,
+        5,
+        160,
+        255
+      ],
+      "reference_padding_fraction": 0.285169653069005,
+      "reference_size": [
+        183,
+        258
+      ],
+      "size_match": true,
+      "total_pixels": 47214,
+      "verdict": "PIXEL_IDENTICAL"
+    },
+    {
+      "alpha_iou": 1.0,
+      "bbox_delta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boundary_confined": true,
+      "candidate_bbox": [
+        63,
+        3,
+        114,
+        43
+      ],
+      "candidate_padding_fraction": 0.8761384335154827,
+      "candidate_size": [
+        183,
+        90
+      ],
+      "differing_pixels": 0,
+      "interior_alpha_mismatch": 0,
+      "max_alpha_diff": 0,
+      "max_rgb_diff_where_opaque": 0,
+      "mean_alpha_diff": 0.0,
+      "name": "tree_canopy_poplar_snowcap",
+      "reference_bbox": [
+        63,
+        3,
+        114,
+        43
+      ],
+      "reference_padding_fraction": 0.8761384335154827,
+      "reference_size": [
+        183,
+        90
+      ],
+      "size_match": true,
+      "total_pixels": 16470,
       "verdict": "PIXEL_IDENTICAL"
     },
     {
@@ -5575,6 +6055,47 @@
       ],
       "boundary_confined": true,
       "candidate_bbox": [
+        6,
+        0,
+        92,
+        186
+      ],
+      "candidate_padding_fraction": 0.10416666666666663,
+      "candidate_size": [
+        96,
+        186
+      ],
+      "differing_pixels": 0,
+      "interior_alpha_mismatch": 0,
+      "max_alpha_diff": 0,
+      "max_rgb_diff_where_opaque": 0,
+      "mean_alpha_diff": 0.0,
+      "name": "tree_trunk_limbs",
+      "reference_bbox": [
+        6,
+        0,
+        92,
+        186
+      ],
+      "reference_padding_fraction": 0.10416666666666663,
+      "reference_size": [
+        96,
+        186
+      ],
+      "size_match": true,
+      "total_pixels": 17856,
+      "verdict": "PIXEL_IDENTICAL"
+    },
+    {
+      "alpha_iou": 1.0,
+      "bbox_delta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boundary_confined": true,
+      "candidate_bbox": [
         2,
         0,
         142,
@@ -5604,6 +6125,88 @@
       ],
       "size_match": true,
       "total_pixels": 10368,
+      "verdict": "PIXEL_IDENTICAL"
+    },
+    {
+      "alpha_iou": 1.0,
+      "bbox_delta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boundary_confined": true,
+      "candidate_bbox": [
+        3,
+        3,
+        57,
+        57
+      ],
+      "candidate_padding_fraction": 0.18999999999999995,
+      "candidate_size": [
+        60,
+        60
+      ],
+      "differing_pixels": 0,
+      "interior_alpha_mismatch": 0,
+      "max_alpha_diff": 0,
+      "max_rgb_diff_where_opaque": 0,
+      "mean_alpha_diff": 0.0,
+      "name": "vehicle_wheel",
+      "reference_bbox": [
+        3,
+        3,
+        57,
+        57
+      ],
+      "reference_padding_fraction": 0.18999999999999995,
+      "reference_size": [
+        60,
+        60
+      ],
+      "size_match": true,
+      "total_pixels": 3600,
+      "verdict": "PIXEL_IDENTICAL"
+    },
+    {
+      "alpha_iou": 1.0,
+      "bbox_delta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boundary_confined": true,
+      "candidate_bbox": [
+        3,
+        3,
+        69,
+        69
+      ],
+      "candidate_padding_fraction": 0.1597222222222222,
+      "candidate_size": [
+        72,
+        72
+      ],
+      "differing_pixels": 0,
+      "interior_alpha_mismatch": 0,
+      "max_alpha_diff": 0,
+      "max_rgb_diff_where_opaque": 0,
+      "mean_alpha_diff": 0.0,
+      "name": "vehicle_wheel_fire_truck",
+      "reference_bbox": [
+        3,
+        3,
+        69,
+        69
+      ],
+      "reference_padding_fraction": 0.1597222222222222,
+      "reference_size": [
+        72,
+        72
+      ],
+      "size_match": true,
+      "total_pixels": 5184,
       "verdict": "PIXEL_IDENTICAL"
     },
     {
@@ -5698,35 +6301,35 @@
       ],
       "boundary_confined": true,
       "candidate_bbox": [
+        2,
         11,
-        8,
-        299,
-        130
+        118,
+        42
       ],
-      "candidate_padding_fraction": 0.2606060606060606,
+      "candidate_padding_fraction": 0.2865079365079365,
       "candidate_size": [
-        360,
-        132
+        120,
+        42
       ],
       "differing_pixels": 0,
       "interior_alpha_mismatch": 0,
       "max_alpha_diff": 0,
       "max_rgb_diff_where_opaque": 0,
       "mean_alpha_diff": 0.0,
-      "name": "wave_tube_body",
+      "name": "wave_crest_body",
       "reference_bbox": [
+        2,
         11,
-        8,
-        299,
-        130
+        118,
+        42
       ],
-      "reference_padding_fraction": 0.2606060606060606,
+      "reference_padding_fraction": 0.2865079365079365,
       "reference_size": [
-        360,
-        132
+        120,
+        42
       ],
       "size_match": true,
-      "total_pixels": 47520,
+      "total_pixels": 5040,
       "verdict": "PIXEL_IDENTICAL"
     },
     {
@@ -5739,35 +6342,35 @@
       ],
       "boundary_confined": true,
       "candidate_bbox": [
-        150,
-        0,
-        358,
-        104
+        39,
+        8,
+        99,
+        31
       ],
-      "candidate_padding_fraction": 0.5447811447811448,
+      "candidate_padding_fraction": 0.7261904761904762,
       "candidate_size": [
-        360,
-        132
+        120,
+        42
       ],
       "differing_pixels": 0,
       "interior_alpha_mismatch": 0,
       "max_alpha_diff": 0,
       "max_rgb_diff_where_opaque": 0,
       "mean_alpha_diff": 0.0,
-      "name": "wave_tube_crest",
+      "name": "wave_crest_foam",
       "reference_bbox": [
-        150,
-        0,
-        358,
-        104
+        39,
+        8,
+        99,
+        31
       ],
-      "reference_padding_fraction": 0.5447811447811448,
+      "reference_padding_fraction": 0.7261904761904762,
       "reference_size": [
-        360,
-        132
+        120,
+        42
       ],
       "size_match": true,
-      "total_pixels": 47520,
+      "total_pixels": 5040,
       "verdict": "PIXEL_IDENTICAL"
     }
   ]

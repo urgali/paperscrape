@@ -214,7 +214,9 @@ class LinesSayWhatTheyDoTest {
         assertEquals("the sills' strings too", 1, Regex("""if \(customization\.christmasBuildingLightsEnabled\) \{\s+ChristmasDecorations\.forEachSillString""").findAll(renderer).count())
         assertEquals("the trees' and the palms' lights", 2, Regex("""if \(customization\.christmasTreeLightsEnabled\) \{""").findAll(renderer).count())
         assertTrue(renderer.contains("fun drawsFirs(customization: SceneCustomization): Boolean = customization.christmasFirsEnabled"))
-        assertTrue("the distant houses' bulbs", source("engine/PaperRenderer.kt").contains("val christmas = sceneCustomization.christmasBuildingLightsEnabled"))
+        // The distant houses' bulbs: the village is handed the buildings' switch as its `christmas`.
+        val village = source("engine/PaperRenderer.kt").substringAfter("private fun drawDistantVillage(").substringBefore("\n    }\n")
+        assertTrue("the distant houses' bulbs", village.lines().any { it.trim() == "sceneCustomization.christmasBuildingLightsEnabled," })
         val seasons = source("ui/SeasonsScreen.kt")
         for (line in listOf("CHRISTMAS_BUILDING_LIGHTS_LINE", "CHRISTMAS_TREE_LIGHTS_LINE", "CHRISTMAS_FIRS_LINE")) {
             assertTrue("the page shows $line", seasons.contains("line = $line,"))

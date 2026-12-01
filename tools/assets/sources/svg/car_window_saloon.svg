@@ -1,13 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="183" height="81" viewBox="-27 -13 61 27">
-<!--
-v5.6F «Cut-out» - saloon glass. The sheet that lies BEHIND the body paper: each pane is grown half a unit past the hole it fills so no seam opens along the cut, and the shadow band along the top and front edge of each hole is what says the glass is behind.
--->
-<clipPath id="p0"><polygon points="-25.70,13.50 -26.50,13.50 -26.50,13.50 -26.29,12.73 -19.71,-11.73 -18.70,-12.50 0.20,-12.50 1.00,-11.70 1.00,12.70 0.20,13.50"/></clipPath>
-<clipPath id="p1"><polygon points="4.30,13.50 3.50,12.70 3.50,-11.70 4.30,-12.50 26.70,-12.50 27.68,-11.72 33.32,12.72 32.70,13.50"/></clipPath>
-<polygon points="-25.70,13.50 -26.50,13.50 -26.50,13.50 -26.29,12.73 -19.71,-11.73 -18.70,-12.50 0.20,-12.50 1.00,-11.70 1.00,12.70 0.20,13.50" fill="#B9D8E4"/>
-<polygon points="-31.00,-17.00 5.50,-17.00 5.50,-9.50 -31.00,-9.50" fill="#899DA8" clip-path="url(#p0)"/>
-<polygon points="-31.00,-17.00 -24.00,-17.00 -24.00,18.00 -31.00,18.00" fill="#899DA8" clip-path="url(#p0)"/>
-<polygon points="4.30,13.50 3.50,12.70 3.50,-11.70 4.30,-12.50 26.70,-12.50 27.68,-11.72 33.32,12.72 32.70,13.50" fill="#B9D8E4"/>
-<polygon points="-1.00,-17.00 37.81,-17.00 37.81,-9.50 -1.00,-9.50" fill="#899DA8" clip-path="url(#p1)"/>
-<polygon points="-1.00,-17.00 6.00,-17.00 6.00,18.00 -1.00,18.00" fill="#899DA8" clip-path="url(#p1)"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="198" height="69" viewBox="-34 -8 66 23">
+  <!-- car_window_saloon: the glass: a pane a little larger than its hole, a darker band along its top; fixed art. Drawn by tools/assets/vehicles/build_cars.py; do not edit by hand. -->
+  <defs><clipPath id="g0"><path d="M -31.81,13.20 L -15.45,-6.64 L 1.55,-6.43 L 1.55,13.33 Z"/></clipPath><clipPath id="g1"><path d="M 3.48,-6.47 L 21.58,-6.57 L 29.76,13.28 L 3.48,13.37 Z"/></clipPath></defs>
+  <path d="M -31.81,13.20 L -15.45,-6.64 L 1.55,-6.43 L 1.55,13.33 Z" fill="#B9CBD9"/>
+  <path d="M -34.17,-8.00 L 4.00,-8.00 L 4.00,-3.60 L -34.17,-3.60 Z" fill="#8FA4B5" clip-path="url(#g0)"/>
+  <path d="M 3.48,-6.47 L 21.58,-6.57 L 29.76,13.28 L 3.48,13.37 Z" fill="#B9CBD9"/>
+  <path d="M 1.00,-8.00 L 32.17,-8.00 L 32.17,-3.60 L 1.00,-3.60 Z" fill="#8FA4B5" clip-path="url(#g1)"/>
 </svg>

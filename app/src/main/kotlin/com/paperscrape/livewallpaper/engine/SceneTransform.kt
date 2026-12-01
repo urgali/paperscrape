@@ -47,6 +47,7 @@ class SceneTransform(private val maxDepth: Int = DEFAULT_DEPTH) {
     fun reset() {
         depth = 0
         a = 1f; b = 0f; c = 0f; d = 1f; tx = 0f; ty = 0f
+        scaleKnown = false
     }
 
     /**
@@ -79,6 +80,7 @@ class SceneTransform(private val maxDepth: Int = DEFAULT_DEPTH) {
         if (depth == 0) return
         depth--
         val base = depth * 6
+        scaleKnown = false
         a = stack[base]
         b = stack[base + 1]
         c = stack[base + 2]
@@ -95,6 +97,7 @@ class SceneTransform(private val maxDepth: Int = DEFAULT_DEPTH) {
     }
 
     fun scale(sx: Float, sy: Float) {
+        scaleKnown = false
         a *= sx
         b *= sx
         c *= sy
@@ -102,14 +105,20 @@ class SceneTransform(private val maxDepth: Int = DEFAULT_DEPTH) {
     }
 
     fun rotate(degrees: Float) {
-        val rad = degrees * DEG_TO_RAD
-        val cs = cos(rad)
-        val sn = sin(rad)
+        rotateBy(cosOf(degrees), sinOf(degrees))
+    }
+
+    /**
+     * [rotate] by an angle whose cosine and sine the caller worked out before, with [cosOf] and [sinOf]: the same matrix to
+     * the bit, without the two calls for an angle worked out once (a paper star's turn, the wheels of one vehicle).
+     */
+    fun rotateBy(cs: Float, sn: Float) {
         val na = a * cs + c * sn
         val nb = b * cs + d * sn
         val nc = c * cs - a * sn
         val nd = d * cs - b * sn
         a = na; b = nb; c = nc; d = nd
+        scaleKnown = false
     }
 
     fun mapX(x: Float, y: Float): Float = a * x + c * y + tx
@@ -125,13 +134,30 @@ class SceneTransform(private val maxDepth: Int = DEFAULT_DEPTH) {
      * that from the axis factors alone would be wrong as soon as a rotation is in the stack.
      */
     fun uniformScale(): Float {
+        if (scaleKnown) return knownScale
         val determinant = a * d - b * c
         val magnitude = if (determinant < 0f) -determinant else determinant
-        return kotlin.math.sqrt(magnitude)
+        knownScale = kotlin.math.sqrt(magnitude)
+        scaleKnown = true
+        return knownScale
     }
+
+    /**
+     * [uniformScale] as last worked out, kept while the linear part (a, b, c, d) stays: every sprite, disc and circle asks
+     * for it, and most come in runs under one matrix. Forgotten by whatever writes a, b, c or d -- [scale], [rotateBy],
+     * [restore], [reset] -- and not by [translate] or [save], which leave them.
+     */
+    private var scaleKnown = false
+    private var knownScale = 1f
 
     companion object {
         const val DEFAULT_DEPTH = 32
         private const val DEG_TO_RAD = (Math.PI / 180.0).toFloat()
+
+        /** The cosine [rotate] takes of [degrees], for [rotateBy]. */
+        fun cosOf(degrees: Float): Float = cos(degrees * DEG_TO_RAD)
+
+        /** The sine [rotate] takes of [degrees], for [rotateBy]. */
+        fun sinOf(degrees: Float): Float = sin(degrees * DEG_TO_RAD)
     }
 }

@@ -11,19 +11,20 @@ import org.junit.runner.RunWith
 import kotlin.math.abs
 
 /**
- * **A leaping dolphin is painted behind the wave and the boat that are nearer than it**.
+ * **A leaping dolphin is painted behind the crest and the boat that are nearer than it**.
  *
- * The frame is a real one: **Beach at
- * its factory settings, in a thunderstorm, on the BV6600's own 720x1440 surface, 80.37 s into the
- * scene.** A dolphin at the top of a small leap stands in front of a breaker and of a sailboat whose
- * waterlines are both lower on the screen -- nearer -- than its belly. `LakeLanes.visibleWaterline` keys
- * all three kinds where their drawings meet the water; keyed by three different points, the dolphin's
- * would be 16.9 px off the other two and it would be painted last: across the wave and across the sail.
+ * The frames are real ones: **Beach at its factory settings, in a thunderstorm, on the BV6600's own 720x1440 surface**,
+ * every frame of the first [SECONDS] seconds of the scene at the loop's own 30 fps, which is what gives every crest
+ * (decision 125) and every boat the place it has on screen. Wherever a dolphin is in the air with a crest or a sailboat in
+ * front of it -- their waterlines lower on the screen, nearer, than its belly, by less than the 16.9 px that keys at
+ * three different points would disagree by, and over the animal -- that crest or boat must be painted after the dolphin.
+ * `LakeLanes.visibleWaterline` keys all three kinds where their drawings meet the water; keyed by three different points,
+ * the dolphin would be painted last, across the crest and across the sail. The sweep must meet both cases at least once,
+ * or it proves nothing: then the scene has moved, and [SECONDS] is to be lengthened.
  *
- * `LakeLanesTest` holds the arithmetic on the JVM; this holds the renderer to it, because the order is
- * decided inside `PaperRenderer`, which the JVM cannot run. It reads the real draw sequence
- * through a recording `SceneCanvas` -- no pixels -- after walking the scene clock up to the frame at
- * the loop's own 30 fps, which is what gives every wave slot the membership it has on screen.
+ * `LakeLanesTest` holds the arithmetic on the JVM; this holds the renderer to it, because the order is decided inside
+ * `PaperRenderer`, which the JVM cannot run. It reads the real draw sequence through a recording `SceneCanvas` -- no
+ * pixels.
  */
 @RunWith(AndroidJUnit4::class)
 class LakeWaterlineOrderTest {
@@ -31,7 +32,7 @@ class LakeWaterlineOrderTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
-    fun aLeapingDolphinGoesBehindTheNearerWaveAndTheNearerBoat() {
+    fun aLeapingDolphinGoesBehindTheNearerCrestAndTheNearerBoat() {
         val width = 720
         val height = 1440
         val renderer = PaperRenderer(width, height, context)
@@ -51,42 +52,51 @@ class LakeWaterlineOrderTest {
         renderer.lightningStrikesEnabled = false
         val dayPhase = SunPositionCalculator.compute(13f)
 
-        val walk = Recorder()
-        for (step in 0 until FRAME) renderer.draw(walk, dayPhase, SceneTime(step / 30.0), 0f)
-        val frame = Recorder()
-        renderer.draw(frame, dayPhase, SceneTime(FRAME / 30.0), 0f)
-
         val scale = SceneSpace.sceneScale(height.toFloat())
         val dolphinScale = SceneSpace.DOLPHIN_BASE_SCALE * scale
         val belly = -PaperRenderer.DOLPHIN_ORIGIN_Y_UNITS * dolphinScale
         val hullDrop = PaperRenderer.SAILBOAT_HULL_WATERLINE_UNITS * SceneSpace.SAILBOAT_BASE_SCALE * scale
 
-        val dolphins = frame.blits.withIndex().filter { it.value.res == R.drawable.dolphin_body }
-        assertTrue("no dolphin is in the air in this frame -- the scene has moved, re-find the frame with the probe", dolphins.size == 1)
-        val (dIndex, dolphin) = dolphins.single()
-        val dolphinWaterline = dolphin.y + belly
-
-        // The breaker the dolphin stands in front of: its base is nearer than the dolphin's belly, by
-        // less than the 16.9 px that keys at three different points disagree by, and it spans the animal.
-        val wave = frame.blits.withIndex().filter { it.value.res == R.drawable.wave_tube_body }
-            .firstOrNull { abs(it.value.x - dolphin.x) < 60f && it.value.y > dolphinWaterline && it.value.y < dolphinWaterline + (hullDrop - belly) }
-        assertTrue("no wave in this frame stands in the band where keys at different points would disagree -- re-find the frame with the probe", wave != null)
-        assertTrue(
-            "the wave's base (${wave!!.value.y}) is nearer than the leaping dolphin's belly ($dolphinWaterline), " +
-                "so the wave must be painted after the dolphin; it was painted at ${wave.index} and the dolphin at $dIndex",
-            wave.index > dIndex,
-        )
-
-        // And the boat whose sail it crosses: the hull meets the water below the dolphin's belly.
-        val boat = frame.blits.withIndex().filter { it.value.res == R.drawable.sailboat_hull }
-            .firstOrNull { abs(it.value.x - dolphin.x) < 45f && it.value.y + hullDrop > dolphinWaterline && it.value.y < dolphin.y }
-        assertTrue("no boat in this frame stands behind the dolphin by placement and before it by hull", boat != null)
-        assertTrue(
-            "the boat's hull meets the water at ${boat!!.value.y + hullDrop}, nearer than the dolphin's belly " +
-                "($dolphinWaterline), so the boat must be painted after the dolphin; it was painted at ${boat.index} " +
-                "and the dolphin at $dIndex",
-            boat.index > dIndex,
-        )
+        var crestsSeen = 0
+        var boatsSeen = 0
+        val frame = Recorder()
+        for (step in 0..SECONDS * 30) {
+            frame.blits.clear()
+            renderer.draw(frame, dayPhase, SceneTime(step / 30.0), 0f)
+            for ((dIndex, dolphin) in frame.blits.withIndex()) {
+                if (dolphin.res != R.drawable.dolphin_body) continue
+                val dolphinWaterline = dolphin.y + belly
+                for ((index, blit) in frame.blits.withIndex()) {
+                    // The crest in front of the dolphin: its foot on the water nearer than the dolphin's belly, by less
+                    // than the 16.9 px keys at three different points disagree by, and over the animal.
+                    if (blit.res == R.drawable.wave_crest_body && abs(blit.x - dolphin.x) < 60f &&
+                        blit.y > dolphinWaterline && blit.y < dolphinWaterline + (hullDrop - belly)
+                    ) {
+                        crestsSeen++
+                        assertTrue(
+                            "at ${step / 30.0} s the crest's foot (${blit.y}) is nearer than the leaping dolphin's belly " +
+                                "($dolphinWaterline), so the crest must be painted after the dolphin; it was painted at $index " +
+                                "and the dolphin at $dIndex",
+                            index > dIndex,
+                        )
+                    }
+                    // And the boat whose sail it crosses: the hull meets the water below the dolphin's belly.
+                    if (blit.res == R.drawable.sailboat_hull && abs(blit.x - dolphin.x) < 45f &&
+                        blit.y + hullDrop > dolphinWaterline && blit.y < dolphin.y
+                    ) {
+                        boatsSeen++
+                        assertTrue(
+                            "at ${step / 30.0} s the boat's hull meets the water at ${blit.y + hullDrop}, nearer than the " +
+                                "dolphin's belly ($dolphinWaterline), so the boat must be painted after the dolphin; it was " +
+                                "painted at $index and the dolphin at $dIndex",
+                            index > dIndex,
+                        )
+                    }
+                }
+            }
+        }
+        assertTrue("no crest stood in front of a leaping dolphin in $SECONDS s: the scene has moved, lengthen the sweep", crestsSeen > 0)
+        assertTrue("no boat stood in front of a leaping dolphin in $SECONDS s: the scene has moved, lengthen the sweep", boatsSeen > 0)
     }
 
     private class Blit(val res: Int, val x: Float, val y: Float)
@@ -143,7 +153,7 @@ class LakeWaterlineOrderTest {
     }
 
     private companion object {
-        /** 80.367 s at 30 fps: the frame of Beach in a thunderstorm described above. */
-        const val FRAME = 2411
+        /** How much of Beach in a thunderstorm the sweep walks, at 30 fps. */
+        const val SECONDS = 150
     }
 }

@@ -13,8 +13,9 @@ package com.paperscrape.livewallpaper.engine
  * - a wreath on every front door ([BuildingDoor]), its middle [SceneObjectRenderer.WREATH_DROP] times [scaleFor] below the
  *   door's top;
  * - a string under a sill ([BuildingPiece.lights]): every sill of a building with four or fewer, three in four of a larger
- *   one's, the same ones for ever ([sillStrung]); four bulbs on a cord that sags to its middle ([forEachStringBulb]);
- * - three bulbs on a distant house's roofline, at its eaves, its ridge and its other eaves ([forEachDistantHouseBulb]).
+ *   one's, the same ones for ever ([sillStrung]); four bulbs on a cord that sags to its middle ([forEachStringBulb]).
+ *
+ * The village on the mountains hangs its own three bulbs a roof (`DistantVillage`).
  *
  * A tower's decorations are half as large again ([scaleFor]): see `drawDecorations`. Each function that takes a block is
  * `inline`, the caller's block inlined into it, so the wallpaper's draw path allocates nothing for it.
@@ -108,25 +109,6 @@ internal object ChristmasDecorations {
             // The cord's own height at this point, so a bulb hangs off the string rather than floating beside it.
             val drop = sag * (1f - kotlin.math.abs(along - 0.5f) * 2f)
             action(bulb, x + width * along, sillY + drop + STRING_BULB_DROP)
-        }
-    }
-
-    /**
-     * The three bulbs of a distant house standing at place [slot] of its mountain, [radius] in its piece's units: at the
-     * first, the middle and the last point of its roofline ([BuildingPiece.roofX]), each half its radius below it, in the
-     * Christmas lights' colours from the place on ([action] gets the colour's index).
-     */
-    inline fun forEachDistantHouseBulb(piece: BuildingPiece, radius: Float, slot: Int, action: (x: Float, y: Float, colour: Int) -> Unit) {
-        val xs = piece.roofX
-        val ys = piece.roofY
-        if (xs.isEmpty()) return
-        for (n in 0 until 3) {
-            val i = when (n) {
-                0 -> 0
-                1 -> xs.size / 2
-                else -> xs.size - 1
-            }
-            action(xs[i], ys[i] + radius * 0.5f, (slot + n) % SceneObjectRenderer.CHRISTMAS_LIGHT_COLOURS.size)
         }
     }
 

@@ -38,8 +38,8 @@ forbids; the walk frames would jitter horizontally, since `walk2` reaches 9 px
 further left than the others. The union is the box that keeps every member
 registered against every other while still removing the padding they all share.
 
-Sprites that share an origin *value* are not a group. `tree_canopy` and
-`tree_canopy_snowcap` are both blitted at `TreeSpriteLayout`'s (-50,-80), but from
+Sprites that share an origin *value* are not a group. `tree_canopy_oak` and
+`tree_canopy_oak_snowcap` are both blitted at `TreeSpriteLayout`'s crown origin, but from
 two separate call sites, so each would take its own trim and its own compensation.
 A group is defined by one call site serving many sprites, not by two call sites
 agreeing on a number.
@@ -131,13 +131,13 @@ def co_registered_groups(names: set[str]) -> list[Group]:
             "the moon would move as it waxes.",
         ),
         (
-            "wave_tube",
-            lambda n: n.startswith("wave_tube_"),
+            "wave_crest",
+            lambda n: n.startswith("wave_crest_"),
             "PaperRenderer.drawWaveItem",
-            "The wave's body and its foam are two masks of one drawing, blitted back to back at "
+            "The crest's body and its foam are two masks of one drawing, blitted back to back at "
             "one origin and tinted to two different lumas. They cover different parts of that "
-            "canvas -- the body sits low and back, the foam curls forward off the top -- so "
-            "cropping either on its own would slide the lip off the face it breaks from.",
+            "canvas -- the body is the whole crest, the foam its lighter top -- so cropping either "
+            "on its own would slide the foam off the crest it lies on.",
         ),
     )
     groups = []
@@ -161,20 +161,6 @@ EXCLUSIONS: tuple[Exclusion, ...] = (
         "blades converge and which drawPalmTree blits negated, so cropping to the ink would move "
         "the crown against the trunk and against the other two crowns. The same registration crop "
         "pumpkin_face refuses, for the same reason.",
-    ),
-    Exclusion(
-        "wave_tube_body",
-        "One of the two masks of the wave WA3 \"Tube\", which share a 360x132 canvas and one blit "
-        "origin. The pair *is* croppable as a group -- their union leaves 11 empty columns on the "
-        "left -- and the group crop would keep them registered, so the reason to leave it is not "
-        "registration. It is that the artwork is byte-identical to the approved PNG, and a crop "
-        "trades that provenance plus an origin compensation with a device look attached for "
-        "12 672 decoded bytes across the pair: the trade the two trees' shared origin makes "
-        "(tree_canopy_snowcap), at a third of the size.",
-    ),
-    Exclusion(
-        "wave_tube_crest",
-        "The other half of the pair; see wave_tube_body.",
     ),
     Exclusion(
         "tree_fir_snow",
@@ -237,11 +223,10 @@ EXCLUSIONS: tuple[Exclusion, ...] = (
     ),
     Exclusion(
         "star_sparkle",
-        "`SPRITE_CENTRE`, positioned by `STAR_SPRITE_ORIGIN_UNITS` against the 16-unit "
-        "`STAR_SPRITE_RADIUS_DIVISOR`. The crop is symmetric and would be safe on its own, but it moves the canvas the "
-        "origin constant is expressed against, and a canvas, its convention and its origin are only "
-        "correct together. Left with "
-        "the other canvas-anchored sprites so the sky set moves as one decision or not at all.",
+        "Only the gallery card draws it now, as the fir's and a lit palm's baubles, placed by the centre "
+        "of its ink on its 60-unit canvas (`ThemePreviewScenes.SPARKLE_INK_X/Y`); the wallpaper's stars "
+        "are drawn shapes (decision 120). A crop would move the canvas those two constants are expressed "
+        "against."
     ),
     Exclusion(
         "pumpkin_face",
@@ -252,18 +237,76 @@ EXCLUSIONS: tuple[Exclusion, ...] = (
         "in step with both canvases. `SpriteCanvasConventionTest` declares the same margin load-bearing.",
     ),
     Exclusion(
-        "tree_canopy_snowcap",
-        "Blitted at the crown's own origin (`TreeSpriteLayout.SNOWCAP_X == CANOPY_X`), so a snow "
-        "cap meets the trunk exactly where the leaves do and a redraw has to move both or "
-        "neither: its 6-unit leading margin *is* that shared origin, and cropping it would turn "
-        "the equality into a derived offset. Declared here so a check of the shipped set does not "
-        "ask for the crop.",
+        "tree_dead_branches",
+        "Halloween's bare crown, blitted at the old crown's origin (`TreeSpriteLayout.DEAD_BRANCHES_X == "
+        "CANOPY_X`) so its limbs meet the trunk where they always did and a redraw has to move both or "
+        "neither: its 11-unit leading margin *is* that shared origin, and cropping it would turn the "
+        "equality into a derived offset.",
+    ),
+    *(
+        Exclusion(
+            name,
+            "Drawn by vehicles/build_cars.py on the canvas of the body it lies on, a unit of guard on every "
+            "side for the scissors' wobble, and blitted at that body's origin (`CarShell`, from "
+            "`VehicleShapeTable`, which the same run writes): the snow on the roof and the glass behind the "
+            "people register with the body by sharing it. The generator owns the canvas: "
+            "tests/test_cars.py and `--check` fail on any file that is not its output.",
+        )
+        for name in (
+            "car_body_compact_snow", "car_body_saloon_snow", "car_body_estate_snow", "bus_body_snow",
+            "car_window_compact", "car_window_saloon", "car_window_estate", "bus_window",
+            "car_frames_compact", "car_frames_saloon", "car_frames_estate",
+        )
+    ),
+    *(
+        Exclusion(
+            name,
+            "A wheel drawn by vehicles/build_cars.py about its own centre, a unit of guard round the tyre, and "
+            "blitted at minus its reach so the renderer turns it about that centre "
+            "(`SceneObjectRenderer.CAR_WHEEL_SPRITE_REACH_UNITS`, `FIRE_TRUCK_WHEEL_SPRITE_REACH_UNITS`): a crop "
+            "would move the centre it turns about.",
+        )
+        for name in ("vehicle_wheel", "vehicle_wheel_fire_truck")
+    ),
+    *(
+        Exclusion(
+            name,
+            "A paper star drawn by scene/build_scene.py about its own centre, ten units to its radius, and blitted "
+            "at minus its reach so the star field turns and sizes it about that centre "
+            "(`StarField.SPRITE_REACH`): a crop would move the centre it turns about.",
+        )
+        for name in ("star_paper_cross", "star_paper_five")
+    ),
+    *(
+        Exclusion(
+            name,
+            "Drawn by scene/build_scene.py, which owns the canvas (tests/test_scene.py and `--check` fail on any "
+            "file that is not its output). Each tree's crown and its snow share one canvas and one origin "
+            "(`TreeSpriteLayout`: CANOPY_X, DROP_X, POPLAR_X), and the limbs stand at the trunk's, so the "
+            "snow sits on the leaves and the leaves on the limbs by sharing them; cropping one alone "
+            "would separate them. Cropping a pair as a group would move origins the occluder table and "
+            "the falling leaves read (`build_occluder_table.py`, `TreeSpecies`).",
+        )
+        for name in (
+            "tree_canopy_oak", "tree_canopy_oak_snowcap", "tree_canopy_drop", "tree_canopy_drop_snowcap",
+            "tree_canopy_poplar", "tree_canopy_poplar_snowcap", "tree_trunk_limbs",
+        )
+    ),
+    *(
+        Exclusion(
+            name,
+            "The crest *Creste di carta*'s two masks, drawn by scene/build_scene.py on one 40x14-unit canvas "
+            "and blitted at one origin (`PaperRenderer.drawWaveItem`), so the foam lies on its crest; "
+            "cropping one alone would separate them.",
+        )
+        for name in ("wave_crest_body", "wave_crest_foam")
     ),
     Exclusion(
-        "tree_dead_branches",
-        "Blitted at the crown's own origin (`TreeSpriteLayout.DEAD_BRANCHES_X == CANOPY_X`), for "
-        "the same reason as `tree_canopy_snowcap`: its 11-unit leading margin is the shared "
-        "origin.",
+        "cloud_body",
+        "Drawn by scene/build_scene.py, which owns the canvas, and placed by its content's centre "
+        "(`CloudCoverage.CLOUD_CONTENT_CENTRE_X/Y_UNITS`, written from the same drawing), which "
+        "`CloudCoverage` measures the sky's cover against: a crop would move the canvas that constant "
+        "is expressed against.",
     ),
 )
 

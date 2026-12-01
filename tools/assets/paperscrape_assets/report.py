@@ -44,7 +44,7 @@ SHEET_LABEL_HEIGHT = 16
 BUDGET_PERIMETER_PREFIXES = ("house", "tower", "restaurant", "bar", "school", "shop", "fire_station", "police_station")
 BUDGET_PERIMETER_EXCLUDES = "_q"
 
-#: `Shipped perimeter (<n> PNG, the nine building families and the distant houses): <decoded> B decoded, <uploaded> B uploaded ...`
+#: `Shipped perimeter (<n> PNG, the nine building families): <decoded> B decoded, <uploaded> B uploaded ...`
 _BUDGET_MD_PERIMETER = re.compile(
     r"Shipped perimeter \((\d+) PNG[^)]*\): (\d+) B decoded, (\d+) B uploaded"
 )

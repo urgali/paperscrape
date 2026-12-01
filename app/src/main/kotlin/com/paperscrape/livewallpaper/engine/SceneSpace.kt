@@ -608,12 +608,12 @@ object SceneSpace {
     const val CAR_UNIT_METRES = 1.51f / 50f
 
     /**
-     * The saloon ([CarShell.SALOON], 53 units, 1.60 m), the family's reference pair for the height
+     * The saloon ([CarShell.SALOON], 46.6 units, 1.41 m, decision 121), the family's reference pair for the height
      * table and for every test that compares a car with a pedestrian. [CAR_BASE_SCALE] does not
      * depend on it (the height cancels); the bodies derive their metres through
      * [CAR_UNIT_METRES] ([CarShell.metresTall]).
      */
-    const val CAR_SPRITE_UNITS_TALL = 53f
+    const val CAR_SPRITE_UNITS_TALL = 46.6f
     const val CAR_METRES_TALL = CAR_UNIT_METRES * CAR_SPRITE_UNITS_TALL
 
     /**

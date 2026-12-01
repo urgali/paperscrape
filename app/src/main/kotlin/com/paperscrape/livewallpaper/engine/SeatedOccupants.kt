@@ -3,9 +3,9 @@ package com.paperscrape.livewallpaper.engine
 /**
  * Who is in a car: which families, which skin tones, which outfits -- dealt, not hashed.
  *
- * ### The defect this replaces
+ * ### Why not a hash
  *
- * Until v4.20 each of these came out of `driverSeed % n`, where
+ * Taken as `driverSeed % n`, where
  * `driverSeed = abs((laneYFraction * 7919 + startDelaySeconds * 131).toInt())`. That looks like a
  * mixture and is not one, for the same reason `CarShell`'s avalanche hash was not: the two fields
  * carry exactly ten values between them, so `driverSeed` does too -- and those ten are
@@ -13,18 +13,17 @@ package com.paperscrape.livewallpaper.engine
  * progression with a common difference of 42, so every one of them is odd, so `driverSeed % 2` is
  * **1 for all ten**.
  *
- * Index 1 is the woman. Measured across the twelve shipped themes' 120 cars:
+ * Index 1 is the woman. Across the twelve shipped themes' 120 cars that hash gives:
  *
- * - the driver was a **woman in every single car**, and no man has ever driven;
- * - the passenger was only ever a man (60) or a girl (60), so **no boy has ever ridden**, despite
- *   v4.19 seating children specifically so that all four families could;
- * - the driver's tone came out 5 / 3 / 2 across the ten, the same imbalance the bodies had.
+ * - the driver a **woman in every single car**, and no man driving;
+ * - the passenger only ever a man (60) or a girl (60), so **no boy would ride**, though
+ *   children are seated so that all four families can;
+ * - the driver's tone 5 / 3 / 2 across the ten.
  *
  * None of that is visible as a failure: every car has two plausible people in it. It is visible as
- * a street where every driver is the same person, which is what v4.18's "one man and one woman in
- * every car" was supposed to have stopped being.
+ * a street where every driver is the same person.
  *
- * ### What replaces it
+ * ### The deal
  *
  * The same answer as [CarShell]: the ten identities are enumerated and dealt from a table, because
  * with ten items a distribution is arithmetic rather than a matter of mixing quality. Every deal
@@ -63,10 +62,9 @@ internal object SeatedOccupants {
      * The passenger, who is **never the driver's own family** -- three men, three girls, two women,
      * two boys.
      *
-     * The rule is v4.18's and is unchanged: two occupants of one family would be the same hair, the
-     * same clothing and the same silhouette, so the car would read as one person drawn twice. What
-     * changes is that it is now dealt rather than derived from `(driver + 1 + seed % 3) % 4`, which
-     * with a constant driver could only ever produce two of the four families.
+     * Two occupants of one family would be the same hair, the same clothing and the same silhouette, so
+     * the car would read as one person drawn twice. Dealt rather than derived from the driver: a rule like
+     * `(driver + 1 + seed % 3) % 4` with a constant driver could only ever give two of the four families.
      */
     private val PASSENGER_KIND = intArrayOf(
         WOMAN, MAN, //  slot 0: near, far
@@ -85,12 +83,9 @@ internal object SeatedOccupants {
     /**
      * What the driver wears: each of the five [PeopleColours.OUTFITS] twice across the ten.
      *
-     * Until v5.8C there was one outfit table for both seats, holding only indices 0 and 1. That was
-     * right while an index meant "this family's garment or the other adult family's" -- the same
-     * index then put a man and a woman in two different colours -- and it stopped being right when
-     * v4.30 made the index an entry of the shared [PeopleColours.OUTFITS]: from then on the two
-     * occupants of every two-seat car wore identical colours, and only the teal and the red outfit
-     * ever appeared in traffic (found by the v5.8B comment audit). Now each seat has its own deal.
+     * Each seat has its own deal over the shared [PeopleColours.OUTFITS]: one table for both seats would
+     * dress the two occupants of every two-seat car alike, and with two indices only two of the five
+     * outfits would ever appear in traffic.
      */
     private val DRIVER_OUTFIT = intArrayOf(
         0, 1, // slot 0: near, far
@@ -119,6 +114,18 @@ internal object SeatedOccupants {
     fun driverOutfit(spec: CarObject): Int = DRIVER_OUTFIT[SceneObjectCatalog.candidateIndexOf(spec)]
 
     fun passengerOutfit(spec: CarObject): Int = PASSENGER_OUTFIT[SceneObjectCatalog.candidateIndexOf(spec)]
+
+    /**
+     * The bus's passenger in side pane [seat] (1 to 5): dealt as the driver of the candidate [seat] x 2 - 1 slots on
+     * from the bus's, round the ten -- 1, 3, 5, 7 and 9 on, never the bus's own slot -- so the five ride as five different
+     * drivers of the street would and none is the bus's driver again.
+     */
+    fun busPassengerKind(spec: CarObject, seat: Int): Int = DRIVER_KIND[busSlot(spec, seat)]
+    fun busPassengerSkin(spec: CarObject, seat: Int): Int = DRIVER_SKIN[busSlot(spec, seat)]
+    fun busPassengerOutfit(spec: CarObject, seat: Int): Int = DRIVER_OUTFIT[busSlot(spec, seat)]
+
+    private fun busSlot(spec: CarObject, seat: Int): Int =
+        (SceneObjectCatalog.candidateIndexOf(spec) + seat * 2 - 1) % DRIVER_KIND.size
 
     /** Every deal, for the tests that check they are balanced and readable. */
     internal val DEALS: Map<String, IntArray> = mapOf(

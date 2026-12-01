@@ -7,9 +7,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Two smaller things of v5.11: the door lamps that light with the windows (inventory I-405, I-408,
- * I-409) and the distant houses on the gallery card, which follows their switch as it follows every
- * other (I-407, and the card's rule of v5.10E, I-297).
+ * Two smaller things: the door lamps that light with the windows, and the distant houses on the gallery card, which
+ * follows their switch as it follows every other.
  */
 class LampsAndCardHousesTest {
 
@@ -51,64 +50,65 @@ class LampsAndCardHousesTest {
         assertTrue(lantern.substringBefore("\n\ndef ").contains("), GLASS, relief=relief"))
     }
 
+    /**
+     * The card stands the wallpaper's village ([DistantVillage]) on each of its mountains while *Distant houses* draws
+     * any, and none otherwise: as many houses as the wallpaper's village holds at that amount, dark as the card's hour,
+     * the roofs the card's snow under the winter palette, the bulbs hung while *Lights on the buildings* is on.
+     */
     @Test
     fun `the card stands distant houses on its mountains only while the wallpaper would`() {
         val theme = ThemeCatalog.byId("autumn")
         val base = defaultCustomizationFor("autumn")
-        fun housesOn(c: SceneCustomization) = ThemePreviewScenes.forTheme(theme, c).peaks.sumOf { it.houses.size }
-        assertEquals("off as it ships", 0, housesOn(base))
+        fun villagesOn(c: SceneCustomization) = ThemePreviewScenes.forTheme(theme, c).peaks.count { it.village != null }
+        assertEquals("off as it ships", 0, villagesOn(base))
         val on = base.copy(distantHouses = DistantHousesConfig(visible = true, density = 0.5f))
         val peaks = ThemePreviewScenes.forTheme(theme, on).peaks
-        assertTrue("on: one or more on every mountain", peaks.isNotEmpty() && peaks.all { it.houses.isNotEmpty() })
-        assertEquals("none at 0 %", 0, housesOn(on.copy(distantHouses = DistantHousesConfig(true, 0f))))
+        assertTrue("on: a village on every mountain", peaks.isNotEmpty() && peaks.all { it.village != null })
+        assertEquals("none at 0 %", 0, villagesOn(on.copy(distantHouses = DistantHousesConfig(true, 0f))))
         val noMountains = on.copy(
             mountainsFront = on.mountainsFront.copy(visible = false),
             mountainsBack = on.mountainsBack.copy(visible = false),
         )
-        assertEquals("nowhere to stand", 0, housesOn(noMountains))
-        // In the houses' colours: every wall mask on the card's distant houses is one of the pair.
-        val dayBlend = ThemePreviewScenes.cardPhase(theme, false).dayBlend
-        val pair = setOf(on.houses.colorAt(0, dayBlend), on.houses.colorAt(1, dayBlend))
-        val glass = setOf(
-            SceneObjectRenderer.windowGlassColor(1f - dayBlend),
-            SceneObjectRenderer.unlitWindowGlassColor(1f - dayBlend),
-        )
-        val walls = peaks.flatMap { it.houses }.flatMap { it.parts }.filter { it.added && it.tint != null }
-            .map { it.tint!! }.filter { it !in glass }
-        assertTrue(walls.isNotEmpty())
-        assertTrue("walls $walls not in $pair", walls.all { it in pair })
-        // At the card's midnight the windows light by the wallpaper's coin: lit in four houses of five.
-        val tints = HashSet<Int>()
-        for (t in ThemeCatalog.ALL) {
+        assertEquals("nowhere to stand", 0, villagesOn(noMountains))
+        // The wallpaper's count at the amount, from each mountain's own seed; the seeds differ mountain to mountain.
+        for (peak in peaks) {
+            val v = peak.village!!
+            assertEquals("the wallpaper's house count", DistantVillage.houseCount(0.5f, v.seed), v.houses)
+            assertTrue("two to six houses", v.houses in DistantVillage.FEWEST..DistantVillage.MOST)
+        }
+        assertEquals("one seed a mountain", peaks.size, peaks.map { it.village!!.seed }.toSet().size)
+        // The night is the card's: 1 - dayBlend at the card's moment, which is night at the card's midnight and, on the
+        // themes whose subject is the night (the horror sky, the fireworks, Halloween's night by day), at every hour.
+        for (t in ThemeCatalog.ALL) for (forceNight in listOf(false, true)) {
             val c = defaultCustomizationFor(t.id).copy(distantHouses = DistantHousesConfig(visible = true, density = 1f))
-            val night = 1f - ThemePreviewScenes.cardPhase(t, true).dayBlend
-            for (part in ThemePreviewScenes.forTheme(t, c, forceNight = true).peaks.flatMap { it.houses }.flatMap { it.parts }) {
-                if (part.added && part.tint == SceneObjectRenderer.windowGlassColor(night)) tints += 1
-                if (part.added && part.tint == SceneObjectRenderer.unlitWindowGlassColor(night)) tints += 2
+            val cardNight = forceNight || c.nightOverDayActive()
+            val night = 1f - ThemePreviewScenes.cardPhase(t, cardNight).dayBlend
+            for (peak in ThemePreviewScenes.forTheme(t, c, forceNight = forceNight).peaks) {
+                val v = peak.village!!
+                assertEquals("${t.id}: the village's night", night.coerceIn(0f, 1f), v.night, 1e-6f)
+                assertEquals("${t.id}: the village's bulbs follow the lights", c.christmasBuildingLightsEnabled, v.christmas)
+                assertEquals("${t.id}: snow on the roofs only under the winter palette", c.winterColorsEnabled, v.snow != null)
             }
         }
-        assertTrue("lit windows on the night cards", 1 in tints)
-        // And the fifth house's window dark glass, as an unlit window of the village is (v5.12, I-513).
-        assertTrue("dark windows on the night cards", 2 in tints)
     }
 
     /**
-     * **On both sides** (v5.14, alternating as the wallpaper's do): below 50 % the card's one house a
-     * mountain stands on the right of one mountain and on the left of the next -- until v5.14 it stood on the right of
-     * every one -- and from 50 % its two stand one on each side.
+     * More houses as the amount grows, never fewer: from two at the lowest to six at full on every mountain of every card,
+     * as the wallpaper's [DistantVillage.houseCount] gives them.
      */
     @Test
-    fun `the card's distant houses stand on both sides`() {
+    fun `the card's villages grow with the amount`() {
         for (t in ThemeCatalog.ALL) {
             val base = defaultCustomizationFor(t.id)
-            val low = ThemePreviewScenes.forTheme(t, base.copy(distantHouses = DistantHousesConfig(true, 0.25f))).peaks
-            if (low.isEmpty()) continue
-            val sides = low.map { peak -> assertEquals(1, peak.houses.size); peak.houses[0].x > peak.x }
-            for (i in 1 until sides.size) assertTrue("${t.id}: two mountains in a row with their house on one side: $sides", sides[i] != sides[i - 1])
-            for (peak in ThemePreviewScenes.forTheme(t, base.copy(distantHouses = DistantHousesConfig(true, 0.5f))).peaks) {
-                assertEquals(2, peak.houses.size)
-                assertTrue("${t.id}: two houses on one side", peak.houses.any { it.x < peak.x } && peak.houses.any { it.x > peak.x })
+            fun counts(d: Float) =
+                ThemePreviewScenes.forTheme(t, base.copy(distantHouses = DistantHousesConfig(true, d))).peaks.map { it.village!!.houses }
+            val steps = listOf(0.01f, 0.25f, 0.5f, 0.75f, 1f).map { counts(it) }
+            if (steps.first().isEmpty()) continue
+            for (k in 1 until steps.size) for (m in steps[k].indices) {
+                assertTrue("${t.id}: fewer houses at a larger amount: ${steps.map { it[m] }}", steps[k][m] >= steps[k - 1][m])
             }
+            assertTrue("${t.id}: two or three at the lowest", steps.first().all { it in 2..3 })
+            assertTrue("${t.id}: six at full", steps.last().all { it == DistantVillage.MOST })
         }
     }
 

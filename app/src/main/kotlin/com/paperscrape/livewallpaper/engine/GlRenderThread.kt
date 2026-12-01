@@ -113,6 +113,15 @@ internal class GlRenderThread(
     private var eglConfig: EGLConfig? = null
 
     /**
+     * Whether [eglContext] is current on [eglSurface] on this thread. A frame makes it current only when it is not: on the
+     * PowerVR driver an `eglMakeCurrent` of the pair already current still re-reads the drawable, a cost of every frame of
+     * which the frame's first clear then pays the most part instead: what this saves is the rest, a small share.
+     * False whenever the surface or the context goes, when the surface takes a new size, and after a swap that failed, so the
+     * frame after a failure makes it current as before and a failing `eglMakeCurrent` still reaches [recoverFromFrameFailure].
+     */
+    private var currentOnSurface = false
+
+    /**
      * Whether a frame has ever been prepared successfully on this thread.
      *
      * The difference between "this device cannot do EGL" and "EGL was working a moment ago": without
@@ -303,7 +312,10 @@ internal class GlRenderThread(
             trimRequested = false
             return false
         }
-        return ensureEglSurface(holder) && EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)
+        if (!ensureEglSurface(holder)) return false
+        if (currentOnSurface) return true
+        currentOnSurface = EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)
+        return currentOnSurface
     }
 
     /**
@@ -337,7 +349,12 @@ internal class GlRenderThread(
     private fun prepareFrame(holder: SurfaceHolder, width: Int, height: Int): Boolean {
         if (!ensureEglContext()) return false
         if (!ensureEglSurface(holder)) return false
-        if (!EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)) return false
+        // A new size of the same surface makes it current again, so the drawable is read anew at its new size.
+        if (width > 0 && height > 0 && (width != currentWidth || height != currentHeight)) currentOnSurface = false
+        if (!currentOnSurface) {
+            if (!EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)) return false
+            currentOnSurface = true
+        }
         // A white pixel a hidden trim left owed is packed now, the first moment anything needs it;
         // if that fails the target is unusable and is rebuilt on the next line.
         target.prepareForFrame()
@@ -366,6 +383,7 @@ internal class GlRenderThread(
             )
         }
         if (EGL14.eglSwapBuffers(eglDisplay, eglSurface)) return true
+        currentOnSurface = false
         when (EGL14.eglGetError()) {
             EGL14.EGL_CONTEXT_LOST -> {
                 // The context and everything in it is gone. Drop the handles without GL calls,
@@ -532,6 +550,7 @@ internal class GlRenderThread(
 
     private fun destroyEglSurface() {
         eglSurfaceStale = false
+        currentOnSurface = false
         if (eglSurface == EGL14.EGL_NO_SURFACE) return
         EGL14.eglMakeCurrent(
             eglDisplay, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT,
@@ -548,6 +567,7 @@ internal class GlRenderThread(
      * Separate from [releaseEgl], which is the thread's own teardown and also releases the display.
      */
     private fun releaseEglContextOnly() {
+        currentOnSurface = false
         if (eglContext != EGL14.EGL_NO_CONTEXT) {
             EGL14.eglDestroyContext(eglDisplay, eglContext)
             eglContext = EGL14.EGL_NO_CONTEXT
@@ -556,6 +576,7 @@ internal class GlRenderThread(
     }
 
     private fun releaseEgl() {
+        currentOnSurface = false
         if (eglDisplay == EGL14.EGL_NO_DISPLAY) return
         // Releasing GL objects needs the context current; if it has been lost, the target has
         // already forgotten its handles and this is a no-op.

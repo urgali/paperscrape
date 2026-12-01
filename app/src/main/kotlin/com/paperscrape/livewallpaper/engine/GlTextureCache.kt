@@ -351,6 +351,7 @@ internal class GlTextureCache {
         atlas.clear()
         count = 0
         index.clear()
+        generation++
     }
 
     /**
@@ -386,6 +387,7 @@ internal class GlTextureCache {
         count = kept
         index.clear()
         for (i in 0 until count) index.add(resIds[i], levels[i], i)
+        generation++
     }
 
     /**
@@ -398,7 +400,16 @@ internal class GlTextureCache {
         atlas.invalidate()
         count = 0
         index.clear()
+        generation++
     }
+
+    /**
+     * Counts the times the entries were taken away or numbered again ([clear], [clearStandalone], [invalidate]): an entry
+     * index found since the count last moved still names the same sprite at the same level ([register] only adds), so a
+     * caller may keep one while the count stays (`GlSceneTarget.drawDisc`).
+     */
+    var generation = 0
+        private set
 
     private fun grow() {
         val capacity = resIds.size * 2

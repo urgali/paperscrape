@@ -1,39 +1,58 @@
 package com.paperscrape.livewallpaper.engine
 
 /**
- * Where a wave's two papers sit in luma, given the water under them.
+ * Where a crest's two papers sit in luma, given the water under them (decision 125).
  *
- * A wave is two tintable masks laid over the mirror: a **body**, the face under the curling lip,
- * and the **foam** that curls forward off it. Neither carries a colour of its own -- both are
- * derived per frame from the surface they lie on, the way the lake's waterline and the rain are,
- * because the water is a mirror of the sky and any fixed pair of colours is wrong at some hour of
- * some theme.
+ * A crest is two tintable masks laid over the mirror: a **body**, the low wavelet, and the **foam**, the cap on its crest.
+ * Neither carries a colour of its own -- both are derived per frame from the surface they lie on, the way the lake's
+ * waterline and the rain are, because the water is a mirror of the sky and any fixed pair of colours is wrong at some
+ * hour of some theme.
  *
- * Everything here is pure arithmetic on luma so that `WaveContrastTest` can sweep it over every
- * theme, every five minutes of the clock and all three weathers that draw waves, and measure the
- * same numbers the renderer draws.
+ * Everything here is pure arithmetic on luma so that `WaveContrastTest` can sweep it over every theme, every five minutes
+ * of the clock and all three weathers that draw crests, and measure the same numbers the renderer draws.
  *
- * ### The direction is the cheaper carry, not a fixed side
+ * ### Paper lighter than the water
  *
- * From a surface of luma `l`, reaching `l - gap` costs `gap / l` of the way to black and reaching
- * `l + gap` costs `gap / (255 - l)` of the way to white; below 127.5 white is the shorter road.
- * This is exactly `PrecipitationContrast.standOffFromSky`'s rule for the rain, and it is here for
- * the same reason: a body carried toward black always would sit under 40 of luma in **901 of 2 592
- * situations** (`WaveContrastTest` measures it) -- every one of them at night, where a dark body on
- * dark water stops being a wave and becomes a rock.
+ * The papers are always lighter than the water they lie on, the maintainer's choice (*«Sì, più chiara (consigliata)»*,
+ * 2026-11-26): the body [LIGHTER_BODY_MIN_GAP] or the day's or night's gap above the surface, whichever is more, the foam
+ * the foam's gap above the surface and never less than [FOAM_OVER_BODY] above the body. A paper carried toward black on a
+ * light sea reads as a rock or a fin, not as a wave.
  *
- * The foam is always the lighter paper. It sits `foamGap` above the surface and never less than
- * `foamGap` above the body, so on a dark sea where the body itself went light the foam goes
- * lighter still rather than sliding under it and trading places with it.
+ * ### Where there is no white left
  *
- * ### Where the surface is so pale that there is no white left
- *
- * [inverted] is the one case the sweep found that the rule above cannot serve: Tundra's ice-water
- * at dawn, where the surface passes `255 - foamGap` and foam above it does not exist. There the
- * papers invert -- the foam goes dark and the body darker still -- which keeps both gaps and keeps
- * their order, and is the only arrangement that does.
+ * Where the foam would pass [WHITE_CEILING] -- the palest water, Tundra's ice at dawn -- the papers cannot both be lighter,
+ * and they take the cheaper carry instead ([fallbackBodyLuma]): from a surface of luma `l`, reaching `l - gap` costs
+ * `gap / l` of the way to black and reaching `l + gap` costs `gap / (255 - l)` of the way to white; and where even the foam
+ * above the surface does not exist ([inverted]) the papers invert -- the foam goes dark and the body darker still -- which
+ * keeps both gaps and their order.
  */
 internal object WaveTint {
+
+    /** The least a lighter body stands above the water, in luma. */
+    const val LIGHTER_BODY_MIN_GAP = 30f
+
+    /** The least the foam stands above the body, in luma. */
+    const val FOAM_OVER_BODY = 22f
+
+    /** The lightest a lighter foam goes; past it the papers take the cheaper carry ([fallbackBodyLuma]). */
+    const val WHITE_CEILING = 250f
+
+    /** Whether both papers fit lighter than a surface of luma [surfaceLuma]. */
+    fun lighterFits(surfaceLuma: Float, bodyGap: Float, foamGap: Float): Boolean =
+        lighterFoam(surfaceLuma, bodyGap, foamGap) <= WHITE_CEILING
+
+    private fun lighterBody(surfaceLuma: Float, bodyGap: Float): Float = surfaceLuma + maxOf(bodyGap, LIGHTER_BODY_MIN_GAP)
+
+    private fun lighterFoam(surfaceLuma: Float, bodyGap: Float, foamGap: Float): Float =
+        maxOf(surfaceLuma + foamGap, lighterBody(surfaceLuma, bodyGap) + FOAM_OVER_BODY)
+
+    fun bodyLuma(surfaceLuma: Float, bodyGap: Float, foamGap: Float): Float =
+        if (lighterFits(surfaceLuma, bodyGap, foamGap)) lighterBody(surfaceLuma, bodyGap)
+        else fallbackBodyLuma(surfaceLuma, bodyGap, foamGap)
+
+    fun foamLuma(surfaceLuma: Float, bodyGap: Float, foamGap: Float): Float =
+        if (lighterFits(surfaceLuma, bodyGap, foamGap)) lighterFoam(surfaceLuma, bodyGap, foamGap)
+        else fallbackFoamLuma(surfaceLuma, bodyGap, foamGap)
 
     /** Whether the body's cheaper carry from a surface of luma [surfaceLuma] is toward black. */
     fun bodyTowardBlack(surfaceLuma: Float, bodyGap: Float): Boolean =
@@ -45,7 +64,8 @@ internal object WaveTint {
      */
     fun inverted(surfaceLuma: Float, foamGap: Float): Boolean = surfaceLuma + foamGap > 255f
 
-    fun bodyLuma(surfaceLuma: Float, bodyGap: Float, foamGap: Float): Float {
+    /** The body where the lighter papers do not fit: the cheaper carry, inverted on the palest water. */
+    fun fallbackBodyLuma(surfaceLuma: Float, bodyGap: Float, foamGap: Float): Float {
         if (inverted(surfaceLuma, foamGap)) return (surfaceLuma - foamGap - bodyGap).coerceAtLeast(0f)
         if (!bodyTowardBlack(surfaceLuma, bodyGap)) {
             val body = surfaceLuma + bodyGap
@@ -55,9 +75,10 @@ internal object WaveTint {
         return (surfaceLuma - bodyGap).coerceAtLeast(0f)
     }
 
-    fun foamLuma(surfaceLuma: Float, bodyGap: Float, foamGap: Float): Float {
+    /** The foam where the lighter papers do not fit: above the surface and the body, or inverted. */
+    fun fallbackFoamLuma(surfaceLuma: Float, bodyGap: Float, foamGap: Float): Float {
         if (inverted(surfaceLuma, foamGap)) return surfaceLuma - foamGap
-        val body = bodyLuma(surfaceLuma, bodyGap, foamGap)
+        val body = fallbackBodyLuma(surfaceLuma, bodyGap, foamGap)
         return kotlin.math.max(surfaceLuma + foamGap, body + foamGap).coerceAtMost(255f)
     }
 

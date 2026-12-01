@@ -80,6 +80,25 @@ class GlDrawCallTest {
         check("a line with square ends", 6, 4) { it.drawLine(10f, 10f, 200f, 90f, line) }
         // The sky's gradient rectangle, drawn once a frame, writes a vertex for each of its six corners.
         check("a gradient rectangle", 6, 6) { it.drawVerticalGradientRect(0f, 0f, 360f, 200f, 0xFF000000.toInt(), 0xFFFFFFFF.toInt()) }
+        // A shape of n points is a fan from its first point: 3(n - 2) corners, each point written once -- a five-pointed
+        // star of the night sky (its centre and eleven points), a quad of a pane's frame, a mountain's arch.
+        val star = SceneShape(16).apply {
+            moveTo(180f, 300f)
+            for (i in 0..10) {
+                val a = (-90.0 + 36.0 * i) * Math.PI / 180.0
+                val r = if (i % 2 == 0) 40.0 else 18.0
+                lineTo(180f + (r * Math.cos(a)).toFloat(), 300f + (r * Math.sin(a)).toFloat())
+            }
+            close()
+        }
+        check("a five-pointed star, a fan of twelve points", 30, 12) { it.drawShape(star, fill) }
+        val frame = SceneShape(8).apply { moveTo(10f, 10f); lineTo(60f, 12f); lineTo(58f, 20f); lineTo(12f, 18f); close() }
+        check("a four-point shape", 6, 4) { it.drawShape(frame, fill) }
+        // A wedge of n slices, as a parasol's: 3n corners, its centre and n + 1 rim points written.
+        val wedge = GlGolden.countPrimitive { it.drawWedge(180f, 300f, 50f, 200f, 140f, fill) }
+        seen += "a wedge: ${wedge.vertices} corners, ${wedge.written} written"
+        assertEquals("a wedge: whole triangles", 0L, wedge.vertices % 3)
+        assertEquals("a wedge: the centre and the rim once each", wedge.vertices / 3 + 2, wedge.written)
         // A fan of n slices: 3n corners, its centre and n + 1 rim points written.
         for ((name, draw) in listOf<Pair<String, (SceneCanvas) -> Unit>>(
             "a circle" to { it.drawCircle(180f, 300f, 40f, fill) },

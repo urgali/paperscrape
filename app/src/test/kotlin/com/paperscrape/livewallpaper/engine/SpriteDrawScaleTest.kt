@@ -200,14 +200,16 @@ class SpriteDrawScaleTest {
         )
         put(
             staticPath("tree", SceneSpace.SceneVariant.TREE),
-            "tree_trunk", "tree_canopy", "tree_canopy_snowcap", "tree_dead_branches",
+            "tree_trunk", "tree_trunk_limbs", "tree_dead_branches",
+            "tree_canopy_oak", "tree_canopy_drop", "tree_canopy_poplar",
+            "tree_canopy_oak_snowcap", "tree_canopy_drop_snowcap", "tree_canopy_poplar_snowcap",
             "tree_fir", "tree_fir_snow", "tree_fir_star",
         )
         // The white disc of `SpriteBlitter.drawDisc`, drawn wherever a dot is -- the fir's ten lights and every
         // tree's and palm's at the tree lights' radius (inside the TREE's or the PALM_TREE's scale), the roof strings at a
         // building's piece metre (half as large again on a tower), the sill strings at it, every falling snowflake at
-        // `SNOW_DIAMETER_MAX_METRES` of the viewport's metre, and every point star at most `STAR_POINT_RADIUS_SCALE` of
-        // the largest star -- so its largest draw is the largest of those diameters. The distant houses' are
+        // `SNOW_DIAMETER_MAX_METRES` of the viewport's metre, and every point star at most `StarField.STAR_DOT_MAX_UNITS` of
+        // the 720-px unit -- so its largest draw is the largest of those diameters. The distant houses' are
         // `PaperRenderer.DISTANT_BULB_PX`, smaller than any. A disc is drawn by its diameter, not by a canvas scale: the "scale" here is the diameter over
         // the disc's own units, which makes the headroom the disc's texels over the diameter's pixels.
         put(
@@ -220,7 +222,7 @@ class SpriteDrawScaleTest {
                         staticPath("", variant, inner = variant.spriteUnitsTall / family.unitsTall).maxCanvasScale(v)
                 }
                 val snow = PaperRenderer.SNOW_DIAMETER_MAX_METRES * SceneSpace.pixelsPerMetre(v.heightPx)
-                val star = 2f * PaperRenderer.MAX_STAR_RADIUS_PX * PaperRenderer.STAR_POINT_RADIUS_SCALE
+                val star = 2f * StarField.STAR_DOT_MAX_UNITS * v.widthPx / 720f
                 maxOf(trees.max(), roofs.max(), snow, star) / discUnits
             },
             "deco_bulb",
@@ -265,21 +267,6 @@ class SpriteDrawScaleTest {
             "tower_tier1_tall_fx", "tower_tier1_tall_mg", "tower_tier1_tall_mw",
             "tower_tier2_tall_fx", "tower_tier2_tall_mw",
         )
-        // -- the distant houses on the mountains ----------------------------------------------
-        //
-        // Each drawing is scaled to `SceneSpace.distantHousePixelsTall` over its own height, and on
-        // a mountain that is the floor's size: the mountains stand above
-        // `SceneSpace.DISTANT_HOUSE_FLOOR_Y_FRACTION`, where the projection gives less
-        // (`DistantHousesTest`). One path per drawing, because each has its own height.
-        for ((index, stem) in listOf("house_distant_cottage", "house_distant_chalet", "house_distant_tall").withIndex()) {
-            val piece = NeighbourhoodTable.DISTANT_HOUSES[index]
-            put(
-                DrawPath("distant house", SpriteScale.SCENE_UNITS) { v ->
-                    SceneSpace.distantHousePixelsTall(SceneSpace.DISTANT_HOUSE_FLOOR_Y_FRACTION, v.heightPx) / piece.height
-                },
-                "${stem}_fx", "${stem}_mg", "${stem}_mw", "${stem}_snow_fx",
-            )
-        }
         neighbourhood(
             "restaurant", SceneSpace.SceneVariant.RESTAURANT,
             "restaurant_pavilion_fx", "restaurant_pavilion_mg", "restaurant_pavilion_mw",
@@ -376,17 +363,21 @@ class SpriteDrawScaleTest {
 
         // -- the road ----------------------------------------------------------------------------
 
+        // The bus shares the cars' unit (`CarShell`: one local unit is the same pixel on every body), so its sprites are on
+        // the car's path.
         put(
             DrawPath("car", SpriteScale.SCENE_UNITS, ::carScale),
             "car_body_saloon", "car_body_estate", "car_body_compact",
             "car_body_saloon_snow", "car_body_estate_snow", "car_body_compact_snow",
             "car_window_saloon", "car_window_estate", "car_window_compact",
+            "bus_body", "bus_body_snow", "bus_window",
+            "car_frames_saloon", "car_frames_estate", "car_frames_compact", "vehicle_wheel",
             "car_lamp_front", "car_lamp_front_lit", "car_lamp_rear", "car_lamp_rear_lit",
             "taxi_checker", "taxi_sign", "police_lightbar", "police_stripe",
         )
         put(
             DrawPath("fire engine", SpriteScale.SCENE_UNITS, ::fireTruckScale),
-            "firetruck_body", "firetruck_ladder",
+            "firetruck_body", "firetruck_ladder", "vehicle_wheel_fire_truck",
         )
 
         // -- people ------------------------------------------------------------------------------
@@ -410,14 +401,15 @@ class SpriteDrawScaleTest {
             },
             "dolphin_body", "water_splash0", "water_splash1",
         )
-        // `waveScale = waveBase * (0.85 + 0.3 * waveLane / waveLaneMax)`, so the nearest lane in
-        // the pool is 1.15 of the base.
+        // `WaveCrests.gather`: a crest's scale is `base * (0.5 + 0.75 * lane / laneMax) * sizeFactor(strength)`, so the
+        // largest is the nearest row ([WaveCrests.ROW_LANES]' last) at a thunderstorm's strength.
         put(
             DrawPath("wave", SpriteScale.SCENE_UNITS) { v ->
-                PaperRenderer.WAVE_METRES_LONG * SceneSpace.LAKE_PIXELS_PER_METRE /
-                    PaperRenderer.WAVE_UNITS_WIDE * SceneSpace.sceneScale(v.heightPx) * 1.15f
+                WaveCrests.METRES_LONG * SceneSpace.LAKE_PIXELS_PER_METRE / WaveCrests.UNITS_WIDE *
+                    SceneSpace.sceneScale(v.heightPx) * (0.5f + 0.75f * WaveCrests.ROW_LANES.last()) *
+                    WaveCrests.sizeFactor(WaveCrests.STORM_STRENGTH)
             },
-            "wave_tube_body", "wave_tube_crest",
+            "wave_crest_body", "wave_crest_foam",
         )
 
         // -- the sky and the weather -------------------------------------------------------------
@@ -431,11 +423,17 @@ class SpriteDrawScaleTest {
         )
         // One bird is blitted at `scale(1, +-1)` inside a bare translate: its own pixels, 1:1.
         put(DrawPath("bird", SpriteScale.CANVAS_PIXELS) { 1f }, "bird_body")
+        // The sparkle is drawn by the gallery card alone (its tree lights, on the Canvas): the wallpaper never uploads
+        // it. Measured at the largest scale the wallpaper's star field once drew it at, 5.6 / 16, an upper bound.
         put(
-            DrawPath("star sparkle", SpriteScale.SCENE_UNITS) { _ ->
-                PaperRenderer.MAX_STAR_RADIUS_PX / PaperRenderer.STAR_SPRITE_RADIUS_DIVISOR
-            },
+            DrawPath("star sparkle (card only)", SpriteScale.SCENE_UNITS) { _ -> 5.6f / 16f },
             "star_sparkle",
+        )
+        // The paper stars, turned and sized by the star field: the largest cross, 9.2 of the 720-px units, its drawing ten units
+        // to the star's radius.
+        put(
+            DrawPath("paper stars", SpriteScale.SCENE_UNITS) { v -> 9.2f * (v.widthPx / 720f) * StarField.SPRITE_PER_RADIUS },
+            "star_paper_cross", "star_paper_five",
         )
         put(
             DrawPath("cloud", SpriteScale.SCENE_UNITS) { _ -> MAX_CLOUD_SCALE },

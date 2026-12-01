@@ -1,5 +1,6 @@
 package com.paperscrape.livewallpaper.prefs
 
+import com.paperscrape.livewallpaper.engine.defaultCustomizationFor
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
@@ -51,10 +52,23 @@ class WinterPaletteStoreTest {
     }
 
     /** Every key of the store by name, but the two palette flags the switch writes. */
+    /**
+     * The store less the palette's keys and *Winter clothes*', which the first palette edit writes as the clothes the store
+     * read, so the palette stops moving them (decision 130; [clothes stay as they were] holds that value).
+     */
     private suspend fun storeWithoutThePalette(): Map<String, Any> =
         store.data.first().asMap()
             .mapKeys { it.key.name }
-            .filterKeys { it != "winter_colors_enabled" && it != "fall_colors_enabled" }
+            .filterKeys { it != "winter_colors_enabled" && it != "fall_colors_enabled" && it != "winter_clothes" }
+
+    @Test
+    fun `clothes stay as they were when the palette changes`() = runBlocking {
+        val before = prefs.settingsFlow.first().pendingCustomization.winterClothes
+        prefs.setWinterColorsEnabled(!defaultCustomizationFor("autumn").winterColorsEnabled, "autumn")
+        assertEquals("the palette moved, the clothes did not", before, prefs.settingsFlow.first().pendingCustomization.winterClothes)
+        prefs.setFallColorsEnabled(true, "autumn")
+        assertEquals(before, prefs.settingsFlow.first().pendingCustomization.winterClothes)
+    }
 
     @Test
     fun `the winter palette on and off leaves the hills and the mountains as the user chose them`() = runBlocking {

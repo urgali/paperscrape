@@ -8,8 +8,8 @@ decorations (decision 67): every place one hangs from is one the buildings' gene
 (`BuildingPiece.roofX`), the front door (`BuildingDoor`) -- so none is a number typed in the renderer (`HalloweenDecorations` lays them out, `SceneObjectRenderer.drawHalloweenDecorations` draws them). The pieces,
 `SCENE_UNITS` (3 px a unit, drawn on the building's own piece units), each trimmed to its content on the 3x grid:
 
-* ``deco_cobweb`` -- a spider's web in the left corner of a roof: its corner at (0, 0), three threads running along the
-  eave, down the wall and between them, and one row of scallops sagging toward the corner between them; the renderer
+* ``deco_cobweb`` -- a spider's web in the left corner of a roof: its corner at (0, 0), four threads running along the
+  eave, down the wall and two between them, and three rings across them sagging toward the corner; the renderer
   mirrors it at the right. **A greyscale mask** in white, which the renderer tints: light on a dark wall, dark on a light
   one (`HalloweenDecorations.webTintOn`, decision 85), the one turned into the other over the dusk and the dawn
   (`HalloweenDecorations.webTintAt`);
@@ -25,10 +25,10 @@ twelve built-in streets stands 0.28 deep, at the smallest roll (0.92) 0.812 px a
 farthest place among the houses 0.356 deep, 0.884 px a unit (never under 0.833, `SceneObjectRenderer.placeScaleFloor`);
 the decorations hang on no tower (`HalloweenDecorations.decorates`), so a tower's half as large again
 (`ChristmasDecorations.scaleFor`) does not enter. Every band is drawn [MIN_BAND] units or more: 2 px there and a
-twentieth more. So the cobweb's threads are [MIN_BAND] wide, the whole band, and the jack-o'-lantern's grin starts a
+twentieth more, but for the cobweb's threads, [WEB_THREAD] wide by the maintainer's exception (decision 128); the jack-o'-lantern's grin starts a
 band below its eyes: 0.2 units nearer, the paper between them would be 2.39 units, 1.94 px. The cobweb reaches 6.2 bands
-from its corner with one row of scallops: two rows over that reach would leave holes too small to read at the size it
-is drawn.
+from its corner, four threads and three rings over that reach (decision 128): the paper between two rings is 1.9 units,
+1.6 px at the farthest house and 2.3 px at the nearest.
 
 It writes, from one run (and, with ``--res``, the three PNGs rendered from the SVGs):
 
@@ -124,35 +124,40 @@ def jack_o_lantern():
 
 #: The cobweb: its reach from the corner and how wide its threads are, in units.
 WEB_REACH = MIN_BAND * 6.2
-WEB_THREAD = MIN_BAND
-#: The row of scallops: at this share of the reach from the corner, each of its two runs between two threads sagging
-#: toward the corner by up to this share at its middle, cut at five points.
-SCALLOP_REACH = 0.9
-SCALLOP_SAG = 0.24
-SCALLOP_POINTS = 5
+WEB_THREAD = 2.0  # the width the maintainer saw and chose (decision 128): 1.6 px at the farthest house
+#: The threads out of the corner: four, along the eave (0 degrees), down the wall (90) and two between (decision 128).
+WEB_THREAD_ANGLES = (0.0, 30.0, 60.0, 90.0)
+#: The three rings across them, as shares of [WEB_REACH], each sagging toward the corner to [WEB_RING_SAG] of its radius
+#: halfway between two threads.
+WEB_RINGS = (5.0 / 16.0, 9.5 / 16.0, 14.0 / 16.0)
+WEB_RING_SAG = 0.8
 
 
-def scallop_points(seg: int) -> list[tuple[float, float]]:
-    """The middle line of the run of scallops between the thread at [seg] x 45 degrees and the next."""
-    rr = WEB_REACH * SCALLOP_REACH
+def ring_points(ring: int) -> list[tuple[float, float]]:
+    """The middle line of ring [ring] (0 the innermost): from the eave's thread to the wall's, on each thread at its radius
+    and sagging toward the corner halfway between two."""
+    r = WEB_REACH * WEB_RINGS[ring]
     pts = []
-    for k in range(SCALLOP_POINTS):
-        a = math.radians(seg * 45.0 + 45.0 * k / (SCALLOP_POINTS - 1))
-        sag = 1.0 - SCALLOP_SAG * math.sin(math.pi * k / (SCALLOP_POINTS - 1))
-        pts.append((rr * sag * math.cos(a), rr * sag * math.sin(a)))
+    for k in range(len(WEB_THREAD_ANGLES) - 1):
+        a0, a1 = math.radians(WEB_THREAD_ANGLES[k]), math.radians(WEB_THREAD_ANGLES[k + 1])
+        pts.append((r * math.cos(a0), r * math.sin(a0)))
+        am = (a0 + a1) / 2
+        pts.append((r * WEB_RING_SAG * math.cos(am), r * WEB_RING_SAG * math.sin(am)))
+    a = math.radians(WEB_THREAD_ANGLES[-1])
+    pts.append((r * math.cos(a), r * math.sin(a)))
     return pts
 
 
 def cobweb():
-    """A spider's web in the left corner of a roof: its corner at (0, 0), three threads running right (along the eave),
-    down (along the wall) and between, and one row of scallops sagging toward the corner between them, every thread
+    """A spider's web in the left corner of a roof (decision 128): its corner at (0, 0), four threads out of it -- along the
+    eave, down the wall and two between -- and three rings across them sagging toward the corner, every thread
     [WEB_THREAD] wide; one paper, white: a mask the renderer tints."""
     s = Sheet()
-    for i, a in enumerate((0.0, 45.0, 90.0)):
+    for i, a in enumerate(WEB_THREAD_ANGLES):
         r = math.radians(a)
-        s.add(cut(polyline_band([(0.0, 0.0), (WEB_REACH * math.cos(r), WEB_REACH * math.sin(r))], WEB_THREAD), f"hwwr{i}", 0.04), WEB)
-    for seg in range(2):
-        s.add(cut(polyline_band(scallop_points(seg), WEB_THREAD), f"hwws{seg}", 0.04), WEB)
+        s.add(cut(polyline_band([(0.0, 0.0), (WEB_REACH * math.cos(r), WEB_REACH * math.sin(r))], WEB_THREAD), f"web_thread{i}", 0.04), WEB)
+    for ring in range(len(WEB_RINGS)):
+        s.add(cut(polyline_band(ring_points(ring), WEB_THREAD), f"web_ring{ring}", 0.04), WEB)
     return s
 
 
@@ -229,7 +234,7 @@ internal object HalloweenDecorationTable {{
     const val PUMPKIN_LIGHT_X = {f(light["x"])}
     const val PUMPKIN_LIGHT_Y = {f(light["y"])}
 
-    /** The narrowest designed band, in units; the card sizes its copy on it. */
+    /** The jack-o'-lantern's band, in units, the narrowest but the cobweb's threads (decision 128); the card sizes its copy on it. */
     const val DECORATION_BAND_UNITS = {f(MIN_BAND)}
 }}
 '''

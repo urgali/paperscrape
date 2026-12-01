@@ -12,7 +12,7 @@ one run, so they cannot drift apart.
 
 **The colour rule, which is the whole of the colour system.** Every wall surface descends from
 `SceneCustomization.colorFor(spec, dayBlend)`, that is from one of the two user-editable colours
-of the object's category (HOUSES for the two houses and the distant houses; BUILDINGS for the
+of the object's category (HOUSES for the two houses; BUILDINGS for the
 tower; SHOPS for the restaurant, the bar and the shop; PUBLICS for the school, the fire station and
 the police station: `DESIGN_NOTES.md` §12, decision 62). There is no per-instance hue and no colour of a piece's own: each tinted card
 is `w * wall + (1 - w) * k` with `k` only ink (#2B2A33) or white, baked as a weight into the piece's
@@ -76,7 +76,7 @@ vocab.DOOR = W(0.40, DARK)         # door: 60 % towards the ink
 vocab.CHIMNEY = W(0.60, DARK)      # chimney, box: 40 % towards the ink
 vocab.SIDE = None
 vocab.TOP = None
-import k1_box, k2_profile, school, distant, civic   # noqa: E402  (they import the constants already substituted)
+import k1_box, k2_profile, school, civic   # noqa: E402  (they import the constants already substituted)
 k2_profile.W_TIER2 = W(0.90, WHITE)
 
 #: The families that are a row of `SceneSpace.SceneVariant` (the size table), and the six that stand among the
@@ -88,8 +88,7 @@ HERE = Path(__file__).resolve().parent
 TABLE_KT = core.REPO / "app/src/main/kotlin/com/paperscrape/livewallpaper/engine/NeighbourhoodTable.kt"
 REGISTRY = core.TOOL_ROOT / "sources/sprites.json"
 
-#: The prefixes of every shipped sprite of the nine families (and, through `house_`, of the distant
-#: houses), which a run deletes and writes again, so a piece the drawing code stops making is not left
+#: The prefixes of every shipped sprite of the nine families, which a run deletes and writes again, so a piece the drawing code stops making is not left
 #: behind, still in `res/` and in the registry. The palm is not one
 #: of them and neither is anything a house shares with the rest of
 #: the scene, which is why this is a prefix list and not `startswith("house")`.
@@ -146,24 +145,19 @@ def families(house_roofs_small=("gable", "mansard"),
     }
 
 
-def extras():
-    """The pieces that belong to no family: the distant houses, drawn in the houses' paper."""
-    return [(piece, "HOUSE") for piece in distant.pieces()]
-
-
 # ------------------------------------------------------------------ the Kotlin table
 def fa(values) -> str:
     """A Kotlin `floatArrayOf` of [values], two decimals each."""
     return "floatArrayOf(" + ", ".join(f"{v:.2f}f" for v in values) + ")"
 
 
-def kotlin_table(table: dict, pieces: dict, distant_names: list) -> str:
+def kotlin_table(table: dict, pieces: dict) -> str:
     # The panes are a house's: what its night lights or leaves dark, pane by pane. Every other
     # building lights all its glass together, so its pieces carry none.
     house_pieces = {o for f in ("HOUSE_SMALL", "HOUSE_LARGE") for slot in table[f]["slots"] for o in slot["options"] + slot["heights"]}
     # The roofline and the top are read off a building's top piece -- a house's roof, a tower's crown, a
-    # building of one piece -- and off the distant houses: the other pieces carry none.
-    top_pieces = {o for t in table.values() for o in t["slots"][-1]["options"] + t["slots"][-1]["heights"]} | set(distant_names)
+    # building of one piece: the other pieces carry none.
+    top_pieces = {o for t in table.values() for o in t["slots"][-1]["options"] + t["slots"][-1]["heights"]}
     blocks = []
     for pname, p in pieces.items():
         parts = []
@@ -224,13 +218,12 @@ def kotlin_table(table: dict, pieces: dict, distant_names: list) -> str:
     families_vals = "\n\n".join(families)
     families_map = "\n".join(f"        SceneSpace.SceneVariant.{f} to {f}_FAMILY," for f in VARIANT_FAMILIES)
     storefronts_map = "\n".join(f"        Storefront.{f} to {f}_FAMILY," for f in STOREFRONT_FAMILIES)
-    distant_list = ", ".join(production(n).upper() for n in distant_names)
     return f'''package com.paperscrape.livewallpaper.engine
 
 import com.paperscrape.livewallpaper.R
 
 /**
- * What each of the nine building families is made of, and the distant houses. **Generated** by
+ * What each of the nine building families is made of. **Generated** by
  * `tools/assets/buildings/build_neighbourhood.py`; edit that script, not this file.
  *
  * A family is a list of SLOTS, bottom-up. A slot holds the alternative PIECES the composer may
@@ -303,7 +296,7 @@ internal class BuildingPiece(
     /** The piece's front door, where it has one: see [BuildingDoor]. */
     val door: BuildingDoor? = null,
     /**
-     * Where a roof string's bulbs hang on a building's top piece and on a distant house: its roofline -- the
+     * Where a roof string's bulbs hang on a building's top piece: its roofline -- the
      * top outline of what the piece draws, parts narrower than 9 units (a chimney, a pole, a spire's needle) left
      * out -- every 6 units along it. Empty for the other pieces.
      */
@@ -356,13 +349,6 @@ internal object NeighbourhoodTable {{
     val STOREFRONTS: Map<Storefront, BuildingFamily> = mapOf(
 {storefronts_map}
     )
-
-    /**
-     * The distant houses on the mountains, in the order `DistantHouses` deals them: the
-     * cottage, the chalet, the tall house. Each piece's `height` is its drawing's own, roof peak to
-     * foot, which is what `SceneSpace.distantHousePixelsTall` sizes.
-     */
-    val DISTANT_HOUSES: List<BuildingPiece> = listOf({distant_list})
 }}
 '''
 
@@ -418,7 +404,7 @@ def registry_entries(png_dir: Path, files: dict) -> list[dict]:
 
 
 def rewrite_registry(entries: list[dict]) -> tuple[int, int]:
-    """Replace the nine families' and the distant houses' declarations with this run's, idempotently.
+    """Replace the nine families' declarations with this run's, idempotently.
 
     An entry goes if this run produces one under that name (it is being replaced) **or** if its
     name starts with one of [RETIRED_PREFIXES] (a piece of these families this run does not draw).
@@ -441,8 +427,7 @@ def rewrite_registry(entries: list[dict]) -> tuple[int, int]:
 # ------------------------------------------------------------------ main
 def main(argv: list[str]) -> int:
     out = HERE / "out"
-    distant_houses = extras()
-    table, pieces, files = build_concept("mix", families(), out, distant_houses)
+    table, pieces, files = build_concept("mix", families(), out)
     png_dir = out / "mix" / "png"
     print(f"drawn: {len(files)} PNGs, {len(pieces)} pieces, {len(table)} families")
 
@@ -452,7 +437,7 @@ def main(argv: list[str]) -> int:
                 (RES / f"{shipped}.png").unlink()
         for name in files:
             shutil.copyfile(png_dir / f"{name}.png", RES / f"{production(name)}.png")
-        TABLE_KT.write_text(kotlin_table(table, pieces, [p.name for p, _ in distant_houses]), encoding="utf-8")
+        TABLE_KT.write_text(kotlin_table(table, pieces), encoding="utf-8")
         print(f"res: wrote {len(files)} PNGs and {TABLE_KT.name}")
 
     if "--registry" in argv:

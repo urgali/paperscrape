@@ -13,10 +13,9 @@ import kotlin.math.abs
 /**
  * The fire engine's twin rear axle, measured on the rendered PNG.
  *
- * rc1 shipped the pair 8.5 units apart on 20-unit wheels -- a 40% overlap, one visible wheel and
- * a crescent -- and the JVM test of the day *asserted* that overlap ("they must overlap into a
- * bogie"), which is why nothing failed. The rc2 criterion is a real tandem's geometry, and this
- * test measures it the way the criterion states it: off the drawn circles, not the constants.
+ * Two wheels overlapping by much read as one wheel and a crescent, and a test of the constants can
+ * assert an overlap as easily as a gap. The criterion is a real tandem's geometry, and this test
+ * measures it the way the criterion states it: off the drawn circles, not the constants.
  * The three wheels are found as dark tyre blobs on the contact band; the rear pair is the two
  * whose centres are nearest each other, and their spacing and the gap between the tyres are read
  * from the pixels.
@@ -57,10 +56,10 @@ class TwinAxleSpacingTest {
         )
         target.unbind()
 
-        // The tyres: dark 0xFF2B2B2B circles standing on the ground line. The hub ring is a
-        // grey stroke through the middle of each wheel, so the wheel centres are found on a low
-        // row the ring does not reach, and each wheel's true drawn diameter is then measured
-        // down its own centre column, bridging the ring's few grey pixels.
+        // The tyres: discs of the scene's dark ink (#2B2A33, within 8 of 0x2B on every channel) standing
+        // on the ground line. The hub is a cream disc in the middle of each wheel with a cut across it,
+        // so the wheel centres are found on a low row the hub does not reach, and each wheel's true drawn
+        // diameter is then measured down its own centre column, bridging the hub.
         val pixels = IntArray(WIDTH * HEIGHT)
         bitmap.getPixels(pixels, 0, WIDTH, 0, 0, WIDTH, HEIGHT)
         fun isTyre(p: Int) = abs(((p shr 16) and 0xFF) - 0x2B) <= 8 &&
@@ -84,7 +83,7 @@ class TwinAxleSpacingTest {
         assertEquals("three separate tyres on the contact band, found ${spans.size}", 3, spans.size)
 
         val centres = spans.map { (a, b) -> (a + b) / 2f }.sorted()
-        // True drawn diameter, down each wheel's own centre column, bridging the hub ring.
+        // True drawn diameter, down each wheel's own centre column, bridging the hub.
         val diameters = centres.map { cx ->
             var top = -1
             var bottom = -1
@@ -97,14 +96,12 @@ class TwinAxleSpacingTest {
                     gap = 0
                 } else if (top >= 0) {
                     gap++
-                    // **The bridge is the hub, and v5.6F made the hub a disc.** It was a 3-unit
-                    // ring, so eight pixels of it was generous; «Cut-out» fills it at
-                    // `WHEEL_HUB_RATIO` of the tyre, which on this lane is about 19 px of
-                    // non-tyre straight down the wheel's own centre column. A literal 8 stopped
-                    // the scan at the top of the hub and measured the tyre's upper crescent --
-                    // 15 px against a 46 px wheel -- which reads as a wheel that shrank by two
-                    // thirds and is really a wheel with a lighter middle.
-                    if (gap > 2 * SceneObjectRenderer.WHEEL_HUB_RATIO * radiusPx + 6f) break
+                    // **The bridge is the hub, a disc** of [WHEEL_HUB_RATIO] of the tyre, which on
+                    // this lane is about 19 px of non-tyre straight down the wheel's own centre
+                    // column. A fixed 8 px would stop the scan at the top of the hub and measure
+                    // the tyre's upper crescent -- 15 px against a wheel of about 45 px -- which reads as a
+                    // wheel that shrank by two thirds and is really a wheel with a lighter middle.
+                    if (gap > 2 * WHEEL_HUB_RATIO * radiusPx + 6f) break
                 }
             }
             (bottom - top + 1).toFloat()
@@ -115,12 +112,11 @@ class TwinAxleSpacingTest {
         // The rear pair: the two adjacent centres closest together.
         val gaps = centres.zipWithNext().map { (a, b) -> b - a }
         val spacing = gaps.min()
-        // **v5.6F: 1.12 diameters, not 1.15, and the floor moved on a measurement.** The
-        // «Cut-out» redraw grew every tyre in the fleet by half a unit while the axle centres
-        // stayed where `firetruck_body.svg` bakes the wheels' own shadows, so the ratio fell from
-        // 1.175 to 1.121 -- measured here at 51 px of spacing over a 45 px wheel. A ratio copied
-        // from real lorries is a proxy anyway; what it stands for is the daylight, and that is
-        // what the next two assertions measure in the pixels the daylight is actually worth.
+        // **1.12 diameters, a floor taken from a measurement.** The axle centres stand where
+        // `firetruck_body.svg` bakes the wheels' own shadows, and the tyres' size puts the ratio
+        // at 1.121 -- 51 px of spacing over a 45 px wheel. A ratio copied from real lorries is a
+        // proxy anyway; what it stands for is the daylight, and that is what the next two
+        // assertions measure in the pixels the daylight is actually worth.
         assertTrue(
             "rear-pair centre spacing ${spacing / diameter} diameters must be >= 1.12 " +
                 "(spacing ${spacing}px, diameter ${diameter}px)",
@@ -135,5 +131,8 @@ class TwinAxleSpacingTest {
     private companion object {
         const val WIDTH = 1080
         const val HEIGHT = 2400
+
+        /** The hub's share of the tyre in the wheels' drawings: `build_cars.py`'s `HUB_RATIO` (`VehicleDrawingNumbersTest`). */
+        const val WHEEL_HUB_RATIO = 0.46f
     }
 }

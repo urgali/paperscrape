@@ -15,8 +15,8 @@ internal object HalloweenDecorationTable {
      * tinted as the walls choose ([HalloweenDecorations.webTintAt]; at rest, [HalloweenDecorations.webTintOn]).
      */
     val WEB_RES = R.drawable.deco_cobweb
-    const val WEB_X = -2.00f
-    const val WEB_Y = -2.00f
+    const val WEB_X = -1.00f
+    const val WEB_Y = -1.00f
 
     /** The jack-o'-lantern by a front door, from its bottom's middle, where it stands. */
     val PUMPKIN_RES = R.drawable.deco_jack_o_lantern
@@ -28,6 +28,6 @@ internal object HalloweenDecorationTable {
     const val PUMPKIN_LIGHT_X = -5.00f
     const val PUMPKIN_LIGHT_Y = -10.00f
 
-    /** The narrowest designed band, in units; the card sizes its copy on it. */
+    /** The jack-o'-lantern's band, in units, the narrowest but the cobweb's threads (decision 128); the card sizes its copy on it. */
     const val DECORATION_BAND_UNITS = 2.59f
 }

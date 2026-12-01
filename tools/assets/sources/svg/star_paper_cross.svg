@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="66" height="66" viewBox="-11 -11 22 22">
+  <!-- star_paper_cross: a paper star, the cross: two thin diamonds a quarter turn apart, a white mask (its centre point is a disc); ten units to its radius. Drawn by tools/assets/scene/build_scene.py; do not edit by hand. -->
+  <path d="M -10.00,0.00 L 0.00,-2.40 L 10.00,0.00 L 0.00,2.40 Z" fill="#FFFFFF"/>
+  <path d="M 0.00,-8.00 L 1.92,0.00 L 0.00,8.00 L -1.92,0.00 Z" fill="#FFFFFF"/>
+</svg>

@@ -31,12 +31,7 @@ class PreviewRendererAgreementTest {
 
     private fun previewTreeParts(themeId: String, winter: Boolean): List<PreviewSprite> {
         val scene = ThemePreviewScenes.forTheme(ThemeCatalog.byId(themeId), defaultCustomizationFor(themeId))
-        val treeSprites = setOf(
-            R.drawable.tree_trunk,
-            R.drawable.tree_canopy,
-            R.drawable.tree_canopy_snowcap,
-            R.drawable.tree_dead_branches,
-        )
+        val treeSprites = TREE_SPRITES.keys
         val parts = (scene.items + scene.backdrop + scene.ground)
             .flatMap { it.parts }
             .filter { it.resId in treeSprites }
@@ -44,7 +39,7 @@ class PreviewRendererAgreementTest {
         if (winter) {
             assertTrue(
                 "theme $themeId should draw a snow cap",
-                parts.any { it.resId == R.drawable.tree_canopy_snowcap },
+                parts.any { it.resId in SNOWCAPS },
             )
         }
         return parts
@@ -52,17 +47,22 @@ class PreviewRendererAgreementTest {
 
     /**
      * **The regression this closes.** The preview's snow cap must sit exactly where the wallpaper's
-     * does — the crown's own origin, lift folded in.
+     * does — its own crown's origin, lift folded in: the oak's at [TreeSpriteLayout.FLAT_SNOWCAP_X], the
+     * drop's at [TreeSpriteLayout.DROP_X], both at [TreeSpriteLayout.FLAT_SNOWCAP_Y].
      */
     @Test
     fun `the preview snow cap sits where the wallpaper puts it`() {
         val caps = previewTreeParts("winter", winter = true)
-            .filter { it.resId == R.drawable.tree_canopy_snowcap }
+            .filter { it.resId in SNOWCAPS }
         assertTrue(caps.isNotEmpty())
         for (cap in caps) {
-            assertEquals("snow cap x", TreeSpriteLayout.FLAT_SNOWCAP_X, cap.ox, 0f)
+            assertEquals("snow cap x", TREE_SPRITES.getValue(cap.resId).first, cap.ox, 0f)
             assertEquals("snow cap y", TreeSpriteLayout.FLAT_SNOWCAP_Y, cap.oy, 0f)
         }
+        assertEquals(
+            "the oak's cap on the oak's origin",
+            TreeSpriteLayout.FLAT_SNOWCAP_X, TREE_SPRITES.getValue(R.drawable.tree_canopy_oak_snowcap).first, 0f,
+        )
         // The drifted hand copy's values, named so a revert is unambiguous rather than a silent 3x2 slide.
         assertTrue("the drifted x is back", caps.none { it.ox == -38f })
         assertTrue("the drifted y is back", caps.none { it.oy == -116f })
@@ -100,7 +100,7 @@ class PreviewRendererAgreementTest {
     @Test
     fun `the trunk is not lifted`() {
         val trunks = previewTreeParts("sunset", winter = false)
-            .filter { it.resId == R.drawable.tree_trunk }
+            .filter { it.resId == R.drawable.tree_trunk || it.resId == R.drawable.tree_trunk_limbs }
         assertTrue(trunks.isNotEmpty())
         for (trunk in trunks) {
             assertEquals(TreeSpriteLayout.TRUNK_X, trunk.ox, 0f)
@@ -216,13 +216,7 @@ class PreviewRendererAgreementTest {
      */
     @Test
     fun `no theme draws a tree part at an offset of its own`() {
-        val allowed: Map<Int, Pair<Float, Float>> = mapOf(
-            R.drawable.tree_trunk to (TreeSpriteLayout.TRUNK_X to TreeSpriteLayout.TRUNK_Y),
-            R.drawable.tree_canopy to (TreeSpriteLayout.FLAT_CANOPY_X to TreeSpriteLayout.FLAT_CANOPY_Y),
-            R.drawable.tree_canopy_snowcap to (TreeSpriteLayout.FLAT_SNOWCAP_X to TreeSpriteLayout.FLAT_SNOWCAP_Y),
-            R.drawable.tree_dead_branches to
-                (TreeSpriteLayout.FLAT_DEAD_BRANCHES_X to TreeSpriteLayout.FLAT_DEAD_BRANCHES_Y),
-        )
+        val allowed: Map<Int, Pair<Float, Float>> = TREE_SPRITES
         var checked = 0
         for (theme in ThemeCatalog.ALL) {
             val scene = ThemePreviewScenes.forTheme(theme, defaultCustomizationFor(theme.id))
@@ -468,11 +462,9 @@ class PreviewRendererAgreementTest {
      */
     @Test
     fun `only the groups with demonstrated risk are shared`() {
-        val sharedByConstant = setOf(
-            R.drawable.tree_trunk, R.drawable.tree_canopy,
-            R.drawable.tree_canopy_snowcap, R.drawable.tree_dead_branches,
-        )
-        assertEquals("the tree's four", 4, sharedByConstant.size)
+        val sharedByConstant = TREE_SPRITES.keys
+        // Two trunks, three crowns, their three snow caps, the bare branches.
+        assertEquals("the tree's nine", 9, sharedByConstant.size)
         assertEquals(
             // Six: the two houses, the tower, the two shops and the school -- the families with a row of
             // the size table; the shop and the two stations are three more, in
@@ -483,5 +475,30 @@ class PreviewRendererAgreementTest {
         val used = ThemeCatalog.ALL.flatMap { previewParts(it.id) }.map { it.resId }.toSet()
         assertTrue("the tree's shared sprites should all actually be drawn", sharedByConstant.count { it in used } >= 2)
         assertTrue("the neighbourhood's sprites should actually be drawn", buildingSprites.count { it in used } >= 8)
+    }
+
+    private companion object {
+        /**
+         * Every tree sprite the preview can draw and the origin it must use, read from [TreeSpriteLayout]: the bare
+         * Halloween trunk and the leafy trees' trunk with limbs, the three crowns and their snow caps on each crown's own
+         * x ([TreeSpriteLayout.CANOPY_X], [TreeSpriteLayout.DROP_X], [TreeSpriteLayout.POPLAR_X]) with the lift folded
+         * in, and the bare branches.
+         */
+        val TREE_SPRITES: Map<Int, Pair<Float, Float>> = mapOf(
+            R.drawable.tree_trunk to (TreeSpriteLayout.TRUNK_X to TreeSpriteLayout.TRUNK_Y),
+            R.drawable.tree_trunk_limbs to (TreeSpriteLayout.TRUNK_X to TreeSpriteLayout.TRUNK_Y),
+            R.drawable.tree_canopy_oak to (TreeSpriteLayout.FLAT_CANOPY_X to TreeSpriteLayout.FLAT_CANOPY_Y),
+            R.drawable.tree_canopy_drop to (TreeSpriteLayout.DROP_X to TreeSpriteLayout.FLAT_CANOPY_Y),
+            R.drawable.tree_canopy_poplar to (TreeSpriteLayout.POPLAR_X to TreeSpriteLayout.FLAT_CANOPY_Y),
+            R.drawable.tree_canopy_oak_snowcap to (TreeSpriteLayout.FLAT_SNOWCAP_X to TreeSpriteLayout.FLAT_SNOWCAP_Y),
+            R.drawable.tree_canopy_drop_snowcap to (TreeSpriteLayout.DROP_X to TreeSpriteLayout.FLAT_SNOWCAP_Y),
+            R.drawable.tree_canopy_poplar_snowcap to (TreeSpriteLayout.POPLAR_X to TreeSpriteLayout.FLAT_SNOWCAP_Y),
+            R.drawable.tree_dead_branches to
+                (TreeSpriteLayout.FLAT_DEAD_BRANCHES_X to TreeSpriteLayout.FLAT_DEAD_BRANCHES_Y),
+        )
+
+        val SNOWCAPS = setOf(
+            R.drawable.tree_canopy_oak_snowcap, R.drawable.tree_canopy_drop_snowcap, R.drawable.tree_canopy_poplar_snowcap,
+        )
     }
 }

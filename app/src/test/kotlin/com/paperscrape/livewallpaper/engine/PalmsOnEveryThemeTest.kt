@@ -134,7 +134,10 @@ class PalmsOnEveryThemeTest {
             assertFalse("$id card has a palm with the switch off", off.contains(R.drawable.palmtree_trunk))
             val on = ThemePreviewScenes.forTheme(theme, base.copy(palmsInsteadOfTrees = true))
             assertTrue("$id card has no palm with the switch on", on.contains(R.drawable.palmtree_trunk))
-            assertFalse("$id card kept a broadleaf canopy", on.contains(R.drawable.tree_canopy))
+            assertFalse(
+                "$id card kept a broadleaf canopy",
+                on.contains(R.drawable.tree_canopy_oak) || on.contains(R.drawable.tree_canopy_drop),
+            )
             // An old true is not the switch on the card either.
             assertEquals(off.items, ThemePreviewScenes.forTheme(theme, base.copy(palmsEnabled = true)).items)
         }

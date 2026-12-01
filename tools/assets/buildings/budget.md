@@ -1,25 +1,13 @@
 # The neighbourhood's sprite bytes (written by build_neighbourhood.py --budget)
 
-Shipped perimeter (115 PNG, the nine building families and the distant houses): 8998596 B decoded, 8897292 B uploaded (level 0, crop + 1 texel).
+Shipped perimeter (103 PNG, the nine building families): 8797608 B decoded, 8703752 B uploaded (level 0, crop + 1 texel).
 
 No ceiling here: the one that counts is `SpriteGeometryTest.decodedByteBudget`, over the whole sprite set, which prints its margin -- and this perimeter's share of it -- on every build.
 
-## Concept 1, mix: 115 PNG, 8998596 B decoded, 8897292 B uploaded
+## Concept 1, mix: 103 PNG, 8797608 B decoded, 8703752 B uploaded
 
 | PNG | px | decoded B | uploaded B |
 |---|---|---:|---:|
-| distant_chalet_fx_q1 | 93x75 | 27900 | 27156 |
-| distant_chalet_mg_q1 | 57x42 | 9576 | 9184 |
-| distant_chalet_mw_q1 | 93x75 | 27900 | 27156 |
-| distant_chalet_snow_fx_q1 | 78x48 | 14976 | 14352 |
-| distant_cottage_fx_q1 | 75x78 | 23400 | 22484 |
-| distant_cottage_mg_q1 | 15x21 | 1260 | 1140 |
-| distant_cottage_mw_q1 | 75x78 | 23400 | 22484 |
-| distant_cottage_snow_fx_q1 | 60x45 | 10800 | 10560 |
-| distant_tall_fx_q1 | 63x99 | 24948 | 23668 |
-| distant_tall_mg_q1 | 18x45 | 3240 | 3240 |
-| distant_tall_mw_q1 | 63x99 | 24948 | 23668 |
-| distant_tall_snow_fx_q1 | 48x45 | 8640 | 8448 |
 | fire_station_fx_q1 | 258x192 | 198144 | 195584 |
 | fire_station_mg_q1 | 216x39 | 33696 | 31820 |
 | fire_station_mw_q1 | 258x192 | 198144 | 195584 |

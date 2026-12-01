@@ -44,33 +44,36 @@ import org.junit.Test
  */
 class SpriteOccluderTableFreshnessTest {
 
-    /** The families, paired with the drawings and the object-space origin they are stated at. */
+    /** The families, paired with each drawing and the object-space origin it is stated at. */
     private val families = listOf(
-        Triple(
-            SpriteOccluderTable.PALM_CROWN,
-            listOf("palmtree_fronds", "palmtree_fronds_dead", "palmtree_fronds_frost"),
-            PalmSpriteLayout.CROWN_X to PalmSpriteLayout.CROWN_Y,
-        ),
-        Triple(
-            SpriteOccluderTable.TREE_CROWN,
-            listOf("tree_canopy", "tree_dead_branches"),
-            // The crown is blitted at CANOPY_* inside `drawTree`'s -38 lift, and the occlusion
-            // geometry is stated in the object's own space, which is the flattened pair.
-            TreeSpriteLayout.FLAT_CANOPY_X to TreeSpriteLayout.FLAT_CANOPY_Y,
+        SpriteOccluderTable.PALM_CROWN to listOf("palmtree_fronds", "palmtree_fronds_dead", "palmtree_fronds_frost").map {
+            Triple(it, PalmSpriteLayout.CROWN_X, PalmSpriteLayout.CROWN_Y)
+        },
+        // The crowns are blitted inside `drawTree`'s -38 lift, and the occlusion geometry is stated in the object's own
+        // space, the flattened one: the oak and the branches at CANOPY_X, the drop and the poplar at their own x.
+        SpriteOccluderTable.TREE_CROWN to listOf(
+            Triple("tree_canopy_oak", TreeSpriteLayout.CANOPY_X, TreeSpriteLayout.FLAT_CANOPY_Y),
+            Triple("tree_canopy_drop", TreeSpriteLayout.DROP_X, TreeSpriteLayout.FLAT_CANOPY_Y),
+            Triple("tree_canopy_poplar", TreeSpriteLayout.POPLAR_X, TreeSpriteLayout.FLAT_CANOPY_Y),
+            Triple("tree_dead_branches", TreeSpriteLayout.FLAT_DEAD_BRANCHES_X, TreeSpriteLayout.FLAT_DEAD_BRANCHES_Y),
+            Triple("tree_canopy_oak_snowcap", TreeSpriteLayout.CANOPY_X, TreeSpriteLayout.FLAT_CANOPY_Y),
+            Triple("tree_canopy_drop_snowcap", TreeSpriteLayout.DROP_X, TreeSpriteLayout.FLAT_CANOPY_Y),
+            Triple("tree_canopy_poplar_snowcap", TreeSpriteLayout.POPLAR_X, TreeSpriteLayout.FLAT_CANOPY_Y),
         ),
     )
 
     @Test
     fun `every declared crown still matches the drawing it was measured from`() {
-        for ((declared, sprites, origin) in families) {
+        for ((declared, sprites) in families) {
             assertEquals(
                 "the table declares ${declared.size} drawings for a family the renderer draws " +
                     "${sprites.size} of -- regenerate with tools/assets/build_occluder_table.py",
                 sprites.size,
                 declared.size,
             )
-            for ((index, name) in sprites.withIndex()) {
-                val measured = measure(name, origin.first, origin.second)
+            for ((index, sprite) in sprites.withIndex()) {
+                val (name, ox, oy) = sprite
+                val measured = measure(name, ox, oy)
                 val entry = declared[index]
                 assertBox(name, entry, measured)
             }

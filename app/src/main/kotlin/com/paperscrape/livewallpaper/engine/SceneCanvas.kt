@@ -40,6 +40,12 @@ interface SceneCanvas {
 
     fun rotate(degrees: Float)
 
+    /**
+     * [rotate] by [degrees] whose cosine and sine ([SceneTransform.cosOf], [SceneTransform.sinOf]) the caller keeps: the GPU
+     * target turns its matrix by them, the same matrix to the bit; the others turn by the degrees.
+     */
+    fun rotate(degrees: Float, cos: Float, sin: Float) = rotate(degrees)
+
     // --- Primitives --------------------------------------------------------------------------
 
     fun drawRect(left: Float, top: Float, right: Float, bottom: Float, paint: Paint)

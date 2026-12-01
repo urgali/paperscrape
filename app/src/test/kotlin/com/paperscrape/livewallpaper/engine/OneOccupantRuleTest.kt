@@ -176,19 +176,29 @@ class OneOccupantRuleTest {
     @Test
     fun `drawCar deals its occupants instead of hashing them`() {
         val source = drawCarSource()
+        // The cars' and the bus's people are seated by `drawCarOccupants`, handed the vehicle's own candidate.
+        assertTrue(
+            "drawCar must hand its candidate to drawCarOccupants",
+            source.lines().any { it.trim() == "drawCarOccupants(canvas, c.spec, shell, seasonIdx)" },
+        )
+        val occupants = drawCarOccupantsSource()
         for (call in listOf(
-            "SeatedOccupants.driverKind(c.spec)",
-            "SeatedOccupants.driverSkin(c.spec)",
-            "SeatedOccupants.passengerKind(c.spec)",
-            "SeatedOccupants.passengerSkin(c.spec)",
-            "SeatedOccupants.driverOutfit(c.spec)",
-            "SeatedOccupants.passengerOutfit(c.spec)",
+            "SeatedOccupants.driverKind(spec)",
+            "SeatedOccupants.driverSkin(spec)",
+            "SeatedOccupants.passengerKind(spec)",
+            "SeatedOccupants.passengerSkin(spec)",
+            "SeatedOccupants.driverOutfit(spec)",
+            "SeatedOccupants.passengerOutfit(spec)",
         )) {
-            assertTrue("drawCar must take its occupants from $call", source.contains(call))
+            assertTrue("drawCarOccupants must take its occupants from $call", occupants.contains(call))
+        }
+        // The fire engine's driver, seated in drawCar itself, the same way.
+        for (call in listOf("SeatedOccupants.driverKind(c.spec)", "SeatedOccupants.driverOutfit(c.spec)", "SeatedOccupants.driverSkin(c.spec)")) {
+            assertTrue("drawCar must take the fire engine's driver from $call", source.contains(call))
         }
         assertTrue(
             "the seed hash that made every driver a woman must not come back",
-            !source.contains("val driverSeed"),
+            !source.contains("val driverSeed") && !occupants.contains("val driverSeed"),
         )
 
         // And the table the indices address really is [kind][season] with the two adult families
@@ -232,6 +242,10 @@ class OneOccupantRuleTest {
         /** `drawCar`'s body, so a rule can be read where it is written. */
         fun drawCarSource(): String = rendererSource().readText()
             .substringAfter("private fun drawCar(")
+            .substringBefore("\n    private fun ")
+
+        fun drawCarOccupantsSource(): String = rendererSource().readText()
+            .substringAfter("private fun drawCarOccupants(")
             .substringBefore("\n    private fun ")
 
         /** `PeopleLayerTable.kt`, which is where the seated family lives since v4.30. */

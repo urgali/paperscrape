@@ -45,8 +45,9 @@ class VehiclePedestrianScaleTest {
     private fun childOn(row: Float) =
         drawnHeight(CHILD_SPRITE_UNITS_TALL, SceneSpace.PERSON_BASE_SCALE, row)
 
+    /** The saloon as the street draws it: its own height in units, at the family's one scale. */
     private fun carOn(lane: Float) =
-        drawnHeight(SceneSpace.CAR_SPRITE_UNITS_TALL, SceneSpace.CAR_BASE_SCALE, lane)
+        drawnHeight(CarShell.SALOON.unitsTall, SceneSpace.CAR_BASE_SCALE, lane)
 
     private fun fireTruckOn(lane: Float) =
         drawnHeight(SceneSpace.FIRE_TRUCK_SPRITE_UNITS_TALL, SceneSpace.FIRE_TRUCK_BASE_SCALE, lane)
@@ -67,15 +68,11 @@ class VehiclePedestrianScaleTest {
     /** And the vehicles keep theirs, so this release cannot be read as having resized the world. */
     @Test
     fun `the vehicles keep their declared heights`() {
-        // Three bodies, one metre-per-unit. The height table's reference pair is the
-        // saloon's; the other two derive their metres from the same constant, so a unit is the
-        // same pixel on all three and CAR_BASE_SCALE stays a single number.
+        // Four bodies, one metre-per-unit, so a unit is the same pixel on all four and
+        // CAR_BASE_SCALE stays a single number. The cars stand 46.6 units, the bus 61.
         assertEquals(0.0302f, SceneSpace.CAR_UNIT_METRES, 0.0001f)
-        // The reference pair is the saloon the street draws (53 units, 1.60 m): a pair taken from
-        // any other body would make every test that sizes a car from it measure a car nobody draws.
-        assertEquals(CarShell.SALOON.unitsTall, SceneSpace.CAR_SPRITE_UNITS_TALL, 0f)
-        assertEquals(53f, SceneSpace.CAR_SPRITE_UNITS_TALL, 0.0001f)
-        assertEquals(1.6006f, SceneSpace.CAR_METRES_TALL, 0.0001f)
+        for (shell in listOf(CarShell.COMPACT, CarShell.SALOON, CarShell.ESTATE)) assertEquals("$shell", 46.6f, shell.unitsTall, 0.0001f)
+        assertEquals(61f, CarShell.BUS.unitsTall, 0.0001f)
         assertEquals(2.9f, SceneSpace.FIRE_TRUCK_METRES_TALL, 0.0001f)
         assertEquals(68f, SceneSpace.FIRE_TRUCK_SPRITE_UNITS_TALL, 0.0001f)
         // Each body's metres are its own units times the shared constant, and none of them may
@@ -92,6 +89,16 @@ class VehiclePedestrianScaleTest {
                 "${CarShell.ESTATE.lengthUnits} against ${CarShell.SALOON.lengthUnits}",
             CarShell.ESTATE.lengthUnits >= CarShell.SALOON.lengthUnits * 1.10f,
         )
+    }
+
+    /**
+     * The height table's reference pair is the saloon the street draws: a pair taken from any other height would make
+     * every test that sizes a car from it ([carOn]) measure a car nobody draws.
+     */
+    @Test
+    fun `the reference pair is the saloon the street draws`() {
+        assertEquals(CarShell.SALOON.unitsTall, SceneSpace.CAR_SPRITE_UNITS_TALL, 0f)
+        assertEquals(CarShell.SALOON.metresTall, SceneSpace.CAR_METRES_TALL, 0.0001f)
     }
 
     /** A child is a fixed fraction of an adult, drawn shorter inside the same canvas. */
@@ -179,11 +186,11 @@ class VehiclePedestrianScaleTest {
     fun `a fire engine towers over a car in the same lane`() {
         for (lane in listOf(SceneSpace.ROAD_LANE_FAR_Y_FRACTION, SceneSpace.ROAD_LANE_NEAR_Y_FRACTION)) {
             val ratio = fireTruckOn(lane) / carOn(lane)
-            // The ratio is the two heights' (2.9 m against the reference saloon's 1.60 m), so the
+            // The ratio is the two heights' (2.9 m against the saloon's 1.41 m), so the
             // appliance unmistakably towers.
             assertEquals(
                 "fire truck / car at $lane",
-                SceneSpace.FIRE_TRUCK_METRES_TALL / SceneSpace.CAR_METRES_TALL, ratio, 0.0001f,
+                SceneSpace.FIRE_TRUCK_METRES_TALL / CarShell.SALOON.metresTall, ratio, 0.0001f,
             )
             assertTrue("and it must still read as the big vehicle", ratio > 1.6f)
         }
@@ -244,9 +251,10 @@ class VehiclePedestrianScaleTest {
         val cabHead = SceneObjectRenderer.HEAD_CAR_HEAD_UNITS * SceneObjectRenderer.FIRE_TRUCK_OCCUPANT_SCALE
         // The seated head is measured by the same rule as the pedestrian it is scaled against, and
         // that rule sets the share it fills.
-        assertEquals("driver head over pane", 0.683f, carHead / SceneObjectRenderer.CAR_GLASS_HEIGHT_UNITS, 0.002f)
-        assertEquals("cab head over pane", 0.636f, cabHead / SceneObjectRenderer.FIRE_TRUCK_GLASS_HEIGHT_UNITS, 0.002f)
-        // The same head on all three bodies, because they share one metre-per-unit: the share of
+        assertEquals("driver head over pane", 0.683f, carHead / CAR_GLASS_HEIGHT_UNITS, 0.002f)
+        // The cab keeps its glass under a driver seated at 90 % (decision 122): 0.636 of it at full size, 0.9 of that.
+        assertEquals("cab head over pane", 0.572f, cabHead / SceneObjectRenderer.FIRE_TRUCK_GLASS_HEIGHT_UNITS, 0.002f)
+        // The same head on all four bodies, because they share one metre-per-unit: the share of
         // each vehicle differs only because the vehicles are different heights.
         for (shell in CarShell.entries) {
             assertEquals(
@@ -254,15 +262,19 @@ class VehiclePedestrianScaleTest {
                 carHead, SceneObjectRenderer.HEAD_CAR_HEAD_UNITS * SceneObjectRenderer.CAR_OCCUPANT_SCALE,
                 0.0001f,
             )
-            // 0.322 on all three, because «Cut-out» stands all three bodies at 53 units with the
-            // same head. The band's top is 0.33 to hold that; it is a guard against an occupant
-            // becoming absurd, not a target. The three are *equal*: one pane, one head, one
-            // height, so a difference between two bodies here would be a defect rather than a
-            // property of the drawing.
+            // 0.330 on the three cars, which stand 46.6 units with the same head; the band's top is
+            // 0.33 to hold that, a guard against an occupant becoming absurd, not a target. The three
+            // are *equal*: one pane, one head, one height, so a difference between two of them would
+            // be a defect rather than a property of the drawing. The bus, 61 units, carries the same
+            // head over more body: the cars' share times 46.6 / 61.
             val share = carHead / shell.unitsTall
-            assertTrue("$shell: head over vehicle is $share, outside a sane band", share in 0.27f..0.33f)
+            if (shell == CarShell.BUS) {
+                assertEquals("BUS: the same head over a taller body", carHead / CarShell.SALOON.unitsTall * 46.6f / 61f, share, 0.0001f)
+            } else {
+                assertTrue("$shell: head over vehicle is $share, outside a sane band", share in 0.27f..0.33f)
+            }
         }
-        assertEquals("cab head over vehicle", 0.178f, cabHead / SceneSpace.FIRE_TRUCK_SPRITE_UNITS_TALL, 0.002f)
+        assertEquals("cab head over vehicle", 0.160f, cabHead / SceneSpace.FIRE_TRUCK_SPRITE_UNITS_TALL, 0.002f)
     }
 
     /**
@@ -283,8 +295,9 @@ class VehiclePedestrianScaleTest {
     @Test
     fun `an occupant's head stays in a sane relation to a pedestrian's at the same depth`() {
         // The relation is the rule itself, not a wide guard band around a share-derived size: an
-        // occupant's head IS the pedestrian's, times the 0.97 seat fit,
-        // whatever vehicle they sit in; the +/-10% band is the acceptance criterion's own.
+        // occupant's head IS the pedestrian's, times the 0.97 seat fit and the seated share (0.9),
+        // whatever vehicle they sit in; the +/-10% band about the seated share is the acceptance
+        // criterion's own.
         val pedestrianHead = SceneObjectRenderer.PERSON_HEAD_SPRITE_UNITS *
             (SceneSpace.PERSON_METRES_TALL / SceneSpace.PERSON_SPRITE_UNITS_TALL)
         // The walker's head is 24.3 of its 80 units, and this is that head in scene metres.
@@ -298,8 +311,11 @@ class VehiclePedestrianScaleTest {
                 SceneObjectRenderer.FIRE_TRUCK_OCCUPANT_SCALE * perTruckUnit,
         )) {
             val share = metres / pedestrianHead
-            assertEquals("$label is the seat-fitted table head", SceneObjectRenderer.OCCUPANT_SEATED_FIT, share, 0.001f)
-            assertTrue("$label inside the +/-10% criterion band", share in 0.9f..1.1f)
+            assertEquals(
+                "$label is the seat-fitted table head at the seated share",
+                VehicleShapeTable.SEATED_SHARE * SceneObjectRenderer.OCCUPANT_SEATED_FIT, share, 0.001f,
+            )
+            assertTrue("$label inside the +/-10% criterion band", share / VehicleShapeTable.SEATED_SHARE in 0.9f..1.1f)
         }
     }
 
@@ -312,12 +328,12 @@ class VehiclePedestrianScaleTest {
         val actual = drawnHeads()
         // The table's signature is that every adult head in traffic measures the same at the
         // same lane, sedan and appliance alike, because the size is the person's, not the
-        // vehicle's. The signature is the equality; 25.15/21.76 reference px is what the shipped
-        // family draws.
-        assertEquals("near-lane driver", 25.15f, actual.getValue("near-lane driver"), 0.05f)
-        assertEquals("far-lane driver", 21.76f, actual.getValue("far-lane driver"), 0.05f)
-        assertEquals("near-lane passenger", 25.15f, actual.getValue("near-lane passenger"), 0.05f)
-        assertEquals("near-lane fire engine driver", 25.15f, actual.getValue("near-lane fire engine driver"), 0.05f)
+        // vehicle's. The signature is the equality; 22.63/19.58 reference px is what the shipped
+        // family draws, seated at 90 % of a pedestrian.
+        assertEquals("near-lane driver", 22.63f, actual.getValue("near-lane driver"), 0.05f)
+        assertEquals("far-lane driver", 19.58f, actual.getValue("far-lane driver"), 0.05f)
+        assertEquals("near-lane passenger", 22.63f, actual.getValue("near-lane passenger"), 0.05f)
+        assertEquals("near-lane fire engine driver", 22.63f, actual.getValue("near-lane fire engine driver"), 0.05f)
         assertEquals(
             "the appliance's driver head equals the sedan's at the same lane: the table, visible",
             actual.getValue("near-lane driver"),
@@ -366,27 +382,34 @@ class VehiclePedestrianScaleTest {
     }
 
     /**
-     * The pane's geometry, and the door accessories riding the sill.
+     * The pane's geometry, and the door accessories riding the door.
      *
-     * The glasshouse is 25 units tall, sized for the table-sized occupants, and the bay sits low
-     * enough on the body to clear the slab's roof at -16. The livery is blitted *at the sill*, so
-     * it follows it rather than being a second copy of the number.
-     *
-     * **And the sprite is two units taller than the pane**, which is the «Cut-out» construction
-     * rather than a slack canvas: the glass sheet lies behind the body paper and is grown half a
-     * unit past the hole on every side so no seam can open between them, on a canvas with another
-     * half unit of padding. The test asserts that growth, exactly one unit per side.
+     * The cabin's glass is 22.5 units tall on every body -- 25 units at the seated share, 0.9 --
+     * from [SceneObjectRenderer.CAR_GLASS_TOP_Y_UNITS] down to the sill the seated people stand
+     * on, [SceneObjectRenderer.CAR_SILL_Y_UNITS]; the panes end at the belt
+     * ([CarShell.beltYUnits]), where the door begins and is redrawn over the shoulders. The livery
+     * is blitted at each body's own livery line ([CarShell.liveryYUnits]), on the door below the belt.
      */
     @Test
-    fun `the glass stops short of the beltline and the accessories ride the sill`() {
-        // The cabin's vertical layout is shared by all three bodies -- pane -12 to 13,
-        // 25 units -- and it is what the height table asks for rather than what a roof allowed.
-        assertEquals("the pane's top", -12f, SceneObjectRenderer.CAR_GLASS_TOP_Y_UNITS, 0.001f)
-        assertEquals("the sill", 13f, SceneObjectRenderer.CAR_SILL_Y_UNITS, 0.002f)
-        // The discs are drawn last, in front of everything, so a pane that reached below their
-        // crowns would be a window with a wheel across it. «Cut-out» lands exactly on that line
-        // rather than above it -- sill 13, wheel crown 37 - 24 = 13 -- which is what a low slab on
-        // big wheels looks like and is why this is `<=` and not `<`.
+    fun `the glass stops short of the beltline and the accessories ride the door`() {
+        assertEquals("the pane's top", 16.5f - 25f * 0.9f, SceneObjectRenderer.CAR_GLASS_TOP_Y_UNITS, 0.001f)
+        assertEquals("the sill", 16.5f, SceneObjectRenderer.CAR_SILL_Y_UNITS, 0.002f)
+        for (shell in CarShell.entries) {
+            var top = Float.MAX_VALUE
+            var bottom = -Float.MAX_VALUE
+            for (pane in shell.panes) for (k in 1 until pane.size step 2) {
+                top = minOf(top, pane[k])
+                bottom = maxOf(bottom, pane[k])
+            }
+            // The bus's windscreen rises above the cabin's line; its side panes are the cars' panes.
+            if (shell != CarShell.BUS) assertEquals("$shell: the panes' top", SceneObjectRenderer.CAR_GLASS_TOP_Y_UNITS, top, 0.001f)
+            assertTrue("$shell: no pane above the roof", top > shell.roofYUnits)
+            assertEquals("$shell: the panes end at the belt", shell.beltYUnits, bottom, 0.001f)
+            assertTrue("$shell: the belt is above the sill, so the door covers the shoulders", shell.beltYUnits < SceneObjectRenderer.CAR_SILL_Y_UNITS)
+            assertTrue("$shell: the livery is on the door, below the belt", shell.liveryYUnits >= shell.beltYUnits)
+        }
+        // The discs are drawn last, in front of everything, so a sill that reached below their
+        // crowns would put a wheel across a seated person.
         assertTrue(
             "the sill must not drop below the tops of the wheels, or a disc would cover the glass",
             SceneObjectRenderer.CAR_SILL_Y_UNITS <=
@@ -394,22 +417,9 @@ class VehiclePedestrianScaleTest {
                 2f * SceneObjectRenderer.CAR_WHEEL_RADIUS_UNITS,
         )
         assertEquals(
-            "the police stripe and the taxi chequer are blitted at the sill, whatever it is",
-            SceneObjectRenderer.CAR_SILL_Y_UNITS,
-            DOOR_ACCESSORY_Y_UNITS,
-            0.001f,
-        )
-        assertEquals(
-            "the glass sheet covers the pane with a unit of overlap at the top",
-            SceneObjectRenderer.CAR_GLASS_TOP_Y_UNITS - 1f,
-            SceneObjectRenderer.CAR_GLASS_SPRITE_Y_UNITS,
-            0.0001f,
-        )
-        assertEquals(
-            "and at the bottom",
-            SceneObjectRenderer.CAR_GLASS_HEIGHT_UNITS + 2f,
-            SceneObjectRenderer.CAR_GLASS_SPRITE_HEIGHT_UNITS,
-            0.0001f,
+            "the police stripe and the taxi chequer are blitted at the body's livery line, whatever it is",
+            "shell.liveryYUnits",
+            DOOR_ACCESSORY_Y_SOURCE,
         )
     }
 
@@ -440,15 +450,17 @@ class VehiclePedestrianScaleTest {
         val headWidth = (HEAD_CAR_CONTENT_RIGHT_UNITS - HEAD_CAR_CONTENT_LEFT_UNITS) * scale
         val clearance = PILLAR_LIGHT_MIN_HEAD_SHARE * headWidth
         for (shell in CarShell.entries) {
+            if (shell == CarShell.BUS) continue
+            // The pair moves together by the body's own offset, as `drawCarOccupants` seats it.
             val driver = contentSpanX(
-                placementX = SceneObjectRenderer.CAR_HEAD_X_UNITS,
+                placementX = SceneObjectRenderer.CAR_HEAD_X_UNITS + shell.seatOffsetXUnits,
                 anchorX = SceneObjectRenderer.HEAD_CAR_ANCHOR_X_UNITS,
                 scale = scale,
                 contentLeftUnits = HEAD_CAR_CONTENT_LEFT_UNITS,
                 contentRightUnits = HEAD_CAR_CONTENT_RIGHT_UNITS,
             )
             val passenger = contentSpanX(
-                placementX = SceneObjectRenderer.CAR_PASSENGER_X_UNITS,
+                placementX = SceneObjectRenderer.CAR_PASSENGER_X_UNITS + shell.seatOffsetXUnits,
                 anchorX = SceneObjectRenderer.HEAD_CAR_ANCHOR_X_UNITS,
                 scale = scale,
                 contentLeftUnits = HEAD_CAR_CONTENT_LEFT_UNITS,
@@ -469,8 +481,22 @@ class VehiclePedestrianScaleTest {
                 "$shell: the driver's head centre must fall in the forward half of the cabin: " +
                     "${SceneObjectRenderer.CAR_HEAD_X_UNITS} against a centre of $paneCentre " +
                     "(the artwork drives toward local -x)",
-                SceneObjectRenderer.CAR_HEAD_X_UNITS < paneCentre,
+                SceneObjectRenderer.CAR_HEAD_X_UNITS + shell.seatOffsetXUnits < paneCentre,
             )
+        }
+        // The bus seats each person at the middle of a pane ([SceneObjectRenderer.busSeatCentres]), the driver behind the
+        // windscreen: each one inside its own pane, clear of both its pillars.
+        for ((seat, pane) in CarShell.BUS.panes.withIndex()) {
+            val span = contentSpanX(
+                placementX = SceneObjectRenderer.busSeatCentres[seat],
+                anchorX = SceneObjectRenderer.HEAD_CAR_ANCHOR_X_UNITS,
+                scale = scale,
+                contentLeftUnits = HEAD_CAR_CONTENT_LEFT_UNITS,
+                contentRightUnits = HEAD_CAR_CONTENT_RIGHT_UNITS,
+            )
+            val xs = pane.filterIndexed { k, _ -> k % 2 == 0 }
+            assertTrue("BUS seat $seat presses its front pillar: ${span.first} vs ${xs.min() + clearance}", span.first >= xs.min() + clearance)
+            assertTrue("BUS seat $seat presses its rear pillar: ${span.second} vs ${xs.max() - clearance}", span.second <= xs.max() - clearance)
         }
         assertTrue(
             "the passenger must sit behind the driver, not beside or ahead of them",
@@ -493,14 +519,9 @@ class VehiclePedestrianScaleTest {
      * Each pane has its own sprite, and the sprite is **bigger than the pane**.
      *
      * The glass is not an overlay stuck on top of the shell, whose sprite could be exactly the
-     * pane. «Cut-out» puts it behind: the sheet is grown half a unit past
-     * every edge of the hole so the cut edge of the body paper lands on glass rather than on a
-     * seam, and the canvas carries another half unit. So the sprite is exactly two units wider
-     * than the cabin pane on the two bodies whose glazing *is* the cabin, and wider still on the
-     * estate, whose sprite also carries the load bay's own window.
-     *
-     * Every width criterion divides by the **pane**, which is the hole a head is seen through, so
-     * that is what [CarShell.paneWidthUnits] declares and what is checked against the drawing here.
+     * pane. It lies behind the paper, grown past every pane the body cuts ([CarShell.panes]: the
+     * estate's load bay and the bus's side panes included) by two to three units on every side, so
+     * the cut edge of the body paper lands on glass rather than on a seam.
      */
     @Test
     fun `each glass sprite covers its pane with the overlap that puts it behind the paper`() {
@@ -509,24 +530,32 @@ class VehiclePedestrianScaleTest {
                 CarShell.COMPACT -> "car_window_compact.png"
                 CarShell.SALOON -> "car_window_saloon.png"
                 CarShell.ESTATE -> "car_window_estate.png"
+                CarShell.BUS -> "bus_window.png"
             }
             val image = javax.imageio.ImageIO.read(java.io.File(drawableDir(), name))
-            val spriteWidth = image.width / SpriteBlitter.SPRITE_PIXELS_PER_UNIT
-            val glazing = if (shell == CarShell.ESTATE) ESTATE_GLAZING_WIDTH_UNITS else shell.paneWidthUnits
-            assertEquals(
-                "$shell: $name (${image.width} px) must cover its glazing with a unit each side",
-                glazing + 2f, spriteWidth, 0.0001f,
-            )
-            assertEquals(
-                "$shell: and it is blitted a unit left of the first pane",
-                shell.paneXUnits - 1f, shell.glassSpriteXUnits, 0.0001f,
-            )
-            assertEquals(
-                "$shell: and its height is the shared sprite height",
-                image.height / SpriteBlitter.SPRITE_PIXELS_PER_UNIT,
-                SceneObjectRenderer.CAR_GLASS_SPRITE_HEIGHT_UNITS,
-                0.0001f,
-            )
+            val left = shell.glassSpriteXUnits
+            val top = shell.glassSpriteYUnits
+            val right = left + image.width / SpriteBlitter.SPRITE_PIXELS_PER_UNIT
+            val bottom = top + image.height / SpriteBlitter.SPRITE_PIXELS_PER_UNIT
+            // Every pane the body cuts, the estate's load bay and the bus's side panes included.
+            var paneLeft = Float.MAX_VALUE
+            var paneRight = -Float.MAX_VALUE
+            var paneTop = Float.MAX_VALUE
+            var paneBottom = -Float.MAX_VALUE
+            for (pane in shell.panes) for (k in pane.indices step 2) {
+                paneLeft = minOf(paneLeft, pane[k])
+                paneRight = maxOf(paneRight, pane[k])
+                paneTop = minOf(paneTop, pane[k + 1])
+                paneBottom = maxOf(paneBottom, pane[k + 1])
+            }
+            for ((side, margin) in listOf(
+                "left" to paneLeft - left, "right" to right - paneRight, "top" to paneTop - top, "bottom" to bottom - paneBottom,
+            )) {
+                assertTrue(
+                    "$shell: $name covers its panes on the $side by $margin units, not $CAR_GLASS_SHEET_MIN_MARGIN_UNITS to $CAR_GLASS_SHEET_MAX_MARGIN_UNITS",
+                    margin in (CAR_GLASS_SHEET_MIN_MARGIN_UNITS - 0.001f)..(CAR_GLASS_SHEET_MAX_MARGIN_UNITS + 0.001f),
+                )
+            }
         }
     }
 
@@ -642,29 +671,29 @@ class VehiclePedestrianScaleTest {
          */
         fun cabinPaneWidth(shell: CarShell): Float = shell.paneWidthUnits
 
-        /** The estate's whole glazing, cabin plus the load bay's own window: -30 to 57. */
-        const val ESTATE_GLAZING_WIDTH_UNITS = 87f
-
         /**
-         * Where `police_stripe` and `taxi_checker` are actually blitted, **read from the source**.
-         *
-         * Not a literal copied out of `drawCar`: a second copy of a number goes stale the moment
-         * the sill moves. The call site names
-         * [SceneObjectRenderer.CAR_SILL_Y_UNITS] directly, and this reads that back out of the file
-         * so the assertion is about the coupling rather than about a number somebody retyped.
+         * Where `police_stripe` and `taxi_checker` are actually blitted, **read from the source**: the y both call sites
+         * name, so the assertion is about the coupling rather than about a number somebody retyped.
          */
-        val DOOR_ACCESSORY_Y_UNITS: Float by lazy {
+        val DOOR_ACCESSORY_Y_SOURCE: String by lazy {
             val source = rendererSource().readText()
             val pattern =
                 "R\\.drawable\\.(?:police_stripe|taxi_checker), [A-Za-z_.0-9-]+f?, ([A-Za-z_.]+|[0-9.]+f)\\)"
             val calls = Regex(pattern).findAll(source).map { it.groupValues[1] }.toList()
             require(calls.size == 2) { "expected two door-accessory blits, found $calls" }
             require(calls.distinct().size == 1) { "the two accessories no longer share a y: $calls" }
-            when (val y = calls.first()) {
-                "CAR_SILL_Y_UNITS" -> SceneObjectRenderer.CAR_SILL_Y_UNITS
-                else -> y.removeSuffix("f").toFloat()
-            }
+            calls.first()
         }
+
+        /** A car's glass over a seated person: from its top down to the sill the person stands on, 22.5 units. */
+        const val CAR_GLASS_HEIGHT_UNITS = SceneObjectRenderer.CAR_SILL_Y_UNITS - SceneObjectRenderer.CAR_GLASS_TOP_Y_UNITS
+
+        /**
+         * How far the glass sheet behind the paper reaches past the panes it fills, on every side, in units: at least
+         * two, so the cut edge of the paper lands on glass and no seam opens, and no more than three.
+         */
+        const val CAR_GLASS_SHEET_MIN_MARGIN_UNITS = 2f
+        const val CAR_GLASS_SHEET_MAX_MARGIN_UNITS = 3f
 
         /** The shipped artwork, found the same way the renderer source is. */
         fun drawableDir(): java.io.File {

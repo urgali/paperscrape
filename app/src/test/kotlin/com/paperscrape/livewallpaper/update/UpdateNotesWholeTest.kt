@@ -18,10 +18,11 @@ import java.util.concurrent.atomic.AtomicInteger
  * 2026-09-30 on row 16: *«deve scaricare tutto il changelog di diff tra la versione installata e
  * l'ultima disponibile come fix, non solo l'ultima»* (inventory I-290).
  *
- * Until v5.10D the combined notes were cut at 6 000 characters, and `release-notes/v5.8.md` alone is
- * 7 186: a user on 5.7 read 5.8's notes cut in the middle and never saw where they ended. And only the
- * list's first page was read -- GitHub gives 30 releases a page, 69 releases were three pages on
- * 2026-10-03 -- so a user more than 29 releases behind never saw the oldest of theirs.
+ * Nothing cuts the combined notes (`release-notes/v5.8.md` alone is 7 186 characters), and every page
+ * of the release list is read -- GitHub gives 30 releases a page -- so a user many releases behind
+ * sees the oldest of theirs. The dialog shows each release's short part and the long one whole behind
+ * a line that opens it ([ReleaseNoteParts], decision 131); a note written before the short form, its
+ * version and that line, closed.
  *
  * The bodies here are the repository's own `release-notes/vMAJOR.MINOR.md` files (declared as an input of the unit
  * tests in `app/build.gradle.kts`, so a change to them runs this again) followed by a footer of the workflow's
@@ -165,15 +166,90 @@ class UpdateNotesWholeTest {
         val checker = source("update/UpdateChecker.kt")
         assertFalse("the old cap", checker.contains("MAX_COMBINED_NOTES_CHARS"))
         assertFalse("no .take( on the notes", Regex("""joinToString\("\\n\\n"\)\s*\n\s*\.take\(""").containsMatchIn(checker))
-        val dialog = source("ui/SettingsScreen.kt")
+        val dialog = codeLines(source("ui/SettingsScreen.kt"))
         val notesAt = dialog.indexOf("val notes = update.releaseNotes")
         assertTrue(notesAt > 0)
-        val block = dialog.substring(notesAt, notesAt + 1400)
-        // v5.10D: one block per release in a lazy list, so 211 558 characters do not freeze the phone.
-        assertTrue("the blocks are the notes, cut by release", block.contains("UpdateChecker.notesByRelease(notes)"))
-        assertTrue("in a scrolling lazy list of bounded height", block.contains("LazyColumn(modifier = Modifier.heightIn(max = 340.dp))"))
-        assertTrue("each shown as it is", block.contains("Text(block, style = MaterialTheme.typography.bodyMedium"))
+        val block = dialog.subList(notesAt, notesAt + 12)
+        // One block per release in a lazy list, so 211 558 characters do not freeze the phone.
+        assertTrue("the blocks are the notes, cut by release", "val blocks = remember(notes) { UpdateChecker.notesByRelease(notes) }" in block)
+        assertTrue("in a scrolling lazy list of bounded height", "LazyColumn(modifier = Modifier.heightIn(max = 340.dp)) {" in block)
+        assertTrue("each release its own block", "items(blocks) { block -> ReleaseNoteBlock(block) }" in block)
     }
+
+    /**
+     * **Each release's block: its version, its short part, and the long part whole behind a line that opens it**
+     * ([ReleaseNoteParts], `ReleaseNoteBlock` in the dialog). Read off the block's own lines: the version is the block's
+     * first line; the short part is shown as it is; the long one is shown whole, as [ReleaseNoteParts.split] gives it,
+     * only once opened; every block starts closed, an old note's (no short part) behind
+     * "Show this version's notes", a two-part note's behind "Show all the changes".
+     */
+    @Test
+    fun `each release shows its short part, and the long one whole behind the line that opens it`() {
+        val composable = codeLines(source("ui/SettingsScreen.kt").substringAfter("private fun ReleaseNoteBlock(").substringBefore("\n}\n"))
+        for (line in listOf(
+            "val tag = block.substringBefore('\\n')",
+            "val parts = remember(block) { ReleaseNoteParts.split(block.substringAfter('\\n', \"\")) }",
+            "var open by remember(block) { mutableStateOf(false) }",
+            "Text(tag, style = MaterialTheme.typography.titleSmall)",
+            "parts.short?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }",
+            "parts.short == null && open -> HIDE_OLD_NOTES",
+            "parts.short == null -> SHOW_OLD_NOTES",
+            "open -> HIDE_ALL_CHANGES",
+            "else -> SHOW_ALL_CHANGES",
+            "if (open) Text(parts.long, style = MaterialTheme.typography.bodyMedium)",
+        )) assertTrue("ReleaseNoteBlock no longer says: $line", line in composable)
+        assertEquals("Show all the changes", com.paperscrape.livewallpaper.ui.SHOW_ALL_CHANGES)
+        assertEquals("Show this version's notes", com.paperscrape.livewallpaper.ui.SHOW_OLD_NOTES)
+
+        // Two two-part notes and an old one, from 5.21: every version between the installed one and the newest.
+        val twoPart = { tag: String ->
+            "What's new in $tag, in short.\nA second short line.\n\n<details>\n<summary>All the changes in $tag</summary>\n\n" +
+                "## The whole note of $tag\n\n" + "- a change of $tag\n".repeat(400) + "\nThe last line of $tag.\n\n</details>"
+        }
+        val url = serve(listOf(listOf(
+            release("v5.24", body("v5.24", twoPart("v5.24"))),
+            release("v5.23", body("v5.23", twoPart("v5.23"))),
+            release("v5.22", body("v5.22", notes("v5.21"))),
+            release("v5.21", body("v5.21")),
+        )))
+        val blocks = UpdateChecker.notesByRelease(notesFor("5.21", url))
+        assertEquals("every version newer than the installed one, newest first", listOf("v5.24", "v5.23", "v5.22"), blocks.map { it.substringBefore('\n') })
+        for (block in blocks) {
+            val tag = block.substringBefore('\n')
+            val parts = ReleaseNoteParts.split(block.substringAfter('\n', ""))
+            if (tag == "v5.22") {
+                // A note written before the form: no short part, the whole of it behind the opening line, closed.
+                assertEquals("$tag: an old note has no short part", null, parts.short)
+                val whole = body("v5.22", notes("v5.21"))
+                assertEquals("$tag: the old note whole", ReleaseNoteParts.withoutMarkup(whole), parts.long)
+                assertEquals("$tag: nothing lost", whole.lines().filter { it.isNotBlank() }, parts.long.lines().filter { it.isNotBlank() })
+                continue
+            }
+            assertEquals("$tag: the short part", "What's new in $tag, in short.\nA second short line.", parts.short)
+            assertTrue("$tag: the long part starts at the whole note", parts.long.startsWith("## The whole note of $tag"))
+            assertEquals("$tag: every line of the long part", 400, parts.long.lines().count { it == "- a change of $tag" })
+            assertTrue("$tag: the long part ends whole, with the footer after it", parts.long.contains("The last line of $tag.\n\n---\nSHA-256 of PaperScrape-$tag.apk"))
+            assertFalse("$tag: no markup shown", parts.long.contains("<details>") || parts.long.contains("<summary>") || parts.long.contains("</details>"))
+            assertFalse("$tag: the summary's words are markup, not shown", parts.long.contains("All the changes in $tag"))
+            assertTrue("$tag: a short part is short", parts.short!!.lines().size <= ReleaseNoteParts.SHORT_MAX_LINES)
+        }
+        // Every real note shipped so far is written before the form, and comes whole behind its opening line.
+        for (file in repoFile("release-notes/v5.21.md").parentFile!!.listFiles()!!.filter { it.name.endsWith(".md") }) {
+            val note = file.readText().trim()
+            if (note.contains(ReleaseNoteParts.DETAILS_OPEN)) continue
+            val parts = ReleaseNoteParts.split(note)
+            assertEquals("${file.name}: no short part", null, parts.short)
+            assertEquals("${file.name}: the note whole", ReleaseNoteParts.withoutMarkup(note), parts.long)
+            assertEquals("${file.name}: nothing lost", note.lines().filter { it.isNotBlank() }, parts.long.lines().filter { it.isNotBlank() })
+        }
+    }
+
+    /** [text]'s lines, trimmed, without comments: a line comment cut off, a KDoc or block comment line dropped. */
+    private fun codeLines(text: String): List<String> =
+        text.lines().map { it.trim() }
+            .filterNot { it.startsWith("*") || it.startsWith("/*") || it.startsWith("//") }
+            .map { it.substringBefore(" //").trim() }
+            .filter { it.isNotEmpty() }
 
     @Test
     fun `the dialog's blocks are the releases, and together they are the notes whole`() {

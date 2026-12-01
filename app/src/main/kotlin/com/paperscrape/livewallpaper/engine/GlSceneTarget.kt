@@ -23,9 +23,9 @@ import kotlin.math.sin
  * texture.
  *
  * **The batch**: vertices go into one interleaved buffer, each triangle names its three corners by index, and
- * one `glDrawElements` draws it. A quad's and a circle fan's shared points are written once ([putVertex],
- * [tri]): a quad is 6 corners and 4 vertices, a fan of n slices 3n and n + 2; a wedge, a shape and the
- * gradient rectangle write a vertex per corner. The batch is cut on the corners ([MAX_VERTICES],
+ * one `glDrawElements` draws it. Shared points are written once ([putVertex], [tri]): a quad is 6 corners and 4
+ * vertices, a circle's or a wedge's fan of n slices 3n and n + 2, a shape of n points (a fan from its first point)
+ * 3(n - 2) and n; the gradient rectangle writes a vertex per corner. The batch is cut on the corners ([MAX_VERTICES],
  * [ensureRoom]), which the written vertices never exceed, and flushed when the bound texture changes. Every
  * sprite and the flat-fill white pixel share one [GlTextureAtlas], so sprites and solid shapes interleave in
  * one draw; only a standalone texture ends a batch.
@@ -288,6 +288,8 @@ internal class GlSceneTarget : SceneCanvas {
 
     override fun rotate(degrees: Float) = transform.rotate(degrees)
 
+    override fun rotate(degrees: Float, cos: Float, sin: Float) = transform.rotateBy(cos, sin)
+
     private fun segmentsFor(localRadius: Float): Int {
         val deviceRadius = localRadius * transform.uniformScale()
         return ceil(deviceRadius / DEVICE_PIXELS_PER_SEGMENT).toInt().coerceIn(MIN_SEGMENTS, MAX_SEGMENTS)
@@ -340,9 +342,9 @@ internal class GlSceneTarget : SceneCanvas {
         tri(a, c, d)
     }
 
-    private fun solidVertex(x: Float, y: Float) {
-        vertex(x, y, whiteU, whiteV, colR, colG, colB, colA)
-    }
+    /** A flat fill's point mapped through [transform] and written once; returns its index for [tri]. */
+    private fun solidPoint(x: Float, y: Float): Int =
+        putVertex(transform.mapX(x, y), transform.mapY(x, y), whiteU, whiteV, colR, colG, colB, colA)
 
     /** Current flat colour, unpacked once per primitive rather than per vertex. */
     private var colR = 1f
@@ -367,12 +369,6 @@ internal class GlSceneTarget : SceneCanvas {
         useTexture(whiteTexture)
         setColor(color)
         return true
-    }
-
-    private fun triangle(x0: Float, y0: Float, x1: Float, y1: Float, x2: Float, y2: Float) {
-        solidVertex(x0, y0)
-        solidVertex(x1, y1)
-        solidVertex(x2, y2)
     }
 
     private fun quad(
@@ -483,15 +479,14 @@ internal class GlSceneTarget : SceneCanvas {
         ensureRoom(segments * 3)
         val start = startAngle * DEG_TO_RAD
         val step = sweepAngle * DEG_TO_RAD / segments
-        var prevX = cx + radius * cos(start)
-        var prevY = cy + radius * sin(start)
+        // A fan by index: the centre and each rim point written once, the triangles (centre, previous, next) in order.
+        val centre = solidPoint(cx, cy)
+        var prev = solidPoint(cx + radius * cos(start), cy + radius * sin(start))
         for (i in 1..segments) {
             val angle = start + step * i
-            val x = cx + radius * cos(angle)
-            val y = cy + radius * sin(angle)
-            triangle(cx, cy, prevX, prevY, x, y)
-            prevX = x
-            prevY = y
+            val next = solidPoint(cx + radius * cos(angle), cy + radius * sin(angle))
+            tri(centre, prev, next)
+            prev = next
         }
     }
 
@@ -500,10 +495,13 @@ internal class GlSceneTarget : SceneCanvas {
         if (n < 3) return
         if (!beginSolid(paint)) return
         ensureRoom((n - 2) * 3)
-        val x0 = shape.xAt(0)
-        val y0 = shape.yAt(0)
-        for (i in 1 until n - 1) {
-            triangle(x0, y0, shape.xAt(i), shape.yAt(i), shape.xAt(i + 1), shape.yAt(i + 1))
+        // A fan from the first point, by index: each point written once, the triangles (0, i, i + 1) in order.
+        val first = solidPoint(shape.xAt(0), shape.yAt(0))
+        var prev = solidPoint(shape.xAt(1), shape.yAt(1))
+        for (i in 2 until n) {
+            val next = solidPoint(shape.xAt(i), shape.yAt(i))
+            tri(first, prev, next)
+            prev = next
         }
     }
 
@@ -844,14 +842,23 @@ internal class GlSceneTarget : SceneCanvas {
         if (resId != discRes) {
             discTexels = source.bitmapFor(resId).width.toFloat()
             discRes = resId
+            discLevel = -1
         }
         val diameter = radius + radius
         val level = SpriteDetailLevel.levelFor(transform.uniformScale() * diameter / discTexels)
-        var index = textures.find(resId, level)
-        if (index < 0) {
-            index = textures.register(resId, level, source.bitmapFor(resId))
-            if (index < 0) return
-            source.onSpriteUploaded(resId)
+        var index: Int
+        if (level == discLevel && textures.generation == discGeneration) {
+            index = discIndex
+        } else {
+            index = textures.find(resId, level)
+            if (index < 0) {
+                index = textures.register(resId, level, source.bitmapFor(resId))
+                if (index < 0) return
+                source.onSpriteUploaded(resId)
+            }
+            discLevel = level
+            discIndex = index
+            discGeneration = textures.generation
         }
         spriteBlits++
         useTexture(textures.handleAt(index))
@@ -884,6 +891,15 @@ internal class GlSceneTarget : SceneCanvas {
     /** [drawDisc]'s drawing and its width in texels, read once. */
     private var discRes = 0
     private var discTexels = 1f
+
+    /**
+     * The atlas entry the last disc was drawn from, at [discLevel], kept for the next disc at the same level (the dots of
+     * the night sky, the snow, the bulbs come in runs): forgotten when the drawing changes and whenever the texture cache
+     * takes entries away or numbers them again ([GlTextureCache.generation]).
+     */
+    private var discLevel = -1
+    private var discIndex = -1
+    private var discGeneration = -1
 
     // --- Shared tessellation -----------------------------------------------------------------
 

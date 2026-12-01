@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""v5.0 phase 3 -- the card vocabulary (shared by the three concepts, not a concept).
+"""The card vocabulary of the buildings (shared by the three concepts, not a concept).
 
 Each function adds cards to a Group in piece space and, where needed, declares the host face
 for the containment check. The sizes of the openings DERIVE from what has to fit inside them:
 a bust (49x57 u of canvas, drawn at 0.85*w/60 -> 0.69 w wide, 0.81 w tall) wants an almost
 square pane of about 12 u (= 10-17 px on the BV6600): the houses' storeys 13 x 12 and ground floors
-14 x 13, the shops' 11-16. Since v5.12 the school's upper floor and the corner bar's hold people at
-11 x 11 too, and since v5.13 the upper floors of the shop and the two stations (`civic.py`) -- every window of a floor the same, and a person may stand at any of them -- where a bust
+14 x 13, the shops' 11-16. The school's upper floor and the corner bar's hold people at
+11 x 11 too, and so do the upper floors of the shop and the two stations (`civic.py`) -- every window of a floor the same, and a person may stand at any of them -- where a bust
 is drawn 15 % smaller than at 13, the bust being sized by its pane. A grid window hosts nothing and is
 the building's texture (5-9 u), with no frame: at 5-13 px a frame is a line -- the towers' rows, and
 the turret's two 5 x 7; a dormer's pane (5-6 u) hosts nobody either.
@@ -70,7 +70,7 @@ def bay_window(g: Group, host, x, y, w, h, relief, amp, frame=2.0, sill=True, ch
 def door(g: Group, host, x, y, w, h, relief, amp, style="arch", fill=DOOR, margin=1.2):
     """Door with its shadow paper (a card glued onto the wall); three-facet arch or straight.
 
-    The front door of the piece, declared to the engine (v5.14, `Group.doors`): its box, the card's own outline as
+    The front door of the piece, declared to the engine (`Group.doors`): its box, the card's own outline as
     cut and its shadow paper's offset -- where the Christmas wreath hangs and where a shut building's shutter comes
     down, exactly over the card and its shadow."""
     pts = arch(x, y, x + w, y + h, min(4.0, w * 0.32)) if style == "arch" else chamfered(x, y, x + w, y + h, 0.8, top_only=True)
@@ -119,15 +119,14 @@ def sign_plate(g: Group, host, x0, y0, x1, y1, relief, amp, emblem="disc", colou
         g.add(chamfered(cx - r * 0.9, cy - r, cx + r * 0.6, cy + r, 0.4), YELLOW)
         g.add(rect(cx + r * 0.7, cy - r * 0.5, cx + r * 1.3, cy + r * 0.4), YELLOW)
         g.add(chamfered(cx - r * 0.9, cy - r * 1.35, cx + r * 0.6, cy - r * 0.85, 0.3), CREAM_U)
-    elif emblem == "bar":       # a red bar: the corner bar's plaque, 2.4 units high (v5.13; `civic.DETAIL`)
+    elif emblem == "bar":       # a red bar: the corner bar's plaque, 2.4 units high (`civic.DETAIL`)
         g.add(rect(x0 + (x1 - x0) * 0.2, cy - 1.2, x1 - (x1 - x0) * 0.2, cy + 1.2), colour)
 
 
 def lantern(g: Group, host, x, y, relief, amp, margin=0.5):
     """Wall lantern: dark bracket and a pane of glass, which lights with the building's windows.
 
-    The pane was yellow in the fixed layer until v5.11, so the bar's lantern burned at noon beside
-    a lamp that -- since v5.11 -- does not (inventory I-408). As glass it takes the glass mask's
+    A yellow pane in the fixed layer would burn at noon beside a lamp that does not. As glass it takes the glass mask's
     colour: cool by day, warm at night, and dark while the bar is closed, as its windows are."""
     g.add(rect(x - 0.8, y - 5, x + 0.8, y), DARK, host=host, margin=margin, label="lantern bracket")
     g.add(chamfered(x - 2.2, y - 9, x + 2.2, y - 4, 0.6), GLASS, relief=relief, amp=amp * 0.4, host=host, margin=margin, label="lantern")
@@ -140,7 +139,7 @@ def chimney(g: Group, x, y_top, w, h, relief, amp, fill=CHIMNEY):
 
 
 def snow_cap(name, lines, amp, up=2.0, body=5.0, shade_d=1.8, light=2.2, cover=0.70):
-    """The snow on the ridge: three cards (cold shadow, body, light) like tree_canopy_snowcap [M].
+    """The snow on the ridge: three cards (cold shadow, body, light) like the trees' snow caps [M].
     `lines` = polylines of the roofs' top edge; on a two-pitched roof the cap stops at `cover`
     of the slope from the ridge (a cap, not a blanket). Returns a Group with snow=True."""
     g = Group(name, snow=True)

@@ -128,15 +128,14 @@ class BudgetReportTest(unittest.TestCase):
     def test_the_shipped_perimeter_counts_the_nine_families_and_not_the_concept_pngs(self):
         # The number is pinned rather than derived because the point is that the perimeter is read
         # from the shipped drawable set and not from whatever the concept run happened to draw. It
-        # holds every layer of the houses (the distant houses among them: `house_distant_*` shares
-        # the houses' prefix and is counted with them), the towers (`tower_*`, all three heights
+        # holds every layer of the houses, the towers (`tower_*`, all three heights
         # and the door bays: a `skyscraper` prefix would match no file and leave them out), the
         # restaurant, the bar, the school, the shop and the two stations (the fire station's tower
         # is a canvas of its own) -- and not the police car's stripe and light bar, which a prefix
         # of `police` would count: a prefix runs to an underscore.
         rep, _, md = self._run({"house_a": (24, 24)})
         perimeter = rep["shipped_perimeter"]
-        self.assertEqual(115, perimeter["files"])
+        self.assertEqual(103, perimeter["files"])
         self.assertFalse(core.in_perimeter("police_stripe.png"), "the police car is not a building")
         self.assertFalse(core.in_perimeter("police_lightbar.png"))
         self.assertTrue(core.in_perimeter("police_station_fx.png"))
@@ -144,8 +143,7 @@ class BudgetReportTest(unittest.TestCase):
         self.assertIn(f"Shipped perimeter ({perimeter['files']} PNG", md)
         towers = [n for n in (p.stem for p in RUNTIME_DIR.glob("tower_*.png"))]
         self.assertEqual(37, len(towers), "the towers are part of the perimeter")
-        distant = [n for n in (p.stem for p in RUNTIME_DIR.glob("house_distant_*.png"))]
-        self.assertEqual(12, len(distant), "and so are the distant houses")
+        self.assertEqual([], sorted(RUNTIME_DIR.glob("house_distant_*.png")), "the old distant houses are gone (the village draws its own)")
         # The concept's own PNG is not in it: the perimeter is read from the shipped drawable set.
         self.assertNotEqual(perimeter["files"], rep["concepts"]["mix"]["files"])
 

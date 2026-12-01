@@ -333,9 +333,9 @@ class ShopFrontVisibilityTest {
         val g = refH * SceneSpace.groundYFraction(o.depthFraction)
         val x = o.tileFractionX * tile
         return when (v) {
-            // The oak's stem, 32x62 u at (-16,-62); its crown is `crowns` below.
+            // The stem, 32x62 u at (-16,-62); its crowns, every kind and its mirror, are `crowns` below.
             SceneSpace.SceneVariant.TREE ->
-                crowns(SpriteOccluderTable.TREE_CROWN, x, g, s) +
+                crowns(treeCrown(o), x, g, s) +
                     floatArrayOf(x - 16f * s, g - 62f * s, x + 16f * s, g)
             SceneSpace.SceneVariant.PALM_TREE ->
                 crowns(SpriteOccluderTable.PALM_CROWN, x, g, s) +
@@ -512,5 +512,20 @@ class ShopFrontVisibilityTest {
             }
             error("could not locate src/main/res/drawable-nodpi")
         }
+    }
+
+    /**
+     * The crown drawings one leafy tree shows, re-derived here from its seed: its kind's crown and snow (the oak, the drop or
+     * the poplar, [SpriteOccluderTable.TREE_CROWN]'s first three and last three), mirrored where the seed turns it, and the
+     * bare branches unturned.
+     */
+    private fun treeCrown(o: StaticSceneObject): List<SpriteOccluderTable.InkBox> {
+        val seed = (o.tileFractionX * 97f) % 6.28f
+        val kind = kotlin.math.floor(seed * 7.13f).let { seed * 7.13f - it }.let { if (it > 0.8f) 2 else if (it > 0.5f) 1 else 0 }
+        val turned = (seed * 3.71f + 0.2f).let { it - kotlin.math.floor(it) } > 0.5f
+        val t = SpriteOccluderTable.TREE_CROWN
+        fun turn(b: SpriteOccluderTable.InkBox) =
+            if (!turned) b else SpriteOccluderTable.InkBox(-b.contentRight, b.contentTop, -b.contentLeft, b.contentBottom, b.rowMax, b.columnMax)
+        return listOf(turn(t[kind]), turn(t[kind + 4]), t[3])
     }
 }

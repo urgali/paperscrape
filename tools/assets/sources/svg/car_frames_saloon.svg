@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="204" height="75" viewBox="-35 -9 68 25">
+  <!-- car_frames_saloon: the cream frame round every pane, half over the paper and half over the hole; fixed art. Drawn by tools/assets/vehicles/build_cars.py; do not edit by hand. -->
+  <path d="M -30.34,13.61 L -14.34,-5.29 L -16.01,-6.71 L -32.01,12.19 Z" fill="#F2E8D2"/>
+  <path d="M -15.18,-4.90 L 1.00,-4.90 L 1.00,-7.10 L -15.18,-7.10 Z" fill="#F2E8D2"/>
+  <path d="M -0.10,-6.00 L -0.10,12.90 L 2.10,12.90 L 2.10,-6.00 Z" fill="#F2E8D2"/>
+  <path d="M 1.00,11.80 L -31.18,11.80 L -31.18,14.00 L 1.00,14.00 Z" fill="#F2E8D2"/>
+  <path d="M 4.00,-4.90 L 21.18,-4.90 L 21.18,-7.10 L 4.00,-7.10 Z" fill="#F2E8D2"/>
+  <path d="M 20.16,-5.57 L 28.16,13.33 L 30.19,12.47 L 22.19,-6.43 Z" fill="#F2E8D2"/>
+  <path d="M 29.18,11.80 L 4.00,11.80 L 4.00,14.00 L 29.18,14.00 Z" fill="#F2E8D2"/>
+  <path d="M 5.10,12.90 L 5.10,-6.00 L 2.90,-6.00 L 2.90,12.90 Z" fill="#F2E8D2"/>
+</svg>

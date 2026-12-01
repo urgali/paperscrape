@@ -1,17 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="267" height="81" viewBox="-31 -13 89 27">
-<!--
-v5.6F «Cut-out» - estate glass. The sheet that lies BEHIND the body paper: each pane is grown half a unit past the hole it fills so no seam opens along the cut, and the shadow band along the top and front edge of each hole is what says the glass is behind.
--->
-<clipPath id="p0"><polygon points="-29.70,13.50 -30.50,13.50 -30.50,13.50 -30.29,12.73 -23.71,-11.73 -22.70,-12.50 0.20,-12.50 1.00,-11.70 1.00,12.70 0.20,13.50"/></clipPath>
-<clipPath id="p1"><polygon points="4.30,13.50 3.50,12.70 3.50,-11.70 4.30,-12.50 27.70,-12.50 28.50,-11.70 28.50,12.70 27.70,13.50"/></clipPath>
-<clipPath id="p2"><polygon points="33.30,13.50 32.50,12.70 32.50,-11.70 33.30,-12.50 55.70,-12.50 56.53,-11.70 57.47,12.70 56.70,13.50"/></clipPath>
-<polygon points="-29.70,13.50 -30.50,13.50 -30.50,13.50 -30.29,12.73 -23.71,-11.73 -22.70,-12.50 0.20,-12.50 1.00,-11.70 1.00,12.70 0.20,13.50" fill="#B9D8E4"/>
-<polygon points="-35.00,-17.00 5.50,-17.00 5.50,-9.50 -35.00,-9.50" fill="#899DA8" clip-path="url(#p0)"/>
-<polygon points="-35.00,-17.00 -28.00,-17.00 -28.00,18.00 -35.00,18.00" fill="#899DA8" clip-path="url(#p0)"/>
-<polygon points="4.30,13.50 3.50,12.70 3.50,-11.70 4.30,-12.50 27.70,-12.50 28.50,-11.70 28.50,12.70 27.70,13.50" fill="#B9D8E4"/>
-<polygon points="-1.00,-17.00 33.00,-17.00 33.00,-9.50 -1.00,-9.50" fill="#899DA8" clip-path="url(#p1)"/>
-<polygon points="-1.00,-17.00 6.00,-17.00 6.00,18.00 -1.00,18.00" fill="#899DA8" clip-path="url(#p1)"/>
-<polygon points="33.30,13.50 32.50,12.70 32.50,-11.70 33.30,-12.50 55.70,-12.50 56.53,-11.70 57.47,12.70 56.70,13.50" fill="#B9D8E4"/>
-<polygon points="28.00,-17.00 61.97,-17.00 61.97,-9.50 28.00,-9.50" fill="#899DA8" clip-path="url(#p2)"/>
-<polygon points="28.00,-17.00 35.00,-17.00 35.00,18.00 28.00,18.00" fill="#899DA8" clip-path="url(#p2)"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="267" height="69" viewBox="-33 -8 89 23">
+  <!-- car_window_estate: the glass: a pane a little larger than its hole, a darker band along its top; fixed art. Drawn by tools/assets/vehicles/build_cars.py; do not edit by hand. -->
+  <defs><clipPath id="g0"><path d="M -30.81,13.20 L -14.45,-6.64 L 2.55,-6.43 L 2.55,13.33 Z"/></clipPath><clipPath id="g1"><path d="M 4.48,-6.47 L 26.29,-6.47 L 26.29,13.37 L 4.48,13.37 Z"/></clipPath><clipPath id="g2"><path d="M 28.21,-6.42 L 49.35,-6.61 L 54.65,9.16 L 54.56,13.32 L 28.17,13.26 Z"/></clipPath></defs>
+  <path d="M -30.81,13.20 L -14.45,-6.64 L 2.55,-6.43 L 2.55,13.33 Z" fill="#B9CBD9"/>
+  <path d="M -33.17,-8.00 L 5.00,-8.00 L 5.00,-3.60 L -33.17,-3.60 Z" fill="#8FA4B5" clip-path="url(#g0)"/>
+  <path d="M 4.48,-6.47 L 26.29,-6.47 L 26.29,13.37 L 4.48,13.37 Z" fill="#B9CBD9"/>
+  <path d="M 2.00,-8.00 L 28.78,-8.00 L 28.78,-3.60 L 2.00,-3.60 Z" fill="#8FA4B5" clip-path="url(#g1)"/>
+  <path d="M 28.21,-6.42 L 49.35,-6.61 L 54.65,9.16 L 54.56,13.32 L 28.17,13.26 Z" fill="#B9CBD9"/>
+  <path d="M 25.78,-8.00 L 57.00,-8.00 L 57.00,-3.60 L 25.78,-3.60 Z" fill="#8FA4B5" clip-path="url(#g2)"/>
 </svg>

@@ -74,19 +74,49 @@ internal object SpriteOccluderTable {
         ),
     )
 
-    /** The oak's crown, in its two drawings: the five-lobe canopy and Halloween's bare branches. Stated at (TreeSpriteLayout.FLAT_CANOPY_X, TreeSpriteLayout.FLAT_CANOPY_Y). */
+    /** The leafy tree's crown, in its four drawings: the oak, the drop, the poplar and Halloween's bare branches. Stated at (TreeSpriteLayout.FLAT_CANOPY_X, TreeSpriteLayout.FLAT_CANOPY_Y). */
     val TREE_CROWN: List<InkBox> = listOf(
-        // tree_canopy
-        // coverage 0.7512 of the box, for the record; the model reads the two below
+        // tree_canopy_oak
+        // coverage 0.6799 of the box, for the record; the model reads the two below
         InkBox(
-            -50.000000f, -118.000000f, 51.000000f, -52.000000f,
-            rowMax = 1.000000f, columnMax = 1.000000f,
+            -48.333333f, -114.000000f, 51.000000f, -44.666667f,
+            rowMax = 0.996644f, columnMax = 0.927885f,
+        ),
+        // tree_canopy_drop
+        // coverage 0.6066 of the box, for the record; the model reads the two below
+        InkBox(
+            -28.666667f, -112.000000f, 31.000000f, -40.000000f,
+            rowMax = 0.994413f, columnMax = 0.976852f,
+        ),
+        // tree_canopy_poplar
+        // coverage 0.6343 of the box, for the record; the model reads the two below
+        InkBox(
+            -21.666667f, -116.333333f, 23.333333f, -33.000000f,
+            rowMax = 0.985185f, columnMax = 0.984000f,
         ),
         // tree_dead_branches
         // coverage 0.2056 of the box, for the record; the model reads the two below
         InkBox(
             -39.000000f, -118.000000f, 43.666667f, -52.000000f,
             rowMax = 0.487903f, columnMax = 0.797980f,
+        ),
+        // tree_canopy_oak_snowcap
+        // coverage 0.2499 of the box, for the record; the model reads the two below
+        InkBox(
+            -35.000000f, -114.333333f, 38.000000f, -80.333333f,
+            rowMax = 0.716895f, columnMax = 0.411765f,
+        ),
+        // tree_canopy_drop_snowcap
+        // coverage 0.5314 of the box, for the record; the model reads the two below
+        InkBox(
+            -7.000000f, -112.666667f, 8.333333f, -100.666667f,
+            rowMax = 0.956522f, columnMax = 1.000000f,
+        ),
+        // tree_canopy_poplar_snowcap
+        // coverage 0.5172 of the box, for the record; the model reads the two below
+        InkBox(
+            -9.000000f, -117.000000f, 8.000000f, -103.666667f,
+            rowMax = 0.921569f, columnMax = 0.950000f,
         ),
     )
 

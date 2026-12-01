@@ -10,8 +10,8 @@ import org.junit.Test
  *
  * A person leaning out of their own window is indoors: they are in a room, and the room is not
  * having weather. A season column chosen from the *scene*
- * (`if (customization.winterColorsEnabled) 1 else 0`) would put a hat on a figure the scene's
- * weather cannot reach.
+ * (`if (customization.winterClothes) 1 else 0`, *Winter clothes*) would put a hat on a figure the
+ * scene's weather cannot reach.
  *
  * `PeopleLayerTable.WINDOW` has one season, so a window bust has no season to choose. What this
  * asserts is the *absence* -- nothing brings a season choice back to a window -- plus the half that
@@ -32,7 +32,7 @@ class IndoorClothingTest {
 
     @Test
     fun `nothing picks a season column by hand any more`() {
-        val handRolled = Regex("""if \(customization\.winterColorsEnabled\) 1 else 0""")
+        val handRolled = Regex("""if \(customization\.(winterColorsEnabled|winterClothes)\) 1 else 0""")
             .findAll(source).count()
         assertEquals(
             "a call site is choosing its own season column instead of going through " +
@@ -43,7 +43,7 @@ class IndoorClothingTest {
         assertTrue(
             "and the one place it appears must be outdoorSeasonIndex itself",
             Regex(
-                """fun outdoorSeasonIndex\(\): Int = if \(customization\.winterColorsEnabled\) 1 else 0""",
+                """fun outdoorSeasonIndex\(\): Int = if \(customization\.winterClothes\) 1 else 0""",
             ).containsMatchIn(source),
         )
     }
@@ -54,7 +54,7 @@ class IndoorClothingTest {
         assertTrue(
             "drawWindowOccupant must not choose a season column -- a person at their window is " +
                 "indoors, and the window artwork has one season (PeopleLayerTable.WINDOW):\n$body",
-            !body.contains("outdoorSeasonIndex") && !body.contains("winterColorsEnabled"),
+            !body.contains("outdoorSeasonIndex") && !body.contains("winterColorsEnabled") && !body.contains("winterClothes"),
         )
         assertTrue(
             "and the table it reads must have no season axis either",

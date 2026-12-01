@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="183" height="90" viewBox="22 0 61 30">
+  <!-- tree_canopy_poplar_snowcap: the snow on the poplar's top under the winter palette, fixed art. Drawn by tools/assets/scene/build_scene.py; do not edit by hand. -->
+  <path d="M 43.81,12.49 L 46.77,11.13 L 48.79,5.52 L 52.86,2.02 L 53.15,4.44 L 56.70,7.33 L 59.69,9.08 L 59.83,10.93 L 58.07,14.19 L 56.22,11.15 L 54.53,14.19 L 52.72,11.09 L 50.91,14.31 L 49.25,11.03 L 47.64,14.26 L 45.66,10.96 L 44.02,14.10 Z" fill="#9FB0BD"/>
+  <path d="M 43.21,11.49 L 46.17,10.13 L 48.19,4.52 L 52.26,1.02 L 52.55,3.44 L 56.10,6.33 L 59.09,8.08 L 59.23,9.93 L 57.47,13.19 L 55.62,10.15 L 53.93,13.19 L 52.12,10.09 L 50.31,13.31 L 48.65,10.03 L 47.04,13.26 L 45.06,9.96 L 43.42,13.10 Z" fill="#FFFFFF"/>
+</svg>

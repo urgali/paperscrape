@@ -9,14 +9,9 @@ import java.io.File
  * Pins each sky sprite's PNG size against the scale convention and the origin its call site
  * passes, because those three numbers are only correct *together* and nothing else checks that.
  *
- * This is the test that was missing. `star_sparkle.png` was a correct 64x64 raw-pixel sprite in
- * v72, drawn at origin `-32` under `canvas.scale(radius / 32)`, spanning exactly the star's own
- * radius. v73's art pass replaced it with a 192x192 redraw -- exactly
- * [SpriteBlitter.SPRITE_PIXELS_PER_UNIT] times larger -- and left the call site alone, so it
- * rendered three times too large and hung off the star's lower right. Nothing failed: a sprite's
- * authoring convention is not recorded in the PNG, so swapping the file silently changed what the
- * unchanged call site meant. `sun_glow.png` was introduced in the same pass with the mirror-image
- * mistake: a raw-pixel sprite given the origin an oversampled one would want.
+ * A sprite's authoring convention is not recorded in the PNG, so swapping the file silently changes what an unchanged
+ * call site means: a sprite redrawn three times larger and left under the old call site renders three times too large
+ * and hangs off its anchor, and a raw-pixel sprite given an oversampled one's origin hangs the other way.
  *
  * The property asserted is the one both defects broke: **the sprite's own centre must land on the
  * point the caller anchored it to.** For a sprite blitted under `canvas.translate(centre)` with
@@ -34,11 +29,7 @@ class SkySpriteAnchoringTest {
      * @param scale the convention its call site passes
      * @param origin the origin argument at that call site, in the caller's local units
      * @param nominalRadiusUnits the radius the caller's own `canvas.scale` is expressed against:
-     *   120 for the sun and moon (`radius / 120f`), [PaperRenderer.STAR_SPRITE_RADIUS_DIVISOR]
-     *   for a star (`star.radius / STAR_SPRITE_RADIUS_DIVISOR`). Taken from the renderer's own
-     *   constant rather than written as a number: it was a literal 32 until v4.23 halved the
-     *   divisor, and a literal here would have gone on describing the old blit while the call
-     *   site drew at the new one -- which is the whole failure mode this file exists to catch.
+     *   120 for the sun and moon (`radius / 120f`).
      */
     private data class SkySprite(
         val name: String,
@@ -89,12 +80,6 @@ class SkySpriteAnchoringTest {
             PaperRenderer.CELESTIAL_DISC_SCALE,
             PaperRenderer.CELESTIAL_DISC_ORIGIN_UNITS,
             120f,
-        ),
-        SkySprite(
-            "star_sparkle",
-            PaperRenderer.STAR_SPRITE_SCALE,
-            PaperRenderer.STAR_SPRITE_ORIGIN_UNITS,
-            PaperRenderer.STAR_SPRITE_RADIUS_DIVISOR,
         ),
     )
 
@@ -166,41 +151,6 @@ class SkySpriteAnchoringTest {
     }
 
     /**
-     * A star sparkle must be read under the convention its call site passes -- which is a claim
-     * about a *ratio* to the star's nominal radius, not about a fixed size.
-     *
-     * This was an equality against the full diameter until the padding normalisation, then a
-     * bracket of `(0.5, 1]` radii while the divisor was 32 and the sprite reached 0.9375. **v4.23
-     * halved the divisor, so the sprite now reaches 1.875 radii and the old upper bound would
-     * fail on artwork that is behaving exactly as designed** -- the star is a position and a
-     * brightness, and nothing requires the drawing that marks it to stay inside a radius the
-     * viewer never sees. The bracket is restated as `(1, 3)` rather than deleted, because what it
-     * is really for survives the change of size.
-     *
-     * What it is really for: the two authoring conventions are a factor of
-     * [SpriteBlitter.SPRITE_PIXELS_PER_UNIT] apart, so any window narrower than 3:1 admits only
-     * one of them. Read as raw pixels this sprite would cover 90 units against the star's 16 --
-     * 5.625 radii, far above the upper bound -- and a sprite a third of the size would land at
-     * 0.625, below the lower one. The lower bound carries the v4.23 decision as well: a sparkle
-     * that did not exceed the radius would be the pre-4.23 size the redraw exists to replace.
-     */
-    @Test
-    fun `a star sparkle reaches past the star's radius, by a factor no convention error could give`() {
-        val star = skySprites.first { it.name == "star_sparkle" }
-        val radii = sideUnits(star) / 2f / star.nominalRadiusUnits
-        assertTrue(
-            "star_sparkle reaches only $radii of the star's radius, which is the size the " +
-                "v4.23 redraw replaced",
-            radii > 1f,
-        )
-        assertTrue(
-            "star_sparkle reaches $radii radii: at or past 3, which is what reading it under " +
-                "the wrong scale convention would give",
-            radii < 3f,
-        )
-    }
-
-    /**
      * The sunburst has to reach past the disc it rings, or it is drawn every frame and never
      * seen. This is what rules out reading `sun_glow.png` as an oversampled sprite: at that
      * reading it would cover 148 units and sit entirely inside the disc's 120.
@@ -212,39 +162,6 @@ class SkySpriteAnchoringTest {
         assertTrue(
             "sun_glow covers ${sideUnits(glow)} units against the disc's ${sideUnits(disc)}",
             sideUnits(glow) / 2f > sideUnits(disc) / 2f,
-        )
-    }
-
-    // --- The star extents the tile range is derived from ---------------------------------------
-
-    /**
-     * `PaperRenderer`'s star extents must be what the sprite actually reaches. They are in canvas
-     * pixels and the sprite's own span is in local units scaled by
-     * `star.radius / STAR_SPRITE_RADIUS_DIVISOR`, so the reach is
-     * `sideUnits / 2 / STAR_SPRITE_RADIUS_DIVISOR * radius`.
-     *
-     * The divisor is read from the renderer, not written as a literal. It was a literal 32 here
-     * until v4.23 halved it, and a literal would have left this test asserting that the extents
-     * cover a reach the sprite no longer has: green while the tile range under-reserved by a
-     * factor of two and clipped sparkles at the star field's seam.
-     */
-    @Test
-    fun `the star extents cover what the sprite actually reaches`() {
-        val star = skySprites.first { it.name == "star_sparkle" }
-        val reach = sideUnits(star) / 2f /
-            PaperRenderer.STAR_SPRITE_RADIUS_DIVISOR * PaperRenderer.MAX_STAR_RADIUS_PX
-        assertTrue(
-            "left extent ${PaperRenderer.STAR_SPRITE_LEFT_EXTENT_PX} does not cover $reach",
-            PaperRenderer.STAR_SPRITE_LEFT_EXTENT_PX >= reach - 0.001f,
-        )
-        assertTrue(
-            "right extent ${PaperRenderer.STAR_SPRITE_RIGHT_EXTENT_PX} does not cover $reach",
-            PaperRenderer.STAR_SPRITE_RIGHT_EXTENT_PX >= reach - 0.001f,
-        )
-        // Over-reserving is safe but must stay proportionate, or the tile range widens for nothing.
-        assertTrue(
-            "the extents over-reserve by more than a factor of two",
-            PaperRenderer.STAR_SPRITE_RIGHT_EXTENT_PX <= reach * 2f,
         )
     }
 

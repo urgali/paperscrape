@@ -73,6 +73,28 @@ class PaintAlphaEquivalenceTest {
         assertEquals(colours.size * (256 + 512), compared)
     }
 
+    /**
+     * [setColourWithAlpha] is the colour set and then its alpha set the platform's way, in one call: the same paint for
+     * every colour and every alpha, on a fresh paint and on one reused from colour to colour as the village and the
+     * stars reuse theirs.
+     */
+    @Test
+    fun theColourWithItsAlphaIsTheColourThenTheAlpha() {
+        var compared = 0
+        val ours = Paint(Paint.ANTI_ALIAS_FLAG)
+        for (colour in colours) {
+            for (alpha in 0..255) {
+                val platform = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colour; this.alpha = alpha }
+                val fresh = Paint(Paint.ANTI_ALIAS_FLAG).apply { setColourWithAlpha(colour, alpha) }
+                assertSamePaint("fresh #%08x alpha %d".format(colour, alpha), platform, fresh)
+                ours.setColourWithAlpha(colour, alpha)
+                assertSamePaint("reused #%08x alpha %d".format(colour, alpha), platform, ours)
+                compared++
+            }
+        }
+        assertEquals(colours.size * 256, compared)
+    }
+
     @Test
     fun theSamePixelForEveryValue() {
         val platformBitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)

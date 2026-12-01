@@ -13,8 +13,8 @@ import org.junit.Test
  * painted over the traffic. That is wrong for every arrangement the app can reach -- the pavement
  * rows are 0.715 and 0.727, the lanes 0.754 and 0.782 -- and it was only invisible because the two
  * have to coincide in x before anything shows. Measured across the shipped catalogue, the deepest
- * figure the generator produces stands **0.0119 of screen height below a far-lane car's roof
- * line**, 28.5 px on a 2400 px screen: drawn over the traffic, it paints its shoes across the roof
+ * figure the generator produces stands **0.0085 of screen height below a far-lane car's roof
+ * line**, 20.4 px on a 2400 px screen: drawn over the traffic, it paints its shoes across the roof
  * whenever a car passes behind it. The test below holds that figure.
  *
  * ### Why this is arithmetic and not a golden
@@ -110,19 +110,19 @@ class PeopleTrafficDepthTest {
             SceneSpace.REFERENCE_SCREEN_HEIGHT_PX
         val roof = SceneSpace.ROAD_LANE_FAR_Y_FRACTION - carHeightFraction
         val overlap = deepestPedestrianRow() - roof
-        // Measured on the reference saloon the street actually draws, 53 local units and 1.60 m:
+        // Measured on the reference saloon the street actually draws, 46.6 local units and 1.41 m (decision 121):
         // its roof sets how far the deepest figure would overlap a far-lane car if the people
         // were drawn over the traffic. A reference pair describing any other body would measure
         // a car nobody draws. The figure is re-measured when the car changes, never relaxed.
         assertEquals(
             "the deepest figure's feet, below a far-lane car's roof, in fractions of screen height",
-            0.0119f,
+            0.0085f,
             overlap,
             0.0015f,
         )
         assertEquals(
             "which on a 2400 px screen is this many pixels of pedestrian over car",
-            28.5f,
+            20.4f,
             overlap * SceneSpace.REFERENCE_SCREEN_HEIGHT_PX,
             4f,
         )

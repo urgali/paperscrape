@@ -54,6 +54,35 @@ class ReleaseWorkflowTest {
         val note = File(repoRoot(), "release-notes/v$versionName.md")
         assertTrue("${note.path} is missing: the tag v$versionName would fail the release", note.isFile)
         assertTrue("${note.path} is empty", note.readText().isNotBlank())
+        // And it is the newest note: a note is written for the release being prepared, with its version, so a version left
+        // behind (the last release's, under the new release's note) would tag the new APK with the old name.
+        val newest = note.parentFile!!.listFiles()!!.mapNotNull { f ->
+            Regex("""^v(\d+)\.(\d+)\.md$""").matchEntire(f.name)?.destructured?.let { (major, minor) -> major.toInt() to minor.toInt() }
+        }.maxWith(compareBy({ it.first }, { it.second }))
+        assertEquals("the newest note is the version's", "v$versionName", "v${newest.first}.${newest.second}")
+    }
+
+    /**
+     * The app compiles against a minor release of the platform (decision 134), which a runner's image may not carry: each
+     * job installs the platform `app/build.gradle.kts` names, and stops plainly if it is missing, before any Gradle step.
+     */
+    @Test
+    fun `each job installs the platform the build compiles against before Gradle runs`() {
+        val build = File(repoRoot(), "app/build.gradle.kts").readText()
+        val major = Regex("""version = release\((\d+)\)""").find(build)?.groupValues?.get(1)
+        val minor = Regex("""minorApiLevel = (\d+)""").find(build)?.groupValues?.get(1)
+        assertTrue("app/build.gradle.kts names no compileSdk release and minor level", major != null && minor != null)
+        val platform = "android-$major.$minor"
+        for (job in listOf("build", "release")) {
+            val steps = steps(workflow, job)
+            val install = steps.indexOfFirst { runScript(it).contains("PLATFORM=\"platforms;$platform\"") }
+            assertTrue("job $job installs no $platform", install >= 0)
+            val script = runScript(steps[install])
+            assertTrue("job $job does not check $platform is there", script.contains("if [ ! -f \"\$SDK/platforms/$platform/android.jar\" ]; then"))
+            assertTrue("job $job does not stop when $platform is missing", script.contains("exit 1"))
+            val gradle = steps.indexOfFirst { runScript(it).contains("./gradlew") }
+            assertTrue("job $job runs Gradle before installing $platform", install < gradle)
+        }
     }
 
     @Test

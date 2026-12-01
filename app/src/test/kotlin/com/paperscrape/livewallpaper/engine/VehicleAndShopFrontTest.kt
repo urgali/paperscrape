@@ -29,38 +29,116 @@ class VehicleAndShopFrontTest {
      * drawn there.
      *
      * The constant is only trustworthy if it is the wheels' own number, so the chain that puts a
-     * wheel's bottom on it is read off the source, whole lines with the comments taken off: the
-     * centre is the ground line less the radius, every wheel `drawCar` draws is drawn at that centre
-     * with that radius, and `drawWheel`'s tyre is a disc of the radius it is handed. The shadow's
-     * placement is read off the source because *where the call sits* is the whole property --
-     * `drawGroundShadow` draws on the origin, and in `drawCar` the origin is the beltline.
+     * wheel's bottom on it is read off the source, whole lines with the comments taken off: each
+     * family's centre is the ground line less its radius, every wheel `drawCar` draws is drawn at
+     * that centre with that radius, and `drawWheel` centres there the wheel drawing of that radius. The
+     * shadow's placement is read off the source because *where the call sits* is the whole property
+     * -- `drawGroundShadow` draws on the origin, and in `drawCar` the origin is the beltline, so
+     * `drawVehicleShadow` puts it back down on the road first.
      */
     @Test
     fun `a vehicle's shadow is drawn on the road and not at its beltline`() {
         val body = codeLines(drawCarSource())
         // Whatever radius a family's wheel has, its bottom is the road.
-        assertTrue(
-            "the wheel centre must be derived from the ground line and the radius",
-            body.contains("val wheelY = VEHICLE_GROUND_Y_UNITS - wheelRadius"),
-        )
-        val wheels = body.filter { it.startsWith("drawWheel(") }
-        assertEquals("the fire engine's inner wheel and the front and rear ones: $wheels", 3, wheels.size)
-        for (wheel in wheels) {
-            assertTrue("a wheel drawn off the ground line's centre or the radius: $wheel", wheel.endsWith(", wheelY, wheelRadius, hubRadius)"))
+        for ((radius, family) in listOf("FIRE_TRUCK_WHEEL_RADIUS_UNITS" to "the fire engine", "CAR_WHEEL_RADIUS_UNITS" to "the cars")) {
+            assertTrue(
+                "$family: the wheel centre must be derived from the ground line and the radius",
+                body.contains("val wheelY = VEHICLE_GROUND_Y_UNITS - $radius"),
+            )
         }
-        assertTrue(
-            "the tyre is a disc of the wheel's radius about its centre",
-            codeLines(drawSource("drawWheel")).contains("canvas.drawCircle(cx, cy, radius, fillPaint)"),
+        val wheels = body.filter { it.startsWith("drawWheel(") }
+        assertEquals("the fire engine's three wheels and a car's front and rear ones: $wheels", 5, wheels.size)
+        for (wheel in wheels) {
+            assertTrue(
+                "a wheel drawn off the ground line's centre or the radius: $wheel",
+                wheel.endsWith(", wheelY, FIRE_TRUCK_WHEEL_RADIUS_UNITS, turn, turnCos, turnSin)") ||
+                    wheel.endsWith(", wheelY, CAR_WHEEL_RADIUS_UNITS, turn, turnCos, turnSin)"),
+            )
+        }
+        // The wheels of a vehicle share their turn's cosine and sine, worked out once from that same turn, as the canvas
+        // would work them out from the degrees.
+        assertEquals(
+            "both families take the turn's cosine and sine from the turn",
+            listOf(2, 2),
+            listOf("val turnCos = SceneTransform.cosOf(turn)", "val turnSin = SceneTransform.sinOf(turn)").map { line -> body.count { it == line } },
         )
+        assertTrue(
+            "a parked car's still wheels take the cosine and the sine of no turn, as the canvas takes them",
+            codeLines(rendererSource().readText()).containsAll(
+                listOf("private val STILL_COS = SceneTransform.cosOf(0f)", "private val STILL_SIN = SceneTransform.sinOf(0f)"),
+            ),
+        )
+        assertTrue(
+            "the cut turns by the degrees with their kept cosine and sine",
+            codeLines(drawSource("drawWheel")).contains("canvas.rotate(turnDegrees, turnCos, turnSin)"),
+        )
+        // The wheel is its drawing, a disc of the radius about its centre with a unit of guard: blitted at minus its reach
+        // after a translate to the centre, its centre lands on the centre the ground line sets.
+        val wheel = codeLines(drawSource("drawWheel"))
+        assertTrue("the wheel is turned about its centre", wheel.contains("canvas.translate(cx, cy)"))
+        assertTrue(
+            "the wheel's drawing is blitted at minus its reach",
+            wheel.contains("drawSprite(canvas, if (fireTruck) R.drawable.vehicle_wheel_fire_truck else R.drawable.vehicle_wheel, -reach, -reach)"),
+        )
+        assertTrue(
+            "the fire engine's drawing and reach go to the fire engine's radius, the car's to every other",
+            wheel.containsAll(
+                listOf(
+                    "val fireTruck = radius == FIRE_TRUCK_WHEEL_RADIUS_UNITS",
+                    "val reach = if (fireTruck) FIRE_TRUCK_WHEEL_SPRITE_REACH_UNITS else CAR_WHEEL_SPRITE_REACH_UNITS",
+                ),
+            ),
+        )
+        for ((radius, reach, png) in listOf(
+            Triple(SceneObjectRenderer.CAR_WHEEL_RADIUS_UNITS, SceneObjectRenderer.CAR_WHEEL_SPRITE_REACH_UNITS, "vehicle_wheel"),
+            Triple(SceneObjectRenderer.FIRE_TRUCK_WHEEL_RADIUS_UNITS, SceneObjectRenderer.FIRE_TRUCK_WHEEL_SPRITE_REACH_UNITS, "vehicle_wheel_fire_truck"),
+        )) {
+            assertEquals("$png reaches its radius and a unit", kotlin.math.ceil(radius) + 1f, reach)
+            val image = javax.imageio.ImageIO.read(locate("src/main/res/drawable-nodpi/$png.png", listOf("", "app/")))
+            assertEquals("$png is its reach both ways, on the 3-px grid", (2 * reach * SpriteBlitter.SPRITE_PIXELS_PER_UNIT).toInt(), image.width)
+            assertEquals("$png is square", image.width, image.height)
+        }
         val lift = body.indexOf("canvas.translate(0f, -VEHICLE_GROUND_Y_UNITS)")
-        val drop = body.indexOf("canvas.translate(0f, VEHICLE_GROUND_Y_UNITS)")
-        val shadow = body.indexOfFirst { it.startsWith("drawGroundShadow(") }
+        val shadow = body.indexOfFirst { it.startsWith("drawVehicleShadow(") }
         assertTrue("drawCar must still lift the vehicle onto its own frame", lift >= 0)
-        assertTrue("the shadow must be put back down on the road first", drop in (lift + 1) until shadow)
+        assertTrue("the shadow is drawn after the lift", shadow > lift)
+        val drawShadow = codeLines(drawSource("drawVehicleShadow"))
+        val drop = drawShadow.indexOf("canvas.translate(0f, VEHICLE_GROUND_Y_UNITS)")
+        val ground = drawShadow.indexOfFirst { it.startsWith("drawGroundShadow(") }
+        assertTrue("the shadow must be put back down on the road first", drop in 0 until ground)
     }
 
     /**
-     * The three bodies are the drawings the criteria were measured against.
+     * A car's frames are one drawing (`car_frames_*`, `vehicles/build_cars.py`), blitted at the body's frames offset: the drawing
+     * covers every pane of its body and the frame's width round it; the bus, whose drawing would pass the texture ceiling, keeps
+     * the frames drawn as shapes.
+     */
+    @Test
+    fun everyCarsFramesDrawingCoversItsPanes() {
+        for (shell in CarShell.entries) {
+            if (shell == CarShell.BUS) {
+                assertEquals("the bus has no frames drawing", NO_FRAMES_DRAWING, shell.framesRes)
+                continue
+            }
+            val png = "car_frames_" + shell.name.lowercase()
+            val image = ImageIO.read(locate("src/main/res/drawable-nodpi/$png.png", listOf("", "app/")))
+            val left = shell.framesXUnits
+            val top = shell.framesYUnits
+            val right = left + image.width / SpriteBlitter.SPRITE_PIXELS_PER_UNIT
+            val bottom = top + image.height / SpriteBlitter.SPRITE_PIXELS_PER_UNIT
+            val w = SceneObjectRenderer.CAR_FRAME_HALF_WIDTH_UNITS
+            for (pane in shell.panes) {
+                for (k in pane.indices step 2) {
+                    val x = pane[k]
+                    val y = pane[k + 1]
+                    assertTrue("$png covers $shell's pane corner ($x, $y) and its frame", x - w >= left && x + w <= right && y - w >= top && y + w <= bottom)
+                }
+            }
+        }
+    }
+
+    /**
+     * The four bodies are the drawings the criteria were measured against.
      *
      * Every occupant number -- pillar light, head gap, pane fill, zero pixels
      * outside the glass -- was measured on *these* pixels. Pinning them by a hash of their
@@ -74,12 +152,13 @@ class VehicleAndShopFrontTest {
      * and re-run the criteria sweep -- that is the point of the test, not an obstacle to it.
      */
     @Test
-    fun `the three bodies are the drawings the criteria were measured against`() {
+    fun `the four bodies are the drawings the criteria were measured against`() {
         val expected = mapOf(
-            // The three «Cut-out» bodies the occupant criteria were measured on.
-            "car_body_compact.png" to "0e4ebeac1bda62c6310c2a632942647bf4060a393160927a9bbeb9f8a7f16290",
-            "car_body_saloon.png" to "c9b6458bca8d7086c79f767981a14c8a101b3d888a9e03bbf337374211ea0e4a",
-            "car_body_estate.png" to "9ec597654418d32724e5a400f677aed26a6aa2341e7c07525279439596106432",
+            // The three cars and the bus `build_cars.py` draws, the occupant criteria measured on them.
+            "car_body_compact.png" to "a1703e7f158a272d1c56edb124ac7f42de35758f1d00c2868d50907544dcda1a",
+            "car_body_saloon.png" to "c1f27ca0a87cfa707227dd5e4fdbadbf0412e702079451a7862f48ff926269a9",
+            "car_body_estate.png" to "5903952fd48c9528d0ed38a67c4d81c6ad68584558ce476f73775a04d4453d3e",
+            "bus_body.png" to "007b617cb8bdf692e52518a0cfd35288a5f9000dc95e93888927308f8ae260c1",
         )
         for ((name, sha) in expected) {
             val image = ImageIO.read(File(drawableDir(), name))
@@ -105,12 +184,8 @@ class VehicleAndShopFrontTest {
         // A police car is always the saloon, so the bar is measured against that body's roof.
         val (front, rear) = carRoofSpanFromArtwork(CarShell.SALOON)
         assertTrue(
-            "the declared roof front must be on the roof the artwork draws",
-            CarShell.SALOON.roofFrontXUnits in front..rear,
-        )
-        assertTrue(
-            "and so must the declared roof rear",
-            CarShell.SALOON.roofRearXUnits in front..rear,
+            "the declared roof centre must be on the roof the artwork draws",
+            CarShell.SALOON.roofCentreXUnits in front..rear,
         )
         val left = SceneObjectRenderer.POLICE_LIGHTBAR_X_UNITS
         val right = left + SceneObjectRenderer.POLICE_LIGHTBAR_WIDTH_UNITS
@@ -124,59 +199,47 @@ class VehicleAndShopFrontTest {
         )
         assertTrue(
             "the call site must place it from the derived origin, not a literal",
-            drawCarSource().contains("R.drawable.police_lightbar,\n                        POLICE_LIGHTBAR_X_UNITS"),
+            "drawSprite(canvas, R.drawable.police_lightbar, POLICE_LIGHTBAR_X_UNITS, POLICE_LIGHTBAR_Y_UNITS)" in
+                codeLines(drawSource("drawPoliceLivery")),
         )
     }
 
     /**
-     * **The body is one sheet of paper, and the only thing baked into it is the wheels' shadow.**
+     * **The body is a few flat papers and nothing else.** A body is a white cabin over a light grey
+     * slab, a band along the sill and an under-paper showing at the cut edges, each one flat grey --
+     * the colour is the tint's -- with no panels, no door lines and no beltline spear: at the scale
+     * a car is drawn on this road none of them is a pixel wide.
      *
-     * «Cut-out» has no lamp housings -- the lens is a card glued on the corner -- and no panels,
-     * no door lines, no beltline spear and no sill band: at the scale a car is drawn on this road
-     * none of them is a pixel wide.
-     *
-     * So the property is the absence, stated as something that can fail: the shell is white from
-     * end to end except for the crescent each disc casts on it, and **every** non-white opaque
-     * pixel has to be within a wheel's own reach of a wheel centre or of that wheel's shadow
-     * centre. A panel line creeping back in fails here rather than costing bytes nobody sees.
+     * So the property is the absence, stated as something that can fail: four greys -- the papers
+     * -- carry at least [BODY_PAPERS_MIN_SHARE] of the whole-paper (opaque) pixels, and every other
+     * one is a grey between the darkest and the lightest paper, the antialiasing where two papers
+     * meet. A panel
+     * line creeping back in, or a colour, fails here.
      */
     @Test
-    fun `the body is one sheet whose only baked shading is its wheels' shadow`() {
-        val px = SpriteBlitter.SPRITE_PIXELS_PER_UNIT
-        // The disc's own radius plus the shadow paper's offset: the crescent cannot reach further
-        // than the disc it is cast by, displaced.
-        val reach = SceneObjectRenderer.CAR_WHEEL_RADIUS_UNITS + 1f
+    fun `the body is a few flat papers whose only other pixels are their edges`() {
         for (shell in CarShell.entries) {
             val image = ImageIO.read(File(drawableDir(), spriteFileName(shell.bodyRes)))
-            var shaded = 0
-            var strays = 0
+            val greys = HashMap<Int, Int>()
+            var opaque = 0
             for (y in 0 until image.height) {
                 for (x in 0 until image.width) {
                     val argb = image.getRGB(x, y)
-                    if ((argb ushr 24) < 200) continue
+                    // Whole paper only: a pixel the cut edge leaves partly transparent rounds its grey.
+                    if ((argb ushr 24) < 255) continue
                     val r = (argb shr 16) and 0xFF
                     val g = (argb shr 8) and 0xFF
                     val b = argb and 0xFF
-                    if (r >= 248 && g >= 248 && b >= 248) continue
-                    shaded++
-                    val lx = shell.bodyXUnits + x / px
-                    val ly = shell.bodyYUnits + y / px
-                    val near = listOf(shell.wheelFrontXUnits, shell.wheelRearXUnits).any { wx ->
-                        // The disc's centre, and the same centre displaced by the shadow paper.
-                        val cy = SceneObjectRenderer.VEHICLE_GROUND_Y_UNITS -
-                            SceneObjectRenderer.CAR_WHEEL_RADIUS_UNITS
-                        kotlin.math.hypot((lx - wx).toDouble(), (ly - cy).toDouble()) <= reach ||
-                            kotlin.math.hypot((lx - wx - 2f).toDouble(), (ly - cy - 2.5f).toDouble()) <= reach
-                    }
-                    if (!near) strays++
+                    assertTrue("$shell: a coloured pixel ($r, $g, $b) at $x, $y", r == g && g == b)
+                    greys[r] = (greys[r] ?: 0) + 1
+                    opaque++
                 }
             }
-            assertTrue("$shell: the wheels' shadow must actually be baked in, found $shaded px", shaded > 100)
-            assertEquals(
-                "$shell: $strays shaded pixels are nowhere near a wheel -- the sheet has grown " +
-                    "detail the road cannot resolve",
-                0, strays,
-            )
+            val papers = greys.entries.sortedByDescending { it.value }.take(4).map { it.key }
+            val share = papers.sumOf { greys.getValue(it) }.toFloat() / opaque
+            assertTrue("$shell: the four papers ${papers.sorted()} carry ${"%.3f".format(share)} of the ink", share >= BODY_PAPERS_MIN_SHARE)
+            val stray = greys.keys.filter { it < papers.min() || it > papers.max() }
+            assertEquals("$shell: greys outside the papers' range ${papers.min()}..${papers.max()}", emptyList<Int>(), stray)
         }
     }
 
@@ -266,8 +329,8 @@ class VehicleAndShopFrontTest {
     fun `the appliance rides a twin rear axle spaced like a tandem`() {
         assertTrue(
             "the fire-truck branch must draw the inner rear wheel",
-            drawCarSource().contains(
-                "drawWheel(canvas, FIRE_TRUCK_INNER_WHEEL_X_UNITS, wheelY, wheelRadius, hubRadius)",
+            codeLines(drawCarSource()).contains(
+                "drawWheel(canvas, FIRE_TRUCK_INNER_WHEEL_X_UNITS, wheelY, FIRE_TRUCK_WHEEL_RADIUS_UNITS, turn, turnCos, turnSin)",
             ),
         )
         val spacing = SceneObjectRenderer.FIRE_TRUCK_WHEEL_X_UNITS -
@@ -305,77 +368,94 @@ class VehicleAndShopFrontTest {
     }
 
     /**
-     * No shell is cut away over a wheel, in the drawing and not only in paint.
+     * **The paper is cut away only round the wheels**, in the drawing and not only in paint.
      *
-     * In «Cut-out» a wheel is a whole disc of card glued *in front of* the body paper, the way the
-     * reference photograph builds one, so a hole would show road through the middle of the car
-     * wherever the disc did not cover it. The floor line therefore has to be **unbroken from nose
-     * to tail** -- which, like a hole, cannot be faked by shading.
+     * A wheel is a whole disc of card glued *in front of* the body paper, standing in an arch the
+     * paper cuts round it: at a row through the arches the floor line is three runs of paper, nose
+     * to arch, arch to arch, arch to tail, each gap centred on its wheel and no wider than the disc
+     * and a unit of road each side. And every hole in the paper between the belt and the floor is
+     * part of an arch: within [CAR_ARCH_REACH_UNITS] of a wheel's centre. A hole anywhere else would show
+     * road through the middle of the car.
      *
      * It is the drawing that is measured and not a constant: the shipped PNG's own alpha.
      */
     @Test
-    fun `no shell is cut away over a wheel, because the discs lie in front of it`() {
+    fun `no shell is cut away but round its wheels, because the discs lie in front of it`() {
+        val px = SpriteBlitter.SPRITE_PIXELS_PER_UNIT
+        val radius = SceneObjectRenderer.CAR_WHEEL_RADIUS_UNITS
+        val wheelY = SceneObjectRenderer.VEHICLE_GROUND_Y_UNITS - radius
         for (shell in CarShell.entries) {
             val image = ImageIO.read(File(drawableDir(), spriteFileName(shell.bodyRes)))
-            // One unit above the painted floor: inside the paper, clear of the antialiased rim.
-            val row = ((25f - shell.bodyYUnits) * SpriteBlitter.SPRITE_PIXELS_PER_UNIT).toInt()
-            val opaque = { x: Int -> (image.getRGB(x, row) ushr 24) >= 200 }
+            val wheels = listOf(shell.wheelFrontXUnits, shell.wheelRearXUnits)
+            // Three units under the wheels' centres: through the arches, clear of the antialiased floor.
+            val rowY = wheelY - 3f
+            val row = ((rowY - shell.bodyYUnits) * px).toInt()
+            val opaque = { x: Int, y: Int -> (image.getRGB(x, y) ushr 24) >= 200 }
             val runs = mutableListOf<Pair<Int, Int>>()
             var x = 0
             while (x < image.width) {
-                if (!opaque(x)) { x++; continue }
+                if (!opaque(x, row)) { x++; continue }
                 val start = x
-                while (x < image.width && opaque(x)) x++
+                while (x < image.width && opaque(x, row)) x++
                 runs.add(start to x - 1)
             }
-            assertEquals(
-                "$shell: the floor line must be one unbroken run of paper, found $runs",
-                1, runs.size,
-            )
-            assertTrue(
-                "$shell: and it must be the whole car, not a stub",
-                (runs[0].second - runs[0].first) / SpriteBlitter.SPRITE_PIXELS_PER_UNIT >
-                    shell.lengthUnits * 0.9f,
-            )
+            assertEquals("$shell: the floor line must be three runs of paper round the two arches, found $runs", 3, runs.size)
+            val chord = 2f * kotlin.math.sqrt(radius * radius - 9f)
+            for (k in 0..1) {
+                val from = shell.bodyXUnits + (runs[k].second + 1) / px
+                val to = shell.bodyXUnits + runs[k + 1].first / px
+                assertEquals("$shell: the arch $from..$to is centred on its wheel", wheels[k], (from + to) / 2f, 1.5f)
+                assertTrue("$shell: the arch $from..$to is wider than its disc and a unit of road", to - from <= chord + 2f)
+            }
+            // Every hole in the paper between the belt and the floor is an arch's.
+            for (y in 0 until image.height) {
+                val ly = shell.bodyYUnits + (y + 0.5f) / px
+                if (ly <= shell.beltYUnits + 0.5f || ly >= wheelY + 2.5f) continue
+                val inks = (0 until image.width).filter { opaque(it, y) }
+                if (inks.isEmpty()) continue
+                for (hx in inks.first()..inks.last()) {
+                    if (opaque(hx, y)) continue
+                    val lx = shell.bodyXUnits + (hx + 0.5f) / px
+                    val reach = wheels.minOf { kotlin.math.hypot((lx - it).toDouble(), (ly - wheelY).toDouble()) }
+                    assertTrue("$shell: a hole in the paper at ($lx, $ly), ${"%.2f".format(reach)} from a wheel", reach <= CAR_ARCH_REACH_UNITS)
+                }
+            }
         }
     }
 
     /**
-     * Each wheel is a **whole disc standing on the road**, with 37 % to 50 % of it below the paper.
+     * Each wheel is a **whole disc standing on the road**, in an arch that hugs its crown.
      *
-     * That share is what the reference photograph's wheels do: a complete circle whose centre sits
-     * on the body's own floor line, so about half of it hangs below the car. Six photographed cars
-     * measure 0.37 to 0.50, and the shipped drawing has to land in that band.
+     * The paper's floor over the wheel's own column is the arch's top: at or below the disc's crown,
+     * so no daylight opens between the two, and within [CAR_ARCH_CROWN_GAP_UNITS] of it, so the arch is
+     * the wheel's and not a hole. Beside the arches the paper's floor, the sill, leaves a third to a
+     * half of the disc below it, the wheel standing in the body rather than under it.
      *
-     * The floor is read off the **drawing**, at the wheel's own column, so a redraw that raised
-     * or dropped the body's bottom edge is caught here rather than in a constant that would have
-     * gone on agreeing with itself.
+     * The floors are read off the **drawing**, so a redraw that raised or dropped the body's bottom
+     * edge or its arches is caught here rather than in a constant that would have gone on agreeing
+     * with itself.
      */
     @Test
-    fun `each wheel is a whole disc with its lower half below the shell`() {
+    fun `each wheel is a whole disc standing in an arch that hugs its crown`() {
+        val px = SpriteBlitter.SPRITE_PIXELS_PER_UNIT
+        val radius = SceneObjectRenderer.CAR_WHEEL_RADIUS_UNITS
+        val crown = SceneObjectRenderer.VEHICLE_GROUND_Y_UNITS - 2f * radius
         for (shell in CarShell.entries) {
             val image = ImageIO.read(File(drawableDir(), spriteFileName(shell.bodyRes)))
-            val px = SpriteBlitter.SPRITE_PIXELS_PER_UNIT
-            val radius = SceneObjectRenderer.CAR_WHEEL_RADIUS_UNITS
-            assertEquals(
-                "$shell: whatever its radius, a wheel stands on the road",
-                SceneObjectRenderer.VEHICLE_GROUND_Y_UNITS,
-                (SceneObjectRenderer.VEHICLE_GROUND_Y_UNITS - radius) + radius,
-                0.001f,
-            )
-            for (wx in listOf(shell.wheelFrontXUnits, shell.wheelRearXUnits)) {
-                val cx = ((wx - shell.bodyXUnits) * px).toInt().coerceIn(0, image.width - 1)
-                val floorPx = (image.height - 1 downTo 0)
-                    .first { (image.getRGB(cx, it) ushr 24) >= 200 }
-                val floor = shell.bodyYUnits + (floorPx + 1) / px
-                val below = (SceneObjectRenderer.VEHICLE_GROUND_Y_UNITS - floor) / (2f * radius)
-                assertTrue(
-                    "$shell: the disc at $wx hangs $below of its diameter below the paper's floor " +
-                        "at $floor, wanted 0.37..0.50",
-                    below in 0.37f..0.50f,
-                )
+            fun floorAt(lx: Float): Float {
+                val cx = ((lx - shell.bodyXUnits) * px).toInt().coerceIn(0, image.width - 1)
+                val floorPx = (image.height - 1 downTo 0).first { (image.getRGB(cx, it) ushr 24) >= 200 }
+                return shell.bodyYUnits + (floorPx + 1) / px
             }
+            for (wx in listOf(shell.wheelFrontXUnits, shell.wheelRearXUnits)) {
+                val arch = floorAt(wx)
+                assertTrue("$shell: the arch over the wheel at $wx ends at $arch, below the disc's crown at $crown", arch >= crown)
+                assertTrue("$shell: the arch over the wheel at $wx ends at $arch, more than $CAR_ARCH_CROWN_GAP_UNITS over its crown", arch - crown <= CAR_ARCH_CROWN_GAP_UNITS)
+            }
+            // The sill midway between the wheels.
+            val sill = floorAt((shell.wheelFrontXUnits + shell.wheelRearXUnits) / 2f)
+            val below = (SceneObjectRenderer.VEHICLE_GROUND_Y_UNITS - sill) / (2f * radius)
+            assertTrue("$shell: $below of the disc below the sill at $sill, wanted 0.30..0.50", below in 0.30f..0.50f)
         }
     }
 
@@ -390,15 +470,16 @@ class VehicleAndShopFrontTest {
      */
     @Test
     fun `the livery band lies on the shell for its whole width`() {
-        val bandHeight = ImageIO.read(File(drawableDir(), "police_stripe.png")).height /
-            SpriteBlitter.SPRITE_PIXELS_PER_UNIT
+        // The band's last row of ink, at the body's livery line ([CarShell.liveryYUnits]).
+        val stripe = ImageIO.read(File(drawableDir(), "police_stripe.png"))
+        val lastRow = (stripe.height - 1 downTo 0).first { y -> (0 until stripe.width).any { (stripe.getRGB(it, y) ushr 24) > 0 } }
         for (shell in listOf(CarShell.SALOON, CarShell.COMPACT)) {
             val image = ImageIO.read(File(drawableDir(), spriteFileName(shell.bodyRes)))
             val px = SpriteBlitter.SPRITE_PIXELS_PER_UNIT
             val left = SceneObjectRenderer.CAR_LIVERY_X_UNITS
             val right = left + SceneObjectRenderer.CAR_LIVERY_WIDTH_UNITS
-            val row = (((SceneObjectRenderer.CAR_SILL_Y_UNITS + bandHeight) - shell.bodyYUnits) * px)
-                .toInt().coerceIn(0, image.height - 1)
+            val bandBottom = shell.liveryYUnits + (lastRow + 0.5f) / px
+            val row = ((bandBottom - shell.bodyYUnits) * px).toInt().coerceIn(0, image.height - 1)
             var x = ((left - shell.bodyXUnits) * px).toInt()
             val end = ((right - shell.bodyXUnits) * px).toInt()
             while (x <= end) {
@@ -439,7 +520,7 @@ class VehicleAndShopFrontTest {
     fun `the taxi carries a roof sign centred on the roof`() {
         assertTrue(
             "the taxi branch must blit the sign",
-            drawCarSource().contains("R.drawable.taxi_sign, TAXI_SIGN_X_UNITS, TAXI_SIGN_Y_UNITS"),
+            "drawSprite(canvas, R.drawable.taxi_sign, TAXI_SIGN_X_UNITS, TAXI_SIGN_Y_UNITS)" in codeLines(drawSource("drawTaxiLivery")),
         )
         // A taxi is always the compact, so the sign is measured against that body's roof.
         val (front, rear) = carRoofSpanFromArtwork(CarShell.COMPACT)
@@ -507,25 +588,19 @@ class VehicleAndShopFrontTest {
             assertEquals("$shell body y", body[1], shell.bodyYUnits, 0.001f)
             val glass = viewBox(svgSource(spriteFileName(shell.glassRes).replace(".png", ".svg")).readText())
             assertEquals("$shell glass x", glass[0], shell.glassSpriteXUnits, 0.001f)
-            assertEquals(
-                "$shell glass y", glass[1],
-                SceneObjectRenderer.CAR_GLASS_SPRITE_Y_UNITS, 0.001f,
-            )
-            // And the sprite really is the sheet behind the paper, not the pane: a full unit
-            // wider than the hole on each side, which is the half unit the sheet is grown by plus
-            // the half unit of canvas padding. Were they equal, the glass would stop covering the
-            // cut edge and a seam would open along it.
-            assertEquals(
-                "$shell: the glass sheet starts a unit outside the pane",
-                shell.paneXUnits - 1f, shell.glassSpriteXUnits, 0.001f,
-            )
+            assertEquals("$shell glass y", glass[1], shell.glassSpriteYUnits, 0.001f)
+            // And the sprite really is the sheet behind the paper, not the pane: two to three
+            // units wider than the hole. Were they equal, the glass would stop covering the cut
+            // edge and a seam would open along it.
+            val margin = shell.paneXUnits - shell.glassSpriteXUnits
+            assertTrue("$shell: the glass sheet starts $margin outside the pane, not 2 to 3 units", margin in 2f..3f)
         }
     }
 
     /**
      * The snow on each body's roof (decision 116) is blitted at its own viewBox minimum, as the body and the glass are,
-     * and lies on the roof: its canvas spans the roof's run from [CarShell.roofFrontXUnits] and ends above the glass, so
-     * the winter palette never covers a pane or a person behind it.
+     * and lies on the roof: its canvas spans the roof's run the artwork draws and ends above the glass, so the winter
+     * palette never covers a pane or a person behind it.
      */
     @Test
     fun `every roof's snow is blitted at its own viewBox minimum, over the roof and above the glass`() {
@@ -533,47 +608,58 @@ class VehicleAndShopFrontTest {
             val box = viewBox(svgSource(spriteFileName(shell.bodyRes).replace(".png", "_snow.svg")).readText())
             assertEquals("$shell snow x", box[0], shell.snowXUnits, 0.001f)
             assertEquals("$shell snow y", box[1], shell.snowYUnits, 0.001f)
-            assertTrue("$shell: the snow starts before the roof", box[0] <= shell.roofFrontXUnits)
-            assertTrue("$shell: the snow covers the roof's run", box[0] + box[2] >= shell.roofRearXUnits)
-            assertTrue("$shell: the snow ends above the glass", box[1] + box[3] <= SceneObjectRenderer.CAR_GLASS_TOP_Y_UNITS)
+            val (front, rear) = carRoofSpanFromArtwork(shell)
+            assertTrue("$shell: the snow starts before the roof ($front)", box[0] <= front)
+            assertTrue("$shell: the snow covers the roof's run (to $rear)", box[0] + box[2] >= rear)
+            assertTrue("$shell: the roof's centre is under the snow", shell.roofCentreXUnits in box[0]..(box[0] + box[2]))
+            assertTrue("$shell: the snow ends above the glass", box[1] + box[3] <= shellGlassTop(shell))
         }
-        // Drawn on every car after the glass, under the winter palette alone, and not on the fire engine's branch.
-        val body = codeLines(drawCarSource())
-        val snow = body.indexOf("if (customization.winterColorsEnabled) drawSnowSprite(canvas, shell.snowRes, shell.snowXUnits, shell.snowYUnits)")
-        val glass = body.indexOf("drawSprite(canvas, shell.glassRes, shell.glassSpriteXUnits, CAR_GLASS_SPRITE_Y_UNITS)")
-        val sign = body.indexOfFirst { it.startsWith("drawSprite(canvas, R.drawable.taxi_sign") }
-        val lightbar = body.indexOf("canvas, R.drawable.police_lightbar,")
+        // Drawn on every body after the glass, under the winter palette alone ([drawCarShell]), and the shell before the
+        // taxi's sign and the police light bar.
+        val shellBody = codeLines(drawSource("drawCarShell"))
+        val snow = shellBody.indexOf("if (customization.winterColorsEnabled) drawSnowSprite(canvas, shell.snowRes, shell.snowXUnits, shell.snowYUnits)")
+        val glass = shellBody.indexOf("drawSprite(canvas, shell.glassRes, shell.glassSpriteXUnits, shell.glassSpriteYUnits)")
         assertTrue("the roof's snow is drawn", snow >= 0)
         assertTrue("after the glass", glass in 0 until snow)
-        assertTrue("before the taxi's sign and the police light bar", snow < sign && snow < lightbar)
+        val body = codeLines(drawCarSource())
+        val drawnShell = body.indexOf("drawCarShell(canvas, shell, bodyColor)")
+        val police = body.indexOf("CarType.POLICE -> drawPoliceLivery(canvas, shell, nightGlow)")
+        val taxi = body.indexOf("CarType.TAXI -> drawTaxiLivery(canvas, shell, nightGlow)")
+        assertTrue("the shell is drawn", drawnShell >= 0)
+        assertTrue("before the taxi's sign and the police light bar", drawnShell < police && drawnShell < taxi)
+    }
+
+    /** The top of [shell]'s panes: the highest point of their outlines ([CarShell.panes]). */
+    private fun shellGlassTop(shell: CarShell): Float {
+        var top = Float.MAX_VALUE
+        for (pane in shell.panes) for (k in 1 until pane.size step 2) top = minOf(top, pane[k])
+        return top
     }
 
     /**
-     * **The fire truck carries no snow on its roof** (decision 116): in `drawCar` the roof's snow is drawn inside the
-     * `else` of `if (isFireTruck)`, and `drawFireTruck` draws no snow of its own. Whole lines, comments off; the braces
-     * of the `else` counted to find where it ends.
+     * **The fire truck carries no snow on its roof** (decision 116): in `drawCar` the fire truck's branch draws the
+     * appliance and returns before `drawCarShell`, which draws the roof's snow, and `drawFireTruck` draws no snow of its
+     * own. Whole lines, comments off; the braces of the branch counted to find where it ends.
      */
     @Test
     fun `the fire truck carries no roof snow`() {
         val body = codeLines(drawCarSource())
         val branch = body.indexOf("if (isFireTruck) {")
         assertTrue("drawCar's fire truck branch", branch >= 0)
-        assertEquals(
-            listOf("if (isFireTruck) {", "drawFireTruck(canvas, nightGlow)", "} else {"),
-            body.subList(branch, minOf(body.size, branch + 3)),
-        )
-        val elseAt = branch + 2
+        assertEquals("the branch draws the appliance first", "drawFireTruck(canvas, nightGlow)", body[branch + 1])
         var depth = 1
-        var end = elseAt + 1
+        var end = branch + 1
         while (end < body.size) {
             depth += body[end].count { it == '{' } - body[end].count { it == '}' }
             if (depth <= 0) break
             end++
         }
-        assertTrue("the else closes", end < body.size)
-        val snow = body.indexOf("if (customization.winterColorsEnabled) drawSnowSprite(canvas, shell.snowRes, shell.snowXUnits, shell.snowYUnits)")
-        assertTrue("the roof's snow is inside the else, the cars' branch", snow in (elseAt + 1) until end)
-        assertEquals("drawn once in drawCar", 1, body.count { "drawSnowSprite(" in it })
+        assertTrue("the branch closes", end < body.size)
+        assertEquals("and returns before the cars' drawing", "return", body[end - 1])
+        assertTrue("no shell drawn in the branch", body.subList(branch, end).none { "drawCarShell(" in it || "drawSnowSprite(" in it })
+        val shell = body.indexOf("drawCarShell(canvas, shell, bodyColor)")
+        assertTrue("the cars' shell, with its snow, is drawn after the branch", shell > end)
+        assertEquals("the roof's snow drawn once, in drawCarShell", 1, codeLines(drawSource("drawCarShell")).count { "drawSnowSprite(" in it })
         val truck = codeLines(drawSource("drawFireTruck"))
         assertTrue("drawFireTruck draws no snow", truck.none { "drawSnowSprite(" in it || "snowRes" in it || "_snow" in it })
     }
@@ -811,10 +897,23 @@ class VehicleAndShopFrontTest {
         R.drawable.car_window_compact -> "car_window_compact.png"
         R.drawable.car_window_saloon -> "car_window_saloon.png"
         R.drawable.car_window_estate -> "car_window_estate.png"
+        R.drawable.bus_body -> "bus_body.png"
+        R.drawable.bus_window -> "bus_window.png"
         else -> error("no file mapped for resource $res")
     }
 
     private fun drawCarSource(): String = drawSource("drawCar")
+
+    private companion object {
+        /** The least share of a body's ink its four papers carry; the rest is antialiasing between them. */
+        const val BODY_PAPERS_MIN_SHARE = 0.95f
+
+        /** How far from a wheel's centre the paper's arch round it reaches: the disc's radius and the road round it. */
+        const val CAR_ARCH_REACH_UNITS = SceneObjectRenderer.CAR_WHEEL_RADIUS_UNITS + 4f
+
+        /** How far over a wheel's crown its arch may end. */
+        const val CAR_ARCH_CROWN_GAP_UNITS = 1.5f
+    }
 
     /** [text]'s lines, trimmed, without comments: a line comment cut off, a KDoc or block comment line dropped. */
     private fun codeLines(text: String): List<String> =

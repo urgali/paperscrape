@@ -43,6 +43,25 @@ jobs:
         # this repository into that without a deliberate decision to do so.
         uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
 
+      - name: Install the Android platform the build compiles against
+        # `compileSdk` is 37.2 (decision 134: the Compose 1.13 line wants 37.1 or later). The runner's image lists android-37.2
+        # today, but an image changes: the platform is installed here, and the job stops with a plain message, before Gradle
+        # runs, if it is still missing. sdkmanager reads no answer (stdin closed): a licence it would ask for is a missing
+        # platform, not a hang.
+        run: |
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          PLATFORM="platforms;android-37.2"
+          SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(command -v sdkmanager || true)"; fi
+          if [ -n "$SDKMANAGER" ]; then
+            "$SDKMANAGER" --sdk_root="$SDK" --install "$PLATFORM" < /dev/null > /dev/null || echo "sdkmanager did not install $PLATFORM"
+          fi
+          if [ ! -f "$SDK/platforms/android-37.2/android.jar" ]; then
+            echo "::error::The Android platform 37.2 is not in $SDK, and the app compiles against it (compileSdk 37.2). Install $PLATFORM on the runner, then run the job again."
+            exit 1
+          fi
+          echo "Android platform 37.2: $SDK/platforms/android-37.2"
+
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
@@ -110,6 +129,25 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
 
+      - name: Install the Android platform the build compiles against
+        # `compileSdk` is 37.2 (decision 134: the Compose 1.13 line wants 37.1 or later). The runner's image lists android-37.2
+        # today, but an image changes: the platform is installed here, and the job stops with a plain message, before Gradle
+        # runs, if it is still missing. sdkmanager reads no answer (stdin closed): a licence it would ask for is a missing
+        # platform, not a hang.
+        run: |
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          PLATFORM="platforms;android-37.2"
+          SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(command -v sdkmanager || true)"; fi
+          if [ -n "$SDKMANAGER" ]; then
+            "$SDKMANAGER" --sdk_root="$SDK" --install "$PLATFORM" < /dev/null > /dev/null || echo "sdkmanager did not install $PLATFORM"
+          fi
+          if [ ! -f "$SDK/platforms/android-37.2/android.jar" ]; then
+            echo "::error::The Android platform 37.2 is not in $SDK, and the app compiles against it (compileSdk 37.2). Install $PLATFORM on the runner, then run the job again."
+            exit 1
+          fi
+          echo "Android platform 37.2: $SDK/platforms/android-37.2"
+
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
@@ -172,6 +210,25 @@ jobs:
           if ! grep -q '[^[:space:]]' "$NOTES_FILE"; then
             echo "::error::$NOTES_FILE is empty. Write the note before tagging."
             exit 1
+          fi
+          # From v5.22 a note is in two parts: a short one of at most six lines and 500 characters, then the whole
+          # write-up inside a <details> block with a <summary> (GitHub shows it closed, the app under a line that opens
+          # it). The notes published before keep the form they were published in.
+          MAJOR="${TAG#v}"; MAJOR="${MAJOR%%.*}"; MINOR="${TAG##*.}"
+          if [ "$MAJOR" -gt 5 ] || { [ "$MAJOR" -eq 5 ] && [ "$MINOR" -ge 22 ]; }; then
+            for MARK in '<details>' '<summary>' '</summary>' '</details>'; do
+              if ! grep -qF "$MARK" "$NOTES_FILE"; then
+                echo "::error::$NOTES_FILE has no $MARK. From v5.22 a note is a short part, then the whole one inside <details> with a <summary>."
+                exit 1
+              fi
+            done
+            SHORT="$(sed '/<details>/,$d' "$NOTES_FILE")"
+            LINES="$(printf '%s\n' "$SHORT" | grep -c '[^[:space:]]' || true)"
+            CHARS="$(printf '%s' "$SHORT" | wc -m)"
+            if [ "$LINES" -gt 6 ] || [ "$CHARS" -gt 500 ]; then
+              echo "::error::The short part of $NOTES_FILE is $LINES lines and $CHARS characters; it may hold 6 lines and 500 characters."
+              exit 1
+            fi
           fi
           echo "Release note: $NOTES_FILE"
 

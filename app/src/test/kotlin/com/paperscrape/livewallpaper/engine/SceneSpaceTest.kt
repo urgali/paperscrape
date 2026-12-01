@@ -114,12 +114,9 @@ class SceneSpaceTest {
 
     @Test
     fun `a pedestrian standing on the near row clears the far lane's traffic`() {
-        // **This used to assert that the two bands never overlap, on the premise that people are
-        // drawn after the cars. That premise stopped being true in v4.6**, which moved `drawPeople`
-        // ahead of the vehicle loop precisely so that a car -- always the nearer object -- paints
-        // over a pedestrian. v4.19's taller bodies do now reach up past the near pavement line,
-        // and that is correct occlusion rather than a defect: `PeopleTrafficDepthTest` measures
-        // the overlap and pins the ordering that resolves it.
+        // People are drawn before the vehicles, so a vehicle -- always the nearer object -- paints over a pedestrian; the
+        // tallest reach up past the near pavement line, which is correct occlusion: `PeopleTrafficDepthTest` measures the
+        // overlap and pins the ordering that resolves it.
         //
         // What is still worth asserting here is the depth relation the ordering rests on: every
         // pavement row is *behind* every lane, so drawing people first can never put a figure in
@@ -128,8 +125,9 @@ class SceneSpaceTest {
             SceneSpace.PERSON_SPRITE_UNITS_TALL * SceneSpace.PERSON_BASE_SCALE *
             SceneSpace.perspectiveScaleAt(SceneSpace.PAVEMENT_NEAR_Y_FRACTION) /
             SceneSpace.REFERENCE_SCREEN_HEIGHT_PX
+        // The tallest vehicle, the fire engine: the small cars (decision 121) stop short of the pavement row.
         val carTop = SceneSpace.ROAD_LANE_FAR_Y_FRACTION -
-            SceneSpace.CAR_SPRITE_UNITS_TALL * SceneSpace.CAR_BASE_SCALE *
+            SceneSpace.FIRE_TRUCK_SPRITE_UNITS_TALL * SceneSpace.FIRE_TRUCK_BASE_SCALE *
             SceneSpace.perspectiveScaleAt(SceneSpace.ROAD_LANE_FAR_Y_FRACTION) /
             SceneSpace.REFERENCE_SCREEN_HEIGHT_PX
         assertTrue(
@@ -138,7 +136,7 @@ class SceneSpaceTest {
             SceneSpace.PAVEMENT_NEAR_Y_FRACTION < SceneSpace.ROAD_LANE_FAR_Y_FRACTION,
         )
         assertTrue(
-            "and a car must be tall enough to reach the pavement row it stands in front of, " +
+            "and the tallest vehicle must reach the pavement row it stands in front of, " +
                 "otherwise the ordering would be untested by any real frame",
             carTop < SceneSpace.PAVEMENT_NEAR_Y_FRACTION,
         )

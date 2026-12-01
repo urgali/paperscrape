@@ -54,7 +54,9 @@ PPU = 3.0
 
 #: A family is every drawing the renderer may blit in one place, because the layout pass does not
 #: know which one a given theme will pick and the box has to hold for all of them. The palm's three
-#: crowns share one origin and one canvas; the oak's two share `TreeSpriteLayout.CANOPY_*`.
+#: crowns share one origin and one canvas; the leafy tree's three crowns (decision 126) and Halloween's
+#: bare branches stand in one frame, each blitted at its own canvas's corner in it (`origins`: the
+#: oak and the branches at `TreeSpriteLayout.CANOPY_*`, the drop and the poplar on narrower canvases).
 #:
 #: `tree_fir` is **not** here, on purpose: a fir stands in a leafy tree's place under the same
 #: `SceneVariant.TREE`, it is a whole tree rather than a crown on a trunk, and the box does not
@@ -68,20 +70,27 @@ FAMILIES = {
         "doc": "The palm's fan, in its three drawings: live, Halloween's dead one, winter's frost.",
     },
     "TREE_CROWN": {
-        "sprites": ["tree_canopy", "tree_dead_branches"],
-        # Drawn *with* a family member rather than instead of one, so it occludes nothing the
-        # member does not already occlude -- and the generator proves that rather than asserting
-        # it, by checking the overlay's ink lies inside the union of the members' ink at the
-        # shared origin. `tree_canopy_snowcap` is cut from `tree_canopy`'s own circles, which is
-        # why it holds; if a redraw ever breaks it, this list is the wrong place for it.
-        "overlays": ["tree_canopy_snowcap"],
+        # Each crown's snow sits on the crown's top a little proud of its edge (the cap's own under-paper), so it is a
+        # member, not an overlay: its ink is in the boxes too.
+        "sprites": [
+            "tree_canopy_oak", "tree_canopy_drop", "tree_canopy_poplar", "tree_dead_branches",
+            "tree_canopy_oak_snowcap", "tree_canopy_drop_snowcap", "tree_canopy_poplar_snowcap",
+        ],
         "blit_origin": ("TreeSpriteLayout.CANOPY_X", "TreeSpriteLayout.CANOPY_Y"),
+        # The drop's and the poplar's canvases start further right in the same frame: their blit origin
+        # and the object-space x it lands at.
+        "origins": {
+            "tree_canopy_drop": (("TreeSpriteLayout.DROP_X", "TreeSpriteLayout.CANOPY_Y"), -34.0),
+            "tree_canopy_drop_snowcap": (("TreeSpriteLayout.DROP_X", "TreeSpriteLayout.CANOPY_Y"), -34.0),
+            "tree_canopy_poplar": (("TreeSpriteLayout.POPLAR_X", "TreeSpriteLayout.CANOPY_Y"), -30.0),
+            "tree_canopy_poplar_snowcap": (("TreeSpriteLayout.POPLAR_X", "TreeSpriteLayout.CANOPY_Y"), -30.0),
+        },
         # The blit origin is not the object-space origin here: `drawTree` lifts the crown by
         # `CANOPY_LIFT_Y` so it sways about the fork, and `FLAT_CANOPY_*` is that lift already
         # folded in -- the space the occlusion geometry is stated in. Getting these two confused
         # would put the whole crown 38 units too low.
         "object_origin": (("TreeSpriteLayout.FLAT_CANOPY_X", -50.0), ("TreeSpriteLayout.FLAT_CANOPY_Y", -118.0)),
-        "doc": "The oak's crown, in its two drawings: the five-lobe canopy and Halloween's bare branches.",
+        "doc": "The leafy tree's crown, in its four drawings: the oak, the drop, the poplar and Halloween's bare branches.",
     },
 }
 
@@ -167,6 +176,7 @@ def _origin_aliases() -> dict[str, str]:
     """
     aliases: dict[str, str] = {}
     canonical = {name for spec in FAMILIES.values() for name in spec["blit_origin"]}
+    canonical |= {name for spec in FAMILIES.values() for (names, _) in spec.get("origins", {}).values() for name in names}
     for name in canonical:
         aliases[name] = name
     for path in (ENGINE / "PalmSpriteLayout.kt", ENGINE / "TreeSpriteLayout.kt", RENDERER):
@@ -189,8 +199,7 @@ def _check_overlays(family: str, spec: dict) -> list[str]:
     if not overlays:
         return []
     # Compared in ORIGIN space, not canvas space: the family shares a blit origin, not a canvas
-    # size (`tree_dead_branches` is 282 px wide against the canopy's 303, `tree_canopy_snowcap`
-    # 294x114 against 303x198). The origin is each canvas's own (0, 0), so top-left alignment in a
+    # size (a crown's snow cap or the bare branches are narrower than the crown they sit on). The origin is each canvas's own (0, 0), so top-left alignment in a
     # frame as large as the largest member *is* the scene-space comparison.
     masks = {name: _alpha_mask(name) for name in list(spec["sprites"]) + list(overlays)}
     rows = max(mask.shape[0] for mask in masks.values())
@@ -206,7 +215,10 @@ def _check_overlays(family: str, spec: dict) -> list[str]:
         union |= framed(masks[name])
     problems = []
     for name in overlays:
-        outside = int((framed(masks[name]) & ~union).sum())
+        # An overlay with a member of its own is held to that member (they share an origin); else to the union.
+        member = spec.get("overlay_of", {}).get(name)
+        cover = framed(masks[member]) if member else union
+        outside = int((framed(masks[name]) & ~cover).sum())
         if outside:
             problems.append(
                 f"{family}: {name} puts {outside} px of ink outside every member's silhouette, "
@@ -238,14 +250,15 @@ def check_call_sites() -> None:
 
     problems = []
     for family, spec in FAMILIES.items():
-        origin = spec["blit_origin"]
-        at_origin = {sprite for sprite, ox, oy in blits if (ox, oy) == origin}
-        for name in spec["sprites"]:
-            if name not in at_origin:
-                problems.append(f"{family}: {name} is not blitted at {origin} in SceneObjectRenderer.kt")
         declared = set(spec["sprites"]) | set(spec.get("overlays", ()))
-        for surplus in sorted(at_origin - declared):
-            problems.append(f"{family}: {surplus} is blitted at {origin} but is not declared")
+        origins = {name: spec.get("origins", {}).get(name, (spec["blit_origin"], None))[0] for name in declared}
+        for name in spec["sprites"]:
+            if (name, *origins[name]) not in blits:
+                problems.append(f"{family}: {name} is not blitted at {origins[name]} in SceneObjectRenderer.kt")
+        for origin in set(origins.values()):
+            at_origin = {sprite for sprite, ox, oy in blits if (ox, oy) == origin}
+            for surplus in sorted(at_origin - declared):
+                problems.append(f"{family}: {surplus} is blitted at {origin} but is not declared")
         problems.extend(_check_overlays(family, spec))
     if problems:
         raise SystemExit("call-site check failed:\n  " + "\n  ".join(problems))
@@ -329,6 +342,7 @@ def main() -> int:
         lines.append(f"    val {family}: List<InkBox> = listOf(")
         for name in spec["sprites"]:
             bbox, profile, canvas = measure_sprite(name)
+            ox = spec.get("origins", {}).get(name, (None, spec["object_origin"][0][1]))[1]
             left = ox + bbox[0] / PPU
             top = oy + bbox[1] / PPU
             right = ox + bbox[2] / PPU

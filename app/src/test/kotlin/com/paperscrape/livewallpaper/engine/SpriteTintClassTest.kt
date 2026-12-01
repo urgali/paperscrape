@@ -75,18 +75,18 @@ class SpriteTintClassTest {
         // the houses' colours.
         "tower_bay_door_mg", "tower_tier1_short_mg", "tower_tier1_short_mw",
         "tower_tier1_tall_mg", "tower_tier1_tall_mw", "tower_tier2_tall_mw",
-        "house_distant_cottage_mg", "house_distant_cottage_mw",
-        "house_distant_chalet_mg", "house_distant_chalet_mw",
-        "house_distant_tall_mg", "house_distant_tall_mw",
         // The shop's and the two stations' wall and glass weights, summed at the blit under their
         // group's colours -- the shops' or the public buildings' -- as every building's are.
         "shop_mg", "shop_mw", "fire_station_mg", "fire_station_mw",
         "fire_station_tower_mg", "fire_station_tower_mw", "police_station_mg", "police_station_mw",
-        "tree_canopy", "snowman_body", "gift_box",
+        // The three leafy crowns, each tinted by its tree's leaf colour.
+        "tree_canopy_oak", "tree_canopy_drop", "tree_canopy_poplar", "snowman_body", "gift_box",
         // One Christmas bulb, a white disc each light tints its own colour.
         "deco_bulb",
+        // The paper stars' crosses and five-pointed stars, white masks each star tints its own colour.
+        "star_paper_cross", "star_paper_five",
         "penguin_body", "penguin_belly", "easteregg_shell", "bunny_body",
-        "pumpkin_body", "car_body_compact", "car_body_saloon", "car_body_estate",
+        "pumpkin_body", "car_body_compact", "car_body_saloon", "car_body_estate", "bus_body",
         "cloud_body", "bird_body",
         "moon_full", "moon_crescent", "moon_half", "moon_gibbous",
         // The Halloween moon. Tintable like every other phase: it is the same disc under the
@@ -102,7 +102,7 @@ class SpriteTintClassTest {
         // one drawing serves every colour on the street; the wave's two masks are tinted per frame
         // from the water under them, which is the whole of `WaveTint` -- a wave with a colour of its
         // own would be wrong at some hour of every theme.
-        "umbrella_canopy", "wave_tube_body", "wave_tube_crest",
+        "umbrella_canopy", "wave_crest_body", "wave_crest_foam",
     )
 
     /**
@@ -124,7 +124,9 @@ class SpriteTintClassTest {
         "leaf_pile",
         "pumpkin_face",
         "snow_pile",
-        "tree_trunk", "tree_canopy_snowcap",
+        // The bare Halloween trunk and the leafy trees' trunk with its limbs, and each crown's snow cap.
+        "tree_trunk", "tree_trunk_limbs",
+        "tree_canopy_oak_snowcap", "tree_canopy_drop_snowcap", "tree_canopy_poplar_snowcap",
         // Halloween's bare crown. Fixed art in the trunk browns rather than tintable: a dead
         // tree is not a theme colour, and multiplying it by a leaf green is the one thing
         // that would give the effect away.
@@ -148,7 +150,6 @@ class SpriteTintClassTest {
         "shop_snow_fx", "fire_station_snow_fx", "fire_station_tower_snow_fx", "police_station_snow_fx",
         // The short tower's one wide cap, and the distant houses' snow.
         "tower_snow_top_wide_fx",
-        "house_distant_cottage_snow_fx", "house_distant_chalet_snow_fx", "house_distant_tall_snow_fx",
         "palmtree_trunk", "palmtree_fronds", "palmtree_fronds_frost",
         // Halloween's palm crown. Fixed art in the trunk browns for the same reason
         // `tree_dead_branches` is: a dead frond is not a theme colour.
@@ -173,7 +174,6 @@ class SpriteTintClassTest {
         "restaurant_pavilion_fx", "bar_chamfer_fx", "bar_signboard_fx", "school_fx",
         // The short and the tall tower bodies' fixed layers, the hall windows' frames, the distant houses'.
         "tower_bay_door_fx", "tower_tier1_short_fx", "tower_tier1_tall_fx", "tower_tier2_tall_fx",
-        "house_distant_cottage_fx", "house_distant_chalet_fx", "house_distant_tall_fx",
         // The shop's and the two stations' fixed layers -- the awning's stripes, the bag, the red
         // doors and the engine, the chequered band, the light bar, the shield -- in their own colours.
         "shop_fx", "fire_station_fx", "fire_station_tower_fx", "police_station_fx",
@@ -186,9 +186,11 @@ class SpriteTintClassTest {
 
         "penguin_beak", "penguin_feet", "easteregg_pattern", "bunny_innerear", "bunny_tail",
         "pumpkin_stem",
-        "car_window_compact", "car_window_saloon", "car_window_estate",
-        // The snow on the three bodies' roofs, in the roof snow's own tones like the buildings' drifts.
-        "car_body_compact_snow", "car_body_saloon_snow", "car_body_estate_snow",
+        "car_window_compact", "car_window_saloon", "car_window_estate", "bus_window",
+        // The cream frames round the cars' panes and the wheels, fixed art.
+        "car_frames_compact", "car_frames_saloon", "car_frames_estate", "vehicle_wheel", "vehicle_wheel_fire_truck",
+        // The snow on the four bodies' roofs, in the roof snow's own tones like the buildings' drifts.
+        "car_body_compact_snow", "car_body_saloon_snow", "car_body_estate_snow", "bus_body_snow",
         "police_stripe", "police_lightbar", "taxi_checker", "taxi_sign",
         "car_lamp_front", "car_lamp_front_lit", "car_lamp_rear", "car_lamp_rear_lit",
         "firetruck_ladder", "firetruck_body",

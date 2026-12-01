@@ -53,17 +53,19 @@ class FallingLeafContinuityTest {
         // left edge and the second offset carries it off screen; T stays on screen at both. The
         // per-leaf allotment makes the leaf counts themselves a precondition check, so a wrong
         // placement fails loudly here rather than weakening the real assertion below.
-        // A crown's leaf count is proportional to its drawn size (3..13), so the counts
-        // are measured off the lone-tree render rather than taken from a constant. T and U stand
-        // at the same depth, so they shed the same number.
+        // A crown's leaf count is proportional to its drawn size (3..13) and to its kind's crown (decision 126: T and U
+        // may be an oak and a poplar), so each tree's count is measured off its lone render rather than taken from a
+        // constant or from the other.
         val loneT = renderRecording(listOf(tree(T_FRACTION))).leaves
         val perTree = streetLeaves(loneT).size
-        assertTrue("a crown sheds a sane number of leaves, got $perTree", perTree in 3..13)
+        val perU = render(listOf(tree(U_FRACTION)), offset = 0f).size
+        assertTrue("a crown sheds a sane number of leaves, got $perTree", perTree in 3..14)
+        assertTrue("the other crown sheds a sane number of leaves, got $perU", perU in 3..14)
         assertTrue("the tree's copy in the near row shed no leaf below the band", loneT.size > perTree)
         val layout = listOf(tree(U_FRACTION), tree(T_FRACTION))
         val both = render(layout, offset = 0f)
         val uGone = render(layout, offset = 1f)
-        assertEquals("both trees shed at offset 0", 2 * perTree, both.size)
+        assertEquals("both trees shed at offset 0", perTree + perU, both.size)
         assertEquals("U is off screen at offset 1, so only T sheds", perTree, uGone.size)
 
         // The layer's parallax shift between the two offsets, measured from a lone T rather than
@@ -97,13 +99,15 @@ class FallingLeafContinuityTest {
     }
 
     /**
-     * **Zero leaves drawn inside the crown's own bounding box.**
+     * **Zero leaves drawn on the crown's own paper.**
      *
      * A leaf spawned at the crown's centre spends the first 40 % of its fall inside the canopy --
      * invisible, or a dark blot lying on the foliage. Leaves detach at the bounding box's bottom
      * edge, with a margin covering the oval's own extent, and this drives the real renderer over
-     * a whole fall cycle to prove no drawn leaf ever intersects the box. The box is the canopy
-     * blit's, mapped through the same transform it was drawn with.
+     * a whole fall cycle to prove no drawn leaf ever touches the crown: each leaf's disc is mapped back through the
+     * transform the crown was drawn with -- its sway's rotation included -- onto the crown's bitmap, and not one opaque
+     * pixel of it may lie under the disc. (Its rotated box is larger than its paper: a leaf under a lobe's round
+     * bottom corner sits inside the box and off the paper.)
      *
      * ### Where 7.3 comes from
      *
@@ -114,14 +118,14 @@ class FallingLeafContinuityTest {
      *
      * The clearance is the spawn point's: `recordLeafSource` detaches a leaf at
      * `groundY + (centre + halfHeight + 4) * scale + 8`, i.e. 4 scene units plus 8 raw pixels
-     * under the crown's content bottom. The canopy canvas is trimmed to the drawing, so the crown's
-     * box bottom **is** its content bottom at -52, and the whole 4 units + 8 px are clearance.
+     * under the crown's content bottom, each kind's own ([TreeSpecies.CROWN_BOTTOM_Y]). The box is the crown's paper,
+     * measured on its bitmap: the generator leaves a unit of guard round each crown, which is not leaves.
      * 8 px alone already clears 7.21 at any scale, so the property holds by construction rather
      * than by margin -- and the forty samples below still measure it, so a change to the spawn
      * point fails loudly here.
      */
     @Test
-    fun noLeafIsEverDrawnInsideItsCrownsBoundingBox() {
+    fun noLeafIsEverDrawnOnItsCrownsPaper() {
         // Sample the full fall cycle: the slowest candidate cycles in 1/(0.06*0.7) ~ 23.8 s, so
         // forty samples half a second apart cover every phase of every leaf.
         var leavesSeen = 0
@@ -130,12 +134,10 @@ class FallingLeafContinuityTest {
             assertTrue("no crown recorded at step $step", rec.crowns.isNotEmpty())
             leavesSeen += rec.leaves.size
             for (leaf in rec.leaves) {
-                for (crown in rec.crowns) {
-                    val intersects = leaf.x + 7.3f > crown.left && leaf.x - 7.3f < crown.right &&
-                        leaf.y + 7.3f > crown.top && leaf.y - 7.3f < crown.bottom
+                for ((k, paper) in rec.papers.withIndex()) {
                     assertTrue(
-                        "at t=${30.0 + step * 0.5}s a leaf at (${leaf.x}, ${leaf.y}) overlaps the crown box $crown",
-                        !intersects,
+                        "at t=${30.0 + step * 0.5}s a leaf at (${leaf.x}, ${leaf.y}) lies on the crown's paper (box ${rec.crowns[k]})",
+                        !paper.touches(leaf.x, leaf.y, 7.3f),
                     )
                 }
             }
@@ -263,7 +265,7 @@ class FallingLeafContinuityTest {
     private fun streetLeaves(leaves: List<Leaf>): List<Leaf> =
         leaves.filter { it.y < SceneSpace.OBJECT_BAND_BOTTOM_Y_FRACTION * HEIGHT }
 
-    private class Recording(val leaves: List<Leaf>, val crowns: List<RectF>, val colors: List<Int>)
+    private class Recording(val leaves: List<Leaf>, val crowns: List<RectF>, val colors: List<Int>, val papers: List<CrownPaper>)
 
     private fun renderRecording(
         layout: List<StaticSceneObject>,
@@ -296,7 +298,7 @@ class FallingLeafContinuityTest {
             renderer.parallaxStrength = 2f
             val phase = SunPositionCalculator.compute(hour24 = 13f)
             renderer.draw(recorder, phase, SceneTime(atSeconds), 0f)
-            return Recording(recorder.leaves, recorder.crowns, recorder.colors)
+            return Recording(recorder.leaves, recorder.crowns, recorder.colors, recorder.papers)
         } finally {
             CustomThemeRegistry.update(CustomThemeData.EMPTY)
         }
@@ -311,9 +313,51 @@ class FallingLeafContinuityTest {
      * on-screen centre of each leaf's oval -- the number the defect is about -- and not its local
      * coordinates, which are constant by construction.
      */
+    /**
+     * A crown as it was blitted: the inverse of the transform it was drawn with, where its top-left went in that frame, and
+     * its bitmap -- so a point of the screen can be asked whether the crown's own paper is there.
+     */
+    private class CrownPaper(val inverse: Matrix, val left: Float, val top: Float, val bitmap: android.graphics.Bitmap) {
+        /** Whether any opaque pixel of the crown lies within [radius] screen pixels of ([x], [y]). */
+        fun touches(x: Float, y: Float, radius: Float): Boolean {
+            val p = floatArrayOf(x, y)
+            inverse.mapPoints(p)
+            val r = inverse.mapRadius(radius)
+            val cx = p[0] - left
+            val cy = p[1] - top
+            val x0 = kotlin.math.floor(cx - r).toInt().coerceAtLeast(0)
+            val x1 = kotlin.math.ceil(cx + r).toInt().coerceAtMost(bitmap.width - 1)
+            val y0 = kotlin.math.floor(cy - r).toInt().coerceAtLeast(0)
+            val y1 = kotlin.math.ceil(cy + r).toInt().coerceAtMost(bitmap.height - 1)
+            for (py in y0..y1) for (px in x0..x1) {
+                val dx = px + 0.5f - cx
+                val dy = py + 0.5f - cy
+                if (dx * dx + dy * dy <= r * r && (bitmap.getPixel(px, py) ushr 24) > 8) return true
+            }
+            return false
+        }
+    }
+
     private class RecordingSceneCanvas : SceneCanvas {
+        private val inks = HashMap<Int, RectF>()
+
+        /** The box of [bitmap]'s opaque pixels, in its own pixels, measured once a drawing. */
+        fun inkBox(resId: Int, bitmap: android.graphics.Bitmap): RectF = inks.getOrPut(resId) {
+            var l = bitmap.width; var t = bitmap.height; var r = -1; var b = -1
+            for (y in 0 until bitmap.height) for (x in 0 until bitmap.width) {
+                if ((bitmap.getPixel(x, y) ushr 24) > 8) {
+                    if (x < l) l = x
+                    if (x > r) r = x
+                    if (y < t) t = y
+                    if (y > b) b = y
+                }
+            }
+            RectF(l.toFloat(), t.toFloat(), (r + 1).toFloat(), (b + 1).toFloat())
+        }
+
         val leaves = mutableListOf<Leaf>()
         val crowns = mutableListOf<RectF>()
+        val papers = mutableListOf<CrownPaper>()
         val colors = mutableListOf<Int>()
         private val stack = ArrayDeque<Matrix>()
         private var matrix = Matrix()
@@ -414,13 +458,15 @@ class FallingLeafContinuityTest {
             // sprite pixels and the rect must be built in raw pixels too. A rect built in units
             // would shrink the recorded box threefold and let a spawn-at-centre mutation slip
             // straight through the intersection test.
-            if (resId != com.paperscrape.livewallpaper.R.drawable.tree_canopy &&
-                resId != com.paperscrape.livewallpaper.R.drawable.palmtree_fronds
-            ) return
-            val bitmap = source.bitmapFor(resId)
-            val rect = RectF(left, top, left + bitmap.width, top + bitmap.height)
+            if (resId !in CROWNS) return
+            // The crown's paper, not its canvas: the generator leaves a unit of guard round each drawing (decision 126).
+            val ink = inkBox(resId, source.bitmapFor(resId))
+            val rect = RectF(left + ink.left, top + ink.top, left + ink.right, top + ink.bottom)
             matrix.mapRect(rect)
             crowns.add(rect)
+            val inverse = Matrix()
+            check(matrix.invert(inverse))
+            papers.add(CrownPaper(inverse, left, top, source.bitmapFor(resId)))
         }
     }
 
@@ -457,5 +503,13 @@ class FallingLeafContinuityTest {
          * rather than trusting this comment.
          */
         const val U_FRACTION = 0.01f
+
+        /** The crowns whose blits the recorder keeps: the three kinds of leafy tree (decision 126) and the palm's. */
+        val CROWNS = setOf(
+            com.paperscrape.livewallpaper.R.drawable.tree_canopy_oak,
+            com.paperscrape.livewallpaper.R.drawable.tree_canopy_drop,
+            com.paperscrape.livewallpaper.R.drawable.tree_canopy_poplar,
+            com.paperscrape.livewallpaper.R.drawable.palmtree_fronds,
+        )
     }
 }

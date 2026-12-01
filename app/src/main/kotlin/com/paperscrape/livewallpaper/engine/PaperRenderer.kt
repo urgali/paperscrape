@@ -110,6 +110,9 @@ class PaperRenderer(
     // Gradients (the sky, the hill highlight, the glows) go to SceneCanvas as explicit stops, not as a Paint's
     // Shader, which a backend cannot read back (`DESIGN_NOTES.md` §12, decision 21).
     private val mountainPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    /** The paper mountain's three flat papers ([PaperMountain]), its colour set for each. */
+    private val mountainFacePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val cloudPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val mountainShape = SceneShape()
     private val lakePaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -152,17 +155,8 @@ class PaperRenderer(
     private var lightningBoltXFraction = 0.5f
     private var lightningBoltHeightFraction = LIGHTNING_BOLT_MIN_HEIGHT_FRACTION
 
-    private data class Star(
-        val x: Float,
-        val y: Float,
-        val radius: Float,
-        val phase: Float,
-        /** Drawn with the sparkle sprite rather than as a plain point. See [drawStars]. */
-        val sparkle: Boolean,
-    )
-
-    private var stars: List<Star> = emptyList()
-    private var cachedStarsDensity = -1f
+    /** The star field (decision 120), laid out again only when the screen or the theme's sky changes. */
+    private val starField = StarField()
 
     // Unshifted hill silhouettes, one per layer, rebuilt only when the theme, the screen size or [hillsVariation]
     // changes (rebuildHillPathsIfNeeded); the parallax is a translate at draw time, so a swipe rebuilds nothing.
@@ -446,12 +440,18 @@ class PaperRenderer(
 
         // ---- The waves ----------------------------------------------------------------------
         //
-        // Three slots, one breaker each, drifting +x across the near lanes in rain and in a thunderstorm only:
-        // the water is a mirror and is not recoloured for the weather, so what moves is on it. While the weather
-        // holds, a slot's membership changes only off screen ([CarSelection.offScreen]). The waves go and come back in
-        // the frame the rain does, wherever their drift has carried them: the rain and the storm change in a frame,
-        // at a forecast's expiry too.
-        const val WAVE_POOL = 3
+        // Paper crests on the whole water in rain and in a thunderstorm only ([WaveCrests], decision 125): the water is a
+        // mirror and is not recoloured for the weather, so what moves is on it. Their number, size and pace follow the
+        // weather; they go and come back in the frame the rain does, at a forecast's expiry too.
+
+        /** The share of the water band the crests' rows reach at least: down to the shore. */
+        const val WAVE_SHORE_LANE = 0.88f
+
+        /** Below this rise a crest lies flat on the water and is not drawn. */
+        const val WAVE_FLAT_RISE = 0.02f
+
+        /** The lake pass's slots for the crests: every crest a storm shows (decision 10). */
+        val WAVE_POOL: Int = WaveCrests.POOL
 
         /**
          * How far a wave's two papers stand off the water in Rec. 601 luma, by day: halfway between the floor (9.80,
@@ -467,10 +467,6 @@ class PaperRenderer(
         const val WAVE_BODY_LUMA_GAP_NIGHT = 40f
         const val WAVE_FOAM_LUMA_GAP_NIGHT = 60f
 
-        /** The wave's canvas, in scene units, and the length it stands for on the water. */
-        const val WAVE_UNITS_WIDE = 120f
-        const val WAVE_UNITS_TALL = 44f
-        const val WAVE_METRES_LONG = 8f
 
         /**
          * How far under a sailboat's placement point its visible waterline sits, in boat units: `drawSailboat` hangs
@@ -530,34 +526,6 @@ class PaperRenderer(
          * (`PrecipitationContrastTest`), are taken over this stretch.
          */
         const val PRECIPITATION_SKY_BOTTOM_FRACTION = 0.60f
-
-        /** Largest star radius [regenerateStars] can produce, in canvas pixels. */
-        const val MAX_STAR_RADIUS_PX = 2.4f + 3.2f
-
-        /**
-         * What [drawStars] divides a star's radius by before blitting the sparkle: **the sprite's scale, not the
-         * star's size.** At 16 the largest sparkle reaches `30/16 x 5.6 = 10.5` px, large enough for its four
-         * unequal points to read as a star and not a one-pixel cross.
-         */
-        const val STAR_SPRITE_RADIUS_DIVISOR = 16f
-
-        /**
-         * Half the sparkle bitmap's span in local units: `star_sparkle.png` is 180 px, 60 units, centred on the
-         * star by [STAR_SPRITE_ORIGIN_UNITS], its negation; `SkySpriteAnchoringTest` checks the pair against the
-         * PNG's header.
-         */
-        const val STAR_SPRITE_HALF_UNITS = 30f
-
-        /**
-         * How far a sparkle reaches left and right of its star: the bitmap's half-span scaled as [drawStars] scales
-         * it, `1.875 x` the largest radius, 10.5 px. The star field's tile range is derived from it, since reserving
-         * less than is drawn drops a sparkle where the field wraps. Reserved on the bitmap, not on its ink (which
-         * reaches 9.57 px): over-reserving costs a comparison, under-reserving a visible clip.
-         */
-        const val STAR_SPRITE_LEFT_EXTENT_PX =
-            STAR_SPRITE_HALF_UNITS / STAR_SPRITE_RADIUS_DIVISOR * MAX_STAR_RADIUS_PX
-        const val STAR_SPRITE_RIGHT_EXTENT_PX =
-            STAR_SPRITE_HALF_UNITS / STAR_SPRITE_RADIUS_DIVISOR * MAX_STAR_RADIUS_PX
 
         // ---- Sky sprite blit geometry ----------------------------------------------------
         //
@@ -662,9 +630,6 @@ class PaperRenderer(
         const val SPLASH_ORIGIN_Y_UNITS = -18f
 
 
-        /** One star in this many is a sparkle, the rest points: about a dozen in a full field, bright stars, not a motif. */
-        const val STAR_SPARKLE_EVERY = 5
-
         /** The four leaf colours; a constant rather than an array built every frame. */
         private val FALLING_LEAF_PALETTE = intArrayOf(
             0xFFD2691E.toInt(), // orange
@@ -675,6 +640,9 @@ class PaperRenderer(
 
         /** How wide a distant house's Christmas bulb is on screen, in pixels: 2 px and a little over. */
         const val DISTANT_BULB_PX = 2.2f
+
+        /** How far the mountain's paper stands off its shadow, in pixels: 1.8 % of its height, never under 1.5. */
+        fun mountainShadowOffset(height: Float): Float = maxOf(1.5f, height * 0.018f)
 
         /** How much each hill layer is darkened towards black; one layer, not darkened. */
         private val HILL_LAYER_DARKEN = floatArrayOf(0f)
@@ -706,58 +674,13 @@ class PaperRenderer(
             return if (r < 0f) r + tileWidth else r
         }
 
-        /** Which of these stars sparkle: the `ceil(n / STAR_SPARKLE_EVERY)` largest, ties to the lower index. */
-        internal fun starSparkleIndices(radii: FloatArray): Set<Int> {
-            val n = (radii.size + STAR_SPARKLE_EVERY - 1) / STAR_SPARKLE_EVERY
-            return radii.indices.sortedWith(compareByDescending<Int> { radii[it] }.thenBy { it }).take(n).toSet()
-        }
-
         /**
-         * The cream the sparkle art is drawn in, so a point and a sparkle are the same star: `StarFieldColourTest`
-         * reads the one fully opaque colour of `star_sparkle.png` and holds this equal to it.
+         * How many stars the field holds at [density] ([StarAmount.countFor]), asked by the renderer and by the
+         * settings screen: 0 at 0 %, where *Show Stars* reads off, else 4 to 400.
          */
-        const val STAR_POINT_COLOR = 0xFFFBF4E6.toInt()
+        fun starCountFor(density: Float): Int = StarAmount.countFor(density)
 
-        /** How many stars a full *# of Stars* places. */
-        const val STAR_COUNT_AT_FULL_DENSITY = 70
-
-        /**
-         * How many stars the field holds at [density], asked by `regenerateStars` and by the settings screen: below
-         * 1/70 it is none, and *Show Stars* reads off there rather than on over an empty sky.
-         */
-        fun starCountFor(density: Float): Int = (STAR_COUNT_AT_FULL_DENSITY * density.coerceIn(0f, 1f)).toInt()
-
-        /**
-         * How much of a star's radius a point covers. The sparkle is much narrower between its four tips than at
-         * them, so a point matches its apparent weight, not its 1.875-radius reach, and the field stays mostly faint
-         * points with a few bright stars.
-         */
-        const val STAR_POINT_RADIUS_SCALE = 0.55f
-
-        // ---- Shooting stars ([drawShootingStar]) -----------------------------------------
-        //
-        // One crosses the night sky in each period of [SHOOTING_STAR_PERIOD_SECONDS] of scene time, at a moment of
-        // the period dealt from the period's index, for [SHOOTING_STAR_SECONDS]. Every rule is a pure function of the
-        // scene clock, so a frame shows the same star whenever it is drawn, and `ShootingStarTest` checks them.
-
-        /** One shooting star in each period this long, in seconds of scene time. */
-        const val SHOOTING_STAR_PERIOD_SECONDS = 180.0
-
-        /** How long one takes to cross the sky, in seconds. */
-        const val SHOOTING_STAR_SECONDS = 1.0
-
-        /** How many discs its trail holds, head first. */
-        const val SHOOTING_STAR_TRAIL_DISCS = 36
-
-        /** How far apart the trail's discs are, in 720-px units (a 720-px-wide screen's pixels). */
-        const val SHOOTING_STAR_TRAIL_STEP = 3f
-
-        /** How far the head travels over its second, in 720-px units. */
-        const val SHOOTING_STAR_TRAVEL = 260f
-
-        /** Its heading: 25 degrees below the horizontal, `cos` and `sin` of it; left or right from [shootingStarLeftward]. */
-        const val SHOOTING_STAR_HEADING_X = 0.9063f
-        const val SHOOTING_STAR_HEADING_Y = 0.4226f
+        // ---- Shooting stars ([drawShootingStar], [ShootingStars]) -------------------------
 
         /**
          * Whether shooting stars cross the night sky at all: *Show Stars* on with a star in the field
@@ -767,55 +690,6 @@ class PaperRenderer(
         internal fun shootingStarsDrawn(stars: StarsConfig): Boolean =
             stars.visible && stars.shooting && starCountFor(stars.density) > 0
 
-        /** Which period of [SHOOTING_STAR_PERIOD_SECONDS] the scene clock [seconds] is in. */
-        internal fun shootingStarPeriod(seconds: Double): Long =
-            kotlin.math.floor(seconds / SHOOTING_STAR_PERIOD_SECONDS).toLong()
-
-        /** The period's deal: the index spread over the whole word by a large odd constant (the golden ratio's). */
-        private fun shootingStarHash(period: Long): Long = (period * -0x61C8864680B583EBL) xor (period ushr 7)
-
-        /**
-         * When the star of [period] sets off, in seconds of scene time: between 15 % and 75 % of its period, so it
-         * ends well inside it and a period never holds two.
-         */
-        internal fun shootingStarStartSeconds(period: Long): Double {
-            val u = ((shootingStarHash(period) ushr 11) and 0xFFFF).toDouble() / 65535.0
-            return period * SHOOTING_STAR_PERIOD_SECONDS + SHOOTING_STAR_PERIOD_SECONDS * (0.15 + 0.6 * u)
-        }
-
-        /** How far across the sky the star is at the scene clock [seconds], 0 to 1; -1 outside its second. */
-        internal fun shootingStarProgress(seconds: Double): Float {
-            val p = ((seconds - shootingStarStartSeconds(shootingStarPeriod(seconds))) / SHOOTING_STAR_SECONDS).toFloat()
-            return if (p < 0f || p > 1f) -1f else p
-        }
-
-        /**
-         * How bright the star is at [progress] ([shootingStarProgress]) under [dayBlend]: rising and falling over its
-         * second (`sin(pi p)`), times the stars' own visibility ([drawStars]), so none by day; 0 outside its second.
-         */
-        internal fun shootingStarFade(progress: Float, dayBlend: Float): Float {
-            if (progress < 0f || progress > 1f) return 0f
-            val visibility = (1f - dayBlend * 1.6f).coerceIn(0f, 1f)
-            return kotlin.math.sin(kotlin.math.PI * progress).toFloat() * visibility
-        }
-
-        /** Whether the star of [period] heads left (else right). */
-        internal fun shootingStarLeftward(period: Long): Boolean = (shootingStarHash(period) and 1L) == 1L
-
-        /**
-         * Where the star of [period] sets off across a screen [width] wide: between 15 % and 65 % of it, moved 30 %
-         * to the right when it heads left, so it crosses the screen's middle either way.
-         */
-        internal fun shootingStarStartX(period: Long, width: Float): Float {
-            val u = ((shootingStarHash(period) ushr 29) and 0xFFF).toFloat() / 4095f
-            return width * (0.15f + 0.5f * u) + if (shootingStarLeftward(period)) width * 0.3f else 0f
-        }
-
-        /** Where the star of [period] sets off down a screen [height] tall: between 6 % and 22 % of it, high in the sky. */
-        internal fun shootingStarStartY(period: Long, height: Float): Float {
-            val u = ((shootingStarHash(period) ushr 43) and 0xFFF).toFloat() / 4095f
-            return height * (0.06f + 0.16f * u)
-        }
 
         /**
          * How far a dolphin noses up and down along its arc; how far it rises is
@@ -842,14 +716,14 @@ class PaperRenderer(
         /** Centres a 240px raw-pixel disc in the `radius / 120f` space of the sun and moon. */
         const val CELESTIAL_DISC_ORIGIN_UNITS = -120f
         /**
-         * Where `cloud_body.png` is blitted so its content centre lands on `(cx, laneY)`, the point the placement and
-         * coverage use: `cloud_body.png` is 798x396 px = 266x132 units with content filling it, and the origin is
-         * derived from [CloudCoverage]'s half-sizes, so a re-crop cannot strand it.
+         * Where `cloud_body.png` is blitted so its paper's centre lands on `(cx, laneY)`, the point the placement and
+         * coverage use: `cloud_body.png` is 798x396 px = 266x132 units, the paper off-centre on it for the shadow it
+         * casts down and right, and the origin is [CloudCoverage]'s measured centre of the paper.
          */
-        val CLOUD_BLIT_X = -CloudCoverage.CLOUD_CONTENT_HALF_UNITS
+        val CLOUD_BLIT_X = -CloudCoverage.CLOUD_CONTENT_CENTRE_X_UNITS
 
         /** See [CLOUD_BLIT_X]. */
-        val CLOUD_BLIT_Y = -CloudCoverage.CLOUD_CONTENT_HALF_HEIGHT_UNITS
+        val CLOUD_BLIT_Y = -CloudCoverage.CLOUD_CONTENT_CENTRE_Y_UNITS
 
         val CELESTIAL_DISC_SCALE = SpriteScale.CANVAS_PIXELS
 
@@ -860,16 +734,10 @@ class PaperRenderer(
         const val SUN_GLOW_ORIGIN_UNITS = -198f
         val SUN_GLOW_SCALE = SpriteScale.CANVAS_PIXELS
 
-        /**
-         * Centres the sparkle in the `star.radius / STAR_SPRITE_RADIUS_DIVISOR` space of a star; derived from
-         * [STAR_SPRITE_HALF_UNITS], so the origin and the tile extents agree on the bitmap's size.
-         */
-        const val STAR_SPRITE_ORIGIN_UNITS = -STAR_SPRITE_HALF_UNITS
-        val STAR_SPRITE_SCALE = SpriteScale.SCENE_UNITS
 
         /**
          * First tile index of the star field that can reach the viewport, given [shiftXWrapped] in `(-tileWidth, 0]`.
-         * The field repeats every screen width ([regenerateStars] lays it over `[0, screenWidth)`), so the
+         * The field repeats every screen width ([StarField] lays it over `[0, screenWidth)`), so the
          * neighbouring tiles are drawn too, or a starless band opens and the field snaps at the wrap: a range derived
          * from the geometry, as [SceneObjectRenderer.firstVisibleTileOffset]. Pure, so it can be unit tested.
          */
@@ -951,27 +819,6 @@ class PaperRenderer(
     fun onSizeChanged(width: Int, height: Int) {
         screenWidth = width
         screenHeight = height
-        regenerateStars()
-    }
-
-    private fun regenerateStars() {
-        val rnd = Random(42)
-        val count = starCountFor(sceneCustomization.stars.density)
-        val placed = List(count) {
-            Star(
-                x = rnd.nextFloat() * screenWidth,
-                y = rnd.nextFloat() * screenHeight * 0.55f,
-                // 2.4 to 5.6 px: smaller, the sparkle sprite reads as a blur.
-                radius = 2.4f + rnd.nextFloat() * 3.2f,
-                phase = rnd.nextFloat() * 6.28f,
-                sparkle = false,
-            )
-        }
-        // One star in [STAR_SPARKLE_EVERY] is a sparkle, the largest ones: the few brighter stars of a night sky,
-        // at the sizes the sparkle sprite reads at.
-        val sparkles = starSparkleIndices(FloatArray(count) { placed[it].radius })
-        stars = placed.mapIndexed { i, star -> if (i in sparkles) star.copy(sparkle = true) else star }
-        cachedStarsDensity = sceneCustomization.stars.density
     }
 
     // ---- The weather this frame is actually in, evaluated once at the top of the frame ---------
@@ -1040,71 +887,47 @@ class PaperRenderer(
     }
 
     // ---- The waves ---------------------------------------------------------------------------
-    /** Which wave slots are on the water: while it rains a slot changes only off screen ([WAVE_POOL]). */
-    private val waveActive = BooleanArray(WAVE_POOL)
     /** This frame's two derived tints, computed once in [gatherWaves] and used by [drawWaveItem]. */
     private var waveBodyTint = 0
     private var waveFoamTint = 0
 
     /**
-     * Places this frame's waves into the lake's item slots, so they are painted in the same far-to-near pass as
-     * the boats and the dolphins ([LakeLanes]): drawn before the boats, every wave would sit behind every boat,
-     * a breaker on the near water cut off by a farther hull. Every kind is keyed by where its own drawing meets
-     * the water ([LakeLanes.visibleWaterline]): a wave's base, a boat's hull [SAILBOAT_HULL_WATERLINE_UNITS] under
-     * its placement point, a dolphin's lane, so the three compare waterline to waterline.
+     * Places this frame's crests ([WaveCrests]) into the lake's item slots, so they are painted in the same far-to-near
+     * pass as the boats and the dolphins ([LakeLanes]): drawn before the boats, every crest would sit behind every boat.
+     * Every kind is keyed by where its own drawing meets the water ([LakeLanes.visibleWaterline]). The crests spread down
+     * to the shore; the hills, drawn after the lake, cover those behind them.
      */
     private fun gatherWaves(from: Int, top: Float, bandHeight: Float, dayBlend: Float, elapsedSeconds: SceneTime): Int {
-        var count = from
-        // A thunderstorm is a full sea; plain rain scales the pool by how hard it is raining.
-        val waveDensity = if (stormActiveNow && !snowingNow) 1f else rainIntensityNow
-        val effectOffset = CandidateThreshold.offsetFor(EffectId.LAKE_SPARKLES)
-        val fallbackIndex = CandidateThreshold.fallbackIndexFor(waveDensity, WAVE_POOL, effectOffset)
-        val waveSeed = seedFor(EffectId.LAKE_SPARKLES) xor 0x7A7
+        val storm = stormActiveNow && !snowingNow
+        val strength = WaveCrests.strength(rainIntensityNow, storm)
         val hillNeverCoveredAbsY = (yOffsets[0] + heightFractions[0] * 0.02f) * screenHeight
-        val waveLaneMax = if (bandHeight > 1f) ((hillNeverCoveredAbsY - top) / bandHeight).coerceIn(0.06f, 0.9f) else 0.5f
-
-        // The two papers, derived from the water they will lie on: the same mirror colour
-        // `drawLakeBand` paints, carried to the lumas [WaveTint] places.
-        val waveSurface = ColorUtils.blendARGB(lakePaint.color, skyHorizonColorNow, LAKE_MIRROR_SKY_SHARE)
-        val waveSurfaceLuma = rec601Luma(waveSurface)
+        val laneMax = if (bandHeight > 1f) {
+            maxOf(((hillNeverCoveredAbsY - top) / bandHeight).coerceIn(0.06f, 0.9f), WAVE_SHORE_LANE)
+        } else 0.5f
+        // The two papers, derived from the water they will lie on: the same mirror colour `drawLakeBand` paints,
+        // carried to the lumas [WaveTint] places.
+        val surface = ColorUtils.blendARGB(lakePaint.color, skyHorizonColorNow, LAKE_MIRROR_SKY_SHARE)
+        val surfaceLuma = rec601Luma(surface)
         val bodyGap = WaveTint.gapAt(dayBlend, WAVE_BODY_LUMA_GAP, WAVE_BODY_LUMA_GAP_NIGHT)
         val foamGap = WaveTint.gapAt(dayBlend, WAVE_FOAM_LUMA_GAP, WAVE_FOAM_LUMA_GAP_NIGHT)
-        waveBodyTint = WaveTint.carryTo(waveSurface, waveSurfaceLuma, WaveTint.bodyLuma(waveSurfaceLuma, bodyGap, foamGap))
-        waveFoamTint = WaveTint.carryTo(waveSurface, waveSurfaceLuma, WaveTint.foamLuma(waveSurfaceLuma, bodyGap, foamGap))
-
-        val waveBase = WAVE_METRES_LONG * SceneSpace.LAKE_PIXELS_PER_METRE / WAVE_UNITS_WIDE *
+        waveBodyTint = WaveTint.carryTo(surface, surfaceLuma, WaveTint.bodyLuma(surfaceLuma, bodyGap, foamGap))
+        waveFoamTint = WaveTint.carryTo(surface, surfaceLuma, WaveTint.foamLuma(surfaceLuma, bodyGap, foamGap))
+        val base = WaveCrests.METRES_LONG * SceneSpace.LAKE_PIXELS_PER_METRE / WaveCrests.UNITS_WIDE *
             SceneSpace.sceneScale(screenHeight.toFloat())
-        for (i in 0 until WAVE_POOL) {
-            val waveWanted = waveDensity > 0f && CandidateThreshold.isPresent(i, waveDensity, effectOffset, fallbackIndex)
-            val waveLane = waveLaneMax * (0.42f + 0.5f * (i + CandidateNoise.value(waveSeed, i, CandidateNoise.CH_Y)) / WAVE_POOL)
-            val waveScale = waveBase * (0.85f + 0.3f * waveLane / waveLaneMax)
-            val waveHalfWidth = WAVE_UNITS_WIDE * waveScale / 2f
-            val waveSpeed = CandidateNoise.range(waveSeed, i, CandidateNoise.CH_SPEED, 0.018f, 0.026f)
-            val wavePhase = CandidateNoise.value(waveSeed, i, CandidateNoise.CH_PHASE)
-            val waveX = elapsedSeconds.cycle(waveSpeed, wavePhase) * (screenWidth + 2f * waveHalfWidth + 20f) - waveHalfWidth - 10f
-            val waveOffScreen = waveX + waveHalfWidth < 0f || waveX - waveHalfWidth > screenWidth
-            // Membership changes only out of sight -- the car rule, applied to the sea.
-            if (waveActive[i] != waveWanted && waveOffScreen) waveActive[i] = waveWanted
-            if (!waveActive[i] || waveOffScreen) continue
-            val waveY = top + bandHeight * waveLane + elapsedSeconds.sinAt(0.6f, wavePhase * 6.28f) * 1.5f
-            lakeItemX[count] = waveX
-            lakeItemY[count] = waveY
-            lakeItemScale[count] = waveScale
-            lakeItemPhase[count] = 0f
-            lakeItemIsDolphin[count] = false
-            lakeItemIsWave[count] = true
-            lakeItemDepth[count] = LakeLanes.visibleWaterline(LakeLanes.Kind.WAVE, waveY, 0f, screenHeight.toFloat())
-            count++
-        }
-        return count
+        return WaveCrests.gather(
+            from, lakeItemX, lakeItemY, lakeItemScale, lakeItemPhase, lakeItemIsDolphin, lakeItemIsWave, lakeItemDepth,
+            top, bandHeight, laneMax, screenWidth, screenHeight, base, strength, storm, elapsedSeconds,
+        )
     }
 
-    private fun drawWaveItem(canvas: SceneCanvas, x: Float, y: Float, spriteScale: Float) {
+    /** One crest: its two papers, squashed to how far it has risen ([rise], 0 to 1); nothing while it lies flat. */
+    private fun drawWaveItem(canvas: SceneCanvas, x: Float, y: Float, spriteScale: Float, rise: Float) {
+        if (rise <= WAVE_FLAT_RISE) return
         canvas.save()
         canvas.translate(x, y)
-        canvas.scale(spriteScale, spriteScale)
-        sprites.drawTinted(canvas, R.drawable.wave_tube_body, -WAVE_UNITS_WIDE / 2f, -WAVE_UNITS_TALL, SpriteScale.SCENE_UNITS, waveBodyTint)
-        sprites.drawTinted(canvas, R.drawable.wave_tube_crest, -WAVE_UNITS_WIDE / 2f, -WAVE_UNITS_TALL, SpriteScale.SCENE_UNITS, waveFoamTint)
+        canvas.scale(spriteScale, spriteScale * rise)
+        sprites.drawTinted(canvas, R.drawable.wave_crest_body, -WaveCrests.UNITS_WIDE / 2f, -WaveCrests.UNITS_TALL, SpriteScale.SCENE_UNITS, waveBodyTint)
+        sprites.drawTinted(canvas, R.drawable.wave_crest_foam, -WaveCrests.UNITS_WIDE / 2f, -WaveCrests.UNITS_TALL, SpriteScale.SCENE_UNITS, waveFoamTint)
         canvas.restore()
     }
 
@@ -1188,10 +1011,9 @@ class PaperRenderer(
         // the shared value would jump every layer whose parallax is not 1.0 by a different amount at once.
         continuousScrollAccum += deltaSeconds * scrollSpeed * 0.04
 
-        // The field is built again only when the density changes (and on a new size, `onSizeChanged`): the first frame
-        // finds `cachedStarsDensity` at -1. An empty field is a field -- the one *# of Stars* at 0 asks for -- and is
-        // not built again for being empty: that would be eight objects at every frame (`FrameAllocationTest`).
-        if (cachedStarsDensity != sceneCustomization.stars.density) regenerateStars()
+        // The field is laid out again only on a new size or a new sky ([StarField.ensure]); the density only says how
+        // many of its stars a frame draws, so moving the slider adds stars and moves none.
+        starField.ensure(screenWidth, screenHeight, theme.starSky, sceneCustomization.stars.density)
         syncObjectRendererWithTheme()
         rebuildHillPathsIfNeeded()
         drawSky(canvas, dayPhase)
@@ -1201,38 +1023,31 @@ class PaperRenderer(
             val bgTileWidth = screenWidth.toFloat()
             val bgParallax = parallaxFactors[0].toDouble() * parallaxStrength
             val bgShift = wrappedScrollShift(bgParallax, bgTileWidth)
+            val celestialOffset = celestialParallaxOffset(
+                celestialX = dayPhase.celestialX,
+                screenWidth = screenWidth.toFloat(),
+                parallax = bgParallax,
+                driftAccum = continuousScrollAccum,
+                swipeOffset = if (swipeScrollEnabled) homeScreenOffset else 0f,
+            )
 
-            // Stars: a tiled pattern a screen wide, drawn over the tile range its geometry implies, two copies,
-            // three when a sparkle pokes across a seam.
-            val firstTile = firstStarTileOffset(
-                bgShift, bgTileWidth, STAR_SPRITE_LEFT_EXTENT_PX, STAR_SPRITE_RIGHT_EXTENT_PX,
-            )
-            val tileLimit = starTileOffsetLimit(
-                bgShift, bgTileWidth, screenWidth.toFloat(),
-                STAR_SPRITE_LEFT_EXTENT_PX, STAR_SPRITE_RIGHT_EXTENT_PX,
-            )
+            // Stars: a tiled pattern a screen wide, drawn over the tile range the largest star's reach implies
+            // (decision 19), two copies, three when a star pokes across a seam.
+            val reach = StarField.reachPx(screenWidth)
+            val firstTile = firstStarTileOffset(bgShift, bgTileWidth, reach, reach)
+            val tileLimit = starTileOffsetLimit(bgShift, bgTileWidth, screenWidth.toFloat(), reach, reach)
             canvas.save()
             canvas.translate(bgShift + firstTile * bgTileWidth, 0f)
             for (tile in firstTile until tileLimit) {
-                drawStars(canvas, dayPhase, elapsedSeconds)
+                drawStars(canvas, dayPhase, elapsedSeconds, bgShift + tile * bgTileWidth, celestialOffset)
                 canvas.translate(bgTileWidth, 0f)
             }
             canvas.restore()
 
             // Sun or moon: one object, moved by a bounded offset ([celestialParallaxOffset]).
-            drawCelestialBody(
-                canvas,
-                dayPhase,
-                celestialParallaxOffset(
-                    celestialX = dayPhase.celestialX,
-                    screenWidth = screenWidth.toFloat(),
-                    parallax = bgParallax,
-                    driftAccum = continuousScrollAccum,
-                    swipeOffset = if (swipeScrollEnabled) homeScreenOffset else 0f,
-                ),
-            )
+            drawCelestialBody(canvas, dayPhase, celestialOffset)
         } else {
-            drawStars(canvas, dayPhase, elapsedSeconds)
+            drawStars(canvas, dayPhase, elapsedSeconds, 0f, 0f)
             drawCelestialBody(canvas, dayPhase)
         }
         // Above the stars and the moon, behind the clouds, which hide it; on the screen, not on the scrolled sky.
@@ -1345,73 +1160,66 @@ class PaperRenderer(
     }
 
     /**
-     * A shooting star, while [shootingStarsDrawn]: in its second of the period ([shootingStarProgress]) a head moving
-     * down across the sky with a trail of [SHOOTING_STAR_TRAIL_DISCS] discs behind it, thinning and fading, in the stars'
-     * cream ([STAR_POINT_COLOR]), as bright as [shootingStarFade] says -- none by day. Sized in 720-px units scaled to
-     * the screen's width. Discs of the atlas, as the point stars are: nothing is allocated.
+     * The shooting stars of the clock's period ([ShootingStars]): a head coming down across the sky with a trail of
+     * [ShootingStars.TRAIL_DISCS] discs behind it, thinning and fading, as bright as [ShootingStars.fade] says -- none
+     * by day; a second one in some periods. Sized in 720-px units scaled to the screen's width. Discs of the atlas, as
+     * the point stars are: nothing is allocated.
      */
     private fun drawShootingStar(canvas: SceneCanvas, dayPhase: SunPositionCalculator.DayPhase, elapsedSeconds: SceneTime) {
         if (!shootingStarsDrawn(sceneCustomization.stars)) return
         val seconds = elapsedSeconds.seconds
-        val progress = shootingStarProgress(seconds)
-        val fade = shootingStarFade(progress, dayPhase.dayBlend)
+        drawShootingStreak(canvas, dayPhase.dayBlend, seconds, 0)
+        drawShootingStreak(canvas, dayPhase.dayBlend, seconds, 1)
+    }
+
+    private fun drawShootingStreak(canvas: SceneCanvas, dayBlend: Float, seconds: Double, n: Int) {
+        val progress = ShootingStars.progress(seconds, n)
+        val fade = ShootingStars.fade(progress, dayBlend)
         if (fade <= 0f) return
-        val period = shootingStarPeriod(seconds)
+        val period = ShootingStars.period(seconds)
         val unit = screenWidth / 720f
-        val x0 = shootingStarStartX(period, screenWidth.toFloat())
-        val y0 = shootingStarStartY(period, screenHeight.toFloat())
-        val dx = (if (shootingStarLeftward(period)) -SHOOTING_STAR_HEADING_X else SHOOTING_STAR_HEADING_X) * unit
-        val dy = SHOOTING_STAR_HEADING_Y * unit
-        val travel = SHOOTING_STAR_TRAVEL * progress
-        for (i in 0 until SHOOTING_STAR_TRAIL_DISCS) {
-            val back = i * SHOOTING_STAR_TRAIL_STEP
+        val heading = Math.toRadians(ShootingStars.headingDegrees(period, n).toDouble())
+        val dx = kotlin.math.cos(heading).toFloat() * (if (ShootingStars.leftward(period, n)) -1f else 1f) * unit
+        val dy = kotlin.math.sin(heading).toFloat() * unit
+        val travel = ShootingStars.travelUnits(period, n) * progress
+        val x0 = ShootingStars.startX(period, n, screenWidth.toFloat())
+        val y0 = ShootingStars.startY(period, n, screenHeight.toFloat())
+        val head = ShootingStars.headUnits(period, n)
+        for (i in 0 until ShootingStars.TRAIL_DISCS) {
+            val back = i * ShootingStars.TRAIL_STEP
             if (back > travel) break
             val along = travel - back
-            val k = 1f - i / SHOOTING_STAR_TRAIL_DISCS.toFloat()
+            val k = 1f - i / ShootingStars.TRAIL_DISCS.toFloat()
             val alpha = (255 * fade * k).toInt()
             if (alpha <= 0) continue
-            sprites.drawDisc(canvas, x0 + dx * along, y0 + dy * along, (0.6f + 1.6f * k) * unit, STAR_POINT_COLOR, alpha)
+            sprites.drawDisc(canvas, x0 + dx * along, y0 + dy * along, (0.6f + head * k) * unit, ShootingStars.COLOUR, alpha)
         }
     }
 
     /**
-     * The star field: four in five stars are points, one disc each ([SpriteBlitter.drawDisc]: a quad of the atlas on
-     * the GL path, a circle on a Canvas), and the largest one in [STAR_SPARKLE_EVERY] a rotating four-pointed sparkle,
-     * so the sky is mostly points with a few bright stars, not a pattern.
+     * The star field ([StarField]) under *Show Stars*: paper points, crosses and five-pointed stars in the theme's
+     * four colours (decision 120). [originX] is where this copy's x = 0 stands on the screen and [celestialOffset] the
+     * moon's parallax offset, so the stars near the moon are measured where both are seen.
      */
-    private fun drawStars(canvas: SceneCanvas, dayPhase: SunPositionCalculator.DayPhase, elapsedSeconds: SceneTime) {
+    private fun drawStars(
+        canvas: SceneCanvas,
+        dayPhase: SunPositionCalculator.DayPhase,
+        elapsedSeconds: SceneTime,
+        originX: Float,
+        celestialOffset: Float,
+    ) {
         if (!sceneCustomization.stars.visible) return
-        val visibility = (1f - dayPhase.dayBlend * 1.6f).coerceIn(0f, 1f)
-        if (visibility <= 0f) return
-        for (starIndex in stars.indices) {
-            val star = stars[starIndex]
-            val twinkle = 0.5f + 0.5f * elapsedSeconds.sinAt(1.5f, star.phase)
-            val alpha = (255 * visibility * twinkle).toInt().coerceIn(0, 255)
-            if (alpha <= 0) continue
-            if (!star.sparkle) {
-                sprites.drawDisc(canvas, star.x, star.y, star.radius * STAR_POINT_RADIUS_SCALE, STAR_POINT_COLOR, alpha)
-                continue
-            }
-            canvas.save()
-            canvas.translate(star.x, star.y)
-            canvas.rotate(elapsedSeconds.cycleOf(12f, star.phase * 60f, 360f))
-            val s = star.radius / STAR_SPRITE_RADIUS_DIVISOR
-            canvas.scale(s, s)
-            // Oversampled (SCENE_UNITS): 180 px cover 60 local units, so [STAR_SPRITE_ORIGIN_UNITS] centres it on
-            // the star and it reaches 1.875 of the star's radius, deliberately wider than the star; the tiled
-            // field's range is derived from that reach ([STAR_SPRITE_LEFT_EXTENT_PX]). Untinted fixed art, cream
-            // with a warmer core (decision 26): `theme.starColor` is kept on `SceneTheme` for custom themes' JSON,
-            // and not read.
-            sprites.draw(
-                canvas,
-                R.drawable.star_sparkle,
-                STAR_SPRITE_ORIGIN_UNITS,
-                STAR_SPRITE_ORIGIN_UNITS,
-                STAR_SPRITE_SCALE,
-                alpha,
-            )
-            canvas.restore()
-        }
+        val moonShown = !dayPhase.isSunVisible && sceneCustomization.moon.visible
+        val margin = screenWidth * CELESTIAL_MARGIN_FRACTION
+        val moonX = margin + dayPhase.celestialX * (screenWidth - 2 * margin) + celestialOffset
+        val riseHeight = screenHeight * SunArc.rise(sceneCustomization.sky.sunCloudHeight, screenWidth, screenHeight)
+        val moonY = screenHeight * HORIZON_Y_FRACTION_OF_ARC - dayPhase.celestialY * riseHeight
+        val moonRadius = if (moonShown) screenWidth * CELESTIAL_RADIUS_FRACTION * 2f * stillMoonFrame.alpha else 0f
+        starField.draw(
+            canvas, sprites, dayPhase.dayBlend, elapsedSeconds, originX,
+            // The Halloween moon is always the carved full one (decision 74), so it is as bright as a full moon.
+            moonX, moonY, moonRadius, if (sceneCustomization.halloweenEnabled) 0.5f else dayPhase.moonPhase,
+        )
     }
 
     /**
@@ -2123,14 +1931,16 @@ class PaperRenderer(
         if (!config.visible) return
         // Under the winter palette both layers are the frame's snow, the back one darker so the two ranges stay apart
         // (decision 117, [GroundSnow]); the user's colours stay in the store and are drawn again with it off.
-        mountainPaint.color = if (sceneCustomization.winterColorsEnabled) {
-            if (seedSalt == EffectId.MOUNTAINS_BACK) GroundSnow.backMountains(frameSnowColour) else frameSnowColour
-        } else {
-            blendColor(config.colorNight, config.colorDay, dayPhase.dayBlend)
-        }
         // Fully opaque: the sun, the moon and the sky are drawn behind the mountains and must not show through. The
         // two layers' depth is in their colours, sizes and heights.
-        mountainPaint.setAlphaWithoutAllocating(255)
+        mountainPaint.setColourWithAlpha(
+            if (sceneCustomization.winterColorsEnabled) {
+                if (seedSalt == EffectId.MOUNTAINS_BACK) GroundSnow.backMountains(frameSnowColour) else frameSnowColour
+            } else {
+                blendColor(config.colorNight, config.colorDay, dayPhase.dayBlend)
+            },
+            255,
+        )
 
         val effectOffset = CandidateThreshold.offsetFor(seedSalt)
         val fallbackIndex = CandidateThreshold.fallbackIndexFor(config.density, MOUNTAIN_POOL_SIZE, effectOffset)
@@ -2145,12 +1955,10 @@ class PaperRenderer(
 
         // The layer's mountains across the tile, once a frame: where each stands, how wide and tall it is (on two noise
         // channels, so the widths vary too), the seed of its houses; read by the cover rule and the drawing below.
-        var perTile = 0
         for (i in 0 until MOUNTAIN_POOL_SIZE) {
             val present = CandidateThreshold.isPresent(i, config.density, effectOffset, fallbackIndex)
             mountainPresent[i] = present
             if (!present) continue
-            perTile++
             val tileFractionX = (i + 0.5f) / MOUNTAIN_POOL_SIZE +
                 (CandidateNoise.value(seed, i, CandidateNoise.CH_X) - 0.5f) * (1f / MOUNTAIN_POOL_SIZE) * 0.5f
             mountainTileX[i] = tileFractionX * tileWidth
@@ -2158,20 +1966,8 @@ class PaperRenderer(
             mountainWidth[i] = baseWidth * CandidateNoise.range(seed, i, CandidateNoise.CH_WIDTH, 0.75f, 1.25f)
             mountainSeed[i] = DistantHouses.seedFor(seed, i)
         }
-        // Where a distant house would not be wholly seen, a later mountain of the layer over it ([DistantHouses.hiddenPlaces]):
-        // worked out when the layer, the screen or its base line change, not per frame.
-        val frontLayer = seedSalt == EffectId.MOUNTAINS_FRONT
-        val hidden = if (frontLayer) frontHiddenPlaces else backHiddenPlaces
-        if (sceneCustomization.distantHouses.drawsAny) hidden.refresh(seed, config.density, baseY, tileWidth)
-
-        // Which of the layer's drawn mountains this is along the whole strip (its place in the tile and the tile's copy):
-        // its distant houses start from the left or the right by it, alternately ([DistantHouses.startsLeft]). The copy
-        // is counted as the street's are, unwrapped shift against wrapped in Double, so it keeps its number on screen.
-        val tileBias = Math.round((-scrollProgress * screenWidth * parallax - wrappedShift) / tileWidth).toInt()
-        var shown = 0
         for (i in 0 until MOUNTAIN_POOL_SIZE) {
             if (!mountainPresent[i]) continue
-            val place = shown++
             val baseX = mountainTileX[i] + wrappedShift
             val width = mountainWidth[i]
 
@@ -2180,9 +1976,8 @@ class PaperRenderer(
                 val x = baseX + tileOffset * tileWidth
                 if (x < -width || x > screenWidth + width) continue
                 drawSoftMountain(canvas, x, baseY, width, mountainHeight[i])
-                // Its distant houses, before the next mountain is drawn over them, none where a later one would cover it.
-                val leftFirst = DistantHouses.startsLeft(tileOffset - tileBias, place, perTile, frontLayer)
-                drawDistantHouses(canvas, x, baseY, width, mountainHeight[i], mountainSeed[i], leftFirst, hidden.masks[i], dayPhase.dayBlend)
+                // Its village, before the next mountain is drawn over it ([DistantVillage], decision 52).
+                drawDistantVillage(canvas, x, baseY, width, mountainHeight[i], mountainSeed[i], dayPhase.dayBlend)
             }
         }
     }
@@ -2194,123 +1989,26 @@ class PaperRenderer(
     private val mountainHeight = FloatArray(MOUNTAIN_POOL_SIZE)
     private val mountainSeed = IntArray(MOUNTAIN_POOL_SIZE)
 
-    /**
-     * The places of each of a layer's mountains where a distant house would not be wholly seen: [DistantHouses.hiddenPlaces]
-     * of the mountains [drawMountainLayer] has just laid out, kept until the layer's seed, its amount, its base line or the
-     * screen change, compared field by field: a hash could collide and skip a rebuild the layer needs.
-     */
-    private inner class HiddenPlaces {
-        val masks = IntArray(MOUNTAIN_POOL_SIZE)
-        private var seed = 0
-        private var density = Float.NaN
-        private var baseY = Float.NaN
-        private var width = -1
-        private var height = -1
+    /** A round mountain of paper ([PaperMountain], decision 127), in the layer's colour. */
+    private fun drawSoftMountain(canvas: SceneCanvas, cx: Float, baseY: Float, width: Float, height: Float) =
+        PaperMountain.draw(canvas, mountainShape, mountainFacePaint, cx, baseY, width, height, mountainPaint.color, mountainShadowOffset(height))
 
-        fun refresh(seed: Int, density: Float, baseY: Float, tileWidth: Float) {
-            if (seed == this.seed && density == this.density && baseY == this.baseY && screenWidth == width && screenHeight == height) return
-            for (i in 0 until MOUNTAIN_POOL_SIZE) {
-                masks[i] = if (mountainPresent[i]) {
-                    DistantHouses.hiddenPlaces(
-                        i, mountainTileX, mountainWidth, mountainHeight, mountainSeed, mountainPresent, baseY, tileWidth, screenHeight.toFloat(),
-                    )
-                } else {
-                    0
-                }
-            }
-            this.seed = seed
-            this.density = density
-            this.baseY = baseY
-            width = screenWidth
-            height = screenHeight
-        }
-    }
-
-    private val backHiddenPlaces = HiddenPlaces()
-    private val frontHiddenPlaces = HiddenPlaces()
-
-    /**
-     * A rounded mountain: [MountainSilhouette]'s parabolic arch (the gallery card draws with it too), sampled evenly in
-     * width so the points bunch at the peak and the tip is round. Two halves sharing the peak and base points, each
-     * closed down the vertical centre axis (a diagonal back to the base would fill only a thin crescent), both in the
-     * layer's one colour: a lightened and a darkened half read as two mountains meeting at a seam.
-     */
-    private fun drawSoftMountain(canvas: SceneCanvas, cx: Float, baseY: Float, width: Float, height: Float) {
-        MountainSilhouette.leftHalf(mountainShape, cx, baseY, width, height)
-        canvas.drawShape(mountainShape, mountainPaint)
-        MountainSilhouette.rightHalf(mountainShape, cx, baseY, width, height)
-        canvas.drawShape(mountainShape, mountainPaint)
-    }
-
-    /**
-     * A distant house's Christmas lights: three bulbs on its roofline -- at the eaves, the ridge and the
-     * other eaves ([BuildingPiece.roofX] of the drawing, its first, middle and last) -- each [DISTANT_BULB_PX]
-     * across on screen whatever the house's [scale], under the house's own transform, in the Christmas lights'
-     * colours and still: at 14 px a house, a blink would be a flicker. Discs ([SpriteBlitter.drawDisc]), a quad
-     * each on the GL path; where they hang is [ChristmasDecorations.forEachDistantHouseBulb], the gallery card's too.
-     */
-    private fun drawDistantHouseLights(canvas: SceneCanvas, piece: BuildingPiece, scale: Float, slot: Int) {
-        val radius = DISTANT_BULB_PX / 2f / scale
-        val colours = SceneObjectRenderer.CHRISTMAS_LIGHT_COLOURS
-        ChristmasDecorations.forEachDistantHouseBulb(piece, radius, slot) { x, y, colour ->
-            sprites.drawDisc(canvas, x, y, radius, colours[colour])
-        }
-    }
-
-    /**
-     * The distant houses on one mountain ([DistantHouses]: where, how many, how large; `DESIGN_NOTES.md` §12, decision
-     * 52). Drawn from the village's pieces, in the same paper: the wall a weight mask summed in one of the houses' two
-     * colours, the glass in the scene's glass, lit at night in four houses of five and dark glass in the fifth, and the
-     * snow over the roof only with the winter palette, fixed art multiplied by the frame's snow colour ([GroundSnow]).
-     * Nothing while the switch is off or at 0 %, as every theme ships.
-     */
-    private fun drawDistantHouses(
-        canvas: SceneCanvas,
-        cx: Float,
-        baseY: Float,
-        width: Float,
-        height: Float,
-        seed: Int,
-        leftFirst: Boolean,
-        hidden: Int,
-        dayBlend: Float,
-    ) {
+    /** The village on one mountain ([DistantVillage]), while *Distant houses* draws any. */
+    private fun drawDistantVillage(canvas: SceneCanvas, cx: Float, baseY: Float, width: Float, height: Float, seed: Int, dayBlend: Float) {
         val config = sceneCustomization.distantHouses
         if (!config.drawsAny) return
-        val pieces = NeighbourhoodTable.DISTANT_HOUSES
-        val halfWidth = width / 2f
-        val night = (1f - dayBlend).coerceIn(0f, 1f)
-        val winter = sceneCustomization.winterColorsEnabled
-        val christmas = sceneCustomization.christmasBuildingLightsEnabled
-        val standing = DistantHouses.standingMask(seed, config.density, leftFirst, hidden)
-        for (slot in DistantHouses.SLOTS.indices) {
-            if (standing and (1 shl slot) == 0) continue
-            val along = DistantHouses.along(seed, slot)
-            val surface = DistantHouses.surfaceY(baseY, height, along)
-            val pixelsTall = SceneSpace.distantHousePixelsTall(surface / screenHeight, screenHeight.toFloat())
-            val footY = DistantHouses.footY(surface, DistantHouses.slope(height, halfWidth, along), pixelsTall)
-            val piece = pieces[DistantHouses.design(seed, slot, pieces.size)]
-            val wall = sceneCustomization.houses.colorAt(DistantHouses.colourVariant(seed, slot), dayBlend)
-            val glass = DistantHouses.glassColour(seed, slot, night)
-            val s = pixelsTall / piece.height
-            canvas.save()
-            canvas.translate(cx + along * halfWidth, footY)
-            canvas.scale(s, s)
-            val parts = piece.parts
-            for (index in parts.indices) {
-                val part = parts[index]
-                when (part.role) {
-                    PartRole.WALL_MASK -> sprites.drawTintedAdded(canvas, part.res, part.x, part.y, SpriteScale.SCENE_UNITS, wall)
-                    PartRole.GLASS_MASK -> sprites.drawTintedAdded(canvas, part.res, part.x, part.y, SpriteScale.SCENE_UNITS, glass)
-                    PartRole.FIXED -> sprites.draw(canvas, part.res, part.x, part.y, SpriteScale.SCENE_UNITS)
-                    PartRole.SNOW -> if (winter) sprites.drawTinted(canvas, part.res, part.x, part.y, SpriteScale.SCENE_UNITS, frameSnowColour)
-                    PartRole.LAMP, PartRole.OCCUPANTS -> Unit
-                }
-            }
-            if (christmas) drawDistantHouseLights(canvas, piece, s, slot)
-            canvas.restore()
-        }
+        val px = screenHeight / 1440f
+        val unit = DistantVillage.UNIT_PX * px
+        distantVillage.layout(cx, baseY, width, height, seed, DistantVillage.houseCount(config.density, seed), unit, px)
+        distantVillage.draw(
+            canvas, sprites, seed, unit, px, mountainPaint.color, (1f - dayBlend).coerceIn(0f, 1f),
+            if (sceneCustomization.winterColorsEnabled) frameSnowColour else DistantVillage.NO_SNOW,
+            sceneCustomization.christmasBuildingLightsEnabled,
+        )
     }
+
+    private val distantVillage = DistantVillage()
+
 
     /**
      * The lake's top Y in pixels, valid only when [updateLakeBandY] last returned `true`: two fields, not a `Pair` of
@@ -2357,6 +2055,12 @@ class PaperRenderer(
         val lakeParallax = (LAKE_PARALLAX * parallaxStrength).coerceAtMost(1f)
         val lakeWrapped = wrappedScrollShift(lakeParallax.toDouble(), screenWidth.toFloat())
 
+        // The glints' paint, set once for every copy of the band ([drawLakeSparkles] changes only its alpha, and puts it
+        // back): a stroke 1.5 px wide with round ends, half way from the water to white.
+        ripplePaint.style = Paint.Style.STROKE
+        ripplePaint.strokeWidth = 1.5f
+        ripplePaint.strokeCap = Paint.Cap.ROUND
+        ripplePaint.color = ColorUtils.blendARGB(lakePaint.color, 0xFFFFFFFF.toInt(), 0.5f)
         canvas.save()
         canvas.translate(lakeWrapped, 0f)
         // Copies a screen wide side by side so the translate never exposes a gap, only those that reach the screen:
@@ -2395,7 +2099,7 @@ class PaperRenderer(
         for (n in 0 until lakeItems) {
             val slot = lakeDrawOrder[n]
             if (lakeItemIsWave[slot]) {
-                drawWaveItem(canvas, lakeItemX[slot], lakeItemY[slot], lakeItemScale[slot])
+                drawWaveItem(canvas, lakeItemX[slot], lakeItemY[slot], lakeItemScale[slot], lakeItemPhase[slot])
             } else if (lakeItemIsDolphin[slot]) {
                 drawDolphin(canvas, lakeItemX[slot], lakeItemY[slot], lakeItemPhase[slot], elapsedSeconds)
             } else {
@@ -2477,13 +2181,12 @@ class PaperRenderer(
         return (r * 299 + g * 587 + b * 114) / 1000f
     }
 
-    /** The drifting glints on the surface: a fixed handful, stateless. */
+    /**
+     * The drifting glints on the surface: a fixed handful, stateless, in [ripplePaint] as [drawLake] set it for the band's
+     * copies; each glint's alpha on it, put back to opaque after.
+     */
     private fun drawLakeSparkles(canvas: SceneCanvas, xOffset: Float, top: Float, bandHeight: Float, elapsedSeconds: SceneTime) {
         val sparkleSeed = seedFor(EffectId.LAKE_SPARKLES)
-        ripplePaint.style = Paint.Style.STROKE
-        ripplePaint.strokeWidth = 1.5f
-        ripplePaint.strokeCap = Paint.Cap.ROUND
-        ripplePaint.color = ColorUtils.blendARGB(lakePaint.color, 0xFFFFFFFF.toInt(), 0.5f)
         for (i in 0 until LAKE_SPARKLE_POOL_SIZE) {
             val phase = CandidateNoise.value(sparkleSeed, i, CandidateNoise.CH_PHASE)
             val laneFraction = CandidateNoise.range(sparkleSeed, i, CandidateNoise.CH_Y, 0.15f, 0.85f)

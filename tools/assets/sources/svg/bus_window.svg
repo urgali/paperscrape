@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="570" height="102" viewBox="-106 -19 190 34">
+  <!-- bus_window: the glass: a pane a little larger than its hole, a darker band along its top; fixed art. Drawn by tools/assets/vehicles/build_cars.py; do not edit by hand. -->
+  <defs><clipPath id="g0"><path d="M -103.96,13.43 L -98.32,-17.62 L -79.60,-17.58 L -79.60,13.48 Z"/></clipPath><clipPath id="g1"><path d="M -72.57,-6.41 L -45.43,-6.41 L -45.43,13.31 L -72.57,13.31 Z"/></clipPath><clipPath id="g2"><path d="M -40.57,-6.41 L -13.43,-6.41 L -13.43,13.31 L -40.57,13.31 Z"/></clipPath><clipPath id="g3"><path d="M -8.57,-6.41 L 18.57,-6.41 L 18.57,13.31 L -8.57,13.31 Z"/></clipPath><clipPath id="g4"><path d="M 23.43,-6.41 L 50.57,-6.41 L 50.57,13.31 L 23.43,13.31 Z"/></clipPath><clipPath id="g5"><path d="M 55.43,-6.41 L 82.57,-6.41 L 82.57,13.31 L 55.43,13.31 Z"/></clipPath></defs>
+  <path d="M -103.96,13.43 L -98.32,-17.62 L -79.60,-17.58 L -79.60,13.48 Z" fill="#B9CBD9"/>
+  <path d="M -106.50,-19.00 L -77.00,-19.00 L -77.00,-14.60 L -106.50,-14.60 Z" fill="#8FA4B5" clip-path="url(#g0)"/>
+  <path d="M -72.57,-6.41 L -45.43,-6.41 L -45.43,13.31 L -72.57,13.31 Z" fill="#B9CBD9"/>
+  <path d="M -75.00,-8.00 L -43.00,-8.00 L -43.00,-3.60 L -75.00,-3.60 Z" fill="#8FA4B5" clip-path="url(#g1)"/>
+  <path d="M -40.57,-6.41 L -13.43,-6.41 L -13.43,13.31 L -40.57,13.31 Z" fill="#B9CBD9"/>
+  <path d="M -43.00,-8.00 L -11.00,-8.00 L -11.00,-3.60 L -43.00,-3.60 Z" fill="#8FA4B5" clip-path="url(#g2)"/>
+  <path d="M -8.57,-6.41 L 18.57,-6.41 L 18.57,13.31 L -8.57,13.31 Z" fill="#B9CBD9"/>
+  <path d="M -11.00,-8.00 L 21.00,-8.00 L 21.00,-3.60 L -11.00,-3.60 Z" fill="#8FA4B5" clip-path="url(#g3)"/>
+  <path d="M 23.43,-6.41 L 50.57,-6.41 L 50.57,13.31 L 23.43,13.31 Z" fill="#B9CBD9"/>
+  <path d="M 21.00,-8.00 L 53.00,-8.00 L 53.00,-3.60 L 21.00,-3.60 Z" fill="#8FA4B5" clip-path="url(#g4)"/>
+  <path d="M 55.43,-6.41 L 82.57,-6.41 L 82.57,13.31 L 55.43,13.31 Z" fill="#B9CBD9"/>
+  <path d="M 53.00,-8.00 L 85.00,-8.00 L 85.00,-3.60 L 53.00,-3.60 Z" fill="#8FA4B5" clip-path="url(#g5)"/>
+</svg>

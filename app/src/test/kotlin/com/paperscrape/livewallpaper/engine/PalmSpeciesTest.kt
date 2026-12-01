@@ -103,7 +103,7 @@ class PalmSpeciesTest {
             val without = ThemePreviewScenes.forTheme(theme, base.copy(palmsEnabled = false))
             assertFalse("$id preview still draws a palm", without.contains(R.drawable.palmtree_fronds))
             assertFalse("$id preview still draws a palm trunk", without.contains(R.drawable.palmtree_trunk))
-            assertTrue("$id preview lost its trees entirely", without.contains(R.drawable.tree_canopy))
+            assertTrue("$id preview lost its trees entirely", without.contains(R.drawable.tree_canopy_oak))
         }
     }
 

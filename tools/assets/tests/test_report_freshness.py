@@ -107,13 +107,13 @@ class StaleReportTest(unittest.TestCase):
             path = scratch / "fidelity.json"
             data = json.loads(path.read_text())
             for result in data["results"]:
-                if result["name"] == "tree_canopy":
+                if result["name"] == "tree_canopy_oak":
                     result["reference_bbox"] = [4, 4, 300, 190]
             path.write_text(json.dumps(data))
 
         problems = self._with_patched_reports(patch)
         self.assertEqual(1, len(problems), problems)
-        self.assertIn("tree_canopy", problems[0])
+        self.assertIn("tree_canopy_oak", problems[0])
         self.assertIn("content box", problems[0])
 
     def test_a_sprite_that_no_longer_ships_is_named_in_both_directions(self):

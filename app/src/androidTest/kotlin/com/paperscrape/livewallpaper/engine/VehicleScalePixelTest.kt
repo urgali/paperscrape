@@ -115,6 +115,14 @@ class VehicleScalePixelTest {
     private fun isFireEngine(height: Float, lane: Float): Boolean =
         kotlin.math.abs(height - fireEngineHeight(lane)) <= 1.5f
 
+    /** The bus's drawn height on [lane] (decision 123: 61 units in the cars' frame, the near lane's first slot only). */
+    private fun busHeight(lane: Float): Float = predicted(CarShell.BUS.unitsTall, SceneSpace.CAR_BASE_SCALE, lane)
+
+    /** Whether a blob of this height on [lane] is the bus: in the near lane, within its window. */
+    private fun isBus(height: Float, lane: Float): Boolean =
+        lane == SceneSpace.ROAD_LANE_NEAR_Y_FRACTION && height >= busHeight(lane) - 1.5f &&
+            height <= busHeight(lane) + predicted(SceneObjectRenderer.CAR_BOUNCE_UNITS, SceneSpace.CAR_BASE_SCALE, lane) + 1.5f
+
     /** The predicted drawn height of one thing, in this frame's pixels. */
     private fun predicted(spriteUnits: Float, baseScale: Float, groundYFraction: Float): Float =
         spriteUnits * baseScale * SceneSpace.perspectiveScaleAt(groundYFraction) *
@@ -128,12 +136,12 @@ class VehicleScalePixelTest {
      * Objects are matched to a lane by where they stand — the bottom of a vehicle's own pixels is
      * its wheel contact, which is the lane's ground line.
      *
-     * **The band is derived from the fleet rather than fixed.** A plain car has one of three
-     * bodies and they are deliberately different heights, and two of the types stand a roof
-     * accessory on top: the shortest thing on the road is the saloon at 56 units and the tallest
-     * is a taxi, which is the 57-unit compact carrying a six-unit roof sign. A pixel measurement
-     * cannot tell which of them a blob is, so the band spans the fleet -- what it still catches is
-     * a vehicle drawn at the *wrong lane's* scale, which is a 15% error, not a 12% one.
+     * **The band is derived from the fleet rather than fixed.** A plain car has one of three bodies, all
+     * [CarShell.unitsTall] 46.6 units (decision 121), and two of the types stand a roof accessory on top:
+     * the tallest car is the taxi with its sign or the police car with its light bar. A pixel measurement
+     * cannot tell which of them a blob is, so the band spans the fleet -- what it still catches is a vehicle
+     * drawn at the *wrong lane's* scale. The fire engine and the bus (61 units, the near lane only) have
+     * windows of their own.
      */
     @Test
     fun everyVehicleIsDrawnAtTheHeightItsLaneImplies() {
@@ -155,17 +163,18 @@ class VehicleScalePixelTest {
             val shortest = predicted(
                 CarShell.entries.minOf { it.unitsTall }, SceneSpace.CAR_BASE_SCALE, lane,
             )
-            val tallest = predicted(TALLEST_CAR_UNITS, SceneSpace.CAR_BASE_SCALE, lane)
-            // Two windows, not one wide band. Widening the car band to swallow the fire engine
+            // The tallest car, riding at the top of its bounce (decision 121: the body up to CAR_BOUNCE_UNITS off its wheels).
+            val tallest = predicted(TALLEST_CAR_UNITS + SceneObjectRenderer.CAR_BOUNCE_UNITS, SceneSpace.CAR_BASE_SCALE, lane)
+            // Three windows, not one wide band. Widening the car band to swallow the fire engine
             // would have made it 23.8..42.3 on the far lane and stopped catching the wrong-lane
-            // scale this test exists for; the fire engine gets its own window, tighter than the
-            // cars' because there is exactly one of it.
+            // scale this test exists for; the fire engine and the bus get their own windows, tighter
+            // than the cars' because there is exactly one of each.
             val inCarBand = height >= shortest - 1.5f && height <= tallest + 1.5f
             assertTrue(
                 "a vehicle at x=${v[0]}..${v[1]} is ${height}px, which is neither the car fleet's " +
-                    "${"%.1f".format(shortest)}..${"%.1f".format(tallest)} px nor the fire engine's " +
-                    "${"%.1f".format(fireEngineHeight(lane))} px for lane $lane",
-                inCarBand || isFireEngine(height, lane),
+                    "${"%.1f".format(shortest)}..${"%.1f".format(tallest)} px, the fire engine's " +
+                    "${"%.1f".format(fireEngineHeight(lane))} px nor the bus's ${"%.1f".format(busHeight(lane))} px for lane $lane",
+                inCarBand || isFireEngine(height, lane) || isBus(height, lane),
             )
         }
         assertTrue("no vehicle was found on the far lane", farSeen > 0)
@@ -227,15 +236,17 @@ class VehicleScalePixelTest {
     /**
      * **The depth order, as pixels.**
      *
-     * A car in the far lane stands nearer the viewer than a pedestrian on the far pavement, so it
-     * must be drawn taller: the tallest far-pavement adult measures 20 px against the plain far-lane
-     * car's 22. Drawn level, 22 against 22, the person behind reads as in front.
+     * A car in the far lane stands nearer the viewer than a pedestrian on the far pavement, so a metre of it must be drawn
+     * larger: pixels a metre, the shortest far-lane car's over its height in the size table ([CarShell.metresTall], 1.41 m
+     * for every car, decision 123) against the tallest far-pavement adult's over [SceneSpace.PERSON_METRES_TALL]. A car is
+     * lower than an adult, so the car can be the fewer pixels and still the nearer: 19 px of car against 20 of adult here,
+     * 13.5 against 11.4 a metre. Drawn at one scale, the person behind reads as in front.
      *
-     * The car is found by its wheel line and the pedestrian by its feet, so neither number comes
-     * from the model this test is checking.
+     * The car is found by its wheel line and the pedestrian by its feet, so neither height comes from the projection this
+     * test is checking; the metres are the size table's.
      */
     @Test
-    fun aFarLaneCarIsTallerThanAnAdultOnTheFarPavement() {
+    fun aFarLaneCarIsDrawnLargerAMetreThanAnAdultOnTheFarPavement() {
         val vehicles = objects(columnExtents(SceneGolden.render(scene(1f, 0f)), empty))
         val people = objects(columnExtents(SceneGolden.render(scene(0f, 1f)), empty))
 
@@ -252,10 +263,15 @@ class VehicleScalePixelTest {
             .maxOfOrNull { it[3] - it[2] + 1 }
         assertTrue("no pedestrian to measure", tallestFarPedestrian != null)
 
+        val carMetres = CarShell.entries.filter { it != CarShell.BUS }.maxOf { it.metresTall }
+        assertTrue("every car is lower than an adult (the size table)", carMetres < SceneSpace.PERSON_METRES_TALL)
+        val carPerMetre = shortestFarCar!! / carMetres
+        val personPerMetre = tallestFarPedestrian!! / SceneSpace.PERSON_METRES_TALL
         assertTrue(
-            "the shortest far-lane car is ${shortestFarCar}px and the tallest pedestrian behind it " +
-                "is ${tallestFarPedestrian}px -- the nearer object is not the larger one",
-            shortestFarCar!! > tallestFarPedestrian!!,
+            "the shortest far-lane car is ${shortestFarCar}px (${"%.1f".format(carPerMetre)} a metre) and the tallest " +
+                "pedestrian behind it ${tallestFarPedestrian}px (${"%.1f".format(personPerMetre)} a metre) -- the nearer " +
+                "object is not drawn the larger",
+            carPerMetre > personPerMetre,
         )
     }
 

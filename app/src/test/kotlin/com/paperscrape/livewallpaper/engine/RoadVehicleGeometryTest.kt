@@ -18,10 +18,10 @@ import org.junit.Test
  * |---|---|
  * | lane spacing | 67.2 px |
  * | painted road band | 145.2 px |
- * | car height, far lane / near lane | 67.5 / 78.1 px |
+ * | car height, far lane / near lane | 59.4 / 68.6 px |
  * | fire engine height, near lane | 141.4 px |
- * | **laneSpacing / carHeight** | **1.00 far, 0.86 near** |
- * | **roadBand / carHeight** | **2.15 far, 1.86 near** |
+ * | **laneSpacing / carHeight** | **1.13 far, 0.98 near** |
+ * | **roadBand / carHeight** | **2.45 far, 2.11 near** |
  * | **roadBand / fireEngineHeight** | **1.03** |
  *
  * `the measured geometry is the table above` holds every number of it to the code, so the table is what the scene
@@ -31,8 +31,8 @@ import org.junit.Test
  *
  * **The road is not too narrow.** `ROAD_LANE_NEAR_Y_FRACTION`'s own
  * doc comment states the design target — the lanes *"about a vehicle"* apart, because wider *"the
- * carriageway reads as a dark band dominating the scene"* — and the measured ratio is 0.86 to 1.00. The carriageway is
- * **about twice a car tall**, and even the fire engine, the tallest thing that drives on it, fits
+ * carriageway reads as a dark band dominating the scene"* — and the measured ratio is 0.98 to 1.13. The carriageway is
+ * **about two and a half small cars tall** (decision 121), and even the fire engine, the tallest thing that drives on it, fits
  * inside the band with room to spare.
  *
  * What the eye is probably reading is the one asymmetry the measurements do show and which is
@@ -79,13 +79,13 @@ class RoadVehicleGeometryTest {
         val fireTruck = fireTruckHeightPx(SceneSpace.ROAD_LANE_NEAR_Y_FRACTION)
         assertEquals("lane spacing, px", 67.2f, laneSpacingPx, 0.05f)
         assertEquals("painted road band, px", 145.2f, bandPx, 0.05f)
-        assertEquals("car height, far lane, px", 67.5f, far, 0.05f)
-        assertEquals("car height, near lane, px", 78.1f, near, 0.05f)
+        assertEquals("car height, far lane, px", 59.4f, far, 0.05f)
+        assertEquals("car height, near lane, px", 68.6f, near, 0.05f)
         assertEquals("fire engine height, near lane, px", 141.4f, fireTruck, 0.05f)
-        assertEquals("laneSpacing / carHeight, far", 1.00f, laneSpacingPx / far, 0.005f)
-        assertEquals("laneSpacing / carHeight, near", 0.86f, laneSpacingPx / near, 0.005f)
-        assertEquals("roadBand / carHeight, far", 2.15f, bandPx / far, 0.005f)
-        assertEquals("roadBand / carHeight, near", 1.86f, bandPx / near, 0.005f)
+        assertEquals("laneSpacing / carHeight, far", 1.13f, laneSpacingPx / far, 0.005f)
+        assertEquals("laneSpacing / carHeight, near", 0.98f, laneSpacingPx / near, 0.005f)
+        assertEquals("roadBand / carHeight, far", 2.45f, bandPx / far, 0.005f)
+        assertEquals("roadBand / carHeight, near", 2.11f, bandPx / near, 0.005f)
         assertEquals("roadBand / fireEngineHeight", 1.03f, bandPx / fireTruck, 0.005f)
     }
 

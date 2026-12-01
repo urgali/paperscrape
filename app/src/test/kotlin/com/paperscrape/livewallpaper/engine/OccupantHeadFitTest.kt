@@ -33,8 +33,10 @@ import javax.imageio.ImageIO
  *     which no scale error can produce: the woman's winter walking artwork hides more of her
  *     face than her winter bust does. That is a coverage difference between two drawings, not a
  *     size difference, and it is asserted as such below rather than waived.
- *  3. **The air band holds**: every seasonal member leaves 10-25% of its pane above its head,
- *     with and without the winter hat, on the sedan and on the appliance.
+ *  3. **The air band holds**: every seasonal member leaves 10-25% of its car's glass above its
+ *     head, with and without the winter hat; the appliance's driver, seated at 90 % under the cab
+ *     glass as it is drawn, leaves about 26 %, the one cabin past the band (decision 122), and at
+ *     full size would leave 10-25 %.
  *  4. **A child is 18/20 of an adult**: the family's crown-to-chin heights measure
  *     [SceneObjectRenderer.HEAD_CAR_HEAD_UNITS] for the adults and 90% of it for the children,
  *     so the one scale constant seats everybody at their own size.
@@ -72,12 +74,13 @@ class OccupantHeadFitTest {
     @Test
     fun `the occupant scales are the table rule and nothing else`() {
         // The shape of the rule, so a fourth hand-tuned scale cannot reappear: seat-fitted table
-        // head, in the vehicle's own units, over the artwork's adult head.
+        // head at the seated share, in the vehicle's own units, over the artwork's adult head.
         val tableHeadMetres = SceneSpace.PERSON_METRES_TALL *
             SceneObjectRenderer.PERSON_HEAD_SPRITE_UNITS / SceneSpace.PERSON_SPRITE_UNITS_TALL
+        assertEquals("a seated person is 90 % of a pedestrian", 0.9f, VehicleShapeTable.SEATED_SHARE, 0f)
         assertEquals(
             "sedan occupant scale",
-            SceneObjectRenderer.OCCUPANT_SEATED_FIT * tableHeadMetres /
+            VehicleShapeTable.SEATED_SHARE * SceneObjectRenderer.OCCUPANT_SEATED_FIT * tableHeadMetres /
                 (SceneSpace.CAR_METRES_TALL / SceneSpace.CAR_SPRITE_UNITS_TALL) /
                 SceneObjectRenderer.HEAD_CAR_HEAD_UNITS,
             SceneObjectRenderer.CAR_OCCUPANT_SCALE,
@@ -85,7 +88,7 @@ class OccupantHeadFitTest {
         )
         assertEquals(
             "appliance occupant scale",
-            SceneObjectRenderer.OCCUPANT_SEATED_FIT * tableHeadMetres /
+            VehicleShapeTable.SEATED_SHARE * SceneObjectRenderer.OCCUPANT_SEATED_FIT * tableHeadMetres /
                 (SceneSpace.FIRE_TRUCK_METRES_TALL / SceneSpace.FIRE_TRUCK_SPRITE_UNITS_TALL) /
                 SceneObjectRenderer.HEAD_CAR_HEAD_UNITS,
             SceneObjectRenderer.FIRE_TRUCK_OCCUPANT_SCALE,
@@ -161,11 +164,13 @@ class OccupantHeadFitTest {
         for (who in listOf("man", "woman")) {
             val walkBlock = headBlockMetres("person_${who}_winter_walk0", PEDESTRIAN_METRES_PER_UNIT)
             val carBlock = headBlockMetres("person_${who}_winter_head_car", occupantMetresPerUnit())
-            val ratio = carBlock / walkBlock
+            // A seated person is drawn at [VehicleShapeTable.SEATED_SHARE] of a pedestrian, so the
+            // ratio is held to the +/-10% band about that share.
+            val ratio = carBlock / walkBlock / VehicleShapeTable.SEATED_SHARE
             assertTrue(
                 "$who in winter: the occupant's head with headwear is ${"%.4f".format(carBlock)} m " +
-                    "against the pedestrian's ${"%.4f".format(walkBlock)} m -- ratio " +
-                    "${"%.3f".format(ratio)}, outside the +/-10% band",
+                    "against the pedestrian's ${"%.4f".format(walkBlock)} m -- ratio to the seated " +
+                    "share ${"%.3f".format(ratio)}, outside the +/-10% band",
                 ratio in 0.9f..1.1f,
             )
             // Recorded, not waived: the same two figures' *visible* skin, which differs because
@@ -202,19 +207,27 @@ class OccupantHeadFitTest {
             val isChild = "boy" in name || "girl" in name
             val ceiling = if (isChild) 0.30f else 0.25f
             val content = contentHeightUnits(name)
-            val sedanAir = 1f - content * SceneObjectRenderer.CAR_OCCUPANT_SCALE /
-                SceneObjectRenderer.CAR_GLASS_HEIGHT_UNITS
+            val sedanAir = 1f - content * SceneObjectRenderer.CAR_OCCUPANT_SCALE / CAR_GLASS_HEIGHT_UNITS
             assertTrue(
                 "$name in a car leaves ${"%.1f".format(sedanAir * 100)}% of air, " +
                     "outside 10%..${"%.0f".format(ceiling * 100)}%",
                 sedanAir in 0.10f..ceiling,
             )
             if ("man" in name || "woman" in name) {
+                // The appliance keeps its cab glass under a driver seated at 90 %: at full size the
+                // driver would leave 10-25 %, seated about 26 %, the maintainer's exception.
+                val fullSizeCabAir = 1f - content * SceneObjectRenderer.FIRE_TRUCK_OCCUPANT_SCALE /
+                    VehicleShapeTable.SEATED_SHARE / SceneObjectRenderer.FIRE_TRUCK_GLASS_HEIGHT_UNITS
+                assertTrue(
+                    "$name in the appliance at full size would leave ${"%.1f".format(fullSizeCabAir * 100)}% of air",
+                    fullSizeCabAir in 0.10f..0.25f,
+                )
                 val cabAir = 1f - content * SceneObjectRenderer.FIRE_TRUCK_OCCUPANT_SCALE /
                     SceneObjectRenderer.FIRE_TRUCK_GLASS_HEIGHT_UNITS
+                println("OCCUPANT AIR $name appliance ${"%.2f".format(cabAir * 100)}%")
                 assertTrue(
-                    "$name in the appliance leaves ${"%.1f".format(cabAir * 100)}% of air",
-                    cabAir in 0.10f..0.25f,
+                    "$name in the appliance leaves ${"%.1f".format(cabAir * 100)}% of air, not about 26 %",
+                    cabAir in APPLIANCE_AIR_MIN..APPLIANCE_AIR_MAX,
                 )
             }
         }
@@ -504,6 +517,16 @@ class OccupantHeadFitTest {
     }
 
     private companion object {
+        /**
+         * A car's glass over a seated person: from its top, [SceneObjectRenderer.CAR_GLASS_TOP_Y_UNITS], down to the sill
+         * the person stands on, [SceneObjectRenderer.CAR_SILL_Y_UNITS] (22.5 units, the same on every body).
+         */
+        const val CAR_GLASS_HEIGHT_UNITS = SceneObjectRenderer.CAR_SILL_Y_UNITS - SceneObjectRenderer.CAR_GLASS_TOP_Y_UNITS
+
+        /** The appliance's air over its driver, about 26 % (decision 122), measured on the shipped busts. */
+        const val APPLIANCE_AIR_MIN = 0.25f
+        const val APPLIANCE_AIR_MAX = 0.27f
+
         /**
          * The seated family, by shape.
          *

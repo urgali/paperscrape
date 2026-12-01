@@ -1,6 +1,7 @@
 package com.paperscrape.livewallpaper.ui
 
 import com.paperscrape.livewallpaper.engine.PaperRenderer
+import com.paperscrape.livewallpaper.engine.StarAmount
 import com.paperscrape.livewallpaper.engine.StarsConfig
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,14 +28,16 @@ class ShootingStarsSwitchTest {
             for (held in listOf(
                 StarsConfig(visible = false, density = 1f, shooting = shooting),
                 StarsConfig(visible = true, density = 0f, shooting = shooting),
-                // Below 1/70 the field holds no star, and Show Stars reads off there.
-                StarsConfig(visible = true, density = 0.01f, shooting = shooting),
             )) {
                 val state = SettingsUiModel.shootingStars(held)
                 assertFalse("$held: the switch read on with no star shown", state.shownOn)
                 assertFalse("$held: locked while Show Stars reads off", state.interactive)
             }
         }
+        // Above 0 the field always holds a star ([StarAmount]: four at the least), so the switch is there to use.
+        assertEquals(StarAmount.FEWEST, StarAmount.countFor(0.01f))
+        assertTrue(SettingsUiModel.shootingStars(StarsConfig(visible = true, density = 0.01f, shooting = true)).shownOn)
+        assertTrue(SettingsUiModel.shootingStars(StarsConfig(visible = true, density = 0.01f, shooting = false)).interactive)
     }
 
     @Test

@@ -9,7 +9,10 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import com.paperscrape.livewallpaper.engine.CanvasSceneTarget
-import com.paperscrape.livewallpaper.engine.MountainSilhouette
+import com.paperscrape.livewallpaper.engine.DistantVillage
+import com.paperscrape.livewallpaper.engine.PaperMountain
+import com.paperscrape.livewallpaper.engine.PaperRenderer
+import com.paperscrape.livewallpaper.engine.StarField
 import com.paperscrape.livewallpaper.engine.PreviewItem
 import com.paperscrape.livewallpaper.engine.SceneCustomization
 import com.paperscrape.livewallpaper.engine.SceneShape
@@ -85,29 +88,51 @@ private fun drawScene(
     paint.color = scene.skyBottom
     target.drawRect(0f, horizon - 1f, w, h, paint)
 
-    // The sky's own dots: the stars, which stay above the town.
+    // The sky's own dots: the stars, which stay above the town -- points, and the scene's paper crosses and five-pointed
+    // stars (decision 120).
     for (dot in scene.dots) {
         if (dot.front) continue
         if (dot.y > horizon - 8f) continue
         paint.color = dot.colour
         paint.alpha = dot.alpha
-        target.drawCircle(dot.x, dot.y, dot.radius, paint)
+        when (dot.kind) {
+            StarField.CROSS -> {
+                diamond(shape, dot.x, dot.y, dot.radius, 0.24f * dot.radius)
+                target.drawShape(shape, paint)
+                diamond(shape, dot.x, dot.y, 0.19f * dot.radius, 0.8f * dot.radius)
+                target.drawShape(shape, paint)
+            }
+            StarField.STAR5 -> {
+                shape.reset()
+                shape.moveTo(dot.x, dot.y)
+                for (k in 0..10) {
+                    val a = (-90.0 + 36.0 * k) * Math.PI / 180.0
+                    val r = if (k % 2 == 0) dot.radius else dot.radius * 0.45f
+                    shape.lineTo(dot.x + (r * Math.cos(a)).toFloat(), dot.y + (r * Math.sin(a)).toFloat())
+                }
+                shape.close()
+                target.drawShape(shape, paint)
+            }
+            else -> target.drawCircle(dot.x, dot.y, dot.radius, paint)
+        }
         paint.alpha = 255
     }
 
     for (item in scene.backdrop) if (item.y < horizon) drawItem(item, target, blitter, paint, shape)
 
-    // The wallpaper's own mountain, `MountainSilhouette`'s parabolic arch, standing on the ground
-    // line; the hills, drawn next, cover its foot. The card drew half-ellipses here, and dunes for
-    // the Desert, under a comment saying that was what the wallpaper drew; it draws neither.
+    // The wallpaper's own mountain, the parabolic arch of [PaperMountain], standing on the ground
+    // line; the hills, drawn next, cover its foot. The Desert has no dunes here: the wallpaper
+    // draws none, so neither does the card.
     val base = horizon + 2f
     for (peak in scene.peaks) {
-        paint.color = peak.colour
-        // One polygon rather than the wallpaper's two halves: see `MountainSilhouette.whole`.
-        MountainSilhouette.whole(shape, peak.x, base, peak.halfWidth * 2f, base - peak.peakY)
-        target.drawShape(shape, paint)
-        // Its distant houses, before the next mountain covers what it covers (v5.11).
-        for (house in peak.houses) drawItem(house, target, blitter, paint, shape)
+        // The wallpaper's own paper mountain, two tones over its shadow ([PaperMountain], decision 127).
+        val height = base - peak.peakY
+        PaperMountain.draw(target, shape, paint, peak.x, base, peak.halfWidth * 2f, height, peak.colour, PaperRenderer.mountainShadowOffset(height))
+        // Its village, before the next mountain covers what it covers ([DistantVillage]): a pixel of the gallery card.
+        val v = peak.village ?: continue
+        val px = 1f / ThemePreviewScenes.GALLERY_PX_PER_UNIT
+        cardVillage.layout(peak.x, base, peak.halfWidth * 2f, height, v.seed, v.houses, v.unit, px)
+        cardVillage.draw(target, blitter, v.seed, v.unit, px, peak.colour, v.night, v.snow ?: DistantVillage.NO_SNOW, v.christmas, bulbRadius = 1.1f * px)
     }
 
     // The hills: one silhouette with a gentle wave, matching the single hill layer the scene
@@ -131,9 +156,9 @@ private fun drawScene(
         paint.color = scene.lake.colour
         target.drawRect(0f, scene.lake.top, w, scene.lake.bottom, paint)
     }
-    // Immediately after the water, and in a pass of its own: see [ThemePreviewScene.water]. The
-    // boats used to ride in `backdrop`, which is split at the horizon, so on the one theme whose
-    // water reaches above the horizon they were painted under it and vanished.
+    // Immediately after the water, and in a pass of its own: see [ThemePreviewScene.water]. In
+    // `backdrop`, which is split at the horizon, the boats of the one theme whose water reaches
+    // above the horizon would be painted under it and vanish.
     for (item in scene.water) drawItem(item, target, blitter, paint, shape)
 
     for (item in scene.backdrop) if (item.y >= horizon) drawItem(item, target, blitter, paint, shape)
@@ -172,13 +197,13 @@ private fun drawItem(item: PreviewItem, target: CanvasSceneTarget, blitter: Spri
     for (part in item.parts) {
         val outline = part.outline
         if (part.rectWidth > 0f) {
-            // A flat card, not a sprite: a house's lit window over its dark glass at night (v5.12), or a shut
-            // building's blinds (v5.14).
+            // A flat card, not a sprite: a house's lit window over its dark glass at night, or a shut
+            // building's blinds.
             paint.color = part.tint ?: continue
             target.drawRect(part.ox, part.oy, part.ox + part.rectWidth, part.oy + part.rectHeight, paint)
         } else if (outline != null) {
-            // A flat card of a shape: a band of a shut building's shutter, cut from its door's outline (v5.14), or a tower's
-            // Christmas star (v5.14C2).
+            // A flat card of a shape: a band of a shut building's shutter, cut from its door's outline, or a tower's
+            // Christmas star.
             paint.color = part.tint ?: continue
             shape.reset()
             shape.moveTo(outline[0], outline[1])
@@ -190,11 +215,11 @@ private fun drawItem(item: PreviewItem, target: CanvasSceneTarget, blitter: Spri
             shape.close()
             target.drawShape(shape, paint)
         } else if (part.discRadius > 0f) {
-            // A Christmas bulb (v5.14C2): a disc, as the wallpaper's preview draws one -- a circle on a Canvas.
+            // A Christmas bulb: a disc, as the wallpaper's preview draws one -- a circle on a Canvas.
             blitter.drawDisc(target, part.ox, part.oy, part.discRadius, part.tint ?: continue, part.alpha)
         } else if (part.scale != 1f || part.mirrored) {
-            // A sprite drawn larger than its size from its origin: a wreath (v5.14C2), scaled as `drawWreath` scales it;
-            // or mirrored about it, a roof's right-hand cobweb (v5.16) -- tinted where it is a mask, the cobweb since v5.17.
+            // A sprite drawn larger than its size from its origin: a wreath, scaled as `drawWreath` scales it; or mirrored
+            // about it, a roof's right-hand cobweb -- tinted where it is a mask, as the cobweb is.
             target.save()
             target.translate(part.ox, part.oy)
             target.scale(if (part.mirrored) -part.scale else part.scale, part.scale)
@@ -221,3 +246,16 @@ private fun drawItem(item: PreviewItem, target: CanvasSceneTarget, blitter: Spri
 private const val ROAD_TOP = 207f
 private const val ROAD_BOTTOM = 229f
 private const val ROAD_LINE_COLOUR = 0xFFE8E2D2.toInt()
+
+/** The card's villages, laid out and drawn one at a time on the UI thread. */
+private val cardVillage = DistantVillage()
+
+/** A diamond about ([cx], [cy]) reaching [rx] across and [ry] up and down, into [shape]: half of a paper cross. */
+private fun diamond(shape: SceneShape, cx: Float, cy: Float, rx: Float, ry: Float) {
+    shape.reset()
+    shape.moveTo(cx - rx, cy)
+    shape.lineTo(cx, cy - ry)
+    shape.lineTo(cx + rx, cy)
+    shape.lineTo(cx, cy + ry)
+    shape.close()
+}

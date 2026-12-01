@@ -123,6 +123,8 @@ fun SceneTheme.toJson(): JSONObject = JSONObject().apply {
     put("accentColor", accentColor)
     put("hasFireworks", hasFireworks)
     put("hasSantaSleigh", hasSantaSleigh)
+    put("starSkySeed", starSky.seed)
+    put("starSkyColours", JSONArray(starSky.colours.toList()))
 }
 
 private fun JSONArray.toIntArray(): IntArray = IntArray(length()) { getInt(it) }
@@ -171,7 +173,24 @@ fun sceneThemeFromJson(json: JSONObject): SceneTheme = SceneTheme(
     accentColor = json.getInt("accentColor"),
     hasFireworks = json.optBoolean("hasFireworks", false),
     hasSantaSleigh = json.optBoolean("hasSantaSleigh", false),
+    starSky = starSkyFromJson(json),
 )
+
+/**
+ * The theme's night sky as stored; a theme written before the sky was a theme's (no `starSkySeed`) takes the sky of
+ * the built-in theme of its id, or, for any other id, one of the built-in skies picked by it (decision 120).
+ */
+private fun starSkyFromJson(json: JSONObject): StarSky {
+    val colours = json.optJSONArray("starSkyColours")
+    if (json.has("starSkySeed") && colours != null && colours.length() == 4) {
+        return runCatching { StarSky(json.getInt("starSkySeed"), colours.toIntArray()) }.getOrNull()
+            ?: fallbackStarSky(json.optString("id"))
+    }
+    return fallbackStarSky(json.optString("id"))
+}
+
+private fun fallbackStarSky(id: String): StarSky =
+    ThemeCatalog.ALL.firstOrNull { it.id == id }?.starSky ?: StarSky.forRandom(id, ThemeCatalog.ALL)
 
 fun StaticSceneObject.toJson(): JSONObject = JSONObject().apply {
     put("type", type.name)
@@ -302,6 +321,7 @@ fun SceneCustomization.toJson(): JSONObject = JSONObject().apply {
     put("peopleNightDensity", peopleNightDensity.toDouble())
     put("carsNightDensity", carsNightDensity.toDouble())
     put("keepRoad", keepRoad)
+    put("parkedCars", parkedCars)
     put("shopsVisible", shopsVisible)
     put("publicsVisible", publicsVisible)
     // For a release that knows one switch for the six buildings among the houses: it reads this and not the two above,
@@ -379,7 +399,10 @@ fun SceneCustomization.toJson(): JSONObject = JSONObject().apply {
         })
     })
     put("stars", JSONObject().apply {
-        put("visible", stars.visible); put("density", stars.density.toDouble()); put("shooting", stars.shooting)
+        // `amount` is *# of Stars* as drawn today (decision 120); `density` the same number of stars in the earlier
+        // linear meaning, for an older build reading this file ([StarAmount.legacyOf]).
+        put("visible", stars.visible); put("amount", stars.density.toDouble())
+        put("density", StarAmount.legacyOf(stars.density).toDouble()); put("shooting", stars.shooting)
     })
     put("sky", JSONObject().apply {
         put("colorDayHigh", sky.colorDayHigh); put("colorDayLow", sky.colorDayLow)
@@ -412,6 +435,7 @@ fun SceneCustomization.toJson(): JSONObject = JSONObject().apply {
     })
     put("fallColorsEnabled", fallColorsEnabled)
     put("winterColorsEnabled", winterColorsEnabled)
+    put("winterClothes", winterClothes)
     // *Lights on the buildings* is stored under the name older builds read their one Christmas switch from.
     put("christmasDecorationsEnabled", christmasBuildingLightsEnabled)
     put("christmasTreeLightsEnabled", christmasTreeLightsEnabled)
@@ -494,6 +518,8 @@ fun sceneCustomizationFromJson(json: JSONObject?, theme: SceneTheme? = null, lay
         carsNightDensity = carsNightDensity,
         // A payload without it was written before *Keep the road* existed: [readAsDrawnBefore] below.
         keepRoad = json.optBoolean("keepRoad", false),
+        // On when absent, as every theme ships it: a file written without the switch shows them.
+        parkedCars = json.optBoolean("parkedCars", defaults.parkedCars),
         // Without a switch of their own, the shops and the public buildings stood while the one switch and the
         // buildings' did (decision 109): read as that scene ([SceneCustomization.placeSwitchAsDrawnBefore]).
         shopsVisible = if (json.has("shopsVisible")) {
@@ -596,7 +622,13 @@ fun sceneCustomizationFromJson(json: JSONObject?, theme: SceneTheme? = null, lay
         stars = json.optJSONObject("stars")?.let {
             StarsConfig(
                 visible = it.optBoolean("visible", defaults.stars.visible),
-                density = it.optFinite("density", defaults.stars.density),
+                // `amount` when the file has it; else the earlier linear `density`, read as the stars it drew
+                // ([StarAmount.fromLegacy]); else the theme's own.
+                density = when {
+                    it.has("amount") -> it.optFinite("amount", defaults.stars.density)
+                    it.has("density") -> StarAmount.fromLegacy(it.optFinite("density", 0f))
+                    else -> defaults.stars.density
+                },
                 // On when absent, as every theme ships it: a file written without the switch shows them.
                 shooting = it.optBoolean("shooting", defaults.stars.shooting),
             )
@@ -660,6 +692,10 @@ fun sceneCustomizationFromJson(json: JSONObject?, theme: SceneTheme? = null, lay
         } ?: defaults.rainbow,
         fallColorsEnabled = json.optBoolean("fallColorsEnabled", defaults.fallColorsEnabled),
         winterColorsEnabled = json.optBoolean("winterColorsEnabled", defaults.winterColorsEnabled),
+        // A file written before *Winter clothes* (decision 130) reads it as the clothes it drew: its palette's.
+        winterClothes = json.optBoolean(
+            "winterClothes", json.optBoolean("winterColorsEnabled", defaults.winterColorsEnabled),
+        ),
         // A payload without `christmasDecorationsEnabled` has one flag for winter and Christmas, the
         // lights hanging off the winter flag: its winter flag is its lights (`christmasLights` above), so
         // a theme saved lit comes back lit.

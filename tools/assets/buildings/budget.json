@@ -1,87 +1,15 @@
 {
  "shipped_perimeter": {
-  "files": 115,
-  "decoded": 8998596,
-  "uploaded_level0": 8897292
+  "files": 103,
+  "decoded": 8797608,
+  "uploaded_level0": 8703752
  },
  "concepts": {
   "mix": {
-   "files": 115,
-   "decoded": 8998596,
-   "uploaded_level0": 8897292,
+   "files": 103,
+   "decoded": 8797608,
+   "uploaded_level0": 8703752,
    "per_file": {
-    "distant_chalet_fx": {
-     "w": 93,
-     "h": 75,
-     "decoded": 27900,
-     "uploaded": 27156
-    },
-    "distant_chalet_mg": {
-     "w": 57,
-     "h": 42,
-     "decoded": 9576,
-     "uploaded": 9184
-    },
-    "distant_chalet_mw": {
-     "w": 93,
-     "h": 75,
-     "decoded": 27900,
-     "uploaded": 27156
-    },
-    "distant_chalet_snow_fx": {
-     "w": 78,
-     "h": 48,
-     "decoded": 14976,
-     "uploaded": 14352
-    },
-    "distant_cottage_fx": {
-     "w": 75,
-     "h": 78,
-     "decoded": 23400,
-     "uploaded": 22484
-    },
-    "distant_cottage_mg": {
-     "w": 15,
-     "h": 21,
-     "decoded": 1260,
-     "uploaded": 1140
-    },
-    "distant_cottage_mw": {
-     "w": 75,
-     "h": 78,
-     "decoded": 23400,
-     "uploaded": 22484
-    },
-    "distant_cottage_snow_fx": {
-     "w": 60,
-     "h": 45,
-     "decoded": 10800,
-     "uploaded": 10560
-    },
-    "distant_tall_fx": {
-     "w": 63,
-     "h": 99,
-     "decoded": 24948,
-     "uploaded": 23668
-    },
-    "distant_tall_mg": {
-     "w": 18,
-     "h": 45,
-     "decoded": 3240,
-     "uploaded": 3240
-    },
-    "distant_tall_mw": {
-     "w": 63,
-     "h": 99,
-     "decoded": 24948,
-     "uploaded": 23668
-    },
-    "distant_tall_snow_fx": {
-     "w": 48,
-     "h": 45,
-     "decoded": 8640,
-     "uploaded": 8448
-    },
     "fire_station_fx": {
      "w": 258,
      "h": 192,

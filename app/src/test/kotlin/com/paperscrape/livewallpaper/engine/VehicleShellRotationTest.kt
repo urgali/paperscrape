@@ -8,12 +8,12 @@ import org.junit.Test
 /**
  * A car's body is a property of the car, not of the frame it is drawn in.
  *
- * v4.19 gives the street three civilian bodies and lets a plain car pick one. The requirement the
- * pass was given is not that the pick is varied -- that is easy -- but that it is **stable**: a
- * vehicle must not change model while it crosses the screen, while the home screen is swiped, or
- * when another vehicle enters or leaves the frame.
+ * The street carries three civilian cars and the bus, and a plain car picks its body. The requirement
+ * is not that the pick is varied -- that is easy -- but that it is **stable**: a vehicle must not
+ * change model while it crosses the screen, while the home screen is swiped, or when another vehicle
+ * enters or leaves the frame.
  *
- * That is exactly the class of defect v4.17's falling leaves had, where the colour came from
+ * That is exactly the class of defect falling leaves once had, where the colour came from
  * `i % visibleCount` over a list the visibility pass rebuilt every frame, so a leaf changed colour
  * whenever a *different* leaf appeared. The shape of the fix is that the body is a pure function
  * of the vehicle's own immutable identity and is resolved once, at runtime construction, where no
@@ -94,7 +94,7 @@ class VehicleShellRotationTest {
     }
 
     /**
-     * The rotation is not vacuous: all three bodies actually occur in the shipped catalogue, and
+     * The rotation is not vacuous: all four bodies actually occur in the shipped catalogue, and
      * no one of them takes the whole road.
      */
     @Test
@@ -122,28 +122,29 @@ class VehicleShellRotationTest {
      * both are constants. So "the distribution" is not something to sample: it is a hand of ten
      * cards, and this deals it out and counts it.
      *
-     * v4.19's avalanche hash dealt **5 saloons, 3 estates, 2 compacts**, which is where the
-     * shipped 51 / 31 / 19 came from. Four-three-three is the most even deal ten items admit, and
-     * the estate takes the fourth because the two liveried types already pin a compact and a
-     * saloon onto the road -- see [CarShell.forCar].
+     * An avalanche hash would deal **5 saloons, 3 estates, 2 compacts**. Three of each car and the
+     * bus (decision 123) is the most even deal ten items admit with one bus: the bus takes the slot
+     * that would be the estate's fourth, because the two liveried types already pin a compact and a
+     * saloon onto the road -- see [CarShell.forCar] -- and it takes the near lane's first slot.
      */
     @Test
-    fun `the ten candidate identities are dealt four-three-three`() {
+    fun `the ten candidate identities are dealt three-three-three and the bus`() {
         val counts = everyIdentity().values.flatten().groupingBy { it }.eachCount()
         assertEquals(
-            "the deal is not 4/3/3, so it is not the most even one ten slots allow",
-            mapOf(CarShell.ESTATE to 4, CarShell.SALOON to 3, CarShell.COMPACT to 3),
+            "the deal is not 3/3/3 and the bus, so it is not the most even one ten slots allow",
+            mapOf(CarShell.BUS to 1, CarShell.ESTATE to 3, CarShell.SALOON to 3, CarShell.COMPACT to 3),
             counts,
         )
+        assertEquals("the bus is the near lane's first slot", CarShell.BUS, everyIdentity().getValue("near")[0])
     }
 
     /**
      * The order of the deal, which is what keeps it from reading as a repeating cycle.
      *
-     * Balance alone would be satisfied by A/B/C/A/B/C..., and that was the objection v4.19 raised
-     * against a plain modulo -- rightly. These are the three properties that answer it, asserted
-     * rather than eyeballed: a lane never shows the same body twice running, each lane carries all
-     * three, and the two lanes never hold the same body at the same queue position.
+     * Balance alone would be satisfied by A/B/C/A/B/C..., which is the objection to a plain modulo.
+     * These are the three properties that answer it, asserted rather than eyeballed: a lane never
+     * shows the same body twice running, each lane carries all three cars, and the two lanes never
+     * hold the same body at the same queue position.
      */
     @Test
     fun `the deal reads as a mixture rather than as a cycle`() {
@@ -155,7 +156,10 @@ class VehicleShellRotationTest {
                     queue[i] != queue[i - 1],
                 )
             }
-            assertEquals("the $lane lane does not carry all three bodies: $queue", 3, queue.toSet().size)
+            assertTrue(
+                "the $lane lane does not carry all three cars: $queue",
+                queue.toSet().containsAll(listOf(CarShell.COMPACT, CarShell.SALOON, CarShell.ESTATE)),
+            )
         }
         val near = byLane.getValue("near")
         val far = byLane.getValue("far")
@@ -168,8 +172,9 @@ class VehicleShellRotationTest {
     }
 
     /**
-     * The maintainer's criterion, on the population it is about: **no body under 25% or over 40%
-     * of the civilian cars**, over a sample of at least a thousand.
+     * The maintainer's criterion, on the population it is about: **no car under 25% or over 40%
+     * of the civilian traffic**, over a sample of at least a thousand, and the bus, one slot in ten,
+     * no more than 15% of it.
      *
      * The ten identities are the same in every theme; what differs from theme to theme is which of
      * them come up as a taxi, a patrol car or a fire engine and so leave the civilian population.
@@ -177,7 +182,7 @@ class VehicleShellRotationTest {
      * which is exactly the axis that moves.
      */
     @Test
-    fun `no body is under a quarter or over two fifths of the civilian traffic`() {
+    fun `no car is under a quarter or over two fifths of the civilian traffic, and the bus is one in ten`() {
         val civilian = (0 until 250).flatMap { seed ->
             SceneObjectCatalog.generateCarCandidates(seed, accentColor = 0xFF804020.toInt())
         }.filter { it.type == CarType.PLAIN }
@@ -187,10 +192,12 @@ class VehicleShellRotationTest {
         val report = CarShell.entries.joinToString {
             "$it ${"%.1f".format(100f * (counts[it] ?: 0) / civilian.size)}%"
         }
-        for (shell in CarShell.entries) {
+        for (shell in listOf(CarShell.COMPACT, CarShell.SALOON, CarShell.ESTATE)) {
             val share = (counts[shell] ?: 0).toFloat() / civilian.size
-            assertTrue("over ${civilian.size} civilian cars: $report", share in 0.25f..0.40f)
+            assertTrue("over ${civilian.size} civilian vehicles: $report", share in 0.25f..0.40f)
         }
+        val bus = (counts[CarShell.BUS] ?: 0).toFloat() / civilian.size
+        assertTrue("over ${civilian.size} civilian vehicles: $report", bus in 0.05f..0.15f)
     }
 
     /** The ten identities, laid out as the two lanes' queues -- the deal, read back from `forCar`. */
@@ -226,7 +233,7 @@ class VehicleShellRotationTest {
 
     private fun rendererSource(): File {
         // Walked to null rather than tested through `parentFile`, a platform type: the older shape
-        // compiled with "Java type mismatch: inferred type is 'File?'" (v5.9C, inventory I-10).
+        // does not compile against the platform type.
         var dir: File? = File(".").absoluteFile
         while (dir != null) {
             val candidate = File(dir, "src/main/kotlin/com/paperscrape/livewallpaper/engine/SceneObjectRenderer.kt")

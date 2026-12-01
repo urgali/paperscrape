@@ -188,13 +188,16 @@ class HalloweenDecorationsTest(unittest.TestCase):
                     with self.subTest(piece=label, colour="#%06X" % int(key), first=pts[0]):
                         self.assertTrue(any(ok[p] for p in pts), f"{len(pts)} px of #{int(key):06X} under 2 px everywhere")
 
-    def test_the_cobwebs_threads_are_two_pixels_wide_at_the_farthest_house(self):
-        """The threads are bands of one width, three of them straight and a row of scallops in two runs; the one across the
-        diagonal holds no upright square of 2 px even when it is wider, so the rule above sees only where the threads meet:
-        their width is held here, and measured on the drawing -- rendered without antialiasing at eight times the 3x of the
-        others, each straight thread at half its reach (nearer its end the row of scallops joins it), and each run of scallops at its three inner points, across the band
-        (along its normal): every one 2 px wide at the farthest house, to within a pixel of the render."""
-        self.assertGreaterEqual(deco.WEB_THREAD * self.px_per_unit, 2.0)
+    def test_the_cobwebs_threads_are_the_width_the_maintainer_chose(self):
+        """The threads are bands of one width, four of them straight and three rings across them; a slanted one holds no
+        upright square of 2 px even when it is wider, so the rule above sees only where the threads meet: their width is held
+        here, and measured on the drawing -- rendered without antialiasing at eight times the 3x of the others, each straight
+        thread between its first two rings, and each ring at its points between the threads, across the band (along its
+        normal): every one WEB_THREAD wide, to within a pixel of the render. **WEB_THREAD is an exception to the 2 px rule, the
+        maintainer's** (decision 128, 2026-11-28): 1.6 px at the farthest house, where at 2 px the rings close up and the web
+        reads as a white blot. Held here so that it is never thinner than he saw, nor quietly widened back."""
+        self.assertEqual(deco.WEB_THREAD, 2.0)
+        self.assertAlmostEqual(deco.WEB_THREAD * self.px_per_unit, 1.62, delta=0.01)
         k = 8
         svg = self.out[deco.SVG_DIR / "deco_cobweb.svg"].decode()
         w = re.search(r'<svg[^>]* width="([0-9.]+)"', svg).group(1)
@@ -220,22 +223,21 @@ class HalloweenDecorationsTest(unittest.TestCase):
             return (hi - lo + 1) / scale
 
         reach = deco.WEB_REACH
-        diagonal = math.cos(math.radians(45))
-        widths = {
-            "along the eave": across((reach * 0.5, 0.0), (0.0, 1.0)),
-            "down the wall": across((0.0, reach * 0.5), (1.0, 0.0)),
-            "across the diagonal": across((reach * 0.5 * diagonal, reach * 0.5 * diagonal), (-diagonal, diagonal)),
-        }
-        for seg in range(2):
-            run = deco.scallop_points(seg)
-            for n in range(1, len(run) - 1):
+        mid = reach * (deco.WEB_RINGS[0] + deco.WEB_RINGS[1]) / 2
+        widths = {}
+        for a in deco.WEB_THREAD_ANGLES:
+            r = math.radians(a)
+            widths[f"the thread at {a:g} degrees"] = across((mid * math.cos(r), mid * math.sin(r)), (-math.sin(r), math.cos(r)))
+        for ring in range(len(deco.WEB_RINGS)):
+            run = deco.ring_points(ring)
+            for n in range(1, len(run) - 1, 2):
                 tx, ty = run[n + 1][0] - run[n - 1][0], run[n + 1][1] - run[n - 1][1]
                 length = math.hypot(tx, ty)
-                widths[f"the scallops' run {seg} at its point {n}"] = across(run[n], (-ty / length, tx / length))
-        need = 2.0 / self.px_per_unit - 1 / scale
+                widths[f"ring {ring} at its point {n}"] = across(run[n], (-ty / length, tx / length))
+        need = deco.WEB_THREAD - 1 / scale
         for where, units in widths.items():
             with self.subTest(where=where):
-                self.assertGreaterEqual(units, need, f"the thread {where} is {units * self.px_per_unit:.2f} px")
+                self.assertGreaterEqual(units, need, f"the thread {where} is {units:.2f} units, {units * self.px_per_unit:.2f} px")
 
     def test_the_paper_between_two_cuts_is_two_pixels_or_more(self):
         """Between the jack-o'-lantern's two eyes, and between an eye and its grin, the pumpkin's paper is 2 px at the
@@ -295,21 +297,24 @@ class HalloweenDecorationsTest(unittest.TestCase):
         self.assertAlmostEqual(0.0, middle, delta=0.5, msg="the pumpkin is not centred on its point")
 
     def test_the_narrowest_band_is_the_drawings(self):
-        """DECORATION_BAND_UNITS, which the gallery card sizes its copies on, is the band the pieces are drawn at -- the cobweb's
-        threads, the jack-o'-lantern's cuts -- and the drawing's: the narrowest piece of the two, the
-        jack-o'-lantern by day and at night, holds a square within a pixel and a half of DECORATION_BAND_UNITS x 3, and the cobweb's
-        thread along the eave, at half its reach, is that many pixels tall within a pixel and a half."""
+        """DECORATION_BAND_UNITS, which the gallery card sizes its copies on, is the band the jack-o'-lantern's pieces are drawn
+        at, and the drawing's: its narrowest piece, by day and at night, holds a square within a pixel and a half of
+        DECORATION_BAND_UNITS x 3. The cobweb's threads are the maintainer's exception (decision 128), narrower: the thread along
+        the eave, halfway between the first ring and the second's sag, is WEB_THREAD x 3 pixels tall within a pixel and a half,
+        so on the card, sized on the pumpkin's band, the threads are WEB_THREAD / DECORATION_BAND_UNITS of its 2 px."""
         band = self.t["DECORATION_BAND_UNITS"]
         self.assertEqual(deco.MIN_BAND, band)
-        self.assertEqual(deco.WEB_THREAD, band)
-        images = (self.crisp["deco_cobweb"], self.crisp["deco_jack_o_lantern"], self.night)
+        self.assertLess(deco.WEB_THREAD, band)
+        images = (self.crisp["deco_jack_o_lantern"], self.night)
         narrowest = min(narrowest_piece(image) for image in images)
         self.assertLessEqual(abs(narrowest - band * PX), 1.5, f"the narrowest piece holds {narrowest} px, the band is {band * PX:.1f}")
         web = colour_mask(np.array(self.crisp["deco_cobweb"]), deco.WEB)
-        x = int(round((deco.WEB_REACH * 0.5 - self.t["WEB_X"]) * PX))
+        clear = (deco.ring_points(0)[0][0] + deco.ring_points(1)[1][0]) / 2
+        x = int(round((clear - self.t["WEB_X"]) * PX))
         rows = np.nonzero(web[:, x])[0]
         run = int(np.argmax(np.diff(rows) > 1)) + 1 if (np.diff(rows) > 1).any() else len(rows)
-        self.assertLessEqual(abs(run - band * PX), 1.5, f"the eave's thread is {run} px tall, the band is {band * PX:.1f}")
+        thread = deco.WEB_THREAD * PX
+        self.assertLessEqual(abs(run - thread), 1.5, f"the eave's thread is {run} px tall, the thread is {thread:.1f}")
 
     def test_every_sprite_is_on_the_grid(self):
         # The PNGs as shipped, read off the disk: the generator writes them on the grid by construction, a hand-edited or

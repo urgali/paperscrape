@@ -68,7 +68,10 @@ class VehicleOccupantScaleTest {
         progress: Float = CAR_PROGRESS,
         shell: CarShell? = null,
     ): Bitmap {
-        val spec = carSpecFor(type, lane, reverse, progress, shell)
+        // The bus (the near lane's first plain car, decision 123) has six panes: a measure of one cabin takes a car,
+        // and the bus's seats are held by `VehiclePedestrianScaleTest` and by the pillar test's BUS row.
+        val placed = carSpecFor(type, lane, reverse, progress, shell)
+        val spec = if (shell == null && CarShell.forCar(placed) == CarShell.BUS) carSpecFor(type, lane, reverse, progress, CarShell.SALOON) else placed
         val layout = SceneObjectLayout(staticObjects = emptyList(), cars = listOf(spec))
         // A car whose identity had to be chosen starts at its own queue slot and is *driven* to
         // where the measurement wants it, at one unit of progress per second, so it arrives at
@@ -140,6 +143,10 @@ class VehicleOccupantScaleTest {
             }
         }
 
+    /** The lanes a body drives in: the bus only in the near lane's first slot (decision 123), the others in both. */
+    private fun lanesFor(shell: CarShell?): List<Float> =
+        if (shell == CarShell.BUS) listOf(SceneSpace.ROAD_LANE_NEAR_Y_FRACTION) else LANES
+
     private fun render(layout: SceneObjectLayout, peopleVisible: Boolean, advanceBy: Float = 0f): Bitmap {
         val defaults = defaultCustomizationFor(THEME_ID)
         val customization = defaults.copy(
@@ -150,6 +157,8 @@ class VehicleOccupantScaleTest {
             // walking figure's face and the measurement would be about headwear.
             winterColorsEnabled = false,
             christmasBuildingLightsEnabled = false, christmasTreeLightsEnabled = false, christmasFirsEnabled = false,
+            // The two parked cars (decision 124) carry glass and bodies too: off, so a frame holds the one vehicle measured.
+            parkedCars = false,
         )
         val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
         val target = CanvasSceneTarget()
@@ -587,22 +596,12 @@ class VehicleOccupantScaleTest {
             val glass = glassBox(frameWithOneCar(CarType.PLAIN, lane))
                 ?: error("no glass found on lane $lane")
             val units = glass.height / unitPx(lane, CarType.PLAIN)
-            // The coloured pane loses about a unit to its own rounded top corners and the
-            // anti-aliased edge against the roof band, so the drawn bbox reads ~22 of 23 units.
-            assertEquals(
-                "the glass on lane $lane measured $units units tall",
-                SceneObjectRenderer.CAR_GLASS_HEIGHT_UNITS,
-                units,
-                1.5f,
-            )
-            // The glass sprite is blitted at its authored size, without a stretch: a pane coming
-            // out taller than authored would mean a stretch is being applied.
-            assertEquals(
-                "the pane is drawn at the size it is authored",
-                SceneObjectRenderer.CAR_GLASS_SPRITE_HEIGHT_UNITS,
-                units,
-                1.5f,
-            )
+            // The pane shows from the glass's top, sized for the seated heads (decision 122), down to the belt, where the
+            // door's paper is laid over it: the hole the glass is seen through. The sprite is a little larger than its
+            // hole, so it is drawn at its authored size and never stretched to fill it.
+            val hole = CarShell.SALOON.beltYUnits - SceneObjectRenderer.CAR_GLASS_TOP_Y_UNITS
+            assertEquals("the glass on lane $lane measured $units units tall", hole, units, 1.5f)
+            assertTrue("the hole ($hole units) is no taller than the pane drawn into it ($GLASS_SPRITE_HEIGHT_CAR_UNITS)", hole <= GLASS_SPRITE_HEIGHT_CAR_UNITS)
         }
     }
 
@@ -611,21 +610,19 @@ class VehicleOccupantScaleTest {
     fun theGlassGrewDownwardsAndTheRoofLineDidNotMove() {
         for (lane in LANES) {
             val glass = glassBox(frameWithOneCar(CarType.PLAIN, lane))!!
+            val shell = CarShell.forCar(CarObject(lane, 0f, -CAR_PROGRESS, 0, true, CarType.PLAIN)).let { if (it == CarShell.BUS) CarShell.SALOON else it }
+            // What shows is the hole (decision 121: the glass is a paper a little larger than it), from the top of the panes'
+            // outline down to the door drawn again over the shoulders, which starts DOOR_BAND_OVERLAP_UNITS above the belt;
+            // the whole body rides up to CAR_BOUNCE_UNITS off its wheels, where the local y is measured from.
+            val holeTop = shell.panes.minOf { pane -> (1 until pane.size step 2).minOf { pane[it] } }
+            val doorTop = shell.beltYUnits - SceneObjectRenderer.DOOR_BAND_OVERLAP_UNITS
+            val bounce = SceneObjectRenderer.CAR_BOUNCE_UNITS
             val topUnits = localY(glass.minY, lane, CarType.PLAIN)
-            assertEquals(
-                "the glass top on lane $lane is at local y $topUnits",
-                SceneObjectRenderer.CAR_GLASS_TOP_Y_UNITS,
-                topUnits,
-                1.5f,
-            )
+            assertTrue("the glass top on lane $lane is at local y $topUnits, the hole's at $holeTop", topUnits in (holeTop - bounce - 1.5f)..(holeTop + 1.5f))
+            assertTrue("the hole's top ($holeTop) is the heads' air (${SceneObjectRenderer.CAR_GLASS_TOP_Y_UNITS})", holeTop <= SceneObjectRenderer.CAR_GLASS_TOP_Y_UNITS + 1e-3f)
             val bottomUnits = localY(glass.maxY, lane, CarType.PLAIN)
             // The bottom edge loses a row or two to anti-aliasing against the door colour.
-            assertEquals(
-                "the sill on lane $lane is at local y $bottomUnits",
-                SceneObjectRenderer.CAR_SILL_Y_UNITS,
-                bottomUnits,
-                1.5f,
-            )
+            assertTrue("the glass bottom on lane $lane is at local y $bottomUnits, the door's top at $doorTop", bottomUnits in (doorTop - bounce - 1.5f)..(doorTop + 1.5f))
         }
     }
 
@@ -657,7 +654,7 @@ class VehicleOccupantScaleTest {
     @Test
     fun everyOccupantHasGlassAboveTheirHead() {
         for ((type, shell) in typesAndShells()) {
-            for (lane in LANES) {
+            for (lane in lanesFor(shell)) {
                 val frame = frameWithOneCar(type, lane, shell = shell)
                 val glass = glassBox(frame) ?: error("$type on $lane has no glass")
                 val band = maxOf(1, ((glass.maxY - glass.minY + 1) * 0.10f).toInt())
@@ -728,7 +725,7 @@ class VehicleOccupantScaleTest {
     fun everyVehicleTypeDrawsItsDriverAtTheSizeItsGlassImplies() {
         val deviations = ArrayList<Pair<String, Float>>()
         for ((type, shell) in typesAndShells()) {
-            for (lane in LANES) {
+            for (lane in lanesFor(shell)) {
                 val frame = frameWithOneCar(type, lane, shell = shell)
                 val pixels = IntArray(WIDTH * HEIGHT)
                 frame.getPixels(pixels, 0, WIDTH, 0, 0, WIDTH, HEIGHT)
@@ -994,10 +991,11 @@ class VehicleOccupantScaleTest {
     @Test
     fun theDriversRotateThroughTheSkinTones() {
         val tones = mutableSetOf<Int>()
+        // Six drivers: each car body on each lane, each its own identity and so its own deal of the tones.
         for (lane in LANES) {
-            for (progress in listOf(0.3f, 0.5f, 0.7f)) {
-                val frame = frameWithOneCar(CarType.PLAIN, lane, progress = progress)
-                val centreX = progress * (WIDTH + 2 * CAR_TRAVEL_MARGIN) - CAR_TRAVEL_MARGIN
+            for (shell in listOf(CarShell.COMPACT, CarShell.SALOON, CarShell.ESTATE)) {
+                val frame = frameWithOneCar(CarType.PLAIN, lane, shell = shell)
+                val centreX = CAR_PROGRESS * (WIDTH + 2 * CAR_TRAVEL_MARGIN) - CAR_TRAVEL_MARGIN
                 val px = unitPx(lane, CarType.PLAIN)
                 val face = skinBlobs(frame).minByOrNull { abs(it.centreX - centreX) / px }
                 if (face != null) {
@@ -1027,20 +1025,43 @@ class VehicleOccupantScaleTest {
      */
     @Test
     fun noOccupantPixelLeavesTheGlass() {
-        for ((type, shell) in typesAndShells()) {
-            for (lane in LANES) {
+        // One cabin's pane a vehicle: the bus's six panes are held by `VehiclePedestrianScaleTest` (each seat inside its own).
+        for ((type, shell) in typesAndShells().filter { it.second != CarShell.BUS }) {
+            for (lane in lanesFor(shell)) {
                 val frame = frameWithOneCar(type, lane, shell = shell)
                 val px = unitPx(lane, type)
                 val centreX = CAR_PROGRESS * (WIDTH + 2 * CAR_TRAVEL_MARGIN) - CAR_TRAVEL_MARGIN
                 val groundY = lane * HEIGHT
                 val isTruck = type == CarType.FIRE_TRUCK
                 val pane = glassPane(type, shell)
-                val paneL = pane[0]
-                val paneR = pane[1]
+                // Every pane the body has: the estate's rear side window, where nobody sits, is glass too, and its frame.
+                val xs = shell?.panes?.flatMap { p -> (0 until p.size step 2).map { p[it] } }
+                val paneL = minOf(pane[0], xs?.minOrNull() ?: pane[0])
+                val paneR = maxOf(pane[1], xs?.maxOrNull() ?: pane[1])
                 val paneT = pane[2]
                 val paneB = pane[3]
                 val pixels = IntArray(WIDTH * HEIGHT)
                 frame.getPixels(pixels, 0, WIDTH, 0, 0, WIDTH, HEIGHT)
+                // The body's own papers (decision 121): the cabin a flat white mask, so the car's colour comes out exactly,
+                // the slab and the rocker band its 224 and 214 greys -- any of which may be a colour of the people's clothes.
+                val body = defaultCustomizationFor(THEME_ID).colorFor(carSpecFor(type, lane, true, CAR_PROGRESS, shell), 1f)
+                val bodyPapers = listOf(255, 224, 214, 161).map { k ->
+                    intArrayOf(((body shr 16) and 0xFF) * k / 255, ((body shr 8) and 0xFF) * k / 255, (body and 0xFF) * k / 255)
+                }
+                fun isBodyPaper(p: Int): Boolean = type == CarType.PLAIN && bodyPapers.any {
+                    abs(((p shr 16) and 0xFF) - it[0]) <= 3 && abs(((p shr 8) and 0xFF) - it[1]) <= 3 && abs((p and 0xFF) - it[2]) <= 3
+                }
+                // The cream frame's edge over the body (decision 121): the frames are a drawing (`car_frames_*`), whose edge row is
+                // a blend of the cream and the body's paper -- #F2E2C6 over the compact's roof, within 4 of a cream of the clothes
+                // (#EFDFC4). A pixel on that blend is the frame, vehicle artwork as the papers are.
+                val cream = channelsOf(SceneObjectRenderer.CAR_FRAME_COLOUR)
+                fun isFrameOverBody(p: Int): Boolean = type != CarType.FIRE_TRUCK && bodyPapers.any { b ->
+                    val c = channelsOf(p)
+                    val k = (0..2).maxByOrNull { abs(cream[it] - b[it]) }!!
+                    if (abs(cream[k] - b[k]) < 16) return@any false
+                    val t = (c[k] - b[k]).toFloat() / (cream[k] - b[k])
+                    t in 0f..1f && (0..2).all { abs(c[it] - (b[it] + t * (cream[it] - b[it]))) <= 3f }
+                }
                 var outside = 0
                 var firstOutside = ""
                 for (y in 0 until HEIGHT) {
@@ -1054,8 +1075,20 @@ class VehicleOccupantScaleTest {
                     for (x in 0 until WIDTH) {
                         val localX = (x - centreX) / px
                         if (localX < -55f || localX > 55f) continue
+                        // The cabin's span, a head's width either side of its pane: the bonnet and the boot are the body's
+                        // paper, whose cut edges are drawn in the same ink as the hair (decision 121), and a shoulder that
+                        // left the glass would leave it below or above the pane, inside this span.
+                        // And down to six units under the sill: a shoulder through the door shows right under it; lower are the
+                        // paper bumpers and the wheels, cut and blended in colours a palette can share.
+                        if (type != CarType.FIRE_TRUCK && (localX < paneL - CABIN_SPAN_MARGIN_CAR_UNITS || localX > paneR + CABIN_SPAN_MARGIN_CAR_UNITS || localY > paneB + 6f)) {
+                            runLen = 0; continue
+                        }
                         val p = pixels[y * WIDTH + x]
-                        if (!isOccupantColour(p)) { runLen = 0; continue }
+                        // Not the ink: every paper of the cars of decision 121 is cut with an ink edge, the bonnet's and the
+                        // windscreen's foot included, the same 0x2B2A33 as the hair's outline. A shoulder out of the glass is
+                        // skin and clothes, which this scan still sees.
+                        val ink = abs(((p shr 16) and 0xFF) - 0x2B) <= 4 && abs(((p shr 8) and 0xFF) - 0x2A) <= 4 && abs((p and 0xFF) - 0x33) <= 4
+                        if (ink || isBodyPaper(p) || isFrameOverBody(p) || !isOccupantColour(p)) { runLen = 0; continue }
                         runLen++
                         if (runLen < MIN_RUN_PX) continue
                         // The taxi's roof sign, the police light bar and the taxi's chequer band
@@ -1084,10 +1117,13 @@ class VehicleOccupantScaleTest {
                         if (isTruck && inTruckBand(localX, localY)) continue
                         // The wheels: ink discs, and the scene's ink is also the black hair.
                         if (inWheelDisc(type, shell, localX, localY)) continue
-                        val inside = localX >= paneL - 0.5f && localX <= paneR + 0.5f &&
-                            localY >= paneT - 0.5f && localY <= paneB + 0.5f
+                        // Half a unit of anti-aliasing, and on a car the cream frame that straddles the cut edge (decision 121),
+                        // whose blend with the glass at its rim falls within a skin tone's tolerance.
+                        val rim = 0.5f + if (isTruck) 0f else SceneObjectRenderer.CAR_FRAME_HALF_WIDTH_UNITS
+                        val inside = localX >= paneL - rim && localX <= paneR + rim &&
+                            localY >= paneT - rim && localY <= paneB + rim
                         if (!inside) {
-                            if (outside == 0) firstOutside = "($localX, $localY)"
+                            if (outside == 0) firstOutside = "($localX, $localY), colour #${"%06X".format(p and 0xFFFFFF)}, $shell, pane $paneL..$paneR x $paneT..$paneB"
                             outside++
                         }
                     }
@@ -1202,8 +1238,13 @@ class VehicleOccupantScaleTest {
                 val (runs, _, glassXs) = rowRuns(y) ?: continue
                 val headMin = runs.first()[0]
                 val headMax = runs.last()[1]
-                val paneLeft = glassXs.filter { it < headMin }.minOrNull() ?: continue
-                val paneRight = glassXs.filter { it > headMax }.maxOrNull() ?: continue
+                // **Measured from the pane's cut edge.** The cream frame of decision 121 is paper laid over the cut,
+                // `CAR_FRAME_HALF_WIDTH_UNITS` each side of it, so the glass seen stops that far inside the edge; the
+                // pillar is the body beyond the cut, where `VehiclePedestrianScaleTest` measures the same light from the
+                // drawing's table. The fire engine's glass is painted in its body and has no frame.
+                val frame = if (isTruck) 0 else (SceneObjectRenderer.CAR_FRAME_HALF_WIDTH_UNITS * unitPx(lane, type)).toInt()
+                val paneLeft = (glassXs.filter { it < headMin }.minOrNull() ?: continue) - frame
+                val paneRight = (glassXs.filter { it > headMax }.maxOrNull() ?: continue) + frame
                 val gapL = (headMin - paneLeft) / headWidth
                 val gapR = (paneRight - headMax) / headWidth
                 if (minOf(gapL, gapR) < worst) {
@@ -1261,8 +1302,9 @@ class VehicleOccupantScaleTest {
      */
     @Test
     fun theTwoHeadsAreSeparatedByClearGlass() {
-        for ((type, shell) in typesAndShells().filter { it.first != CarType.FIRE_TRUCK }) {
-            for (lane in LANES) {
+        // Two heads in one cabin: the bus seats one in each of its panes (`VehiclePedestrianScaleTest`).
+        for ((type, shell) in typesAndShells().filter { it.first != CarType.FIRE_TRUCK && it.second != CarShell.BUS }) {
+            for (lane in lanesFor(shell)) {
                 val frame = frameWithOneCar(type, lane, shell = shell)
                 val px = unitPx(lane, type)
                 val centreX = CAR_PROGRESS * (WIDTH + 2 * CAR_TRAVEL_MARGIN) - CAR_TRAVEL_MARGIN
@@ -1445,11 +1487,11 @@ class VehicleOccupantScaleTest {
             // scissor-cut and anti-aliased rim. Expressed as the wobble rather than as a bigger
             // number, so a body redrawn with a steadier hand tightens this by itself.
             val wobble = CAR_CUT_EDGE_WOBBLE_UNITS * unitPx(lane, CarType.PLAIN)
-            assertEquals(
-                "a plain $shell on lane $lane measured $height px",
-                predicted,
-                height,
-                2.5f + wobble,
+            // And the bounce (decision 121): the body rides up to CAR_BOUNCE_UNITS off its wheels, the wheels stay on the road.
+            val bounce = SceneObjectRenderer.CAR_BOUNCE_UNITS * unitPx(lane, CarType.PLAIN)
+            assertTrue(
+                "a plain $shell on lane $lane measured $height px, governed $predicted",
+                height >= predicted - 2.5f - wobble && height <= predicted + bounce + 2.5f + wobble,
             )
         }
     }
@@ -1530,15 +1572,20 @@ class VehicleOccupantScaleTest {
         fun channelsOf(argb: Int): IntArray =
             intArrayOf((argb shr 16) and 0xFF, (argb shr 8) and 0xFF, argb and 0xFF)
 
-        /** `car_window`'s glass, which nothing else in the scene is painted in. */
-        val GLASS = intArrayOf(185, 216, 228)
-
         /**
-         * The shadow the body paper's cut edge casts on the glass behind it: `mix(GLASS, ink,
-         * 0.34)`, the project's one `RELIEF_T`. Measured on the shipped frame at (137, 157, 168),
-         * which is what `#B9D8E4` blended 34 % towards `#2B2A33` comes to.
+         * The cars' glass (`car_window_*`, `bus_window`: `#B9CBD9`, `vehicles/build_cars.py`'s `GLASS`), the buildings'
+         * day glass too ([SceneObjectRenderer.WINDOW_GLASS_DAY]): the frames this class scans hold one vehicle and no building.
          */
-        val GLASS_SHADE = intArrayOf(137, 157, 168)
+        val GLASS = intArrayOf(185, 203, 217)
+
+        /** The darker band along the glass's top (`#8FA4B5`, `build_cars.py`'s `GLASS_SHADE`). */
+        val GLASS_SHADE = intArrayOf(143, 164, 181)
+
+        /** How far either side of a car's pane the occupant scan looks: about a seated head's width (decision 122). */
+        const val CABIN_SPAN_MARGIN_CAR_UNITS = 14f
+
+        /** The glass sprite's paper, 21 units tall: its 23-unit canvas less a unit of guard above and below. */
+        const val GLASS_SPRITE_HEIGHT_CAR_UNITS = 21f
 
         /**
          * The per-vertex wobble «Cut-out» cuts every paper edge of a car with: 0.6 units of

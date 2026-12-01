@@ -509,11 +509,17 @@ class PaperWallpaperService : WallpaperService() {
             } else {
                 settings.themeId
             }
-            val resolvedCustomization = CustomThemeRegistry.resolveActiveCustomization(
-                themeId = effectiveId,
-                pendingCustomization = settings.pendingCustomization,
-                pendingThemeId = settings.pendingCustomizationThemeId,
-                themeCustomizations = settings.themeCustomizations,
+            // Dressed for today by the clothes calendar (decision 130): the service reads the date, the renderer is handed
+            // the clothes. Run again at midnight with the theme by date ([dateReceiver]).
+            val resolvedCustomization = dressedFor(
+                CustomThemeRegistry.resolveActiveCustomization(
+                    themeId = effectiveId,
+                    pendingCustomization = settings.pendingCustomization,
+                    pendingThemeId = settings.pendingCustomizationThemeId,
+                    themeCustomizations = settings.themeCustomizations,
+                ),
+                settings.clothesCalendar,
+                java.time.MonthDay.from(java.time.LocalDate.now()),
             )
             val changed = effectiveId != lastAppliedThemeId || resolvedCustomization != lastAppliedCustomization
             renderer?.theme = ThemeCatalog.byId(effectiveId)

@@ -146,26 +146,22 @@ internal class CloudCoverage(private val columnCount: Int = DEFAULT_COLUMNS) {
         const val RAIN_SPREAD_FACTOR = 1.6f
 
         /**
-         * Half the visible width of `cloud_body.png` in local units: the sprite is 798 px wide with
-         * content filling the canvas (alpha bounding box 0,0-798,396) and sprites are authored at
-         * [SpriteBlitter.SPRITE_PIXELS_PER_UNIT], so 798 / 3 / 2.
+         * Half the visible width of `cloud_body.png` in local units: the paper (its shadow, black at 13 %, left out) runs
+         * from x 45 to 765 px of the 798, 15 to 255 units, so 240 / 2 (decision 129). Sprites are authored at
+         * [SpriteBlitter.SPRITE_PIXELS_PER_UNIT].
          *
-         * **Measured off the shipped file.** A width from any other drawing makes the coverage
-         * kernel treat every cloud as wider or narrower than the one being drawn (a box of 873 px
-         * makes it 9 % wider), so the "coverage is exactly 1 inside the silhouette" property is
-         * false at the edges, where rain falls a little beyond the cloud making it.
-         *
-         * Re-derive this from the shipped PNG if the art changes; do not carry a number over.
+         * **Measured off the shipped file.** A width from any other drawing makes the coverage kernel treat every cloud as
+         * wider or narrower than the one being drawn, so the "coverage is exactly 1 inside the silhouette" property is false
+         * at the edges, where rain falls a little beyond the cloud making it. Re-derive it from the shipped PNG if the art
+         * changes; do not carry a number over.
          */
-        const val CLOUD_CONTENT_HALF_UNITS = 133f
+        const val CLOUD_CONTENT_HALF_UNITS = 120f
 
         /**
-         * Half the visible *height* of `cloud_body.png` in local units: 396 / 3 / 2.
-         *
-         * Measured from the same shipped file and in the same way as
-         * [CLOUD_CONTENT_HALF_UNITS], and it exists so the blit can be centred from the asset
-         * rather than from a remembered canvas -- see `PaperRenderer.CLOUD_BLIT_Y`.
+         * The paper's centre on the 266x132-unit canvas, (135, 64): the blit puts it on the cloud's centre
+         * (`PaperRenderer.CLOUD_BLIT_X`, `CLOUD_BLIT_Y`), where the coverage kernel is centred.
          */
-        const val CLOUD_CONTENT_HALF_HEIGHT_UNITS = 66f
+        const val CLOUD_CONTENT_CENTRE_X_UNITS = 135f
+        const val CLOUD_CONTENT_CENTRE_Y_UNITS = 64f
     }
 }

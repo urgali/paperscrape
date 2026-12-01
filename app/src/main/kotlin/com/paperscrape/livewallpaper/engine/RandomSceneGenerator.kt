@@ -71,6 +71,9 @@ object RandomSceneGenerator {
             starColor = 0xFFFFFFFF.toInt(),
             accentColor = accentColor,
             hasFireworks = rnd.nextFloat() < 0.2f,
+            // One of the built-in themes' night skies (decision 120), picked by the id: no draw from `rnd`, so
+            // every colour above stays what it was.
+            starSky = StarSky.forRandom(themeId, ThemeCatalog.ALL),
         )
     }
 

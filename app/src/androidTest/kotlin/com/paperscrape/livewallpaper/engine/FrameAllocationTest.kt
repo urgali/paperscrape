@@ -170,16 +170,16 @@ class FrameAllocationTest {
 
     /**
      * Where the clock of `autumn-midnight-shooting-star` starts: the first period's shooting star
-     * ([PaperRenderer.shootingStarStartSeconds]) sets off 1.5 s into the counted frames, so its whole second is counted.
+     * ([ShootingStars.startSeconds]) sets off 1.5 s into the counted frames, so its whole run is counted.
      */
     private fun shootingStarCountStart(): Double {
-        val countFrom = PaperRenderer.shootingStarStartSeconds(0L) - 1.5
+        val countFrom = ShootingStars.startSeconds(0L) - 1.5
         val start = countFrom - WARM_UP_FRAMES * FRAME
         check(start >= 0.0) { "the warm-up would start before the scene's clock: $start" }
-        check(countFrom + COUNTED_FRAMES * FRAME > countFrom + 1.5 + PaperRenderer.SHOOTING_STAR_SECONDS) {
+        check(countFrom + COUNTED_FRAMES * FRAME > countFrom + 1.5 + ShootingStars.durationSeconds(0L, 0)) {
             "the counted frames end before the shooting star does"
         }
-        check(PaperRenderer.shootingStarProgress(countFrom + 2.0) in 0f..1f) { "no shooting star in the counted frames" }
+        check(ShootingStars.progress(countFrom + 2.0, 0) in 0f..1f) { "no shooting star in the counted frames" }
         return start
     }
 

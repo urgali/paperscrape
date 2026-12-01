@@ -19,12 +19,13 @@ import org.junit.Test
  * - on every front door a wreath, `deco_wreath`, its middle 6.5 units (on a tower times 1.5) below the door's top;
  * - under every sill of a building with four or fewer, under three in four of a larger one's, a string's four bulbs, hung
  *   1.6 units under a cord that sags to its middle 16 % of its width (the cord itself is not drawn on the card);
- * - three bulbs on every distant house, at the first, the middle and the last point of its roofline, in three of the
- *   lights' colours following one another, at their full light.
+ * - three bulbs on every distant house, drawn by the wallpaper's own village ([DistantVillage]) on every mountain of the
+ *   card while the lights are on.
  *
  * **And a little larger than the wallpaper's, so they read** (the maintainer's *«A: un po' più grandi (consigliata)»*,
  * 2026-10-16): every decoration of a building the same number of times its size, never less than its size, so its smallest is
- * 2 px on the BV6600's gallery card -- not less, and not more where it had to grow; the distant houses' bulbs the same way.
+ * 2 px on the BV6600's gallery card -- not less, and not more where it had to grow; the distant houses' bulbs as wide on the
+ * gallery card as the wallpaper's ([PaperRenderer.DISTANT_BULB_PX]).
  *
  * The wallpaper is held to the same table on the BV6600 (`ChristmasDecorationsDrawnTest`: the wreaths, the roof's
  * bulbs, the towers' stars, how many strings a building carries and where, the distant houses' bulbs and their colours),
@@ -252,29 +253,14 @@ class CardDecorationsTest {
                 if (got.any { it.what == "string" }) size("string bulb, $label", 3f * f * px, where)
                 if (kind == WindowBuildingKind.SKYSCRAPER) size("star's middle, tower", 2f * 3f * k * f * px, where)
             }
-            for (peak in scene.peaks) for (house in peak.houses) {
-                val bulbs = house.parts.filter { it.decoration }
-                val fixed = house.parts.first()
-                val piece = NeighbourhoodTable.DISTANT_HOUSES.first { p -> p.parts.first().res == fixed.resId }
-                val xs = piece.roofX
-                // The wallpaper's share of the house: 2.2 px of its 14 px on the BV6600.
-                val radius = PaperRenderer.DISTANT_BULB_PX / SceneSpace.distantHousePixelsTall(SceneSpace.DISTANT_HOUSE_FLOOR_Y_FRACTION, 1440f) * piece.height / 2f
-                val wantX = listOf(xs[0], xs[xs.size / 2], xs[xs.size - 1])
-                val wantY = listOf(piece.roofY[0], piece.roofY[xs.size / 2], piece.roofY[xs.size - 1]).map { it + radius * 0.5f }
-                assertEquals("$where: a distant house's bulbs", wantX, bulbs.map { it.ox })
-                assertEquals("$where: a distant house's bulbs", wantY, bulbs.map { it.oy })
-                val lights = SceneObjectRenderer.CHRISTMAS_LIGHT_COLOURS.toList()
-                val first = lights.indexOf(bulbs[0].tint)
-                assertTrue("$where: a distant house's bulb not in the lights' colours", first >= 0)
-                assertEquals("$where: a distant house's three colours", (0 until 3).map { lights[(first + it) % lights.size] }, bulbs.map { it.tint })
-                for (b in bulbs) assertEquals("$where: a distant house's bulb not at its full light", 255, b.alpha)
-                val drawnPx = 2f * bulbs[0].discRadius * house.scale * pxPerUnit
-                for (b in bulbs) assertEquals(bulbs[0].discRadius, b.discRadius, 0f)
-                assertTrue("$where: a distant house's bulb smaller than the wallpaper's share", bulbs[0].discRadius >= radius - 1e-6f)
-                assertTrue("$where: a distant house's bulb of $drawnPx px", drawnPx >= 2f - 1e-3f)
-                if (bulbs[0].discRadius > radius + 1e-6f) assertEquals("$where: a distant house's bulb grown more than it had to", 2f, drawnPx, 1e-3f)
-                houseBulbs += bulbs.size
-                size("distant house bulb", drawnPx, "$where, ${"%.2f".format(bulbs[0].discRadius / radius)} times")
+            // The distant houses: each mountain's village ([DistantVillage]) hangs its three bulbs on every house, drawn by
+            // the wallpaper's own village at the card's bulb size ([cardVillageBulbPx]).
+            for (peak in scene.peaks) {
+                val village = peak.village
+                assertTrue("$where: a mountain without its village with Distant houses on", village != null)
+                assertTrue("$where: a village without its bulbs with the lights on", village!!.christmas)
+                houseBulbs += 3 * village.houses
+                size("distant house bulb", cardVillageBulbPx(), where)
             }
         }
         println("CardDecorationsTest: $buildings card buildings ($towers towers), $wreaths wreaths, $strings strings, $houseBulbs distant houses' bulbs")
@@ -295,8 +281,9 @@ class CardDecorationsTest {
                 it.copy(christmasBuildingLightsEnabled = false, halloweenDecorationsEnabled = false, distantHouses = DistantHousesConfig(true, 1f))
             }
             val scene = ThemePreviewScenes.forTheme(theme, c, night)
-            val all = (scene.items + scene.backdrop + scene.ground + scene.peaks.flatMap { it.houses }).flatMap { it.parts }
+            val all = (scene.items + scene.backdrop + scene.ground).flatMap { it.parts }
             assertTrue("${theme.id}: a decoration on a card with the lights off", all.none { it.decoration || it.resId == R.drawable.deco_wreath })
+            assertTrue("${theme.id}: a village's bulbs on a card with the lights off", scene.peaks.none { it.village?.christmas == true })
         }
         // And on: Christmas as it ships draws them.
         val xmas = ThemePreviewScenes.forTheme(ThemeCatalog.byId("christmas"), defaultCustomizationFor("christmas"))
@@ -413,12 +400,13 @@ class CardDecorationsTest {
         }
         assertTrue(objects.contains("ChristmasDecorations.forEachSillString(deal, r.idleSeed)"))
         assertTrue(objects.substringAfter("private fun drawWindowLights(").substringBefore("\n    }\n").contains("ChristmasDecorations.forEachStringBulb(x, sillY, width)"))
-        assertTrue(File(root, "PaperRenderer.kt").readText().contains("ChristmasDecorations.forEachDistantHouseBulb(piece, radius, slot)"))
+        // The distant houses' bulbs: both draw the one village, [DistantVillage], the wallpaper's and the card painter's.
+        assertTrue(File(root, "PaperRenderer.kt").readText().lines().any { it.trim().startsWith("distantVillage.draw(") })
+        assertTrue(File(sourceRoot(), "ui/ThemePreview.kt").readText().lines().any { it.trim().startsWith("cardVillage.draw(") })
         val card = File(root, "ThemePreviewScene.kt").readText()
         for (call in listOf(
             "ChristmasDecorations.forEachRoofBulb(deal, kind)", "ChristmasDecorations.star(deal, kind)", "ChristmasDecorations.forEachWreath(deal, kind)",
             "ChristmasDecorations.forEachSillString(deal, idleSeed)", "ChristmasDecorations.forEachStringBulb(x, sillY, width)",
-            "ChristmasDecorations.forEachDistantHouseBulb(piece, radius, slot)",
         )) {
             assertTrue("the card no longer calls $call", card.contains(call))
         }
@@ -455,6 +443,21 @@ class CardDecorationsTest {
         )) {
             assertTrue("the card no longer reads: $line", line in cardLines)
         }
+    }
+
+    /**
+     * How wide the card painter draws a distant house's bulb on the gallery card, in pixels: the `bulbRadius` its
+     * `cardVillage.draw` call passes, in gallery pixels ([ThemePreviewScenes.GALLERY_PX_PER_UNIT] a card unit), read from
+     * the source and held to the wallpaper's [PaperRenderer.DISTANT_BULB_PX] and to 2 px.
+     */
+    private fun cardVillageBulbPx(): Float {
+        val call = File(sourceRoot(), "ui/ThemePreview.kt").readText().lines().map { it.trim() }.single { it.startsWith("cardVillage.draw(") }
+        val radius = Regex("bulbRadius = ([0-9.]+)f \\* px\\)").find(call)?.groupValues?.get(1)?.toFloat()
+        assertTrue("the card's village bulb radius is no longer read off its call: $call", radius != null)
+        val px = 2f * radius!!
+        assertEquals("the card's village bulb against the wallpaper's", PaperRenderer.DISTANT_BULB_PX, px, 1e-4f)
+        assertTrue("a distant house's bulb of $px px on the card", px >= 2f - 1e-3f)
+        return px
     }
 
     private fun sourceRoot(): File {

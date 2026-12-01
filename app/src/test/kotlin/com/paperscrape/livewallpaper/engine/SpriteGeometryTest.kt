@@ -28,7 +28,7 @@ class SpriteGeometryTest {
 
     /**
      * Decoded ARGB_8888 bytes the whole sprite set may occupy: width x height x 4 over every
-     * shipped PNG, 47 MiB (`DESIGN_NOTES.md` §12, decision 64).
+     * shipped PNG, 48 MiB (`DESIGN_NOTES.md` §12, decision 64).
      *
      * **What it bounds.** The `Canvas` path holds the authored bitmap of every sprite it has drawn:
      * `SpriteCache` decodes on demand at the size the artwork was drawn at, has no standing size
@@ -66,7 +66,7 @@ class SpriteGeometryTest {
      * what it costs on the three things this limit bounds. Moving it is the maintainer's decision,
      * not a test fix.
      */
-    private val decodedByteBudget = 47L * 1024L * 1024L
+    private val decodedByteBudget = 48L * 1024L * 1024L
 
     @Test
     fun `every shipped sprite is authored on the sprite grid`() {

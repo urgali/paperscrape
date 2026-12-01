@@ -9,8 +9,8 @@ import android.graphics.RectF
 import androidx.core.graphics.withClip
 
 /**
- * The `android.graphics.Canvas` backend: every [SceneCanvas] operation maps to the Canvas call the
- * renderers used to make directly.
+ * The `android.graphics.Canvas` backend: every [SceneCanvas] operation maps to the one Canvas call
+ * that draws it.
  *
  * It stays in the project for two jobs the GPU backend cannot do:
  *
@@ -101,7 +101,7 @@ class CanvasSceneTarget : SceneCanvas {
         paint: Paint,
     ) {
         scratchRect.set(cx - radius, cy - radius, cx + radius, cy + radius)
-        wedgePath.rewind() // rewind, not reset: keeps the native storage between wedges (v5.8C)
+        wedgePath.rewind() // rewind, not reset: keeps the native storage between wedges
         wedgePath.moveTo(cx, cy)
         wedgePath.arcTo(scratchRect, startAngle, sweepAngle, false)
         wedgePath.close()
@@ -156,7 +156,7 @@ class CanvasSceneTarget : SceneCanvas {
 
     /**
      * The circle itself, with an antialiased fill in [colour] at [alpha]: the pixels a `drawCircle` with such a paint
-     * draws, which is what the snow, the point stars and the bulbs were before [SceneCanvas.drawDisc] existed. The
+     * draws, the same circle a fill paint gives the snow, the point stars and the bulbs drawn as circles. The
      * GPU backend's quad is the lighter way for a batch; a Canvas has none, and keeps the exact circle.
      */
     override fun drawDisc(
@@ -168,8 +168,7 @@ class CanvasSceneTarget : SceneCanvas {
         colour: Int,
         alpha: Int,
     ) {
-        discPaint.color = colour
-        discPaint.setAlphaWithoutAllocating(alpha)
+        discPaint.setColourWithAlpha(colour, alpha)
         require().drawCircle(cx, cy, radius, discPaint)
     }
 

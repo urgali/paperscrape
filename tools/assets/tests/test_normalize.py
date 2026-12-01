@@ -72,9 +72,9 @@ class NormalisedBoxTest(unittest.TestCase):
     """The rounding, which is what keeps the compensation an integer."""
 
     def test_a_box_already_on_the_grid_still_gains_a_guard_cell(self):
-        """**This test used to assert the opposite, and the opposite was the defect.**
+        """**The opposite would be the defect.**
 
-        It read *"a box already on the grid is left alone"* and expected
+        *"A box already on the grid is left alone"* would expect
         `(6, 6, 96, 120)` back unchanged -- the tightest crop the grid allows. That is
         exactly the case `normalised_box`'s guard-column rule exists for: every one of
         those four edges sits on the ink, so the crop would take away the transparent
@@ -188,8 +188,7 @@ class GroupTest(unittest.TestCase):
         # cropping them to their own boxes would move each occupant relative to the
         # others.
         #
-        # This used to be stated with the moon phases, which say the same thing more
-        # neatly. They are no longer usable here: D-10 excluded the whole
+        # The moon phases would say the same thing more neatly, and are not usable here: D-10 excluded the whole
         # canvas-anchored sky set by decision, so `plan` now skips them and the case
         # would pass for the wrong reason.
         heads = {
@@ -377,26 +376,15 @@ class TrailingCropTest(unittest.TestCase):
 #: their blit origins moved by the trim, and every ink pixel verified to land on the
 #: coordinate it had before. What remains is `EXCLUSIONS`, which is a list of
 #: decisions rather than a backlog -- the canvas-anchored sky sprites, whose origin
-#: constants would have to be split per sprite, the three palm crowns, and the two trees
+#: constants would have to be split per sprite, the three palm crowns, and the drawings
 #: below.
-# v4.21: two trees, both deliberate, both the same reason -- in `EXCLUSIONS` since v5.10G.
-#
-# `tree_canopy_snowcap` and `tree_dead_branches` are blitted at the crown's own
-# origin -- `TreeSpriteLayout.SNOWCAP_X == CANOPY_X` and `DEAD_BRANCHES_X ==
-# CANOPY_X` -- so that a snow cap and a set of bare limbs meet the trunk exactly
-# where the leaves did, and so that a redraw has to move both or neither. The
-# leading transparent margin each one carries (6 and 11 units) *is* that shared
-# origin. Cropping it is not free: it would turn the equality into a derived
-# offset, which is a weaker guard than the one v3.7 had to install after the
-# preview and the renderer drifted apart on exactly this pair of sprites.
-#
-# The trailing padding on both was removed in the same release, because that
-# needs no compensation and costs nothing. What is left is ~55 KB of decoded
-# memory that could be recovered by giving both sprites derived origins; the
-# release did not need it (133 KB of headroom under the 29 MiB ceiling) and the
-# guard is worth more than the bytes. The margin measures 35 136 B and is kept, on the maintainer's
-# decision: the two trees are in `EXCLUSIONS`, because a decision belongs in that list, and a check
-# of the shipped set (`normalize`, and `all` after it) then passes.
+# `tree_dead_branches` stays in `EXCLUSIONS`: Halloween's bare crown is blitted at the old crown's origin
+# (`TreeSpriteLayout.DEAD_BRANCHES_X == CANOPY_X`), and its leading margin *is* that shared origin. The drawings two
+# generators write (`vehicles/build_cars.py`, `scene/build_scene.py`: the vehicles' snow and
+# glass, the cars' frames, the wheels, the three crowns with their snow and the limbs, the crests, the paper stars, the
+# cloud) are there too: each shares a canvas
+# and an origin with the drawing it lies on, a unit of guard for the scissors on every side, and its generator
+# owns the canvas, as `fir/build_fir.py` owns the fir's snow.
 KNOWN_PENDING_CROP_COUNT = 0
 
 
@@ -446,9 +434,8 @@ class ShippedSetTest(unittest.TestCase):
 
     def test_every_exclusion_names_a_sprite_that_ships(self):
         # An exclusion is a reason not to crop one sprite, and it is never re-read: nothing
-        # fails when the sprite it names stops shipping. Three outlived theirs --
-        # `car_lights` and `car_lights_day` (v4.19 turned the two lamp overlays into four small
-        # lenses) and `skyscraper_wall_lit` (the flat facades went in v5.0) -- until v5.9D.
+        # fails when the sprite it names stops shipping, unless this test reads every exclusion
+        # against the shipped set.
         stale = sorted(normalize.excluded_names() - set(self.measurements))
         self.assertEqual(
             [], stale,

@@ -173,7 +173,10 @@ class FirsAmongThePalmsTest {
         )) {
             assertTrue("$label: the fir is gone", scene.contains(R.drawable.tree_fir))
             assertTrue("$label: no palm", scene.contains(R.drawable.palmtree_trunk))
-            assertFalse("$label: a broadleaf tree left", scene.contains(R.drawable.tree_canopy))
+            assertFalse(
+                "$label: a broadleaf tree left",
+                scene.contains(R.drawable.tree_canopy_oak) || scene.contains(R.drawable.tree_canopy_drop),
+            )
         }
         // No lights, no fir.
         val autumn = card("autumn") { it.copy(palmsInsteadOfTrees = true, christmasFirsEnabled = false) }

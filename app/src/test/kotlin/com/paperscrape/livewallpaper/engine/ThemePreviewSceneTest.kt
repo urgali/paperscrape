@@ -63,7 +63,7 @@ class ThemePreviewSceneTest {
     fun `winter shows snow on the roofs, snow-capped trees and a snowman`() {
         val scene = sceneFor("winter")
         assertTrue("a house should wear its drift", scene.containsAnyDriftOf(SceneSpace.SceneVariant.HOUSE_LARGE))
-        assertTrue(scene.contains(R.drawable.tree_canopy_snowcap))
+        assertTrue(scene.contains(R.drawable.tree_canopy_oak_snowcap))
         assertTrue(scene.contains(R.drawable.snowman_body))
     }
 
@@ -87,7 +87,8 @@ class ThemePreviewSceneTest {
     fun `halloween strips the trees, carves the moon and keeps the horror sky`() {
         val scene = sceneFor("halloween")
         assertTrue(scene.contains(R.drawable.tree_dead_branches))
-        assertFalse(scene.contains(R.drawable.tree_canopy))
+        assertFalse(scene.contains(R.drawable.tree_canopy_oak))
+        assertFalse(scene.contains(R.drawable.tree_canopy_drop))
         assertTrue(scene.contains(R.drawable.moon_jack_o_lantern))
         assertTrue(scene.contains(R.drawable.pumpkin_body))
         // HORROR_SKY_TOP_NIGHT / HORROR_SKY_LOW_NIGHT, not the theme's own sky: the horror sky
@@ -136,10 +137,11 @@ class ThemePreviewSceneTest {
     @Test
     fun `autumn turns the leaves and carries its pumpkins`() {
         val scene = sceneFor("autumn")
-        assertTrue(scene.contains(R.drawable.tree_canopy))
+        assertTrue(scene.contains(R.drawable.tree_canopy_oak))
         assertTrue(scene.contains(R.drawable.pumpkin_body))
-        // The canopies wear the renderer's own fall palette, not the trees' configured colour.
-        val canopyTints = scene.items.flatMap { it.parts }.filter { it.resId == R.drawable.tree_canopy }.map { it.tint }
+        // The canopies (an oak and a drop) wear the renderer's own fall palette, not the trees' configured colour.
+        val crowns = setOf(R.drawable.tree_canopy_oak, R.drawable.tree_canopy_drop)
+        val canopyTints = scene.items.flatMap { it.parts }.filter { it.resId in crowns }.map { it.tint }
         assertTrue(canopyTints.contains(0xFFD2691E.toInt()))
     }
 

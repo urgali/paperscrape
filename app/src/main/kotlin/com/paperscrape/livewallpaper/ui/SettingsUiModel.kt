@@ -1,5 +1,6 @@
 package com.paperscrape.livewallpaper.ui
 
+import com.paperscrape.livewallpaper.engine.ClothesCalendar
 import com.paperscrape.livewallpaper.engine.DecorationExclusion
 import com.paperscrape.livewallpaper.engine.SceneObjectLayout
 import com.paperscrape.livewallpaper.engine.SceneObjectType
@@ -1635,6 +1636,55 @@ object SettingsUiModel {
 
     /** The line under *Show Cars* with both densities at 0 % ([cars]). */
     const val NO_CARS_AT_ZERO_LINE = "None at 0% by day and by night - tap to bring them back"
+
+    /** *Winter clothes* and the clothes calendar on the People page (decision 130): titles and lines, word for word. */
+    const val WINTER_CLOTHES_TITLE = "Winter clothes"
+    const val WINTER_CLOTHES_LINE =
+        "People in the street and in the vehicles wear coats, hats and scarves. Off, they wear their summer clothes."
+    const val WINTER_CLOTHES_BY_CALENDAR_LINE =
+        "Set by the clothes calendar today. Your choice here is kept for the days the calendar leaves out."
+    const val CLOTHES_CALENDAR_TITLE = "Clothes calendar"
+    const val WINTER_DATES_TITLE = "Winter clothes dates"
+    const val SUMMER_DATES_TITLE = "Summer clothes dates"
+    const val WINTER_DATES_BANNER = "People wear their winter clothes on these dates every year while the clothes calendar is on."
+    const val SUMMER_DATES_BANNER = "People wear their summer clothes on these dates every year while the clothes calendar is on."
+    const val WINTER_OVERLAP_LINE =
+        "These dates overlap the summer clothes' dates. The two cannot share a day, so this cannot be saved."
+    const val SUMMER_OVERLAP_LINE =
+        "These dates overlap the winter clothes' dates. The two cannot share a day, so this cannot be saved."
+
+    /**
+     * *Winter clothes*: on exactly when the people wear them today ([dressedFor]'s rule). While the clothes calendar covers
+     * today it decides, so the switch shows its clothes and is locked, the stored choice kept for the days it leaves out
+     * (decision 40); otherwise it is the stored choice.
+     */
+    fun winterClothes(stored: Boolean, calendar: ClothesCalendar, today: java.time.MonthDay): DependentSwitchUiState {
+        val byCalendar = calendar.clothesOn(today)
+        return if (byCalendar == null) DependentSwitchUiState(shownOn = stored, interactive = true)
+        else DependentSwitchUiState(shownOn = byCalendar, interactive = false)
+    }
+
+    /** The line under *Clothes calendar*: its two spans when on, what turning it on does when off. */
+    fun clothesCalendarLine(calendar: ClothesCalendar, day: (java.time.MonthDay) -> String): String =
+        if (calendar.enabled) {
+            "Winter clothes from ${day(calendar.winter.start)} to ${day(calendar.winter.end)}, summer clothes from " +
+                "${day(calendar.summer.start)} to ${day(calendar.summer.end)}. On other days the switch above decides."
+        } else {
+            "Off: the switch above decides every day. On, the clothes change by themselves on the dates below."
+        }
+
+    /** *Parked cars* (decision 124): its title and its two lines, word for word. */
+    const val PARKED_CARS_TITLE = "Parked cars"
+    const val PARKED_CARS_LINE = "Two cars parked along the far side of the road, standing still."
+    const val PARKED_CARS_NEEDS_CARS_LINE = "Needs Show Cars above, with cars by day or by night; your choice is kept until then."
+
+    /**
+     * *Parked cars*: they stand only while a car drives at some hour (`SceneObjectRenderer.parkedCarsDrawn`), so the switch
+     * is off and locked while *Show Cars* is off or both densities are at 0 %, the stored choice kept, and its line says
+     * what is missing (decision 40). On, it reads on exactly when the wallpaper draws them.
+     */
+    fun parkedCars(c: com.paperscrape.livewallpaper.engine.SceneCustomization): DependentSwitchUiState =
+        dependentSwitch(c.parkedCars, available = com.paperscrape.livewallpaper.engine.SceneObjectRenderer.carsDriveAtSomeHour(c))
 
     /** The lines under *Keep the road* (decision 104), word for word. */
     const val ROAD_WITH_CARS_LINE = "The road is always there while cars drive on it."

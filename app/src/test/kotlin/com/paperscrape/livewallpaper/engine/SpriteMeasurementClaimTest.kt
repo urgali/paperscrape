@@ -26,8 +26,11 @@ class SpriteMeasurementClaimTest {
             // DOLPHIN_ORIGIN_X/Y_UNITS centre the ink measured in this canvas, so a crop or a
             // padding of the canvas moves the dolphin unless they move with it.
             "dolphin_body" to (342 to 171),
-            // The crown: 303x198 px = 101x66 u.
-            "tree_canopy" to (303 to 198),
+            // The three crowns share one frame (`TreeSpriteLayout`): the oak's 303 px wide canvas, the drop's and the
+            // poplar's narrower ones starting 16 and 20 units right of it, all hung from one origin.
+            "tree_canopy_oak" to (303 to 234),
+            "tree_canopy_drop" to (207 to 234),
+            "tree_canopy_poplar" to (183 to 258),
             // The window family's canvas, 49x57 units. WINDOW_HEAD_ANCHOR_X_UNITS is measured in
             // it, so a crop of the canvas moves the anchor or the sprite.
             "person_man_summer_head_window" to (147 to 171),
@@ -207,7 +210,6 @@ class SpriteMeasurementClaimTest {
     }
 
     private val declaredClaims = listOf(
-        Declared("CarShell.kt", "282x18 px", "not a shipped canvas: the two full-car-width overlays the shared lamps avoid"),
         Declared("ThemePreviewScene.kt", "320x240", "not a sprite: the card's own 320x240 description canvas", times = ANY),
     )
 
@@ -227,6 +229,7 @@ class SpriteMeasurementClaimTest {
         "20x6 units" to "police_lightbar",
         "36x7 units" to "*_pile",
         "51x21 px" to "bird_body",
+        "266x132 units" to "cloud_body",
     )
 
     private fun verdictFor(c: Claim): Verdict {

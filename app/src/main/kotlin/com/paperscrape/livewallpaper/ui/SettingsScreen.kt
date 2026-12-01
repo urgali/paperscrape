@@ -1,5 +1,6 @@
 package com.paperscrape.livewallpaper.ui
 
+import com.paperscrape.livewallpaper.update.ReleaseNoteParts
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -566,14 +567,13 @@ fun SettingsScreen(
                             Spacer(modifier = Modifier.height(12.dp))
                             Text("What's new:", style = MaterialTheme.typography.labelLarge)
                             Spacer(modifier = Modifier.height(4.dp))
-                            // **One release a block, laid out only when scrolled to**: the notes are every
-                            // newer release's, whole, and as one Text the BV6600 freezes for seconds laying
-                            // them out before the dialog appears. The text is the same, block for block.
+                            // **One release a block, laid out only when scrolled to**: the notes are every newer
+                            // release's, and as one Text the BV6600 freezes for seconds laying them out before the
+                            // dialog appears. Each block its short note and the whole one under a line that opens it
+                            // (decision 131); a note written before the short form, its version and that line alone.
                             val blocks = remember(notes) { UpdateChecker.notesByRelease(notes) }
                             LazyColumn(modifier = Modifier.heightIn(max = 340.dp)) {
-                                items(blocks) { block ->
-                                    Text(block, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 16.dp))
-                                }
+                                items(blocks) { block -> ReleaseNoteBlock(block) }
                             }
                         }
                     }
@@ -754,3 +754,37 @@ private fun seasonsRowSummary(customization: SceneCustomization, themeLayout: Sc
         else -> "$palette - $decorations decorations on"
     }
 }
+
+/**
+ * One release's notes in the *Update available* window (decision 131): its version, its short note, and a line that opens
+ * the whole note under it -- whole, every line of it, so every version between the installed one and the newest is there
+ * to read. A note with no short part (written before the form) shows its version and
+ * that line alone, closed.
+ */
+@Composable
+private fun ReleaseNoteBlock(block: String) {
+    val tag = block.substringBefore('\n')
+    val parts = remember(block) { ReleaseNoteParts.split(block.substringAfter('\n', "")) }
+    var open by remember(block) { mutableStateOf(false) }
+    Column(modifier = Modifier.padding(bottom = 12.dp)) {
+        Text(tag, style = MaterialTheme.typography.titleSmall)
+        parts.short?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        TextButton(onClick = { open = !open }) {
+            Text(
+                when {
+                    parts.short == null && open -> HIDE_OLD_NOTES
+                    parts.short == null -> SHOW_OLD_NOTES
+                    open -> HIDE_ALL_CHANGES
+                    else -> SHOW_ALL_CHANGES
+                },
+            )
+        }
+        if (open) Text(parts.long, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+/** The lines that open and close a release's whole note in the *Update available* window (decision 131), word for word. */
+internal const val SHOW_ALL_CHANGES = "Show all the changes"
+internal const val HIDE_ALL_CHANGES = "Hide all the changes"
+internal const val SHOW_OLD_NOTES = "Show this version's notes"
+internal const val HIDE_OLD_NOTES = "Hide this version's notes"

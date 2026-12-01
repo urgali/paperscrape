@@ -84,9 +84,9 @@ plugins {
     // own through `io.grpc:grpc-netty`). There is no Netty declaration of ours to raise; the AGP version is the supported way
     // to change what AGP drags in.
     //
-    // A new release is taken once it is two weeks old and no alert names it, unless an alert names the version in use: the
-    // Gradle wrapper is at 9.9.2 for that reason, four alerts naming 9.9.1 («Sì, passa alla 9.9.2 (consigliata)», the
-    // maintainer, 2026-11-22). The alerts are read on the day a version is taken.
+    // A new release marked stable is taken at once (decision 134). The alerts are read on the day a version is taken, and
+    // one naming the version in use is a reason of its own to move: four named Gradle 9.9.1, so the wrapper went to 9.9.2.
+    // The wrapper is at 9.9.3, stable, with no alert naming it.
     id("com.android.application") version "9.5.1" apply false
     // org.jetbrains.kotlin.android intentionally NOT applied -- AGP 9.0+ provides built-in Kotlin
     // support, replacing this plugin. See https://developer.android.com/build/migrate-to-built-in-kotlin

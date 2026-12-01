@@ -37,6 +37,9 @@ data class SceneTheme(
      * that per-theme switch, which any theme can turn on.
      */
     val hasSantaSleigh: Boolean = false,
+
+    /** The theme's night sky, where its stars stand and their four colours (decision 120). */
+    val starSky: StarSky = StarSky(0, StarSky.PLAIN_COLOURS),
 ) {
     override fun equals(other: Any?): Boolean = other is SceneTheme && other.id == id
     override fun hashCode(): Int = id.hashCode()
@@ -58,6 +61,7 @@ object ThemeCatalog {
         moonColor = 0xFFEFEFFF.toInt(),
         starColor = 0xFFFFFFFF.toInt(),
         accentColor = 0xFFFF8552.toInt(),
+        starSky = StarSky.of("sunset", StarSky.WARM_COLOURS),
     )
 
     val AUTUMN = SceneTheme(
@@ -73,6 +77,7 @@ object ThemeCatalog {
         moonColor = 0xFFE9E4D8.toInt(),
         starColor = 0xFFFFF6E0.toInt(),
         accentColor = 0xFFE0703A.toInt(),
+        starSky = StarSky.of("autumn", StarSky.PLAIN_COLOURS),
     )
 
     val WINTER = SceneTheme(
@@ -88,6 +93,7 @@ object ThemeCatalog {
         moonColor = 0xFFF3F8FF.toInt(),
         starColor = 0xFFFFFFFF.toInt(),
         accentColor = 0xFF6FA8DC.toInt(),
+        starSky = StarSky.of("winter", StarSky.ICY_COLOURS),
     )
 
     val DESERT = SceneTheme(
@@ -103,6 +109,7 @@ object ThemeCatalog {
         moonColor = 0xFFEFE6FF.toInt(),
         starColor = 0xFFFFF6E0.toInt(),
         accentColor = 0xFFE0A23D.toInt(),
+        starSky = StarSky.of("desert", StarSky.WARM_COLOURS),
     )
 
     val CHRISTMAS = SceneTheme(
@@ -118,6 +125,7 @@ object ThemeCatalog {
         moonColor = 0xFFF3F8FF.toInt(),
         starColor = 0xFFFFFFFF.toInt(),
         accentColor = 0xFFC1443B.toInt(), // festive red
+        starSky = StarSky.of("christmas", StarSky.ICY_COLOURS),
         hasSantaSleigh = true,
     )
 
@@ -134,6 +142,7 @@ object ThemeCatalog {
         moonColor = 0xFFEDEBFF.toInt(),
         starColor = 0xFFFFFFFF.toInt(),
         accentColor = 0xFFF2C230.toInt(), // gold, like confetti
+        starSky = StarSky.of("new_year", StarSky.ICY_COLOURS),
         hasFireworks = true,
     )
 
@@ -150,6 +159,7 @@ object ThemeCatalog {
         moonColor = 0xFFEFF6FF.toInt(),
         starColor = 0xFFFFFFFF.toInt(),
         accentColor = 0xFFFF7043.toInt(),
+        starSky = StarSky.of("beach", StarSky.WARM_COLOURS),
     )
 
     val CITY = SceneTheme(
@@ -165,6 +175,7 @@ object ThemeCatalog {
         moonColor = 0xFFE6EAF5.toInt(),
         starColor = 0xFFE9E9F5.toInt(),
         accentColor = 0xFFF2A65A.toInt(),
+        starSky = StarSky.of("city", StarSky.PLAIN_COLOURS),
     )
 
     val TUNDRA = SceneTheme(
@@ -180,6 +191,7 @@ object ThemeCatalog {
         moonColor = 0xFFEFF5FF.toInt(),
         starColor = 0xFFFFFFFF.toInt(),
         accentColor = 0xFF6FA8DC.toInt(),
+        starSky = StarSky.of("tundra", StarSky.ICY_COLOURS),
     )
 
     val EASTER = SceneTheme(
@@ -195,11 +207,12 @@ object ThemeCatalog {
         moonColor = 0xFFEFE6FF.toInt(),
         starColor = 0xFFFFFFFF.toInt(),
         accentColor = 0xFFE87FA0.toInt(), // spring pink
+        starSky = StarSky.of("easter", StarSky.PLAIN_COLOURS),
     )
 
     /**
-     * Halloween. The one theme whose defaults switch the two Halloween flags on for the user -- and, since v5.16, every
-     * switch v5.16 added (the night by day among them) and the scarecrows at 50 %.
+     * Halloween. The one theme whose defaults switch the two Halloween flags on for the user -- and every other
+     * Halloween switch (the night by day among them) and the scarecrows at 50 %.
      *
      * Its own palette is a late-October dusk -- bruised violet overhead, a low amber horizon --
      * and it stands on its own without either flag, because the flags stay user-editable after the
@@ -220,6 +233,7 @@ object ThemeCatalog {
         moonColor = 0xFFF3E2C0.toInt(),
         starColor = 0xFFF0E6D2.toInt(),
         accentColor = 0xFFE07A2E.toInt(),
+        starSky = StarSky.of("halloween", StarSky.GOLD_COLOURS),
     )
 
     /**
@@ -244,6 +258,7 @@ object ThemeCatalog {
         moonColor = 0xFFEFF3FF.toInt(),
         starColor = 0xFFFFFFFF.toInt(),
         accentColor = 0xFFE8A0C0.toInt(),
+        starSky = StarSky.of("spring", StarSky.PLAIN_COLOURS),
     )
 
     val ALL: List<SceneTheme> = listOf(

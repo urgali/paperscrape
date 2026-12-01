@@ -433,24 +433,21 @@ class BackgroundScrollGeometryTest {
     }
 
     /**
-     * The extents the renderer passes must be the ones this file reasons about.
-     *
-     * They were asymmetric while `star_sparkle.png` was blitted with the wrong scale convention,
-     * and this assertion is what forced the tile range to be re-derived when that was corrected
-     * rather than silently staying wider than it needs to be. It keeps doing that job: a change
-     * to the asset or to the convention has to come back through these constants.
+     * The extents the renderer passes are the largest star's reach ([StarField.reachPx]): the cross of the largest
+     * size the layout deals, a pixel more for its soft edge, scaled with the screen's width (decision 19). Less than
+     * is drawn drops a star where the field wraps.
      */
     @Test
-    fun `star sprite extents match the values the tile range is derived from`() {
-        assertEquals(LEFT_EXTENT, PaperRenderer.STAR_SPRITE_LEFT_EXTENT_PX, 0f)
-        assertEquals(RIGHT_EXTENT, PaperRenderer.STAR_SPRITE_RIGHT_EXTENT_PX, 0f)
-        assertEquals(2.4f + 3.2f, PaperRenderer.MAX_STAR_RADIUS_PX, 0f)
-        assertEquals(
-            "the sprite is centred on the star, so the two extents are the same",
-            PaperRenderer.STAR_SPRITE_LEFT_EXTENT_PX,
-            PaperRenderer.STAR_SPRITE_RIGHT_EXTENT_PX,
-            0f,
-        )
+    fun `star extents are the largest star's reach on the screen`() {
+        val field = StarField()
+        field.ensure(720, 1440, ThemeCatalog.AUTUMN.starSky, 1f)
+        val largest = (0 until StarAmount.MOST).maxOf { field.sizeOf(it) }
+        assertTrue("largest star $largest within the reach", largest <= StarField.STAR_REACH_MAX_UNITS)
+        assertEquals(StarField.STAR_REACH_MAX_UNITS + 1f, StarField.reachPx(720), 1e-4f)
+        assertEquals(2f * StarField.STAR_REACH_MAX_UNITS + 1f, StarField.reachPx(1440), 1e-4f)
+        val renderer = java.io.File("src/main/kotlin/com/paperscrape/livewallpaper/engine/PaperRenderer.kt").readText()
+        assertTrue(renderer.contains("val reach = StarField.reachPx(screenWidth)"))
+        assertTrue(renderer.contains("val firstTile = firstStarTileOffset(bgShift, bgTileWidth, reach, reach)"))
     }
 
     // --- The geometry the bound rests on --------------------------------------------------------
@@ -472,17 +469,8 @@ class BackgroundScrollGeometryTest {
         /** Half a pixel: below what any renderer can express, so an escape of less is not one. */
         const val TOLERANCE_PX = 0.5f
 
-        /** Written as the same expressions the renderer uses, not as their decimal values:
-         * `2.4f + 3.2f` is 5.6000004f in binary32, so a literal `5.6f` would not be the same
-         * number and the comparison below would be asserting rounding rather than agreement.
-         *
-         * v4.23 made the extents a *derived* quantity -- the sprite's own half-span scaled by
-         * `MAX_STAR_RADIUS_PX / STAR_SPRITE_RADIUS_DIVISOR`, which is `30 / 16 x 5.6 = 10.5` px --
-         * so the expression repeated here is that one, in the same association and order the
-         * renderer evaluates it in. Repeating it rather than reading the constant is the point of
-         * this file's last test: the tile geometry above is reasoned about against these numbers,
-         * and reading the renderer's own would make that test assert nothing. */
-        const val LEFT_EXTENT = 30f / 16f * (2.4f + 3.2f)
-        const val RIGHT_EXTENT = 30f / 16f * (2.4f + 3.2f)
+        /** The largest star's reach on a 720-px screen ([StarField.reachPx]): the extents the tile range is reasoned about with. */
+        const val LEFT_EXTENT = StarField.STAR_REACH_MAX_UNITS + 1f
+        const val RIGHT_EXTENT = StarField.STAR_REACH_MAX_UNITS + 1f
     }
 }

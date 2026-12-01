@@ -58,7 +58,9 @@ def _reached_only_by_lookup(name: str) -> bool:
     `scarecrow/build_scarecrow.py` writes: its `X`/`Y` are its anchor, the pole's foot, and
     `tests/test_scarecrow.py` holds that they are). None of them is ever named literally at a blit,
     so there is nothing to attribute -- which is why they are excused here rather than counted as
-    agreeing.
+    agreeing. `star_sparkle` is the gallery card's baubles alone since the wallpaper's stars became drawn shapes
+    (decision 120): the card places it by its ink's centre on the fir's and the palm's points
+    (`ThemePreviewScenes.SPARKLE_INK_X/Y`), from its lists of parts, and the wallpaper never blits it.
 
     The three `road_*` sprites used to be a different case with the same symptom:
     nothing blitted them at all. **v4.20 deleted them**, along with `house_window`,
@@ -72,6 +74,7 @@ def _reached_only_by_lookup(name: str) -> bool:
         or name == "santa_sleigh"
         or name.startswith("santa_reindeer_")
         or name == "scarecrow"
+        or name == "star_sparkle"
     )
 
 
@@ -447,6 +450,7 @@ class ShippedSourcesTest(unittest.TestCase):
                 # as the lookups above -- the sprite is named in the enum, not at the blit.
                 or site.expression == "shell.bodyRes"
                 or site.expression == "shell.glassRes"
+                or site.expression == "shell.framesRes"
                 # v5.0: a building is a stack of pieces dealt from `NeighbourhoodTable`, and the
                 # composer blits `part.res` -- the sprite named by the table, for whichever piece
                 # this instance was dealt. The same shape as every lookup above: named by a table

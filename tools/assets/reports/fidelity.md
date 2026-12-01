@@ -15,10 +15,10 @@ absolute threshold asks small sprites for more precision than large ones.
 
 | Verdict | Sprites |
 |---|---|
-| `PIXEL_IDENTICAL` | 132 |
+| `PIXEL_IDENTICAL` | 147 |
 | `EDGE_EQUIVALENT` | 0 |
 | `DIVERGENT` | 0 |
-| **compared** | **132** |
+| **compared** | **147** |
 
 **Nothing is elided from the record.** `fidelity.json`, written beside this file by the
 same run, carries every sprite with every measured column, and every gap with its own
@@ -29,17 +29,17 @@ list of rows saying so one at a time is the same evidence, at two hundred times 
 
 ## Sprites that are not `PIXEL_IDENTICAL`
 
-**None.** All 132 compared sprites reconstruct pixel for pixel, so every
+**None.** All 147 compared sprites reconstruct pixel for pixel, so every
 column of the table that would appear here is zero by definition. It is listed in
 `fidelity.json` if you need to see it.
 
-## Sprites with no recoverable source (356)
+## Sprites with no recoverable source (344)
 
 These ship today and cannot be regenerated from an SVG. The names are listed so the gap is
 a recorded state of the project rather than an omission from a report; the reason is
 written once per group, because it is the same reason.
 
-### `tools/assets/buildings/build_neighbourhood.py` -- 115 sprites
+### `tools/assets/buildings/build_neighbourhood.py` -- 103 sprites
 
 Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.
 
@@ -47,10 +47,6 @@ Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece 
 `bar_signboard_mg`, `bar_signboard_mw`, `bar_signboard_snow_fx`, `fire_station_fx`,
 `fire_station_mg`, `fire_station_mw`, `fire_station_snow_fx`, `fire_station_tower_fx`,
 `fire_station_tower_mg`, `fire_station_tower_mw`, `fire_station_tower_snow_fx`,
-`house_distant_chalet_fx`, `house_distant_chalet_mg`, `house_distant_chalet_mw`,
-`house_distant_chalet_snow_fx`, `house_distant_cottage_fx`, `house_distant_cottage_mg`,
-`house_distant_cottage_mw`, `house_distant_cottage_snow_fx`, `house_distant_tall_fx`,
-`house_distant_tall_mg`, `house_distant_tall_mw`, `house_distant_tall_snow_fx`,
 `house_large_ground_fx`, `house_large_ground_mg`, `house_large_ground_mw`,
 `house_large_roof_gable_fx`, `house_large_roof_gable_mg`, `house_large_roof_gable_mw`,
 `house_large_roof_gable_snow_fx`, `house_large_roof_mansard_fx`, `house_large_roof_mansard_mg`,

@@ -1,5 +1,9 @@
 package com.paperscrape.livewallpaper.ui
 
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.material3.Button
+import com.paperscrape.livewallpaper.engine.CalendarSpan
+import com.paperscrape.livewallpaper.engine.ClothesCalendar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -432,7 +436,7 @@ internal fun WorldSceneScreen(
         "parasols" -> ParasolsSubScreen(customization, standing.parasols, standing.themeHasParasols, forThemeId, prefs, scope) { activeSection = null }
         "lake" -> LakeSubScreen(customization, forThemeId, prefs, scope) { activeSection = null }
         "cars" -> CarsSubScreen(customization, forThemeId, prefs, scope) { activeSection = null }
-        "people" -> PeopleSubScreen(customization, forThemeId, prefs, scope) { activeSection = null }
+        "people" -> PeopleSubScreen(customization, settings.clothesCalendar, forThemeId, prefs, scope) { activeSection = null }
         "birds" -> BirdsSubScreen(customization, forThemeId, prefs, scope) { activeSection = null }
     }
 }
@@ -647,16 +651,12 @@ private fun SkySubScreen(customization: SceneCustomization, forThemeId: String, 
 @Composable
 private fun StarsSubScreen(customization: SceneCustomization, forThemeId: String, prefs: WallpaperPrefs, scope: CoroutineScope, onBack: () -> Unit) {
     SettingsFormSubScreen("Stars", onBack) {
-        // Below 1/70 the field holds no star (`PaperRenderer.starCountFor`), so that is "none" too.
+        // Above 0 % the field always holds four stars at least (`PaperRenderer.starCountFor`, decision 120).
         val drawn = starsDrawnAmount(customization.stars.density)
         val stars = SettingsUiModel.amountSwitch(customization.stars.visible, drawn)
         SettingSwitchRow(
             title = "Show Stars",
-            subtitle = when {
-                !stars.noneAtZero -> ""
-                customization.stars.density <= 0f -> NONE_AT_ZERO_LINE
-                else -> "Too few to draw a single star - tap to bring them back"
-            },
+            subtitle = if (stars.noneAtZero) NONE_AT_ZERO_LINE else "",
             checked = stars.shownOn,
             onCheckedChange = { wanted ->
                 scope.applyAmountTap(
@@ -1316,8 +1316,20 @@ private fun TreesSubScreen(
  * combination at every crossing (`DESIGN_NOTES.md` §12, decision 30), not by a colour the user picks.
  */
 @Composable
-private fun PeopleSubScreen(customization: SceneCustomization, forThemeId: String, prefs: WallpaperPrefs, scope: CoroutineScope, onBack: () -> Unit) {
+private fun PeopleSubScreen(
+    customization: SceneCustomization,
+    clothesCalendar: ClothesCalendar,
+    forThemeId: String,
+    prefs: WallpaperPrefs,
+    scope: CoroutineScope,
+    onBack: () -> Unit,
+) {
     val config = customization.people
+    var editingClothes by remember { mutableStateOf<Boolean?>(null) }
+    editingClothes?.let { winter ->
+        ClothesDatesEditor(winter, clothesCalendar, onSave = { scope.launch { prefs.setClothesCalendar(it) } }, onClose = { editingClothes = null })
+        return
+    }
     SettingsFormSubScreen("People", onBack) {
         // With the day and the night density both at 0 % nobody walks at any hour: off, and said, the stored values kept;
         // a tap brings the day density back to the theme's own (`SettingsUiModel.people`).
@@ -1353,11 +1365,99 @@ private fun PeopleSubScreen(customization: SceneCustomization, forThemeId: Strin
             enabled = SettingsUiModel.amountSliderEnabled(config.visible),
         )
         Text(
-            "The street fills and empties across dusk and dawn, following the same light the " +
-                "colours do. Their clothing follows the Winter palette, like the trees do.",
+            "The street fills and empties across dusk and dawn, following the same light the colours do.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        // *Winter clothes* and the clothes calendar (decision 130): the switch reads the clothes worn today, locked while the
+        // calendar decides today, the stored choice kept for the days it leaves out (decision 40).
+        val today = remember { java.time.MonthDay.now() }
+        val clothes = SettingsUiModel.winterClothes(customization.winterClothes, clothesCalendar, today)
+        SettingSwitchRow(
+            title = SettingsUiModel.WINTER_CLOTHES_TITLE,
+            subtitle = if (clothes.interactive) SettingsUiModel.WINTER_CLOTHES_LINE else SettingsUiModel.WINTER_CLOTHES_BY_CALENDAR_LINE,
+            checked = clothes.shownOn,
+            enabled = clothes.interactive,
+            onCheckedChange = { scope.launch { prefs.setWinterClothes(it, forThemeId) } },
+        )
+        SettingSwitchRow(
+            title = SettingsUiModel.CLOTHES_CALENDAR_TITLE,
+            subtitle = SettingsUiModel.clothesCalendarLine(clothesCalendar, ::formatDay),
+            checked = clothesCalendar.enabled,
+            onCheckedChange = { scope.launch { prefs.setClothesCalendar(clothesCalendar.copy(enabled = it)) } },
+        )
+        SettingsRow(
+            title = SettingsUiModel.WINTER_DATES_TITLE,
+            supporting = "${formatDay(clothesCalendar.winter.start)} to ${formatDay(clothesCalendar.winter.end)}",
+            onClick = { editingClothes = true },
+        )
+        SettingsRow(
+            title = SettingsUiModel.SUMMER_DATES_TITLE,
+            supporting = "${formatDay(clothesCalendar.summer.start)} to ${formatDay(clothesCalendar.summer.end)}",
+            onClick = { editingClothes = false },
+        )
+    }
+}
+
+/**
+ * The dates of one of the clothes calendar's two spans ([winter], else summer), typed day first as the holiday calendar's
+ * are, as a draft with a Save: **Save is disabled while the draft shares a day with the other span** (decision 130), so the
+ * two spans never overlap on disk.
+ */
+@Composable
+private fun ClothesDatesEditor(winter: Boolean, calendar: ClothesCalendar, onSave: (ClothesCalendar) -> Unit, onClose: () -> Unit) {
+    val current = if (winter) calendar.winter else calendar.summer
+    val other = if (winter) calendar.summer else calendar.winter
+    val factory = if (winter) ClothesCalendar.DEFAULT_WINTER else ClothesCalendar.DEFAULT_SUMMER
+    var startText by remember(winter) { mutableStateOf(formatDateEntry(current.start)) }
+    var endText by remember(winter) { mutableStateOf(formatDateEntry(current.end)) }
+    val startDay = parseDateEntry(startText)
+    val endDay = parseDateEntry(endText)
+    val draft = if (startDay != null && endDay != null) CalendarSpan(startDay, endDay) else null
+    val overlaps = draft != null && ClothesCalendar.overlapping(draft, other)
+    val badEntries = listOf(startText, endText).filter { isDateEntryRejected(it) }
+    SettingsSubScreen(title = if (winter) SettingsUiModel.WINTER_DATES_TITLE else SettingsUiModel.SUMMER_DATES_TITLE, onBack = onClose) {
+        SettingsBanner(if (winter) SettingsUiModel.WINTER_DATES_BANNER else SettingsUiModel.SUMMER_DATES_BANNER)
+        SettingsGroup {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                DateEntryField("Starts (day/month)", startText, { startText = it }, ImeAction.Next, Modifier.fillMaxWidth())
+                DateEntryField("Ends (day/month)", endText, { endText = it }, ImeAction.Done, Modifier.fillMaxWidth())
+            }
+            SettingsRow(
+                title = "${startDay?.let(::formatDay) ?: "—"} to ${endDay?.let(::formatDay) ?: "—"}",
+                supporting = if (draft != null) "${draft.lengthInDays} days" + if (draft.wraps) ", running through the end of the year" else ""
+                    else "Type both dates as two numbers, the day first: 03/05 is 3 May.",
+            )
+        }
+        if (badEntries.isNotEmpty()) {
+            SettingsBanner(
+                badEntries.joinToString(" and ") { "\"$it\"" } + (if (badEntries.size > 1) " are not dates. " else " is not a date. ") +
+                    "The day comes first, then the month, so 03/05 is 3 May. This cannot be saved.",
+                isError = true,
+            )
+        } else if (overlaps) {
+            SettingsBanner(if (winter) SettingsUiModel.WINTER_OVERLAP_LINE else SettingsUiModel.SUMMER_OVERLAP_LINE, isError = true)
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            TextButton(
+                onClick = { startText = formatDateEntry(factory.start); endText = formatDateEntry(factory.end) },
+                enabled = draft != factory,
+            ) { Text("Default dates") }
+            Button(
+                onClick = {
+                    draft?.let { onSave(if (winter) calendar.copy(winter = it) else calendar.copy(summer = it)); onClose() }
+                },
+                enabled = draft != null && !overlaps && draft != current,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Save") }
+        }
+        SettingsBottomSpacer()
     }
 }
 
@@ -1420,6 +1520,15 @@ private fun CarsSubScreen(customization: SceneCustomization, forThemeId: String,
                     subtitle = SettingsUiModel.keepRoadLine(customization),
                     checked = customization.keepRoad,
                     onCheckedChange = { scope.launch { prefs.setKeepRoad(it, forThemeId) } },
+                )
+                // Off and locked while no car drives at any hour, the stored choice kept (decision 40).
+                val parked = SettingsUiModel.parkedCars(customization)
+                SettingSwitchRow(
+                    title = SettingsUiModel.PARKED_CARS_TITLE,
+                    subtitle = if (parked.interactive) SettingsUiModel.PARKED_CARS_LINE else SettingsUiModel.PARKED_CARS_NEEDS_CARS_LINE,
+                    checked = parked.shownOn,
+                    enabled = parked.interactive,
+                    onCheckedChange = { scope.launch { prefs.setParkedCars(it, forThemeId) } },
                 )
             },
             afterDensity = {

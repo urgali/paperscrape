@@ -6,12 +6,16 @@ plugins {
 
 android {
     namespace = "com.paperscrape.livewallpaper"
-    // API 37 = Android 17. This is a *compile-time* setting only: it says which android.jar
-    // the code is compiled and linked against, and it is what androidx.core 1.19 and the
-    // Compose 1.12 line require (`minCompileSdk=37` in their AAR metadata). It changes no
-    // runtime behaviour on its own -- the platform's behaviour gates read `targetSdk`, which is
-    // 37 below, equal to this.
-    compileSdk = 37
+    // API 37.2 = Android 17's second minor release. This is a *compile-time* setting only: it says which
+    // android.jar the code is compiled and linked against, and it is what the Compose 1.13 line requires
+    // (a minimum compile SDK of 37.1 in its AAR metadata; decision 134).
+    // It changes no runtime behaviour on its own -- the platform's behaviour gates read `targetSdk`, which
+    // is 37 below, the same major release.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "com.paperscrape.livewallpaper"
@@ -41,8 +45,8 @@ android {
         // **One release, one step.** A counter bumped twice in the making of one release is how a
         // build installed for a comparison runs into `adb install -r`'s silent refusal of a
         // downgrade.
-        versionCode = 84
-        versionName = "5.21"
+        versionCode = 85
+        versionName = "5.22"
 
         // **No API key is baked into this app, and none may be.** `ShippedApkContractTest` enforces it.
         //
@@ -327,11 +331,11 @@ configurations.configureEach {
 
 dependencies {
     implementation("androidx.core:core-ktx:1.19.1")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.1")
     implementation("androidx.activity:activity-compose:1.13.0")
 
     // Jetpack Compose (settings UI). No `ui-tooling`: the project has no `@Preview`.
-    implementation(platform("androidx.compose:compose-bom:2026.09.00"))
+    implementation(platform("androidx.compose:compose-bom:2026.11.01"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.material3:material3")

@@ -33,9 +33,8 @@ import org.junit.runner.RunWith
  * four of a larger one's, the building's pieces counted by their drawings -- each on a sill of its pieces, across and at the
  * sill's height on the floor that piece stands on (read off where its drawings are blitted), its cord's two lines from the
  * sill's ends to its middle 16 % of its width lower, its four bulbs hung 1.6 units under the cord; and three bulbs on every
- * distant house (the houses on at 100 %), at the first, the middle and the last point of its drawing's roofline, half a
- * radius below them, in three colours of the lights following one another, [PaperRenderer.DISTANT_BULB_PX] across on the
- * screen. Which of a building's sills carry its strings is the building's seed's: not checked here; `CardDecorationsTest`
+ * roof of the villages (the houses on at 100 %, [DistantVillage]), at its left eave, its ridge and its right eave, in three
+ * colours of the lights following one another, [PaperRenderer.DISTANT_BULB_PX] across on the BV6600's screen. Which of a building's sills carry its strings is the building's seed's: not checked here; `CardDecorationsTest`
  * reads that the wallpaper hands [ChristmasDecorations.forEachSillString] the building's own seed, and holds the card's
  * choice, under the same rule, sill by sill.
  */
@@ -146,6 +145,17 @@ class ChristmasDecorationsDrawnTest {
         override fun drawDisc(resId: Int, source: SpriteSource, cx: Float, cy: Float, radius: Float, colour: Int, alpha: Int) {
             discs += Disc(current, cx, cy, radius, colour)
         }
+    }
+
+    /** The product of the scales of [frame] and every frame it is under, along x. */
+    private fun scaleOf(rec: Recorder, frame: Int): Float {
+        var f = frame
+        var k = 1f
+        while (f >= 0) {
+            for ((sx, _) in rec.frames[f].scales) k *= sx
+            f = rec.frames[f].parent
+        }
+        return k
     }
 
     @Test
@@ -297,38 +307,34 @@ class ChristmasDecorationsDrawnTest {
                 val expected = if (sillCount <= 4) sillCount else (sillCount * 3) / 4
                 assertEquals("${theme.id}: the strings of a building with $sillCount sills", expected, cords.size / 2)
             }
-            // The distant houses: a frame translated to the house's foot and scaled to its size, its drawing's sprites under
-            // it, its three bulbs straight into it.
-            for ((frame, drawnHere) in under) {
-                val piece = NeighbourhoodTable.DISTANT_HOUSES.firstOrNull { p -> drawnHere.contains(p.parts.first().res) } ?: continue
-                val f = rec.frames[frame]
-                val scale = f.scales.single().first
-                val bulbs = rec.discs.filter { it.frame == frame }
-                val xs = piece.roofX
-                assertEquals("${theme.id}: a distant house's bulbs", listOf(xs[0], xs[xs.size / 2], xs[xs.size - 1]), bulbs.map { it.cx })
-                val ys = piece.roofY
-                for ((n, i) in listOf(0, xs.size / 2, xs.size - 1).withIndex()) {
-                    val bulb = bulbs[n]
-                    assertTrue("${theme.id}: a distant house's bulb at y=${bulb.cy}, not half a radius under its roof's ${ys[i]}",
-                        kotlin.math.abs(bulb.cy - (ys[i] + bulb.radius * 0.5f)) < 1e-4f)
-                }
-                val first = lightColours.indexOf(bulbs[0].colour)
-                assertTrue("${theme.id}: a distant house's bulb not in the lights' colours", first >= 0)
-                assertEquals("${theme.id}: a distant house's three colours", (0 until 3).map { lightColours[(first + it) % lightColours.size] }, bulbs.map { it.colour })
-                for (bulb in bulbs) {
-                    assertTrue("${theme.id}: a distant house's bulb ${bulb.radius * 2f * scale} px across", kotlin.math.abs(bulb.radius * 2f * scale - distantBulbPx) < 1e-3f)
-                }
-                houseBulbs += bulbs.size
+            // The village on each mountain ([DistantVillage]): three bulbs on every roof -- its left eave, its ridge, its
+            // right eave -- drawn straight onto the screen, in no frame that scales them, [PaperRenderer.DISTANT_BULB_PX]
+            // across at the BV6600's 1440 px of height and in proportion at this one, in three colours of the lights
+            // following one another. A building's bulbs are in its scaled frame and are not counted here.
+            val villageRadius = distantBulbPx / 2f * (GlGolden.HEIGHT / 1440f)
+            val village = rec.discs.filter { d ->
+                scaleOf(rec, d.frame) == 1f && kotlin.math.abs(d.radius - villageRadius) < 1e-4f && d.colour in lightColours
             }
+            assertEquals("${theme.id}: the village's bulbs come three to a roof", 0, village.size % 3)
+            for (n in village.indices step 3) {
+                val (left, ridge, right) = Triple(village[n], village[n + 1], village[n + 2])
+                assertTrue("${theme.id}: a roof's bulbs not eave, ridge, eave from left to right", left.cx < ridge.cx && ridge.cx < right.cx)
+                assertTrue("${theme.id}: a roof's two eave bulbs not at one height", kotlin.math.abs(left.cy - right.cy) < 1e-3f)
+                assertTrue("${theme.id}: a roof's ridge bulb not above its eaves", ridge.cy < left.cy)
+                val first = lightColours.indexOf(left.colour)
+                assertEquals("${theme.id}: a roof's three colours", (0 until 3).map { lightColours[(first + it) % lightColours.size] },
+                    listOf(left.colour, ridge.colour, right.colour))
+            }
+            houseBulbs += village.size
         }
         println(
             "ChristmasDecorationsDrawnTest: $buildings buildings with a front door on the twelve themes' frames, $wreaths wreaths " +
                 "($towerWreaths on towers, $houseWreaths on houses), $roofBulbs roof bulbs ($towerRoofBulbs on towers), $towerStars towers' stars, " +
-                "$strings strings, $houseBulbs distant houses' bulbs",
+                "$strings strings, $houseBulbs village bulbs",
         )
         assertTrue("no tower's star drawn", towerStars > 0)
         assertTrue("no string drawn", strings > 20)
-        assertTrue("no distant house's bulb drawn", houseBulbs > 20)
+        assertTrue("no village bulb drawn", houseBulbs > 20)
         assertTrue("no wreath drawn", wreaths > 20)
         assertTrue("no tower's wreath drawn", towerWreaths > 0)
         assertTrue("no house's wreath drawn", houseWreaths > 0)

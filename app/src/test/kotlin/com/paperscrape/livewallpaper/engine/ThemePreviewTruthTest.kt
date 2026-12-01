@@ -752,8 +752,9 @@ class ThemePreviewTruthTest {
         val road = SceneObjectRenderer.drawsRoad(layout, c)
         if (road != scene.hasRoad) out += "$label: R4 the scene ${if (road) "has" else "has no"} road and the card ${if (scene.hasRoad) "has" else "has no"} road"
         if (road) same("the road", SceneObjectRenderer.roadColor(d), scene.roadColour)
+        // The card's stars are the theme's sky's four colours, as the scene's (decision 120).
         for (star in scene.dots.filter { !it.front }) {
-            same("a star", PaperRenderer.STAR_POINT_COLOR, star.colour)
+            if (star.colour !in theme.starSky.colours) out += "$label: R4 a star is ${hex(star.colour)}, not one of the theme's star colours"
         }
         val palms = scene.items.any { item -> item.parts.any { nameOf(it.resId).startsWith("palmtree_") } }
         // Whether a palm stands in the scene, read off the slots it keeps, not off the switch and the
@@ -966,7 +967,7 @@ class ThemePreviewTruthTest {
                 val name = nameOf(part.resId)
                 val type = TINTED_BODIES[name]
                 when {
-                    name == "tree_canopy" && c.fallColorsEnabled -> {
+                    name in CROWNS && c.fallColorsEnabled -> {
                         val allowed = SceneObjectRenderer.FALL_LEAF_TREE_PALETTE.map { SceneObjectRenderer.fallCrownColour(it, d) }.toSet()
                         if (part.tint !in allowed) {
                             out += "$label: R7 an autumn crown at x=%.0f is ${hex(part.tint)} on the card, the wallpaper paints ${allowed.joinToString(" or ") { hex(it) }} at dayBlend %.3f"
@@ -1164,7 +1165,7 @@ class ThemePreviewTruthTest {
 
     @Test
     fun `the wallpaper paints its sky, road and mountains through the rules R4 holds the card to`() {
-        // R4 compares the card with SkyGradient, roadColor/drawsRoad and MountainSilhouette. That is
+        // R4 compares the card with SkyGradient and roadColor/drawsRoad, and both paint the mountains with PaperMountain. That is
         // only a comparison with the wallpaper if the wallpaper paints with them, so the renderers'
         // own source is read: a copy of the arithmetic reappearing there would make R4 a comparison
         // of the card with itself.
@@ -1174,9 +1175,17 @@ class ThemePreviewTruthTest {
             assertTrue("drawSky no longer calls $call", drawSky.contains(call))
         }
         assertTrue("drawSky computes a blend of its own again", !drawSky.contains("blendColor("))
-        val soft = renderer.substring(renderer.indexOf("private fun drawSoftMountain("))
-            .let { it.substring(0, it.indexOf("\n    }\n") + 6) }
-        assertTrue(soft.contains("MountainSilhouette.leftHalf(") && soft.contains("MountainSilhouette.rightHalf("))
+        // The one paper mountain ([PaperMountain]), drawn by the wallpaper and by the card's painter, each from its own line.
+        val soft = codeLines(renderer.substringAfter("private fun drawSoftMountain(").substringBefore("\n    /**"))
+        assertTrue(
+            "drawSoftMountain no longer draws the paper mountain",
+            "PaperMountain.draw(canvas, mountainShape, mountainFacePaint, cx, baseY, width, height, mountainPaint.color, mountainShadowOffset(height))" in soft,
+        )
+        assertTrue(
+            "the card's painter no longer draws the paper mountain",
+            "PaperMountain.draw(target, shape, paint, peak.x, base, peak.halfWidth * 2f, height, peak.colour, PaperRenderer.mountainShadowOffset(height))" in
+                codeLines(source("ui/ThemePreview.kt")),
+        )
         // And the winter palette's snow through [GroundSnow], the rule R4 asks: the frame's colour set once, the hills'
         // pair and both mountain layers from it. Whole lines, comments off.
         val code = codeLines(renderer)
@@ -1196,11 +1205,14 @@ class ThemePreviewTruthTest {
             "drawMountainLayer no longer paints the snow under the winter palette",
             code,
             "private fun drawMountainLayer(",
-            "mountainPaint.color = if (sceneCustomization.winterColorsEnabled) {",
+            "mountainPaint.setColourWithAlpha(",
+            "if (sceneCustomization.winterColorsEnabled) {",
             "if (seedSalt == EffectId.MOUNTAINS_BACK) GroundSnow.backMountains(frameSnowColour) else frameSnowColour",
             "} else {",
             "blendColor(config.colorNight, config.colorDay, dayPhase.dayBlend)",
-            "}",
+            "},",
+            "255,",
+            ")",
         )
         val objects = source("engine/SceneObjectRenderer.kt")
         val drawRoad = objects.substring(objects.indexOf("private fun drawRoad("))
@@ -1270,9 +1282,14 @@ class ThemePreviewTruthTest {
         val WALL_MASKS: Set<Int> = (NeighbourhoodTable.FAMILIES.values + NeighbourhoodTable.STOREFRONTS.values).flatMap { it.slots }.flatMap { it.options + it.heights }
             .flatMap { piece -> piece.parts.filter { it.role == PartRole.WALL_MASK } }.map { it.res }.toSet()
 
+        /** R7: the three leafy crowns, which wear the fall palette under the autumn palette. */
+        val CROWNS = setOf("tree_canopy_oak", "tree_canopy_drop", "tree_canopy_poplar")
+
         /** R7: the card's tinted bodies, and the category whose two colours each one wears. */
         val TINTED_BODIES = mapOf(
-            "tree_canopy" to SceneObjectType.TREE,
+            "tree_canopy_oak" to SceneObjectType.TREE,
+            "tree_canopy_drop" to SceneObjectType.TREE,
+            "tree_canopy_poplar" to SceneObjectType.TREE,
             "snowman_body" to SceneObjectType.SNOWMAN,
             "gift_box" to SceneObjectType.GIFT,
             "penguin_body" to SceneObjectType.PENGUIN,

@@ -446,7 +446,7 @@ private fun SeasonDetailScreen(
 /**
  * The lines under the three switches of *Christmas lights* (decision 76), each everything its switch does: the buildings'
  * -- the bulbs along the roofs and the strings under the sills, the wreath on every front door, the star on every tower,
- * the three bulbs of every distant house (`drawDecorations`, `drawWindowLights`, `PaperRenderer.drawDistantHouseLights`);
+ * the three bulbs on every roof of the villages (`drawDecorations`, `drawWindowLights`, `DistantVillage`);
  * the trees' -- the lights of the leafy trees and of the palms (`drawTree`, `drawPalmTree`); the firs' -- one tree in
  * three a fir with its ten lights, its star and three presents (`standsAsFir`, decision 66). `LinesSayWhatTheyDoTest`
  * holds each to what the renderer draws under its switch.

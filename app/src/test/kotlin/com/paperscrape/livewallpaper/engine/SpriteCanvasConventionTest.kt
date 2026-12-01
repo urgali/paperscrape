@@ -31,6 +31,12 @@ class SpriteCanvasConventionTest {
 
     /** Sprites whose transparent margin is deliberate because an anchor is measured against it. */
     private val marginIsLoadBearing = setOf(
+        // A wheel and a paper star are drawn about their own centre and blitted at minus their reach, so the renderer
+        // turns them about it (`SceneObjectRenderer.drawWheel`, `StarField.draw`): the round margin is the registration.
+        "vehicle_wheel",
+        "vehicle_wheel_fire_truck",
+        "star_paper_cross",
+        "star_paper_five",
         // The swallow's flap axis is canvas row 15 of its 51x21 canvas, which `BIRD_SPRITE_ORIGIN_Y_PX`
         // (-15) blits against. A forked tail and swept-back wings do not reach the canvas corners, and
         // trimming the canvas onto them would move row 15 and with it the axis the wing-beat mirrors
@@ -51,18 +57,25 @@ class SpriteCanvasConventionTest {
         "star_sparkle",
         "sun_body",
         "sun_glow",
-        // The wave's two masks share one 360x132 canvas and blit at one origin, so the body is
-        // authored in the foam's coordinates: its margin is the water the lip curls over, and
-        // trimming it would slide the face out from under the foam. The same registration crop as
-        // `pumpkin_face`. Its twin `wave_tube_crest` does reach the canvas, and must: the spray is
-        // thrown to the very front of the shape.
-        "wave_tube_body",
+        // The crest's two masks share one 40x14-unit canvas and blit at one origin, centred on the
+        // crest's foot (`WaveCrests`), so the foam is authored in the body's coordinates: its margin
+        // is the body it caps, and trimming it would slide the cap off the wave. The same
+        // registration crop as `pumpkin_face`. Its twin `wave_crest_body` does reach the canvas.
+        "wave_crest_foam",
+        // **The leafy crowns' frame** (`TreeSpriteLayout`): the poplar's crown is drawn in the oak's
+        // frame from its own svg x, and every snow cap is blitted at its own crown's origin, so their
+        // margins are that registration -- the leaves round a cap, the frame round the slim poplar --
+        // and a crop onto either's ink would slide it against its crown and the trunk.
+        "tree_canopy_poplar",
+        "tree_canopy_oak_snowcap",
+        "tree_canopy_drop_snowcap",
+        "tree_canopy_poplar_snowcap",
         // **The palm crowns, whose margin is the declared attachment itself.** All three are drawn
         // on one 168x144 canvas around the point at (84, 78) px where the blades converge, because
         // the live crown's blades fall *below* their own convergence and the frosted one's do too --
         // that is the shape of a palm. `drawPalmTree` blits all three at that attachment negated,
         // so a crop onto either one's ink would move it against the other two and against the
-        // trunk. The same registration crop as `pumpkin_face` and `wave_tube_body`.
+        // trunk. The same registration crop as `pumpkin_face` and `wave_crest_foam`.
         //
         // `palmtree_fronds_dead` shares that canvas and that attachment and is deliberately *not*
         // here: a crown that has collapsed back down the trunk reaches the canvas's own bottom
@@ -135,11 +148,11 @@ class SpriteCanvasConventionTest {
         val all = sprites()
         val touching = all.count { touchesAnEdge(ImageIO.read(it)) }
         // How many PNGs ship: a sprite added or removed moves it.
-        assertEquals("488 sprites are expected", 488, all.size)
+        assertEquals("491 sprites are expected", 491, all.size)
         // How many of them reach an edge: it moves when a sprite gains or loses a margin, and when a
         // sprite is added or removed. Many layers and grid-trimmed pieces do not reach one, and are
         // exempted above; the rest of the set does.
-        assertEquals("259 of them reach a canvas edge", 259, touching)
+        assertEquals("258 of them reach a canvas edge", 258, touching)
     }
 
     private companion object {
@@ -181,15 +194,15 @@ class SpriteCanvasConventionTest {
          * **The margin is the frame the whole fleet is registered in, and it is the same kind of
          * exemption as the neighbourhood's.** Every vehicle sprite is authored in one coordinate
          * system -- the road at y=37, the nose and tail at the body's own half-length -- and every
-         * one of them is blitted at its own viewBox minimum, so sixteen PNGs and about thirty
-         * constants in `CarShell` and `SceneObjectRenderer` all read the same numbers. The cut-paper
-         * drawing is what puts a margin round them: a body's shell is drawn a unit inside its canvas
-         * so the cut edge's wobble has room, and a glass sheet is *deliberately* half a unit larger
-         * than the hole it fills on every side plus half a unit of canvas, because the sheet lies
-         * behind the paper and a seam would open the moment the two were the same size. Cropping
+         * one of them is blitted at its own viewBox minimum, so the cars', the bus's and the
+         * appliance's PNGs and `VehicleShapeTable`'s numbers all read the same frame. The cut-paper
+         * drawing is what puts a margin round them: a body's shell is drawn inside its canvas so the
+         * cut edge's wobble has room, and a glass sheet is *deliberately* larger than the panes it
+         * fills on every side, because the sheet lies behind the paper and a seam would open the
+         * moment the two were the same size. Cropping
          * either one would move its origin and every number written against that frame.
          */
-        val VEHICLE_SHEET = Regex("""(car_body|car_window|firetruck_body).*""")
+        val VEHICLE_SHEET = Regex("""(car_body|car_window|car_frames|bus_body|bus_window|firetruck_body).*""")
     }
 
     /**

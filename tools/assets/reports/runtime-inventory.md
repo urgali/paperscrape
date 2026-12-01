@@ -5,11 +5,11 @@ from the shipped PNGs; nothing is copied from documentation.
 
 | Metric | Value |
 |---|---|
-| Files | 488 |
-| Unique contents | 488 |
-| Bytes on disk | 1127.9 KB |
-| Decoded `ARGB_8888` | 48.96 MB |
-| Of which transparent padding | 18.93 MB (39 %) |
+| Files | 491 |
+| Unique contents | 491 |
+| Bytes on disk | 1105.9 KB |
+| Decoded `ARGB_8888` | 50.01 MB |
+| Of which transparent padding | 19.34 MB (39 %) |
 | Off the 3x authoring grid | 0 |
 | Byte-identical duplicate groups | 0 |
 
@@ -17,16 +17,16 @@ from the shipped PNGs; nothing is copied from documentation.
 
 | Sprite | Size | Decoded | Padding |
 |---|---|---|---|
-| `cloud_body` | 798x396 | 1.26 MB | 0 % |
+| `cloud_body` | 798x396 | 1.26 MB | 10 % |
 | `rainbow_arc` | 594x297 | 0.71 MB | 0 % |
 | `sun_glow` | 396x396 | 0.63 MB | 1 % |
+| `bus_body` | 642x171 | 0.44 MB | 2 % |
 | `tower_tier1_tall_fx` | 210x444 | 0.37 MB | 2 % |
 | `tower_tier1_tall_mw` | 210x444 | 0.37 MB | 2 % |
 | `tower_tier1_fx` | 210x378 | 0.32 MB | 1 % |
 | `tower_tier1_mw` | 210x378 | 0.32 MB | 1 % |
 | `school_fx` | 330x231 | 0.30 MB | 1 % |
 | `tree_fir` | 210x360 | 0.30 MB | 0 % |
-| `school_mw` | 330x228 | 0.30 MB | 1 % |
 
 ## Every sprite
 
@@ -44,22 +44,28 @@ from the shipped PNGs; nothing is copied from documentation.
 | `bunny_body` | 102x183 | RGBA | 0,0,102,183 | 0 % | 29 | yes |
 | `bunny_innerear` | 45x45 | RGBA | 0,0,44,45 | 2 % | 1 | yes |
 | `bunny_tail` | 30x30 | RGBA | 0,0,30,30 | 0 % | 8 | yes |
-| `car_body_compact` | 282x132 | RGBA | 3,2,280,129 | 5 % | 22 | yes |
-| `car_body_compact_snow` | 177x33 | RGBA | 1,1,176,31 | 10 % | 24 | yes |
-| `car_body_estate` | 378x132 | RGBA | 2,1,376,130 | 3 % | 22 | yes |
-| `car_body_estate_snow` | 252x33 | RGBA | 1,0,251,30 | 10 % | 32 | yes |
-| `car_body_saloon` | 330x132 | RGBA | 3,2,328,130 | 4 % | 22 | yes |
-| `car_body_saloon_snow` | 144x33 | RGBA | 1,1,143,31 | 10 % | 32 | yes |
+| `bus_body` | 642x171 | RGBA | 1,2,640,170 | 2 % | 42 | yes |
+| `bus_body_snow` | 615x27 | RGBA | 5,5,611,25 | 27 % | 18 | yes |
+| `bus_window` | 570x102 | RGBA | 6,4,566,98 | 9 % | 3 | yes |
+| `car_body_compact` | 285x126 | RGBA | 1,1,285,125 | 2 % | 50 | yes |
+| `car_body_compact_snow` | 156x27 | RGBA | 6,6,154,27 | 26 % | 24 | yes |
+| `car_body_estate` | 381x126 | RGBA | 1,1,381,124 | 3 % | 52 | yes |
+| `car_body_estate_snow` | 240x27 | RGBA | 6,6,236,27 | 25 % | 18 | yes |
+| `car_body_saloon` | 333x126 | RGBA | 1,1,333,125 | 2 % | 42 | yes |
+| `car_body_saloon_snow` | 156x27 | RGBA | 6,6,154,27 | 26 % | 23 | yes |
+| `car_frames_compact` | 207x75 | RGBA | 9,5,199,69 | 22 % | 1 | yes |
+| `car_frames_estate` | 273x75 | RGBA | 9,5,268,69 | 19 % | 1 | yes |
+| `car_frames_saloon` | 204x75 | RGBA | 9,5,196,69 | 22 % | 1 | yes |
 | `car_lamp_front` | 18x12 | RGBA | 0,0,18,12 | 0 % | 1 | yes |
 | `car_lamp_front_lit` | 18x12 | RGBA | 0,0,18,12 | 0 % | 1 | yes |
 | `car_lamp_rear` | 12x12 | RGBA | 0,0,12,12 | 0 % | 1 | yes |
 | `car_lamp_rear_lit` | 12x12 | RGBA | 0,0,12,12 | 0 % | 1 | yes |
-| `car_window_compact` | 210x81 | RGBA | 1,1,208,80 | 4 % | 3 | yes |
-| `car_window_estate` | 267x81 | RGBA | 1,1,266,80 | 3 % | 3 | yes |
-| `car_window_saloon` | 183x81 | RGBA | 1,1,181,80 | 4 % | 3 | yes |
-| `cloud_body` | 798x396 | RGBA | 0,0,798,396 | 0 % | 34 | yes |
+| `car_window_compact` | 201x69 | RGBA | 6,4,195,64 | 18 % | 3 | yes |
+| `car_window_estate` | 267x69 | RGBA | 6,4,263,64 | 16 % | 3 | yes |
+| `car_window_saloon` | 198x69 | RGBA | 6,4,192,64 | 18 % | 3 | yes |
+| `cloud_body` | 798x396 | RGBA | 44,11,784,396 | 10 % | 17 | yes |
 | `deco_bulb` | 24x24 | RGBA | 0,0,24,24 | 0 % | 1 | yes |
-| `deco_cobweb` | 57x57 | RGBA | 2,2,55,55 | 14 % | 1 | yes |
+| `deco_cobweb` | 54x54 | RGBA | 0,0,52,52 | 7 % | 1 | yes |
 | `deco_jack_o_lantern` | 48x48 | RGBA | 2,2,46,46 | 16 % | 20 | yes |
 | `deco_jack_o_lantern_light` | 30x27 | RGBA | 1,0,29,26 | 10 % | 1 | yes |
 | `deco_wreath` | 30x30 | RGBA | 1,1,29,30 | 10 % | 11 | yes |
@@ -92,18 +98,6 @@ from the shipped PNGs; nothing is copied from documentation.
 | `horseman_rider_arm` | 36x57 | RGBA | 1,1,34,56 | 12 % | 10 | yes |
 | `horseman_rider_body` | 84x123 | RGBA | 0,0,84,123 | 0 % | 120 | yes |
 | `horseman_rider_pumpkin` | 51x54 | RGBA | 1,0,51,54 | 2 % | 46 | yes |
-| `house_distant_chalet_fx` | 93x75 | RGBA | 0,2,93,73 | 5 % | 24 | yes |
-| `house_distant_chalet_mg` | 57x42 | RGBA | 2,1,57,40 | 10 % | 1 | yes |
-| `house_distant_chalet_mw` | 93x75 | RGBA | 0,2,93,73 | 5 % | 1 | yes |
-| `house_distant_chalet_snow_fx` | 78x48 | RGBA | 0,2,78,46 | 8 % | 33 | yes |
-| `house_distant_cottage_fx` | 75x78 | RGBA | 2,2,73,77 | 9 % | 31 | yes |
-| `house_distant_cottage_mg` | 15x21 | RGBA | 0,2,15,19 | 19 % | 1 | yes |
-| `house_distant_cottage_mw` | 75x78 | RGBA | 2,2,73,77 | 9 % | 1 | yes |
-| `house_distant_cottage_snow_fx` | 60x45 | RGBA | 0,2,60,44 | 7 % | 39 | yes |
-| `house_distant_tall_fx` | 63x99 | RGBA | 2,2,61,97 | 10 % | 12 | yes |
-| `house_distant_tall_mg` | 18x45 | RGBA | 0,0,18,45 | 0 % | 1 | yes |
-| `house_distant_tall_mw` | 63x99 | RGBA | 2,2,61,97 | 10 % | 1 | yes |
-| `house_distant_tall_snow_fx` | 48x45 | RGBA | 0,0,47,43 | 6 % | 37 | yes |
 | `house_large_ground_fx` | 261x96 | RGBA | 0,2,259,94 | 5 % | 192 | yes |
 | `house_large_ground_mg` | 120x45 | RGBA | 0,2,120,43 | 9 % | 1 | yes |
 | `house_large_ground_mw` | 261x93 | RGBA | 0,2,259,93 | 3 % | 0 | yes |
@@ -466,6 +460,8 @@ from the shipped PNGs; nothing is copied from documentation.
 | `snowman_body` | 114x222 | RGBA | 0,0,114,222 | 0 % | 37 | yes |
 | `snowman_nose` | 39x12 | RGBA | 0,0,39,12 | 0 % | 1 | yes |
 | `snowman_scarf` | 72x18 | RGBA | 0,0,72,18 | 0 % | 8 | yes |
+| `star_paper_cross` | 66x66 | RGBA | 3,9,63,57 | 34 % | 1 | yes |
+| `star_paper_five` | 66x66 | RGBA | 4,3,62,57 | 28 % | 1 | yes |
 | `star_sparkle` | 180x180 | RGBA | 14,8,168,164 | 26 % | 1 | yes |
 | `sun_body` | 240x240 | RGBA | 21,21,224,227 | 27 % | 18 | yes |
 | `sun_glow` | 396x396 | RGBA | 1,1,395,395 | 1 % | 1 | yes |
@@ -508,15 +504,22 @@ from the shipped PNGs; nothing is copied from documentation.
 | `tower_tier2_tall_mw` | 168x168 | RGBA | 0,2,168,168 | 1 % | 0 | yes |
 | `tower_tier3_fx` | 120x96 | RGBA | 0,2,119,95 | 4 % | 9 | yes |
 | `tower_tier3_mw` | 120x96 | RGBA | 0,2,119,95 | 4 % | 1 | yes |
-| `tree_canopy` | 303x198 | RGBA | 0,0,303,198 | 0 % | 36 | yes |
-| `tree_canopy_snowcap` | 294x114 | RGBA | 18,0,294,114 | 6 % | 33 | yes |
+| `tree_canopy_drop` | 207x234 | RGBA | 16,18,195,234 | 20 % | 28 | yes |
+| `tree_canopy_drop_snowcap` | 207x90 | RGBA | 81,16,127,52 | 91 % | 17 | yes |
+| `tree_canopy_oak` | 303x234 | RGBA | 5,12,303,220 | 13 % | 28 | yes |
+| `tree_canopy_oak_snowcap` | 294x120 | RGBA | 45,11,264,113 | 37 % | 17 | yes |
+| `tree_canopy_poplar` | 183x258 | RGBA | 25,5,160,255 | 29 % | 28 | yes |
+| `tree_canopy_poplar_snowcap` | 183x90 | RGBA | 63,3,114,43 | 88 % | 17 | yes |
 | `tree_dead_branches` | 282x198 | RGBA | 33,0,281,198 | 12 % | 19 | yes |
 | `tree_fir` | 210x360 | RGBA | 0,0,210,360 | 0 % | 85 | yes |
 | `tree_fir_snow` | 192x291 | RGBA | 1,2,191,290 | 2 % | 17 | yes |
 | `tree_fir_star` | 48x45 | RGBA | 2,2,47,45 | 10 % | 1 | yes |
 | `tree_trunk` | 96x186 | RGBA | 0,0,96,186 | 0 % | 33 | yes |
+| `tree_trunk_limbs` | 96x186 | RGBA | 6,0,92,186 | 10 % | 54 | yes |
 | `umbrella_canopy` | 144x72 | RGBA | 2,0,142,72 | 3 % | 21 | yes |
+| `vehicle_wheel` | 60x60 | RGBA | 3,3,57,57 | 19 % | 18 | yes |
+| `vehicle_wheel_fire_truck` | 72x72 | RGBA | 3,3,69,69 | 16 % | 17 | yes |
 | `water_splash0` | 162x54 | RGBA | 0,0,162,54 | 0 % | 20 | yes |
 | `water_splash1` | 162x54 | RGBA | 0,0,162,54 | 0 % | 16 | yes |
-| `wave_tube_body` | 360x132 | RGBA | 11,8,299,130 | 26 % | 1 | yes |
-| `wave_tube_crest` | 360x132 | RGBA | 150,0,358,104 | 54 % | 2 | yes |
+| `wave_crest_body` | 120x42 | RGBA | 2,11,118,42 | 29 % | 12 | yes |
+| `wave_crest_foam` | 120x42 | RGBA | 39,8,99,31 | 73 % | 17 | yes |

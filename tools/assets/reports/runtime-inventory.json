@@ -435,219 +435,435 @@
     },
     {
       "content_band_centre_x": [
-        0.5638661427178582,
-        0.4780582725757199
+        0.543556728653136,
+        0.5175745292093828
       ],
       "content_band_coverage": [
-        0.25121769526101656,
-        0.7143501805054152
+        0.6915194872941351,
+        0.6887063119457486
       ],
       "content_bbox": [
-        3,
+        1,
         2,
-        280,
-        129
+        640,
+        170
       ],
       "content_column_max": 1.0,
-      "content_coverage": 0.48460729412433556,
-      "content_height": 127,
-      "content_row_max": 0.9963898916967509,
-      "content_width": 277,
-      "decoded_bytes": 148896,
-      "distinct_colour_count": 63,
-      "file_bytes": 1835,
+      "content_coverage": 0.6901128996199418,
+      "content_height": 168,
+      "content_row_max": 1.0,
+      "content_width": 639,
+      "decoded_bytes": 439128,
+      "distinct_colour_count": 142,
+      "file_bytes": 3827,
       "fully_opaque": false,
       "has_alpha_channel": true,
-      "height": 132,
+      "height": 171,
       "mode": "RGBA",
-      "name": "car_body_compact",
+      "name": "bus_body",
       "on_grid": true,
-      "opaque_rgb_count": 22,
-      "pixels_sha256": "0e4ebeac1bda62c6310c2a632942647bf4060a393160927a9bbeb9f8a7f16290",
-      "sha256": "dfe14fa0871b0676c54531545859b0ea4893499513aaf6af83880540c46a708c",
-      "transparent_padding_bytes": 8180,
-      "transparent_padding_fraction": 0.05493767461852568,
-      "width": 282
+      "opaque_rgb_count": 42,
+      "pixels_sha256": "007b617cb8bdf692e52518a0cfd35288a5f9000dc95e93888927308f8ae260c1",
+      "sha256": "ec6c9d4431f64adc620fe4b5103b271f0ce1781d5783257ff43a5a5fbea0c98c",
+      "transparent_padding_bytes": 9720,
+      "transparent_padding_fraction": 0.022134776192818496,
+      "width": 642
     },
     {
       "content_band_centre_x": [
-        0.4898101716877227,
-        0.4997466182777961
+        0.5006495261595125,
+        0.4989796202493463
       ],
       "content_band_coverage": [
-        0.84,
-        0.8247619047619048
+        0.8422442244224423,
+        0.7041254125412542
+      ],
+      "content_bbox": [
+        5,
+        5,
+        611,
+        25
+      ],
+      "content_column_max": 0.85,
+      "content_coverage": 0.7731848184818482,
+      "content_height": 20,
+      "content_row_max": 0.9983498349834984,
+      "content_width": 606,
+      "decoded_bytes": 66420,
+      "distinct_colour_count": 60,
+      "file_bytes": 865,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 27,
+      "mode": "RGBA",
+      "name": "bus_body_snow",
+      "on_grid": true,
+      "opaque_rgb_count": 18,
+      "pixels_sha256": "a18bcf6974315d2ea881522ac79117ab94d150b69b0c14cd2c110d1819c1fe3a",
+      "sha256": "5ca15db0ea5ad869a1ff46deb256c11c78a15d430aa9666bef64e2752da41a8e",
+      "transparent_padding_bytes": 17940,
+      "transparent_padding_fraction": 0.27009936766034326,
+      "width": 615
+    },
+    {
+      "content_band_centre_x": [
+        0.4139022932896674,
+        0.5073480394053099
+      ],
+      "content_band_coverage": [
+        0.32815349544072947,
+        0.8418693009118541
+      ],
+      "content_bbox": [
+        6,
+        4,
+        566,
+        98
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.5850113981762918,
+      "content_height": 94,
+      "content_row_max": 0.8642857142857143,
+      "content_width": 560,
+      "decoded_bytes": 232560,
+      "distinct_colour_count": 27,
+      "file_bytes": 1008,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 102,
+      "mode": "RGBA",
+      "name": "bus_window",
+      "on_grid": true,
+      "opaque_rgb_count": 3,
+      "pixels_sha256": "de8fd0ea42d2fd9f9cda02d42927fb1a3cf6c3dede89a1f191540b096e2e9e06",
+      "sha256": "e1ed0563c50de1c48d176ba5716fe7e83142daaa57d88d99ae95e88c7cd92fe8",
+      "transparent_padding_bytes": 22000,
+      "transparent_padding_fraction": 0.09459924320605435,
+      "width": 570
+    },
+    {
+      "content_band_centre_x": [
+        0.6249427237320125,
+        0.508789314987584
+      ],
+      "content_band_coverage": [
+        0.21995683780099953,
+        0.6961040436165379
       ],
       "content_bbox": [
         1,
         1,
-        176,
-        31
+        285,
+        125
       ],
-      "content_column_max": 0.9333333333333333,
-      "content_coverage": 0.8323809523809523,
-      "content_height": 30,
-      "content_row_max": 1.0,
-      "content_width": 175,
-      "decoded_bytes": 23364,
-      "distinct_colour_count": 74,
-      "file_bytes": 847,
+      "content_column_max": 0.9919354838709677,
+      "content_coverage": 0.45803044070876875,
+      "content_height": 124,
+      "content_row_max": 0.9894366197183099,
+      "content_width": 284,
+      "decoded_bytes": 143640,
+      "distinct_colour_count": 175,
+      "file_bytes": 3098,
       "fully_opaque": false,
       "has_alpha_channel": true,
-      "height": 33,
+      "height": 126,
+      "mode": "RGBA",
+      "name": "car_body_compact",
+      "on_grid": true,
+      "opaque_rgb_count": 50,
+      "pixels_sha256": "a1703e7f158a272d1c56edb124ac7f42de35758f1d00c2868d50907544dcda1a",
+      "sha256": "4ea83433b998c32b10f865e4ab527a7dd9681755c6646ea20b1ee5c4fcec7465",
+      "transparent_padding_bytes": 2776,
+      "transparent_padding_fraction": 0.01932609301030354,
+      "width": 285
+    },
+    {
+      "content_band_centre_x": [
+        0.49803331132311757,
+        0.5005256518082423
+      ],
+      "content_band_coverage": [
+        0.802027027027027,
+        0.7303439803439803
+      ],
+      "content_bbox": [
+        6,
+        6,
+        154,
+        27
+      ],
+      "content_column_max": 0.8571428571428571,
+      "content_coverage": 0.7644787644787645,
+      "content_height": 21,
+      "content_row_max": 0.9864864864864865,
+      "content_width": 148,
+      "decoded_bytes": 16848,
+      "distinct_colour_count": 72,
+      "file_bytes": 609,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 27,
       "mode": "RGBA",
       "name": "car_body_compact_snow",
       "on_grid": true,
       "opaque_rgb_count": 24,
-      "pixels_sha256": "e3029f67c763fab5e3e3bcd443c115e858d7af4a63cd80abb5d4fd79fe480d4b",
-      "sha256": "a593422d6f6c231538b642e0ed87a61080a34e536b69e7004afbd02f280264f5",
-      "transparent_padding_bytes": 2364,
-      "transparent_padding_fraction": 0.10118130457113508,
-      "width": 177
+      "pixels_sha256": "8a3241a0e9ed53c4b93b1690146b7cff60c44f4aba6e5196c78591adbc187dcc",
+      "sha256": "fe6c96f95c2e075b68c13094cacce18af4123a46358c418840522c713bf1e2f6",
+      "transparent_padding_bytes": 4416,
+      "transparent_padding_fraction": 0.2621082621082621,
+      "width": 156
     },
     {
       "content_band_centre_x": [
-        0.6323820755491214,
-        0.4809823804693324
+        0.6729047016972399,
+        0.5090512906469996
       ],
       "content_band_coverage": [
-        0.272225935828877,
-        0.727972027972028
+        0.21190681622088006,
+        0.7463497453310696
       ],
       "content_bbox": [
-        2,
         1,
-        376,
-        130
+        1,
+        381,
+        124
       ],
       "content_column_max": 1.0,
-      "content_coverage": 0.5018654396219375,
-      "content_height": 129,
-      "content_row_max": 0.9973262032085561,
-      "content_width": 374,
-      "decoded_bytes": 199584,
-      "distinct_colour_count": 63,
-      "file_bytes": 1879,
+      "content_coverage": 0.4813008130081301,
+      "content_height": 123,
+      "content_row_max": 0.9921052631578947,
+      "content_width": 380,
+      "decoded_bytes": 192024,
+      "distinct_colour_count": 169,
+      "file_bytes": 3275,
       "fully_opaque": false,
       "has_alpha_channel": true,
-      "height": 132,
+      "height": 126,
       "mode": "RGBA",
       "name": "car_body_estate",
       "on_grid": true,
-      "opaque_rgb_count": 22,
-      "pixels_sha256": "9ec597654418d32724e5a400f677aed26a6aa2341e7c07525279439596106432",
-      "sha256": "25261499dedcac26eaa0038fa8b04c2e798fa23c9f2b49c74eb1ea409142e46c",
-      "transparent_padding_bytes": 6600,
-      "transparent_padding_fraction": 0.03306878306878307,
-      "width": 378
+      "opaque_rgb_count": 52,
+      "pixels_sha256": "5903952fd48c9528d0ed38a67c4d81c6ad68584558ce476f73775a04d4453d3e",
+      "sha256": "1ac31d66a025b7c19b3a6f15d763ce65b603a902d2ba16825944ed69ba5e858d",
+      "transparent_padding_bytes": 5064,
+      "transparent_padding_fraction": 0.026371703537057867,
+      "width": 381
     },
     {
       "content_band_centre_x": [
-        0.49704866850321394,
-        0.5146800637958533
+        0.49330853289932575,
+        0.4978072957038499
       ],
       "content_band_coverage": [
-        0.8712,
-        0.836
+        0.8130434782608695,
+        0.7316205533596838
       ],
       "content_bbox": [
-        1,
-        0,
-        251,
-        30
+        6,
+        6,
+        236,
+        27
       ],
-      "content_column_max": 0.9333333333333333,
-      "content_coverage": 0.8536,
-      "content_height": 30,
-      "content_row_max": 1.0,
-      "content_width": 250,
-      "decoded_bytes": 33264,
-      "distinct_colour_count": 90,
-      "file_bytes": 1029,
+      "content_column_max": 0.8571428571428571,
+      "content_coverage": 0.7703933747412008,
+      "content_height": 21,
+      "content_row_max": 0.9956521739130435,
+      "content_width": 230,
+      "decoded_bytes": 25920,
+      "distinct_colour_count": 62,
+      "file_bytes": 594,
       "fully_opaque": false,
       "has_alpha_channel": true,
-      "height": 33,
+      "height": 27,
       "mode": "RGBA",
       "name": "car_body_estate_snow",
       "on_grid": true,
-      "opaque_rgb_count": 32,
-      "pixels_sha256": "73f59c1adc82cd133a1baf286d093d18b0fadc61dbe26e79d510de3e0799c74c",
-      "sha256": "177d5a0216b441ecc5d969c2ff286bed841585b26dda6ae9a6677af769eb4c9d",
-      "transparent_padding_bytes": 3264,
-      "transparent_padding_fraction": 0.09812409812409813,
-      "width": 252
+      "opaque_rgb_count": 18,
+      "pixels_sha256": "24f182791557cce12dedf35008fefcb28dfe76519e54f239f47a2f77dc10100e",
+      "sha256": "bcec5e50048f17b049fb06e5da47fa4b16dafb3db475b8bd4d56f9d68d022160",
+      "transparent_padding_bytes": 6600,
+      "transparent_padding_fraction": 0.25462962962962965,
+      "width": 240
     },
     {
       "content_band_centre_x": [
-        0.5569753238959296,
-        0.5026709203898613
+        0.5602375136283967,
+        0.5079714388429479
       ],
       "content_band_coverage": [
-        0.20951923076923076,
-        0.7789903846153846
+        0.16964632724446171,
+        0.7261465215701516
       ],
       "content_bbox": [
-        3,
-        2,
-        328,
-        130
+        1,
+        1,
+        333,
+        125
       ],
-      "content_column_max": 0.9921875,
-      "content_coverage": 0.4942548076923077,
-      "content_height": 128,
-      "content_row_max": 1.0,
-      "content_width": 325,
-      "decoded_bytes": 174240,
-      "distinct_colour_count": 60,
-      "file_bytes": 1904,
+      "content_column_max": 0.9919354838709677,
+      "content_coverage": 0.44789642440730665,
+      "content_height": 124,
+      "content_row_max": 0.9909638554216867,
+      "content_width": 332,
+      "decoded_bytes": 167832,
+      "distinct_colour_count": 155,
+      "file_bytes": 3099,
       "fully_opaque": false,
       "has_alpha_channel": true,
-      "height": 132,
+      "height": 126,
       "mode": "RGBA",
       "name": "car_body_saloon",
       "on_grid": true,
-      "opaque_rgb_count": 22,
-      "pixels_sha256": "c9b6458bca8d7086c79f767981a14c8a101b3d888a9e03bbf337374211ea0e4a",
-      "sha256": "4f1c9f005d75bc999213d0f1e27ed78130af1f707a4a6064b9dd9c44f2e15c8b",
-      "transparent_padding_bytes": 7840,
-      "transparent_padding_fraction": 0.04499540863177227,
-      "width": 330
+      "opaque_rgb_count": 42,
+      "pixels_sha256": "c1f27ca0a87cfa707227dd5e4fdbadbf0412e702079451a7862f48ff926269a9",
+      "sha256": "de3e16eceb1e30ac73e33bbd1e90a0c34e682760a08be2553868dfc29e4fc929",
+      "transparent_padding_bytes": 3160,
+      "transparent_padding_fraction": 0.018828352161685494,
+      "width": 333
     },
     {
       "content_band_centre_x": [
-        0.4945932425152005,
-        0.503105712929261
+        0.491311088485746,
+        0.4844939569851542
       ],
       "content_band_coverage": [
-        0.8591549295774648,
-        0.8356807511737089
+        0.7891891891891892,
+        0.6977886977886978
       ],
       "content_bbox": [
-        1,
-        1,
-        143,
-        31
+        6,
+        6,
+        154,
+        27
       ],
-      "content_column_max": 0.9333333333333333,
-      "content_coverage": 0.8474178403755869,
-      "content_height": 30,
-      "content_row_max": 1.0,
-      "content_width": 142,
-      "decoded_bytes": 19008,
-      "distinct_colour_count": 89,
-      "file_bytes": 829,
+      "content_column_max": 0.8571428571428571,
+      "content_coverage": 0.7413127413127413,
+      "content_height": 21,
+      "content_row_max": 0.9932432432432432,
+      "content_width": 148,
+      "decoded_bytes": 16848,
+      "distinct_colour_count": 73,
+      "file_bytes": 649,
       "fully_opaque": false,
       "has_alpha_channel": true,
-      "height": 33,
+      "height": 27,
       "mode": "RGBA",
       "name": "car_body_saloon_snow",
       "on_grid": true,
-      "opaque_rgb_count": 32,
-      "pixels_sha256": "78b496f06cd2de166ddc3958009f88b5d54fa388eb0eb1ffe46a4b7f8ff1850b",
-      "sha256": "6fd4aad345b8c61c65c4617817730430692bb75bbc0a52ef7bf5382553a49874",
-      "transparent_padding_bytes": 1968,
-      "transparent_padding_fraction": 0.10353535353535354,
-      "width": 144
+      "opaque_rgb_count": 23,
+      "pixels_sha256": "091981aca37e112a1e20ca98dbf2df7cbc1865af22cc67376d32cd208cb96894",
+      "sha256": "6b5c9e406f02b3fd782ebea4ebc335ee5dddeff7daaadb2c89b2858cbe44e635",
+      "transparent_padding_bytes": 4416,
+      "transparent_padding_fraction": 0.2621082621082621,
+      "width": 156
+    },
+    {
+      "content_band_centre_x": [
+        0.5394401609118338,
+        0.5032891669733774
+      ],
+      "content_band_coverage": [
+        0.28404605263157895,
+        0.3527960526315789
+      ],
+      "content_bbox": [
+        9,
+        5,
+        199,
+        69
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.31842105263157894,
+      "content_height": 64,
+      "content_row_max": 0.9947368421052631,
+      "content_width": 190,
+      "decoded_bytes": 62100,
+      "distinct_colour_count": 36,
+      "file_bytes": 991,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 75,
+      "mode": "RGBA",
+      "name": "car_frames_compact",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "ff1da5b35b086f2c360765cab6c0b3495f777542d9642a6909950eaaad121eb1",
+      "sha256": "8eaef471fc92f7b20a26cf5b4742c8116cdb395656ab3cd8d925ad4e915ff1c5",
+      "transparent_padding_bytes": 13460,
+      "transparent_padding_fraction": 0.21674718196457327,
+      "width": 207
+    },
+    {
+      "content_band_centre_x": [
+        0.5403761958813037,
+        0.5006865471029294
+      ],
+      "content_band_coverage": [
+        0.3188947876447876,
+        0.353523166023166
+      ],
+      "content_bbox": [
+        9,
+        5,
+        268,
+        69
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.3362089768339768,
+      "content_height": 64,
+      "content_row_max": 0.9884169884169884,
+      "content_width": 259,
+      "decoded_bytes": 81900,
+      "distinct_colour_count": 41,
+      "file_bytes": 1092,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 75,
+      "mode": "RGBA",
+      "name": "car_frames_estate",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "8c91b06ce4ca7d124e1c23f02314756d62095b80a8d21a38aee27f0bc8ef208f",
+      "sha256": "b5adcd502d690c36b40c5e3ea46ff1edab185369777fcf5dd5bb501f66d7f46c",
+      "transparent_padding_bytes": 15596,
+      "transparent_padding_fraction": 0.19042735042735043,
+      "width": 273
+    },
+    {
+      "content_band_centre_x": [
+        0.5449559353302669,
+        0.5025890949545517
+      ],
+      "content_band_coverage": [
+        0.2867647058823529,
+        0.35344251336898397
+      ],
+      "content_bbox": [
+        9,
+        5,
+        196,
+        69
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.3201036096256685,
+      "content_height": 64,
+      "content_row_max": 0.9946524064171123,
+      "content_width": 187,
+      "decoded_bytes": 61200,
+      "distinct_colour_count": 35,
+      "file_bytes": 1009,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 75,
+      "mode": "RGBA",
+      "name": "car_frames_saloon",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "fcdc6b5b36f4bfd5237fc9b6d4dbcaaa5609a707bce6d99e69e8892c916a75ef",
+      "sha256": "4696d7767978ee1370b1504a6ee2a4f6f25de3900db66bd265d755a9b87491b0",
+      "transparent_padding_bytes": 13328,
+      "transparent_padding_fraction": 0.21777777777777776,
+      "width": 204
     },
     {
       "content_band_centre_x": [
@@ -795,146 +1011,146 @@
     },
     {
       "content_band_centre_x": [
-        0.5159289724507116,
-        0.5070836286678028
+        0.5416586647517737,
+        0.5156761117145271
       ],
       "content_band_coverage": [
-        0.8387216648086213,
-        0.9285024154589372
+        0.6705467372134039,
+        0.8814814814814815
       ],
       "content_bbox": [
-        1,
-        1,
-        208,
-        80
+        6,
+        4,
+        195,
+        64
       ],
       "content_column_max": 1.0,
-      "content_coverage": 0.884180272732832,
-      "content_height": 79,
-      "content_row_max": 0.966183574879227,
-      "content_width": 207,
-      "decoded_bytes": 68040,
-      "distinct_colour_count": 47,
-      "file_bytes": 1038,
+      "content_coverage": 0.7760141093474426,
+      "content_height": 60,
+      "content_row_max": 0.9735449735449735,
+      "content_width": 189,
+      "decoded_bytes": 55476,
+      "distinct_colour_count": 43,
+      "file_bytes": 821,
       "fully_opaque": false,
       "has_alpha_channel": true,
-      "height": 81,
+      "height": 69,
       "mode": "RGBA",
       "name": "car_window_compact",
       "on_grid": true,
       "opaque_rgb_count": 3,
-      "pixels_sha256": "99ac4c917457fe2a404d7526ef71335274f0b3939779079486030120832fa618",
-      "sha256": "f3f59b121c1b1442b52e0b768efc322e0e7e9a7833a27e57be992f4dfd7719f0",
-      "transparent_padding_bytes": 2628,
-      "transparent_padding_fraction": 0.038624338624338624,
-      "width": 210
+      "pixels_sha256": "8097f30b642ba7a2be57356d50815e7980d6b7ad3a1c312bfce6d9a1d4cf21e6",
+      "sha256": "29dd1883ffa374a8a38b72283c1f80e5605b1c7e43ec901f74634a409e42bcfd",
+      "transparent_padding_bytes": 10116,
+      "transparent_padding_fraction": 0.18234912394548994,
+      "width": 201
     },
     {
       "content_band_centre_x": [
-        0.5220250851610907,
-        0.5037524070232133
+        0.550995154846938,
+        0.5190226671605215
       ],
       "content_band_coverage": [
-        0.8612481857764877,
-        0.9077358490566038
+        0.7775616083009079,
+        0.9088197146562905
       ],
       "content_bbox": [
-        1,
-        1,
-        266,
-        80
+        6,
+        4,
+        263,
+        64
       ],
       "content_column_max": 1.0,
-      "content_coverage": 0.8847862431335085,
-      "content_height": 79,
-      "content_row_max": 0.9283018867924528,
-      "content_width": 265,
-      "decoded_bytes": 86508,
-      "distinct_colour_count": 47,
-      "file_bytes": 1135,
+      "content_coverage": 0.8431906614785992,
+      "content_height": 60,
+      "content_row_max": 0.9610894941634242,
+      "content_width": 257,
+      "decoded_bytes": 73692,
+      "distinct_colour_count": 45,
+      "file_bytes": 908,
       "fully_opaque": false,
       "has_alpha_channel": true,
-      "height": 81,
+      "height": 69,
       "mode": "RGBA",
       "name": "car_window_estate",
       "on_grid": true,
       "opaque_rgb_count": 3,
-      "pixels_sha256": "85a32ce7ee28051945b999ec252309974f2c414ef1f9341e992c4277439a4ea9",
-      "sha256": "c8e7d6ffd3c91e1987437ba09622e194c739b9941d13a5857493ea543cc7748a",
-      "transparent_padding_bytes": 2768,
-      "transparent_padding_fraction": 0.031997040736116894,
+      "pixels_sha256": "a0773033b10e40b554f0051ff68df1417fd1395b9a2bec4213bf7c0fa18ebd2e",
+      "sha256": "a78f453c507941e959cdfd5dd47288f9c8d0fba0a09905b230fbfa6d2e24d5fe",
+      "transparent_padding_bytes": 12012,
+      "transparent_padding_fraction": 0.16300276827878196,
       "width": 267
     },
     {
       "content_band_centre_x": [
-        0.5102619612495057,
-        0.505505990205548
+        0.5471539183548871,
+        0.5132459773759741
       ],
       "content_band_coverage": [
-        0.8005698005698005,
-        0.9106944444444445
+        0.6754480286738351,
+        0.875089605734767
       ],
       "content_bbox": [
-        1,
-        1,
-        181,
-        80
+        6,
+        4,
+        192,
+        64
       ],
       "content_column_max": 1.0,
-      "content_coverage": 0.8563291139240506,
-      "content_height": 79,
-      "content_row_max": 0.9555555555555556,
-      "content_width": 180,
-      "decoded_bytes": 59292,
-      "distinct_colour_count": 46,
-      "file_bytes": 986,
+      "content_coverage": 0.7752688172043011,
+      "content_height": 60,
+      "content_row_max": 0.9731182795698925,
+      "content_width": 186,
+      "decoded_bytes": 54648,
+      "distinct_colour_count": 48,
+      "file_bytes": 841,
       "fully_opaque": false,
       "has_alpha_channel": true,
-      "height": 81,
+      "height": 69,
       "mode": "RGBA",
       "name": "car_window_saloon",
       "on_grid": true,
       "opaque_rgb_count": 3,
-      "pixels_sha256": "083c0aafe794e64524dcf19b00f3af5649168a80e5470b41d795ba9af51928c0",
-      "sha256": "d1aa6e3d3ce8065043ff454d80130d3f0e41fd781fe714dcdc6d18e485ad4ba9",
-      "transparent_padding_bytes": 2412,
-      "transparent_padding_fraction": 0.04068002428658166,
-      "width": 183
+      "pixels_sha256": "91b7ca7241b0bdb811e44b5440ad18b479527407d5db53672f4e458aee25ab49",
+      "sha256": "b1977aa2ffd25a3da2c012267420ba3e9f824df36507bb2ba9086c47b998059c",
+      "transparent_padding_bytes": 10008,
+      "transparent_padding_fraction": 0.1831357048748353,
+      "width": 198
     },
     {
       "content_band_centre_x": [
-        0.5023948738493073,
-        0.507053684302285
+        0.4814510956765743,
+        0.49941373865313304
       ],
       "content_band_coverage": [
-        0.5532897901318954,
-        0.9507670691881218
+        0.5249718468468468,
+        0.9026536899593894
       ],
       "content_bbox": [
-        0,
-        0,
-        798,
+        44,
+        11,
+        784,
         396
       ],
       "content_column_max": 1.0,
-      "content_coverage": 0.7520284296600086,
-      "content_height": 396,
-      "content_row_max": 1.0,
-      "content_width": 798,
+      "content_coverage": 0.7143032643032643,
+      "content_height": 385,
+      "content_row_max": 0.9986486486486487,
+      "content_width": 740,
       "decoded_bytes": 1264032,
-      "distinct_colour_count": 3940,
-      "file_bytes": 46313,
+      "distinct_colour_count": 86,
+      "file_bytes": 9344,
       "fully_opaque": false,
       "has_alpha_channel": true,
       "height": 396,
       "mode": "RGBA",
       "name": "cloud_body",
       "on_grid": true,
-      "opaque_rgb_count": 34,
-      "pixels_sha256": "0e8b9057745697ef10d4958bf9d73473ce168de3c3af36eb8104a51c47c53026",
-      "sha256": "be5b3911d32feeca7d8edee72e1bf0fbd3ab912b0a610025fc3cad0588610392",
-      "transparent_padding_bytes": 0,
-      "transparent_padding_fraction": 0.0,
+      "opaque_rgb_count": 17,
+      "pixels_sha256": "fa8d48f4c002eca9453968c85a9f5893e54b7e6eb6098cb1291c1a0bd4aa41ec",
+      "sha256": "e44d83f4ac54f231387b68d04895196915f0aa655e84096f85cc913950d10838",
+      "transparent_padding_bytes": 124432,
+      "transparent_padding_fraction": 0.09844054580896686,
       "width": 798
     },
     {
@@ -975,39 +1191,39 @@
     },
     {
       "content_band_centre_x": [
-        0.4439576524371905,
-        0.31786546627079143
+        0.432031708749266,
+        0.29338649155722324
       ],
       "content_band_coverage": [
-        0.6828737300435413,
-        0.4129979035639413
+        0.7751479289940828,
+        0.3942307692307692
       ],
       "content_bbox": [
-        2,
-        2,
-        55,
-        55
+        0,
+        0,
+        52,
+        52
       ],
       "content_column_max": 1.0,
-      "content_coverage": 0.5453898184407262,
-      "content_height": 53,
-      "content_row_max": 1.0,
-      "content_width": 53,
-      "decoded_bytes": 12996,
-      "distinct_colour_count": 35,
-      "file_bytes": 531,
+      "content_coverage": 0.584689349112426,
+      "content_height": 52,
+      "content_row_max": 0.9807692307692307,
+      "content_width": 52,
+      "decoded_bytes": 11664,
+      "distinct_colour_count": 47,
+      "file_bytes": 746,
       "fully_opaque": false,
       "has_alpha_channel": true,
-      "height": 57,
+      "height": 54,
       "mode": "RGBA",
       "name": "deco_cobweb",
       "on_grid": true,
       "opaque_rgb_count": 1,
-      "pixels_sha256": "e4dfc0bedc74a80318a3d89259ca10efacaa79ccae5cca9c896e6034bb589c9c",
-      "sha256": "4305e4e2fa038ff3beaff7b3ca5379a3573368c557371cd8b3fcde333cb86f5f",
-      "transparent_padding_bytes": 1760,
-      "transparent_padding_fraction": 0.13542628501077256,
-      "width": 57
+      "pixels_sha256": "0e4f83b2b2b141c3fb527078b80f8a0af8cf9208f2c9e5188c42b960159a24a1",
+      "sha256": "1550a019052d5e5e69892fe687c9f3ae48a8531df385afeb84c2d23ed8985843",
+      "transparent_padding_bytes": 848,
+      "transparent_padding_fraction": 0.07270233196159122,
+      "width": 54
     },
     {
       "content_band_centre_x": [
@@ -2160,438 +2376,6 @@
       "transparent_padding_bytes": 216,
       "transparent_padding_fraction": 0.0196078431372549,
       "width": 51
-    },
-    {
-      "content_band_centre_x": [
-        0.4859774885241778,
-        0.501680466396414
-      ],
-      "content_band_coverage": [
-        0.4728110599078341,
-        0.8390083632019116
-      ],
-      "content_bbox": [
-        0,
-        2,
-        93,
-        73
-      ],
-      "content_column_max": 1.0,
-      "content_coverage": 0.6584885658034226,
-      "content_height": 71,
-      "content_row_max": 0.967741935483871,
-      "content_width": 93,
-      "decoded_bytes": 27900,
-      "distinct_colour_count": 71,
-      "file_bytes": 790,
-      "fully_opaque": false,
-      "has_alpha_channel": true,
-      "height": 75,
-      "mode": "RGBA",
-      "name": "house_distant_chalet_fx",
-      "on_grid": true,
-      "opaque_rgb_count": 24,
-      "pixels_sha256": "ef72c2c0ba116e2e281f6c127ca009f37b9c718ec5abbd78718e6bb591f14053",
-      "sha256": "31983e9160aec701b2d03a8781a5179df89067f13fbacc5775eec826d5dd4a6e",
-      "transparent_padding_bytes": 1488,
-      "transparent_padding_fraction": 0.05333333333333334,
-      "width": 93
-    },
-    {
-      "content_band_centre_x": [
-        0.5145454545454545,
-        0.5028708133971292
-      ],
-      "content_band_coverage": [
-        0.16267942583732056,
-        0.4318181818181818
-      ],
-      "content_bbox": [
-        2,
-        1,
-        57,
-        40
-      ],
-      "content_column_max": 0.4358974358974359,
-      "content_coverage": 0.3006993006993007,
-      "content_height": 39,
-      "content_row_max": 0.5636363636363636,
-      "content_width": 55,
-      "decoded_bytes": 9576,
-      "distinct_colour_count": 21,
-      "file_bytes": 292,
-      "fully_opaque": false,
-      "has_alpha_channel": true,
-      "height": 42,
-      "mode": "RGBA",
-      "name": "house_distant_chalet_mg",
-      "on_grid": true,
-      "opaque_rgb_count": 1,
-      "pixels_sha256": "eb3779d4ccfebceea0567c7c4c3f0039303965c9c224150e9687469116390b1f",
-      "sha256": "d6f57485fbe80a283c25d82545e064f04f6cb7a2805c0d4a3c9e53543534fdfb",
-      "transparent_padding_bytes": 996,
-      "transparent_padding_fraction": 0.10401002506265664,
-      "width": 57
-    },
-    {
-      "content_band_centre_x": [
-        0.4861282696560665,
-        0.5052999883220596
-      ],
-      "content_band_coverage": [
-        0.43317972350230416,
-        0.7150537634408602
-      ],
-      "content_bbox": [
-        0,
-        2,
-        93,
-        73
-      ],
-      "content_column_max": 0.9436619718309859,
-      "content_coverage": 0.5761017719218537,
-      "content_height": 71,
-      "content_row_max": 0.967741935483871,
-      "content_width": 93,
-      "decoded_bytes": 27900,
-      "distinct_colour_count": 68,
-      "file_bytes": 780,
-      "fully_opaque": false,
-      "has_alpha_channel": true,
-      "height": 75,
-      "mode": "RGBA",
-      "name": "house_distant_chalet_mw",
-      "on_grid": true,
-      "opaque_rgb_count": 1,
-      "pixels_sha256": "8f7eb39f9927270adde96c5730e629d5fc79642bdee906c659d37a3aca0efcfb",
-      "sha256": "11b76f8e65d3b77f5a47a2e837af913fd464e3c28f0c90a9303792596d545c18",
-      "transparent_padding_bytes": 1488,
-      "transparent_padding_fraction": 0.05333333333333334,
-      "width": 93
-    },
-    {
-      "content_band_centre_x": [
-        0.497440349002849,
-        0.3977827001387211
-      ],
-      "content_band_coverage": [
-        0.3356643356643357,
-        0.3339160839160839
-      ],
-      "content_bbox": [
-        0,
-        2,
-        78,
-        46
-      ],
-      "content_column_max": 0.6136363636363636,
-      "content_coverage": 0.3347902097902098,
-      "content_height": 44,
-      "content_row_max": 0.6153846153846154,
-      "content_width": 78,
-      "decoded_bytes": 14976,
-      "distinct_colour_count": 121,
-      "file_bytes": 1315,
-      "fully_opaque": false,
-      "has_alpha_channel": true,
-      "height": 48,
-      "mode": "RGBA",
-      "name": "house_distant_chalet_snow_fx",
-      "on_grid": true,
-      "opaque_rgb_count": 33,
-      "pixels_sha256": "db2e8575abd023ce9500ea2a743be2b5f749623826f4d10bd7cdc7705a4f2c28",
-      "sha256": "e35a306eae3f474174c7689f9b7d70ef60699f531b8be32f3b8fb31eaae0c0eb",
-      "transparent_padding_bytes": 1248,
-      "transparent_padding_fraction": 0.08333333333333333,
-      "width": 78
-    },
-    {
-      "content_band_centre_x": [
-        0.46989343468216704,
-        0.4932482152308904
-      ],
-      "content_band_coverage": [
-        0.5755614769699277,
-        0.8087472201630838
-      ],
-      "content_bbox": [
-        2,
-        2,
-        73,
-        77
-      ],
-      "content_column_max": 1.0,
-      "content_coverage": 0.6937089201877934,
-      "content_height": 75,
-      "content_row_max": 0.9577464788732394,
-      "content_width": 71,
-      "decoded_bytes": 23400,
-      "distinct_colour_count": 83,
-      "file_bytes": 793,
-      "fully_opaque": false,
-      "has_alpha_channel": true,
-      "height": 78,
-      "mode": "RGBA",
-      "name": "house_distant_cottage_fx",
-      "on_grid": true,
-      "opaque_rgb_count": 31,
-      "pixels_sha256": "215caebc6060bbc5b500461115667b2496ef9150b6c3ef7203ef0af5b83c3191",
-      "sha256": "95f15e7ff4325f414353a72e8f213782ec0f4681f4590590e4ac5408e263965c",
-      "transparent_padding_bytes": 2100,
-      "transparent_padding_fraction": 0.08974358974358974,
-      "width": 75
-    },
-    {
-      "content_band_centre_x": [
-        0.5,
-        0.508130081300813
-      ],
-      "content_band_coverage": [
-        1.0,
-        0.9111111111111111
-      ],
-      "content_bbox": [
-        0,
-        2,
-        15,
-        19
-      ],
-      "content_column_max": 1.0,
-      "content_coverage": 0.9529411764705882,
-      "content_height": 17,
-      "content_row_max": 1.0,
-      "content_width": 15,
-      "decoded_bytes": 1260,
-      "distinct_colour_count": 11,
-      "file_bytes": 124,
-      "fully_opaque": false,
-      "has_alpha_channel": true,
-      "height": 21,
-      "mode": "RGBA",
-      "name": "house_distant_cottage_mg",
-      "on_grid": true,
-      "opaque_rgb_count": 1,
-      "pixels_sha256": "7aceabc463082c95e171785eebea7b730089e6b79b8d43afb05e80b3571cc947",
-      "sha256": "9b4f3e426a140b75f459adc41cd2fee95186eedb73b319ebee3c67dbfed08627",
-      "transparent_padding_bytes": 240,
-      "transparent_padding_fraction": 0.19047619047619047,
-      "width": 15
-    },
-    {
-      "content_band_centre_x": [
-        0.46989343468216704,
-        0.5109737304232519
-      ],
-      "content_band_coverage": [
-        0.5755614769699277,
-        0.7283172720533728
-      ],
-      "content_bbox": [
-        2,
-        2,
-        73,
-        77
-      ],
-      "content_column_max": 1.0,
-      "content_coverage": 0.6529577464788733,
-      "content_height": 75,
-      "content_row_max": 0.9577464788732394,
-      "content_width": 71,
-      "decoded_bytes": 23400,
-      "distinct_colour_count": 80,
-      "file_bytes": 693,
-      "fully_opaque": false,
-      "has_alpha_channel": true,
-      "height": 78,
-      "mode": "RGBA",
-      "name": "house_distant_cottage_mw",
-      "on_grid": true,
-      "opaque_rgb_count": 1,
-      "pixels_sha256": "eb162bce9a2eecc724a2d4ca2c3014534fe6b7376a0d52ac8691dfb1456726da",
-      "sha256": "e3b333cbcf7431adfb755dda717ae6b103d7fa338140150541128383496e67c4",
-      "transparent_padding_bytes": 2100,
-      "transparent_padding_fraction": 0.08974358974358974,
-      "width": 75
-    },
-    {
-      "content_band_centre_x": [
-        0.4983541233541234,
-        0.2320469798657718
-      ],
-      "content_band_coverage": [
-        0.3817460317460317,
-        0.2365079365079365
-      ],
-      "content_bbox": [
-        0,
-        2,
-        60,
-        44
-      ],
-      "content_column_max": 0.42857142857142855,
-      "content_coverage": 0.30912698412698414,
-      "content_height": 42,
-      "content_row_max": 0.6,
-      "content_width": 60,
-      "decoded_bytes": 10800,
-      "distinct_colour_count": 127,
-      "file_bytes": 970,
-      "fully_opaque": false,
-      "has_alpha_channel": true,
-      "height": 45,
-      "mode": "RGBA",
-      "name": "house_distant_cottage_snow_fx",
-      "on_grid": true,
-      "opaque_rgb_count": 39,
-      "pixels_sha256": "a2df7f03c4a02a7fcdd7c4a8ab775646b7781d18e549e8654f53cc6a380315df",
-      "sha256": "48280dead826e2b42f84c5db8cb1f81e918bb662b1ea0f208049238523dea66a",
-      "transparent_padding_bytes": 720,
-      "transparent_padding_fraction": 0.06666666666666667,
-      "width": 60
-    },
-    {
-      "content_band_centre_x": [
-        0.48848923713954573,
-        0.49288135593220334
-      ],
-      "content_band_coverage": [
-        0.6170212765957447,
-        0.7768361581920904
-      ],
-      "content_bbox": [
-        2,
-        2,
-        61,
-        97
-      ],
-      "content_column_max": 1.0,
-      "content_coverage": 0.6977698483496878,
-      "content_height": 95,
-      "content_row_max": 0.9661016949152542,
-      "content_width": 59,
-      "decoded_bytes": 24948,
-      "distinct_colour_count": 49,
-      "file_bytes": 525,
-      "fully_opaque": false,
-      "has_alpha_channel": true,
-      "height": 99,
-      "mode": "RGBA",
-      "name": "house_distant_tall_fx",
-      "on_grid": true,
-      "opaque_rgb_count": 12,
-      "pixels_sha256": "2efd8649a115e73819779d79155e6d621076c23b0e8d2d0d19f35fa2bb34b868",
-      "sha256": "febbb2f2e9568fe9aec8ffa58d430a386dd510c2c1a7ef7339ebfa91c4430238",
-      "transparent_padding_bytes": 2528,
-      "transparent_padding_fraction": 0.10133076799743466,
-      "width": 63
-    },
-    {
-      "content_band_centre_x": [
-        0.5,
-        0.5
-      ],
-      "content_band_coverage": [
-        0.8181818181818182,
-        0.782608695652174
-      ],
-      "content_bbox": [
-        0,
-        0,
-        18,
-        45
-      ],
-      "content_column_max": 0.8,
-      "content_coverage": 0.8,
-      "content_height": 45,
-      "content_row_max": 1.0,
-      "content_width": 18,
-      "decoded_bytes": 3240,
-      "distinct_colour_count": 13,
-      "file_bytes": 158,
-      "fully_opaque": false,
-      "has_alpha_channel": true,
-      "height": 45,
-      "mode": "RGBA",
-      "name": "house_distant_tall_mg",
-      "on_grid": true,
-      "opaque_rgb_count": 1,
-      "pixels_sha256": "20dc618f5c6fb3f80e1961a343c0d956a64c3bc38a7c95f1802229918f43a4c8",
-      "sha256": "eede63713df1b0052d7c5caadac6126de54e156d25c7efac83ce5d1789d56f51",
-      "transparent_padding_bytes": 0,
-      "transparent_padding_fraction": 0.0,
-      "width": 18
-    },
-    {
-      "content_band_centre_x": [
-        0.49098735539413507,
-        0.4955725036895802
-      ],
-      "content_band_coverage": [
-        0.5452578434908042,
-        0.6528954802259888
-      ],
-      "content_bbox": [
-        2,
-        2,
-        61,
-        97
-      ],
-      "content_column_max": 0.9157894736842105,
-      "content_coverage": 0.59964317573595,
-      "content_height": 95,
-      "content_row_max": 0.9661016949152542,
-      "content_width": 59,
-      "decoded_bytes": 24948,
-      "distinct_colour_count": 53,
-      "file_bytes": 533,
-      "fully_opaque": false,
-      "has_alpha_channel": true,
-      "height": 99,
-      "mode": "RGBA",
-      "name": "house_distant_tall_mw",
-      "on_grid": true,
-      "opaque_rgb_count": 1,
-      "pixels_sha256": "d908667d64be4dc2fc22d35e5289686e273830c056d8d5ba8f6c37b81ccc62fa",
-      "sha256": "8905aa71076530513dcb494aff20ae740a72c8779b2b4c0676165d33e0405fba",
-      "transparent_padding_bytes": 2528,
-      "transparent_padding_fraction": 0.10133076799743466,
-      "width": 63
-    },
-    {
-      "content_band_centre_x": [
-        0.5077996498116412,
-        0.26573110004526934
-      ],
-      "content_band_coverage": [
-        0.40628166160081053,
-        0.2727272727272727
-      ],
-      "content_bbox": [
-        0,
-        0,
-        47,
-        43
-      ],
-      "content_column_max": 0.46511627906976744,
-      "content_coverage": 0.3379515091538842,
-      "content_height": 43,
-      "content_row_max": 0.7446808510638298,
-      "content_width": 47,
-      "decoded_bytes": 8640,
-      "distinct_colour_count": 95,
-      "file_bytes": 814,
-      "fully_opaque": false,
-      "has_alpha_channel": true,
-      "height": 45,
-      "mode": "RGBA",
-      "name": "house_distant_tall_snow_fx",
-      "on_grid": true,
-      "opaque_rgb_count": 37,
-      "pixels_sha256": "c4d995b6b372f966178b951970f2269f3a53b89bdebe686e13e6637803b3de03",
-      "sha256": "ce1bd52117a8d9fa2f0666db537d19a0c42829cd46c5284db9795b09a70dbdcd",
-      "transparent_padding_bytes": 556,
-      "transparent_padding_fraction": 0.06435185185185185,
-      "width": 48
     },
     {
       "content_band_centre_x": [
@@ -15627,6 +15411,78 @@
     },
     {
       "content_band_centre_x": [
+        0.5,
+        0.5
+      ],
+      "content_band_coverage": [
+        0.22916666666666666,
+        0.22916666666666666
+      ],
+      "content_bbox": [
+        3,
+        9,
+        63,
+        57
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.22916666666666666,
+      "content_height": 48,
+      "content_row_max": 1.0,
+      "content_width": 60,
+      "decoded_bytes": 17424,
+      "distinct_colour_count": 30,
+      "file_bytes": 453,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 66,
+      "mode": "RGBA",
+      "name": "star_paper_cross",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "2f1995c26e5d82c5ac60a9707e6c390890f789a1860cf65455f5cbb031a44ed3",
+      "sha256": "691b25a2722cbeb5c2cea6260fab988841a4f74f02363893bf7da8e4c82a5264",
+      "transparent_padding_bytes": 5904,
+      "transparent_padding_fraction": 0.33884297520661155,
+      "width": 66
+    },
+    {
+      "content_band_centre_x": [
+        0.5,
+        0.5
+      ],
+      "content_band_coverage": [
+        0.36398467432950193,
+        0.45721583652618136
+      ],
+      "content_bbox": [
+        4,
+        3,
+        62,
+        57
+      ],
+      "content_column_max": 0.8148148148148148,
+      "content_coverage": 0.4106002554278416,
+      "content_height": 54,
+      "content_row_max": 1.0,
+      "content_width": 58,
+      "decoded_bytes": 17424,
+      "distinct_colour_count": 27,
+      "file_bytes": 547,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 66,
+      "mode": "RGBA",
+      "name": "star_paper_five",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "c2c4b1719ff4b5b63c4400a072280188f0f1f4e7307b304f93c833895b890b22",
+      "sha256": "1d8542b98eca818151dc7e03622e5d2d46ee9db95ae2d431681d04a3dace2d1c",
+      "transparent_padding_bytes": 4896,
+      "transparent_padding_fraction": 0.2809917355371901,
+      "width": 66
+    },
+    {
+      "content_band_centre_x": [
         0.5189685083006048,
         0.4770190577369208
       ],
@@ -17139,75 +16995,219 @@
     },
     {
       "content_band_centre_x": [
-        0.5023394828215921,
-        0.4935897334753395
+        0.4922400584588549,
+        0.5042987011533042
       ],
       "content_band_coverage": [
-        0.6657332399906657,
-        0.8367503417008367
+        0.4903786468032278,
+        0.7227394992758122
       ],
       "content_bbox": [
-        0,
-        0,
-        303,
-        198
+        16,
+        18,
+        195,
+        234
       ],
-      "content_column_max": 1.0,
-      "content_coverage": 0.7512417908457513,
-      "content_height": 198,
-      "content_row_max": 1.0,
-      "content_width": 303,
-      "decoded_bytes": 239976,
-      "distinct_colour_count": 165,
-      "file_bytes": 6228,
+      "content_column_max": 0.9768518518518519,
+      "content_coverage": 0.60655907303952,
+      "content_height": 216,
+      "content_row_max": 0.994413407821229,
+      "content_width": 179,
+      "decoded_bytes": 193752,
+      "distinct_colour_count": 133,
+      "file_bytes": 3645,
       "fully_opaque": false,
       "has_alpha_channel": true,
-      "height": 198,
+      "height": 234,
       "mode": "RGBA",
-      "name": "tree_canopy",
+      "name": "tree_canopy_drop",
       "on_grid": true,
-      "opaque_rgb_count": 36,
-      "pixels_sha256": "2e115446c766691577a912f5037261fc47e065faf43badbf601fcb0756a042e5",
-      "sha256": "002b09cb56e405297f3e2793cf110ccefb07490b5c694b1a142f9f9b3641aca0",
-      "transparent_padding_bytes": 0,
-      "transparent_padding_fraction": 0.0,
+      "opaque_rgb_count": 28,
+      "pixels_sha256": "e6ed4d15f230b9480e9342320aa985ce098b40fd7ddf0a76dcfe7e92a1c952af",
+      "sha256": "e765a617542b7495ca483eff5f1a11bb0bfd26a1868af4b15580359537a3dcfc",
+      "transparent_padding_bytes": 39096,
+      "transparent_padding_fraction": 0.20178372352285395,
+      "width": 207
+    },
+    {
+      "content_band_centre_x": [
+        0.4833583208395802,
+        0.49837877671333825
+      ],
+      "content_band_coverage": [
+        0.3502415458937198,
+        0.7125603864734299
+      ],
+      "content_bbox": [
+        81,
+        16,
+        127,
+        52
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.5314009661835749,
+      "content_height": 36,
+      "content_row_max": 0.9565217391304348,
+      "content_width": 46,
+      "decoded_bytes": 74520,
+      "distinct_colour_count": 83,
+      "file_bytes": 1027,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 90,
+      "mode": "RGBA",
+      "name": "tree_canopy_drop_snowcap",
+      "on_grid": true,
+      "opaque_rgb_count": 17,
+      "pixels_sha256": "e61cd7e8f03c3de1677eed10dcffbeac4c4a2e862e1c58ee8d23bd781ecb6ac6",
+      "sha256": "9106f8de99218a44f22fe920c64061a300558a1380a8921a692116ed34ea53ba",
+      "transparent_padding_bytes": 67896,
+      "transparent_padding_fraction": 0.9111111111111111,
+      "width": 207
+    },
+    {
+      "content_band_centre_x": [
+        0.5198475881130606,
+        0.4929516555371736
+      ],
+      "content_band_coverage": [
+        0.5505614352090862,
+        0.8093378936499742
+      ],
+      "content_bbox": [
+        5,
+        12,
+        303,
+        220
+      ],
+      "content_column_max": 0.9278846153846154,
+      "content_coverage": 0.6799496644295302,
+      "content_height": 208,
+      "content_row_max": 0.9966442953020134,
+      "content_width": 298,
+      "decoded_bytes": 283608,
+      "distinct_colour_count": 99,
+      "file_bytes": 4198,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 234,
+      "mode": "RGBA",
+      "name": "tree_canopy_oak",
+      "on_grid": true,
+      "opaque_rgb_count": 28,
+      "pixels_sha256": "a2b722c5123186101e0f723105dfd5124b65c04abfc54db61ff3715f4a70a493",
+      "sha256": "db09b80e2661f04849c913a90cfd0b164d10ee15f068ab3b348aac8fa41b6d6d",
+      "transparent_padding_bytes": 35672,
+      "transparent_padding_fraction": 0.12577924459112577,
       "width": 303
     },
     {
       "content_band_centre_x": [
-        0.4715860039348473,
-        0.4926324317124246
+        0.5193540278999623,
+        0.48995544687587506
       ],
       "content_band_coverage": [
-        0.5623569794050344,
-        0.8437579455886092
+        0.20494225087295193,
+        0.29492344883158744
       ],
       "content_bbox": [
-        18,
-        0,
-        294,
-        114
+        45,
+        11,
+        264,
+        113
       ],
-      "content_column_max": 1.0,
-      "content_coverage": 0.7030574624968218,
-      "content_height": 114,
-      "content_row_max": 1.0,
-      "content_width": 276,
-      "decoded_bytes": 134064,
-      "distinct_colour_count": 129,
-      "file_bytes": 3115,
+      "content_column_max": 0.4117647058823529,
+      "content_coverage": 0.24993284985226968,
+      "content_height": 102,
+      "content_row_max": 0.7168949771689498,
+      "content_width": 219,
+      "decoded_bytes": 141120,
+      "distinct_colour_count": 67,
+      "file_bytes": 2465,
       "fully_opaque": false,
       "has_alpha_channel": true,
-      "height": 114,
+      "height": 120,
       "mode": "RGBA",
-      "name": "tree_canopy_snowcap",
+      "name": "tree_canopy_oak_snowcap",
       "on_grid": true,
-      "opaque_rgb_count": 33,
-      "pixels_sha256": "b3e5df46de5d8258fce62249eb89dd231feb5fbba4f6baf4980164ae5629ac12",
-      "sha256": "62ef46943398f273410d9a608d43b7e88f04da3434f987d66330b819f6316454",
-      "transparent_padding_bytes": 8208,
-      "transparent_padding_fraction": 0.061224489795918366,
+      "opaque_rgb_count": 17,
+      "pixels_sha256": "6f980d8f18fdc25273dfc092192866ed0353a2eccb47f6be9d55818106c5ea88",
+      "sha256": "44c8b4de444d63381e2acca9f002db39cea26f888e71cfd93f5933dcd85cf669",
+      "transparent_padding_bytes": 51768,
+      "transparent_padding_fraction": 0.36683673469387756,
       "width": 294
+    },
+    {
+      "content_band_centre_x": [
+        0.49809162120729844,
+        0.5112991680204795
+      ],
+      "content_band_coverage": [
+        0.5998814814814815,
+        0.6687407407407407
+      ],
+      "content_bbox": [
+        25,
+        5,
+        160,
+        255
+      ],
+      "content_column_max": 0.984,
+      "content_coverage": 0.6343111111111112,
+      "content_height": 250,
+      "content_row_max": 0.9851851851851852,
+      "content_width": 135,
+      "decoded_bytes": 188856,
+      "distinct_colour_count": 140,
+      "file_bytes": 3868,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 258,
+      "mode": "RGBA",
+      "name": "tree_canopy_poplar",
+      "on_grid": true,
+      "opaque_rgb_count": 28,
+      "pixels_sha256": "8964011e387ae3191813478cc101f6534b6e923fdb7f75daa96dbb415d2449af",
+      "sha256": "1fdbf9a03009cff3160588ae4554c3f16744f1a7f7c1caf34ca0677f5bff10fb",
+      "transparent_padding_bytes": 53856,
+      "transparent_padding_fraction": 0.28516965306900494,
+      "width": 183
+    },
+    {
+      "content_band_centre_x": [
+        0.5156409384563073,
+        0.5460466273956691
+      ],
+      "content_band_coverage": [
+        0.3392156862745098,
+        0.6950980392156862
+      ],
+      "content_bbox": [
+        63,
+        3,
+        114,
+        43
+      ],
+      "content_column_max": 0.95,
+      "content_coverage": 0.5171568627450981,
+      "content_height": 40,
+      "content_row_max": 0.9215686274509803,
+      "content_width": 51,
+      "decoded_bytes": 65880,
+      "distinct_colour_count": 86,
+      "file_bytes": 1033,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 90,
+      "mode": "RGBA",
+      "name": "tree_canopy_poplar_snowcap",
+      "on_grid": true,
+      "opaque_rgb_count": 17,
+      "pixels_sha256": "c7460d87ddfd37d770e8cb1e0c0dc23a0ca159966eaaa5c5d35a59a93cf7e52c",
+      "sha256": "fb90d3635ec9ddac9ed1bbbab71a46469a9e11f263864ef55d3d5d03b91fd1ff",
+      "transparent_padding_bytes": 57720,
+      "transparent_padding_fraction": 0.8761384335154827,
+      "width": 183
     },
     {
       "content_band_centre_x": [
@@ -17391,6 +17391,42 @@
     },
     {
       "content_band_centre_x": [
+        0.5032648143309235,
+        0.5023244700949051
+      ],
+      "content_band_coverage": [
+        0.5007501875468867,
+        0.3924731182795699
+      ],
+      "content_bbox": [
+        6,
+        0,
+        92,
+        186
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.4466116529132283,
+      "content_height": 186,
+      "content_row_max": 0.5930232558139535,
+      "content_width": 86,
+      "decoded_bytes": 71424,
+      "distinct_colour_count": 115,
+      "file_bytes": 2868,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 186,
+      "mode": "RGBA",
+      "name": "tree_trunk_limbs",
+      "on_grid": true,
+      "opaque_rgb_count": 54,
+      "pixels_sha256": "144a3cc47649c40d175984444a0506c26c73b4bda202a335544c057057c65747",
+      "sha256": "744dcc5495713574decc653948fa851fbd9e8364369a5bc1c1cc7e267550a89c",
+      "transparent_padding_bytes": 7440,
+      "transparent_padding_fraction": 0.10416666666666667,
+      "width": 96
+    },
+    {
+      "content_band_centre_x": [
         0.49641371523651057,
         0.4992512189459021
       ],
@@ -17424,6 +17460,78 @@
       "transparent_padding_bytes": 1152,
       "transparent_padding_fraction": 0.027777777777777776,
       "width": 144
+    },
+    {
+      "content_band_centre_x": [
+        0.5,
+        0.5
+      ],
+      "content_band_coverage": [
+        0.8052126200274349,
+        0.8052126200274349
+      ],
+      "content_bbox": [
+        3,
+        3,
+        57,
+        57
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.8052126200274349,
+      "content_height": 54,
+      "content_row_max": 1.0,
+      "content_width": 54,
+      "decoded_bytes": 14400,
+      "distinct_colour_count": 35,
+      "file_bytes": 750,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 60,
+      "mode": "RGBA",
+      "name": "vehicle_wheel",
+      "on_grid": true,
+      "opaque_rgb_count": 18,
+      "pixels_sha256": "715404a582d12a05bcbbcf1abaaba69f464ba2342a159e9817aae6e923a4977a",
+      "sha256": "4bcef301d389ef112a68010e26ee4e47290e50ca4af543f00ca4b734d282c696",
+      "transparent_padding_bytes": 2736,
+      "transparent_padding_fraction": 0.19,
+      "width": 60
+    },
+    {
+      "content_band_centre_x": [
+        0.5,
+        0.5
+      ],
+      "content_band_coverage": [
+        0.8062442607897153,
+        0.8062442607897153
+      ],
+      "content_bbox": [
+        3,
+        3,
+        69,
+        69
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.8062442607897153,
+      "content_height": 66,
+      "content_row_max": 1.0,
+      "content_width": 66,
+      "decoded_bytes": 20736,
+      "distinct_colour_count": 39,
+      "file_bytes": 875,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 72,
+      "mode": "RGBA",
+      "name": "vehicle_wheel_fire_truck",
+      "on_grid": true,
+      "opaque_rgb_count": 17,
+      "pixels_sha256": "c2733ba20b8775b310f8b2784885ea768775232e1649d02a5568ad8b22ecbdae",
+      "sha256": "4019434edc47e056573e6587d713620ec3bee298bd6537a8daa1e52a3d4b00ee",
+      "transparent_padding_bytes": 3312,
+      "transparent_padding_fraction": 0.1597222222222222,
+      "width": 72
     },
     {
       "content_band_centre_x": [
@@ -17499,75 +17607,75 @@
     },
     {
       "content_band_centre_x": [
-        0.6672101270945443,
-        0.5313475783762959
+        0.5963311948676825,
+        0.5062478060108552
       ],
       "content_band_coverage": [
-        0.43368624772313297,
-        0.7058857012750456
+        0.34597701149425286,
+        0.6880387931034483
       ],
       "content_bbox": [
+        2,
         11,
-        8,
-        299,
-        130
+        118,
+        42
       ],
-      "content_column_max": 0.9918032786885246,
-      "content_coverage": 0.5697859744990893,
-      "content_height": 122,
-      "content_row_max": 0.9895833333333334,
-      "content_width": 288,
-      "decoded_bytes": 190080,
-      "distinct_colour_count": 29,
-      "file_bytes": 1246,
+      "content_column_max": 1.0,
+      "content_coverage": 0.5225250278086763,
+      "content_height": 31,
+      "content_row_max": 1.0,
+      "content_width": 116,
+      "decoded_bytes": 20160,
+      "distinct_colour_count": 55,
+      "file_bytes": 546,
       "fully_opaque": false,
       "has_alpha_channel": true,
-      "height": 132,
+      "height": 42,
       "mode": "RGBA",
-      "name": "wave_tube_body",
+      "name": "wave_crest_body",
       "on_grid": true,
-      "opaque_rgb_count": 1,
-      "pixels_sha256": "fa05434d1ef53a5d50a2e6ed080d56786c38abc87e1e8829347a031a2ab09d8b",
-      "sha256": "d5bbce56a5725340959d1682d55e3183c2befde92be6a158e0a56ce1017bd71a",
-      "transparent_padding_bytes": 49536,
-      "transparent_padding_fraction": 0.2606060606060606,
-      "width": 360
+      "opaque_rgb_count": 12,
+      "pixels_sha256": "9fad5262ea1dc0020e8a063ef0fb5c9a17420edc6ae3b446575a58e45e76033a",
+      "sha256": "6d96341c7eee0d8cd414d45f1e5d68285661c9bb37bbe46cb26eb187e4a46019",
+      "transparent_padding_bytes": 5776,
+      "transparent_padding_fraction": 0.2865079365079365,
+      "width": 120
     },
     {
       "content_band_centre_x": [
-        0.42050337865425447,
-        0.8625188948605979
+        0.5690613026819924,
+        0.4251736111111111
       ],
       "content_band_coverage": [
-        0.34837278106508873,
-        0.06351701183431953
+        0.5272727272727272,
+        0.4
       ],
       "content_bbox": [
-        150,
-        0,
-        358,
-        104
+        39,
+        8,
+        99,
+        31
       ],
-      "content_column_max": 0.40384615384615385,
-      "content_coverage": 0.20594489644970415,
-      "content_height": 104,
-      "content_row_max": 0.6634615384615384,
-      "content_width": 208,
-      "decoded_bytes": 190080,
-      "distinct_colour_count": 54,
-      "file_bytes": 1508,
+      "content_column_max": 0.6521739130434783,
+      "content_coverage": 0.4608695652173913,
+      "content_height": 23,
+      "content_row_max": 0.8333333333333334,
+      "content_width": 60,
+      "decoded_bytes": 20160,
+      "distinct_colour_count": 65,
+      "file_bytes": 641,
       "fully_opaque": false,
       "has_alpha_channel": true,
-      "height": 132,
+      "height": 42,
       "mode": "RGBA",
-      "name": "wave_tube_crest",
+      "name": "wave_crest_foam",
       "on_grid": true,
-      "opaque_rgb_count": 2,
-      "pixels_sha256": "262a7a8b5383405a3fd0bec6131c1e5adbb061964d0e5992d44af043f49214d9",
-      "sha256": "d550ba6e7c749ae9c8a1f5daf5cb81fd94109cd07a6badc32eb8cffac554b21d",
-      "transparent_padding_bytes": 103552,
-      "transparent_padding_fraction": 0.5447811447811448,
-      "width": 360
+      "opaque_rgb_count": 17,
+      "pixels_sha256": "eeab895ae01aa84a60446997157e94cfc575d972d688e5b8f99630ed3a34a761",
+      "sha256": "102ece6efd14feb00c2ccc0f174ae62bded8d89cb9324b951a6ff7d80ebb20bf",
+      "transparent_padding_bytes": 14640,
+      "transparent_padding_fraction": 0.7261904761904762,
+      "width": 120
     }
   ]
 }

@@ -79,8 +79,7 @@ WALL_DAY = {"HOUSE": "#F3E6D0", "COMMERCIAL": "#5C6A78", "SKYSCRAPER": "#5C6A78"
             "STATION": "#5C6A78"}
 WALL_NIGHT = {"HOUSE": "#6B5F52", "COMMERCIAL": "#303842", "SKYSCRAPER": "#303842", "SCHOOL": "#303842",
               "STATION": "#303842"}
-#: The shipped perimeter this accounting covers: every PNG of the nine families and of the distant houses
-#: (which share the houses' prefix). Duplicated in
+#: The shipped perimeter this accounting covers: every PNG of the nine families. Duplicated in
 #: `paperscrape_assets.report.BUDGET_PERIMETER_PREFIXES`, which cannot import this module;
 #: `tests/test_budget.py` asserts the two selections agree on the real tree.
 #:
@@ -552,8 +551,8 @@ def roofline_and_top(placed_layers) -> tuple[list, tuple]:
 def build_concept(concept: str, buildings: dict, out: Path, extras=()):
     """Renders each group once, writes SVG/PNG; returns (table, pieces, files).
 
-    `extras` are pieces that belong to no family -- `(piece, kind)` pairs, the distant houses --
-    rendered and declared like any other, and listed in `pieces` but in no table row."""
+    `extras` are pieces that belong to no family -- `(piece, kind)` pairs -- rendered and declared like
+    any other, and listed in `pieces` but in no table row (none today)."""
     svg_dir, png_dir = out / concept / "svg", out / concept / "png"
     for d in (svg_dir, png_dir):
         d.mkdir(parents=True, exist_ok=True)
@@ -658,7 +657,7 @@ def budget(concepts, files_by: dict, out: Path):
     rep = {"shipped_perimeter": {"files": len(shipped), "decoded": sum(v[0] for v in shipped.values()),
                                  "uploaded_level0": sum(v[1] for v in shipped.values())}, "concepts": {}}
     lines = ["# The neighbourhood's sprite bytes (written by build_neighbourhood.py --budget)", "",
-             f"Shipped perimeter ({len(shipped)} PNG, the nine building families and the distant houses): {rep['shipped_perimeter']['decoded']} B decoded, "
+             f"Shipped perimeter ({len(shipped)} PNG, the nine building families): {rep['shipped_perimeter']['decoded']} B decoded, "
              f"{rep['shipped_perimeter']['uploaded_level0']} B uploaded (level 0, crop + 1 texel).", "",
              "No ceiling here: the one that counts is `SpriteGeometryTest.decodedByteBudget`, over the whole "
              "sprite set, which prints its margin -- and this perimeter's share of it -- on every build.", ""]

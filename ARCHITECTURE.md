@@ -70,7 +70,7 @@ pixel-identical pair** -- the same pixels, however compressed (`validate` and `S
 |---|---|
 | `PaperWallpaperService.kt` | `WallpaperService` + inner `PaperEngine`. Owns the render thread, the `Canvas` fallback loop, surface lifecycle, preference collection, location and weather refresh. Holds the Live Weather loop: a two-minute check tick that only fetches once an hour, unless an input in `LiveWeatherInputs` changed, the location moved to another place (a written place more than `LiveWeatherSchedule.WRITTEN_PLACE_KM`, 10 m; the phone's position farther than `LiveWeatherSchedule.SAME_PLACE_KM`, 3 km, read on every pass with no request by `DeviceLocationProvider.heldFix` and taken by `LiveWeatherSchedule.takesHeldPosition`), or the wallpaper came back on screen with the last success an hour old (`ShowingRefresh`, decision 99: at once, then 5, 10 and 20 seconds after a request that found no network); the tick comes sooner when a try for the phone's position or a quick retry falls due (`SolarDaySchedule.nextPassDelayMillis`, `LiveWeatherSchedule.passDelayMillis`). Every pass is caught whole: an exception is logged and the next pass runs. A change of those inputs or of the location source drops the forecast from the scene at once (`forgetPublishedWeatherStatus`, on the main thread, the renderer told through `applyLiveWeather` on the render thread), and a pass whose request was in flight keeps and draws nothing of it. Of two engines at once, the status the settings read is written by the one last on screen (`WeatherStatusWriter`, `LiveWeatherStatusWriter`). The engine asks the phone for its position through the process's `LocationRequestLock`, and its settings collector starts one search per choice of source (`SearchPerChoice`). **The settings page's ask** is the stored `refresh_asked_at` (`WallpaperSettings.refreshAskedAtMillis`), written with the position *Update location now* found (`WallpaperPrefs.setDevicePositionFoundNow`, one edit) and by *Update weather now* under a Custom place (`askRefreshNow`): the engine reads only that it **changed** -- takes the saved position at once (sunrise and sunset), forgets the last request's place and time and wakes the loop, so the weather is asked at the next pass on screen whatever the distance (decision 111); an engine's first settings ask nothing. The engine counts its showings (`showings`) where on screen changes. It also records, once, that the home screen has moved the wallpaper with a swipe (`SwipeReport`, `onOffsetsChanged`), which *Swipe scroll* waits for. |
 | `WallpaperEngineCensus.kt` | Whether this process is drawing the phone's wallpaper: its engines that are not a picker's preview, counted. The settings screen's top button reads it to say "PaperScrape is your wallpaper". Counted from the engines rather than asked of `WallpaperManager.getWallpaperInfo()`, which names PaperScrape as soon as the system has opened a connection, engine or not (after a force-stop, over a blank home screen). |
-| `PaperRenderer.kt` | Draws sky, stars, the shooting stars, sun/moon, clouds, precipitation, rainbow, mountains (each followed at once by the distant houses standing on it), hills, lake and its decorations, birds, falling leaves. Owns scroll/parallax state and the depth mapping constants. **The shooting stars** (decision 114) are pure functions of the scene clock, so a frame shows the same star whenever it is drawn: one in each `SHOOTING_STAR_PERIOD_SECONDS` (180 s) -- `shootingStarPeriod`, its start dealt from the period's index between 15 % and 75 % of it (`shootingStarStartSeconds`), its second's progress (`shootingStarProgress`), its brightness times the stars' own visibility, none by day (`shootingStarFade`), its heading and start (`shootingStarLeftward`, `shootingStarStartX`, `shootingStarStartY`) -- drawn while `shootingStarsDrawn` (*Show Stars* on with a star in the field and *Shooting stars* on) as a head and a trail of 36 atlas discs, after the stars and the moon and before the clouds. |
+| `PaperRenderer.kt` | Draws sky, stars, the shooting stars, sun/moon, clouds, precipitation, rainbow, mountains (each followed at once by the distant houses standing on it), hills, lake and its decorations, birds, falling leaves. Owns scroll/parallax state and the depth mapping constants. **The shooting stars** (decision 114) are `ShootingStars` in `StarField.kt`, pure functions of the scene clock, so a frame shows the same star whenever it is drawn: one in each `PERIOD_SECONDS` (180 s), its start dealt from the period's index (`startSeconds`), three in ten followed `SECOND_DELAY` (0.45 s) later by a second (`PAIR_SHARE`), each of its own length, heading and speed (`progress`, `leftward`, `startX`, `startY`), its brightness times the stars' own visibility, none by day (`fade`) -- drawn while `shootingStarsDrawn` (*Show Stars* on with a star in the field and *Shooting stars* on) as a head and a trail of 36 atlas discs, after the stars and the moon and before the clouds. |
 | `SceneObjectRenderer.kt` | Draws ground-anchored scene objects (houses, towers, shops, trees, parasols, seasonal decorations), the road, cars and people. A tower whose foot stands on the hill's crest is drawn a little forward (`SceneSpace.towerDrawnDepth`, the drawn depth only), and the order is sorted by that drawn depth once per layout, never per frame. Each place among the houses (five on a built-in street) draws the building the street deals that copy of it (`StorefrontStreet`, by the copy's own number -- `SceneObjectRenderer.copyOf`: the place's representative copy plus `tileIndex`, the scroll's whole tiles, `scrollTileBias` taken out -- and the theme's seed, allocation-free), each of the six with a runtime of its own -- roster, windows, doorway, kept across rebuilds and advanced every frame on its group's hours -- and no place is drawn smaller than `placeScaleFloor`. Nothing about the street changes when the engine becomes visible again: a building changes only by scrolling. A shut building draws its blinds and its door's shutter (`drawShut`, `DoorShutter`); with *Lights on the buildings* on every building draws its decorations -- the roof string, the wreath, a tower's star, where the table says, through `ChristmasDecorations`, the sequence the gallery card draws them from too (`drawDecorations`) -- and with *Christmas firs* on one tree in three is the fir A (`drawFir`, `FirTable`); bulbs are discs (`SpriteBlitter.drawDisc`), wreaths blits of the atlas. |
 | `Storefronts.kt` | The six buildings among the houses: `Storefront` -- the restaurant, the bar and the shop (`StorefrontGroup.SHOPS`), the school, the fire station and the police station (`PUBLIC`) -- each with its group, the people at its windows and the place its identity is taken from (`home`); and `StorefrontStreet`, which building stands in which copy of which place: decks of the six dealt along the street's places in order, each a head of three -- the street's anchor, one of the six drawn by the theme's seed and the same in every deck, and two others -- and a tail of the other three, shuffled by the theme's seed (one street a theme), the seam between two decks cleared by order alone from the deck's own shuffle and its two neighbours': never the same building in four places in a row and all six in every deck. The identities the six take their people, colour and figure from (`identities`: on a built-in street fixed ones, a literal, and on a saved built-in theme whose places are today's, recognised by them, the same -- `builtInStreetOf`; on another saved street the places where the theme stores them, `SceneObjectLayout.placesAsSaved`); the gallery card's three, one place a row of the size table (`firstStretch`, `cardPlaceOf`). |
 | `SpriteBlitter.kt` | The single sprite-blitting path, shared by both renderers, plus the `SpriteScale` convention selector and the one definition of `SPRITE_PIXELS_PER_UNIT`. |
@@ -109,7 +109,7 @@ pixel-identical pair** -- the same pixels, however compressed (`validate` and `S
 | `SolarDaySchedule.kt` | When the wallpaper's loop works the sunrise and sunset out again (`onTick`): a stale day -- another day or another UTC offset than the times were worked out for -- recomputed from a Custom position, and asked of the phone for a position from it; the phone asked for its position when a weather refresh that would be sent is due (`LiveWeatherSchedule.wouldFetch`), while no position from it is held, and when a try after a search that found nothing is due, held position or not; a phone position forgotten the moment the phone stops allowing it; nothing asked at a fixed hour, where the scene draws the default 6:00 and 20:00 (`sceneDay`); and the scene's hour, read on the UTC offset the times held were worked out for (`sceneHour`), so the hour and the two times move together across a change of the clocks. Pure, JVM-tested. |
 | `SolarDay.kt` | Today's sunrise, sunset and whether they came from a real position, as one immutable value. Published through a single `@Volatile` reference on the engine so the render thread cannot read a sunrise from one location beside a sunset from another — which three separate fields, `@Volatile` or not, allow. |
 | `LakeLanes.kt` | Which lane each lake decoration occupies and how deep it sits, so boats cannot share a line and a leaping dolphin sorts by where its body is rather than by the lane it left. The waves sort in the same pass, and every kind is keyed by where its own drawing meets the water (`visibleWaterline`). |
-| `WaveTint.kt` | Where a wave's body and foam sit in luma, given the water under them. Pure arithmetic, so `WaveContrastTest` measures the same numbers the renderer draws: the cheaper carry for the direction, the foam always the lighter paper, and the gate that is a floor rather than a target. |
+| `WaveTint.kt` | Where a wave's body and foam sit in luma, given the water under them. Pure arithmetic, so `WaveContrastTest` measures the same numbers the renderer draws: both papers lighter than the water (the body at least `LIGHTER_BODY_MIN_GAP` 30 above it, the foam at least `FOAM_OVER_BODY` 22 above the body; the cheaper carry only where the foam would pass `WHITE_CEILING` 250), and the gate that is a floor rather than a target. |
 | `PedestrianCarry.kt` | Which walkers have an umbrella up and when that may change -- `CarSelection.offScreen`'s "only out of sight" rule taken over for people (`nextCarrying`); the rule itself, `wantsUmbrella`: in the rain every walker who can hold an umbrella holds one, with no share and no deal; and the canopy palette. |
 | `CandidateNoise.kt` | The stable per-candidate pseudo-random values the stateless candidate model is built on: same slot, same value, every frame, with density thinning and colour-variant assignment deliberately drawn from uncorrelated streams. |
 | `CloudCoverage.kt` | The coverage field the rain reads, refilled every frame from the clouds drawn (§4, "Precipitation reads a local density"), and which clouds a frame's rain falls from (`rainField`): the clouds drawn, or the theme's after a forecast's expiry. Nowhere else: with no cloud the field is clear (decision 98). |
@@ -121,15 +121,15 @@ pixel-identical pair** -- the same pixels, however compressed (`validate` and `S
 | `NightOverDay.kt`, `LaughingMoon.kt`, `StillMoon.kt` | Halloween's moon, as arithmetic: the night by day -- the frame's phase made full night, the moon on the sun's path, the clock's hour kept for the opening hours --, the laugh, once a minute of the scene's clock for two seconds, its shake and its hop, and the still moon -- the phase with the moon in the middle, under the cloud band, on the arc's own terms, and how much of it is out without the night by day. The renderer keeps one night phase and one still phase a phase it is given (`PaperRenderer.nightOverDay`, then `stillMoon` through `StillMoonFrame`, which holds how much of the moon is out too), so a frame makes none. |
 | `PrecipitationLook.kt` | What falls in a frame and how it looks, as arithmetic: the forecast's rain or snow while Live Weather drives the scene, else the theme's; the blood rain's red and its double thickness on rain of either; the colour before the contrast rule. `drawPrecipitation` draws by it; `BloodRainLiveWeatherTest` makes it rain from an answer in Open-Meteo's format. |
 | `ScarecrowTable.kt` | The scarecrow's drawing, **generated** by `tools/assets/scarecrow/build_scarecrow.py`: where its two pieces blit -- the scarecrow on its pole, the light of its carved head -- and its size, 2.4 m and 56.94 units tall, which the size table's `SCARECROW` row reads. Its candidates are the snowmen's (`SceneObjectCatalog.scarecrowsAt`), kept by a draw of their own (`scarecrowFraction`), and never written into a saved layout (`SceneObjectLayout.asSaved`, `CustomThemeData.kt`): the catalogue lays them again on the snowmen the street stands at every load (a saved copy's are those of the theme it was saved from: `SceneObjectCatalog.withSeasonalDecorations`). |
-| `ChristmasDecorations.kt` | Where a building's Christmas decorations hang: a bulb on every point of its top piece's roofline, a tower's star on its highest point, a wreath on every front door, the strings under its sills (all of them up to four, three in four above, by the building's seed) with their four bulbs, a distant house's three bulbs -- in its own piece units, from the generator's table. `inline`, so the wallpaper's draw path (`drawDecorations`, `drawWindowLights`, `drawDistantHouseLights`) allocates nothing; the gallery card lays out the same points (`ThemePreviewScenes.decorations`). |
+| `ChristmasDecorations.kt` | Where a building's Christmas decorations hang: a bulb on every point of its top piece's roofline, a tower's star on its highest point, a wreath on every front door, the strings under its sills (all of them up to four, three in four above, by the building's seed) with their four bulbs -- in its own piece units, from the generator's table. `inline`, so the wallpaper's draw path (`drawDecorations`, `drawWindowLights`) allocates nothing; the gallery card lays out the same points (`ThemePreviewScenes.decorations`). |
 | `DoorShutter.kt` | The shutter of a shut building's front door, as geometry: how far it has come down, the sequence of its bands (`forEachBand`: the shadow paper, the face, the box, the slats -- the one the wallpaper and the gallery card both draw) and a band of the door's own outline between two heights, written into arrays the caller owns. Pure; `DoorShutterTest` holds it on every door of the neighbourhood. |
 | `WindowWalk.kt` | How a person at a window walks out of it and into another: a building's windows measured once, the walk's pace and path (a house's windows are rooms, a business's floor is one room), the lights in step with the walker, and each business's doorway, which walks its people out and in at the hours one at a time -- out in the minute before the closing, in at the opening minute -- lights its glass over two seconds and darkens it only once the last is out, and takes its number and its glass at once across a cut (the hour jumping, the opening hours changed). Fills a reused array of figures per building per frame, reading the roster's clock once for the building (its lights too); past the building's longest move since the roster's last change it does not look for a walker. |
 | `SpriteClip.kt` | The arithmetic of a sprite blit cut to a box on the GPU backend: the quad cut in the sprite's own coordinates and its texture rectangle in proportion ([`SceneCanvas.drawSpriteClipped`](#the-two-backends)). Pure, held on the JVM by `SpriteClipTest`. |
 | `ChimneySmoke.kt` | The smoke over a house's chimney as numbers: four puffs born on the cap that rise, bend with the wind, grow and fade over eight seconds, each chimney on its own beat; light grey by day and a middle grey at night; and only where the autumn or the winter palette is on. |
-| `TreeSpriteLayout.kt` | Where a tree's trunk, crown, snow cap and bare branches sit, stated once for both the wallpaper renderer and the gallery preview, which builds its objects from the same sprites at the same offsets; `PalmSpriteLayout.kt` does the same for a palm's two parts. |
-| `NeighbourhoodTable.kt` | **Generated** (`tools/assets/buildings/build_neighbourhood.py`): what each of the nine building families is made of, as a list of slots, each holding the alternative pieces one instance may be dealt. A part is `FIXED` art, a `WALL_MASK`/`GLASS_MASK` weight summed at the blit, a `SNOW` layer, or a call-out (`LAMP`, `OCCUPANTS`) to a behaviour at the piece's own declared coordinates. `FAMILIES` maps the size table's rows to their families; `STOREFRONTS` the six buildings among the houses to theirs. A piece also carries where the Christmas decorations hang, measured off what it draws -- its roofline every 6 units (`roofX`/`roofY`, written for the top pieces and the distant houses), its highest point (`topX`/`topY`) -- and its front door (`BuildingDoor`: the door's box, the outline its card was cut to and the relief of its shadow), which the wreath and a shut building's shutter use. |
+| `TreeSpriteLayout.kt` | Where a tree's trunk, crowns, their snow and the bare branches sit, stated once for both the wallpaper renderer and the gallery preview, which builds its objects from the same sprites at the same offsets; `TreeSpecies` in it deals each leafy tree's kind (oak, drop, poplar, about 5/3/2 in 10), its side and its shade from the tree's seed, and holds each kind's crown bottom, half-width, lights and sway (decision 126). `PalmSpriteLayout.kt` does the same for a palm's two parts. |
+| `NeighbourhoodTable.kt` | **Generated** (`tools/assets/buildings/build_neighbourhood.py`): what each of the nine building families is made of, as a list of slots, each holding the alternative pieces one instance may be dealt. A part is `FIXED` art, a `WALL_MASK`/`GLASS_MASK` weight summed at the blit, a `SNOW` layer, or a call-out (`LAMP`, `OCCUPANTS`) to a behaviour at the piece's own declared coordinates. `FAMILIES` maps the size table's rows to their families; `STOREFRONTS` the six buildings among the houses to theirs. A piece also carries where the Christmas decorations hang, measured off what it draws -- its roofline every 6 units (`roofX`/`roofY`, written for the top pieces), its highest point (`topX`/`topY`) -- and its front door (`BuildingDoor`: the door's box, the outline its card was cut to and the relief of its shadow), which the wreath and a shut building's shutter use. |
 | `FirTable.kt` | **Generated** (`tools/assets/fir/build_fir.py`): the fir A's frame (72 x 126 units), where its drawing, its snow and its star are blitted from the trunk's foot, where its ten lights and its three presents go, and the card's three baubles -- from the same geometry the script draws `tree_fir`, `tree_fir_snow`, `tree_fir_star` and the Christmas icon's fir with. |
-| `SpriteOccluderTable.kt` | **Generated** (`tools/assets/build_occluder_table.py`): where the ink is in every drawing an occlusion box has to speak for — the three palm crowns, the oak's two, the parasol's procedural fan — as a content box in object units plus the drawing's fullest row and fullest column. The layout pass and `ShopFrontVisibilityTest` both read this and build their own rectangle from it; `SpriteOccluderTableFreshnessTest` re-measures it straight from the PNG so it cannot fall behind a redraw. |
+| `SpriteOccluderTable.kt` | **Generated** (`tools/assets/build_occluder_table.py`): where the ink is in every drawing an occlusion box has to speak for — the palm's three crowns, the three leafy crowns with their snow and the bare branches, the parasol's procedural fan — as a content box in object units plus the drawing's fullest row and fullest column. The layout pass and `ShopFrontVisibilityTest` both read this and build their own rectangle from it; `SpriteOccluderTableFreshnessTest` re-measures it straight from the PNG so it cannot fall behind a redraw. |
 | `NeighbourhoodComposer.kt` | Deals one building out of that table — one alternative and one repeat count per slot, from the object's own stable identity — and stacks the pieces bottom-up. A slot with `heights` (the tower's body) gives each building one of its heights by a coin of its own (`heightIndex`), so the silhouette deal and the crowns are untouched. Read by **both** things that draw a building, the wallpaper and the gallery card, so there is one composer and no copy. `Deal` is owned and reused by its caller, so a scene does not allocate a list per building per frame. |
 | `SceneColour.kt` | The one blend the colour rules are built from: `ColorUtils.blendARGB`'s arithmetic without the framework call, so `colorFor` and `windowGlassColor` run on the host and the JVM suite can evaluate them. `SceneColourBlendTest` (instrumented) proves the two identical over a sweep. |
 | `SpriteCache.kt` / `SpriteCacheIndex.kt` | The bitmap cache and its bookkeeping. The index is `SpriteCache`'s own `private val` — ids, byte counts and LRU order in `IntArray`s, deliberately free of Android types so the eviction logic is unit-testable, and cleared by the same `clear()` the memory-pressure path calls. |
@@ -139,7 +139,7 @@ pixel-identical pair** -- the same pixels, however compressed (`validate` and `S
 | `CircleTable.kt` | The cosine and sine of every angle a tessellated circle is cut at, 8 to 64 slices, built once with the loop's own expression: the same floats the loop computed, without a `cos`/`sin` per slice per frame. |
 | `SpriteEntryIndex.kt` | `GlTextureCache`'s `(resId, level)` → entry lookup, an open-addressing hash in primitive arrays; `SpriteEntryIndexTest` holds it to the answers of a linear scan. |
 | `WakeLatch.kt` | Where the render thread waits while hidden: a count bumped by every wake and read before the inputs, so no wake is lost and the park needs no deadline. |
-| `PaintAlpha.kt` | `setAlphaWithoutAllocating`: `Paint.setAlpha` as a write of the colour's alpha byte, because Android 10's `setAlpha` allocates on every call. |
+| `PaintAlpha.kt` | `setAlphaWithoutAllocating`: `Paint.setAlpha` as a write of the colour's alpha byte, because Android 10's `setAlpha` allocates on every call; `setColourWithAlpha`: a colour and its alpha in one `setColor`, the state the colour and then `setAlphaWithoutAllocating` leave. |
 | `DayPhaseCache.kt` | The engine's day phase, recomputed only when the hour or the sun's times change; the moon's phase is written into the one it holds. |
 | `FirstFrameGate.kt` | Holds an engine's first frame until its settings and saved themes have arrived, or 2 s. |
 | `ShopPlanTable.kt` | **Generated** (`ShopPlanTableTest`): where the twelve built-in streets' five places among the houses stand, and where each tree or parasol the plan moved stands -- the plan's answer computed when the table is written instead of at every start. |
@@ -149,7 +149,15 @@ pixel-identical pair** -- the same pixels, however compressed (`validate` and `S
 | `PeopleColours.kt` | What colour each of a person's four regions wears, dealt afresh each time a walker crosses the scene and deterministic in theme, person and crossing. |
 | `PeopleLayerTable.kt` | **Generated** (`tools/generate_people_layers.py`, which also writes the artwork): which drawables make up each person, the fixed art and one weight mask per colourable region. |
 | `PrecipitationContrast.kt` | The rule that carries the rain's colour away from the sky it falls across (`standOffFromSky`), kept outside the renderer so the JVM test measures the function the renderer draws with. |
-| `DistantHouses.kt` | The distant houses on the mountains: five places a mountain; how many stand at an amount -- the amount times five and a coin of the mountain's own, only adding as it rises -- and in which order they take the places, one side, the other, the top, the side a mountain starts from alternating from one to the next; which of the three drawings, which of the houses' two colours, and whether its window lights at night (four in five) — each a coin of its own from the mountain's seed; and which places a mountain of the same layer drawn after it would cover (`hiddenPlaces`, the house's box against that mountain's parabola), which get no house, the side's other place standing for one (`standingMask`). Drawn by `PaperRenderer.drawDistantHouses`, the covered places worked out once per layer, screen and base line (`PaperRenderer.HiddenPlaces`), sized by `SceneSpace.distantHousePixelsTall`. |
+| `DistantHouses.kt` | The round mountain's surface the village stands on (`surfaceY`, `slope`) and each mountain's seed (`seedFor`). |
+| `DistantVillage.kt` | The village on each mountain (decision 52): two to six houses by the amount, laid out once a frame into fixed arrays -- two rows, each house its own size, roof and chimney, a church from three houses up, every top inside the slope -- and drawn far to near by their feet with flat shapes; shared with the gallery card. |
+| `StarField.kt` | The stars (decision 120): `StarAmount` (*# of Stars*, 4 to 400, and the reading of the older linear values), `StarSky` (a theme's seed and four colours), `StarField` (a pool of 400 laid out once per screen and sky, the first n drawn; dusk and the moon; a point a disc of the atlas, a cross or a five-pointed star its drawing, `star_paper_cross` or `star_paper_five`, turned and sized by the canvas) and `ShootingStars` (pure functions of the clock). |
+| `WaveCrests.kt` | The sea's crests in bad weather (decision 125): thirty in five rows, how many, how big and how quick by the weather, laid into the lake pass's slots. |
+| `PaperMountain.kt` | The round mountain of paper (decision 127), drawn by the wallpaper and the gallery card. |
+| `CarShell.kt` | The four bodies (`COMPACT`, `SALOON`, `ESTATE`, `BUS`), every number read off `VehicleShapeTable` by the body's ordinal, its drawings (the body, the glass, the roof snow and, for the three cars, the panes' cream frames), and the deal that gives a plain car its body from its identity: the bus is the near lane's first slot (decision 123). |
+| `SeatedOccupants.kt` | Who sits in a vehicle: the driver's and the passenger's kind, skin and outfit from the car's identity, and the bus's passengers seat by seat from the same deals. |
+| `VehicleShapeTable.kt` | Where every part of the cars and the bus stands, written by `tools/assets/vehicles/build_cars.py`; `CarShell` reads it. The numbers the generator draws with and the renderer places with in its own constants (the road, the wheels' radii, the frame's width and colour, the seats) are held equal by `VehicleDrawingNumbersTest`, which also measures the drawings where the renderer puts them: each wheel a disc of its radius about its turning point, each car's frame centred on its panes' edges. |
+| `ClothesCalendar.kt` | The clothes calendar (decision 130) and `dressedFor`, which the service asks with the date. |
 | `BuildingGroundContrast.kt` | The measure the towers', shops' and public buildings' starting colours are chosen by: CIE76 ΔE against the ground behind them, at least 20 by day and 10 by night. Read by the tests, and by `defaultCustomizationFor` for a theme that is not built in (`withStartingBuildingColours` in `SceneCustomization.kt`: a copy of a built-in theme takes that theme's pairs, any other theme the first approved pair that clears the gates against its own ground); never by the drawing: a colour the user picks is drawn whatever it measures. |
 | `SilhouetteDeal.kt` | Which of its category's silhouettes each building slot was dealt: a stratified deal over the slots (`SeededBalance.rankOf`) rather than a hash per slot, so a street shows a spread of silhouettes rather than a clump. |
 
@@ -387,6 +395,7 @@ pixel-identical pair** -- the same pixels, however compressed (`validate` and `S
   row (`notifyRow`): on only when a notification can arrive -- the automatic check on and the phone letting
   PaperScrape post -- and otherwise off, with the line and the tap (the permission dialog, the phone's notification
   or channel page from `UpdateNotifier`) for what is missing. It asks for no wallpaper.
+- `update/ReleaseNoteParts.kt` — a release note's two parts from v5.22 (decision 131): the short part before `<details>`, the whole note inside it, the markup's lines taken out; the form's limits (six lines, 500 characters), which the release workflow checks too.
 - `update/ReleaseAssets.kt` — which attachment is the APK and which is its checksum (exact names),
   how a `sha256sum` file is read, and whether a downloaded package may be installed. All pure, all
   unit-tested: these are the parts that fail silently.
@@ -537,7 +546,7 @@ two to one dot on the device: measured (on the BV6600, 2026-10-15/16), the same 
 the medium-precision texture coordinates' reach, 13.5 % under the circle over a dot's phases at the smallest stars, 1.3 px
 (held to 15 % over the phases and 22 % at one), and never more than 0.9 % brighter (held
 to 3 % over the phases and 5 % at one, so a small disc drawn larger than it should fails); the centres within 0.16 px
-(held to 0.25 px). It also checks that the snow, the stars, the Christmas lights and the distant houses' bulbs draw discs
+(held to 0.25 px). It also checks that the snow, the stars, the Christmas lights and the villages' bulbs draw discs
 and not one circle.
 
 `Paint` is passed through rather than decomposed into arguments: reading `color`,
@@ -554,7 +563,7 @@ Android WallpaperService
              │
              ├─ GlRenderThread  ── owns the EGL context and the loop
              │     │  ~30 fps, paced on the display's refresh ticks (see Frame pacing)
-             │     │  eglMakeCurrent → beginFrame → draw → endFrame → eglSwapBuffers
+             │     │  (eglMakeCurrent when not current) → beginFrame → draw → endFrame → eglSwapBuffers
              │     │
              │     └─ renderScene(GlSceneTarget, deltaSeconds)
              │
@@ -631,9 +640,12 @@ them, which matters because draw order *is* depth order here and cannot be
 changed.
 
 **The batch is drawn with an index** (`glDrawElements`, `GL_UNSIGNED_SHORT`): a point several triangles share -- the
-corners of a quad, the centre and the rim of a fan -- is written once and named by its index. The triangles, their order
+corners of a quad, the centre and the rim of a circle's or a wedge's fan, every point of a shape (`drawShape`, a fan from
+its first point: 3(n - 2) corners, n points written) -- is written once and named by its index. The triangles, their order
 and their floats are the ones written corner by corner would be, so the picture is the same. `GlSceneTarget` counts the
-corners (`drawnVertices`) and the vertices written (`writtenVertices`).
+corners (`drawnVertices`) and the vertices written (`writtenVertices`). The vertices stay client-side arrays: on the BV6600 a
+buffer object rewritten at each flush costs the same, the driver's copy moving from `libGLESv2_mtk.so` to `libsrv_um.so` (a
+profile, 2026-11-29).
 
 **And a batch ends when it is full: 24 576 triangle corners** (`GlSceneTarget.MAX_VERTICES`, decision 70); the vertices
 written are never more, and the indices stay within a short. A sprite
@@ -648,12 +660,11 @@ not fill a batch on its own. `drawLine` ends its quad at the two points for `BUT
 the near row below the road -- is one draw everywhere over the street and twelve moments at the tests' 360 x 800, and so
 is it with the snow at 100 %, every star and the distant houses at 100 %; the most corners a frame takes there are printed
 by `GlDrawCallTest` (the log line `GlDrawCallTest Christmas`). A circle is a segment every 3 px of the screen, so a larger
-screen takes more: about 19 200 corners at the BV6600's 720 x 1440 for Christmas at its most and about 21 900 at
-1440 x 3200 (measured with a probe on 2026-11-04), under the batch. With the fireworks' finale over it, the street warmed
-up so the cars are on the road, Christmas at night with everything on and *Fireworks* on takes at most 18 294 corners of
-the 24 576 at 360 x 800 (`GlDrawCallTest`) and 17 781 at the BV6600's 720 x 1440, in one call at every size up to
-1080 x 2340 (a probe, the BV6600, 2026-11-23). At 1440 x 3200 that scene is drawn in 12 to 22 calls a frame with the
-fireworks on or off alike, below the batch's corners (the cause is not measured). The fireworks are atlas discs, four-point
+screen takes more. With the fireworks' finale over it, the stars at their most, the village at 100 %, the parked cars and the
+street warmed up so the cars are on the road, Christmas at night with everything on takes at most 20 613 corners of the
+24 576 at 360 x 800, 21 114 at the BV6600's 720 x 1440 and 21 936 at 1080 x 2340, in one call at each; at 1440 x 3200 it is
+drawn in 8 to 15 calls a frame (a probe, the BV6600, 2026-11-30, with the cars' frames, the wheels and the paper stars as
+drawings; decision 70). The fireworks are atlas discs, four-point
 shapes and fans from the atlas's white point for their glows, so they add no texture and no state change. `GlDrawCallTest` sweeps the street, because one frame does not see it, and holds the corners and the vertices written
 of each primitive and of a crowded frame.
 
@@ -948,6 +959,25 @@ Five patterns account for nearly all of the allocations that have been removed:
 Related but separate: `TintFilterCache` and `SpriteCacheIndex` exist for the same
 reason at a different scale — see the sprite blitting and asset sections.
 
+### What is kept from one frame to the next, and when it is worked out again
+
+A value the frame would work out the same every time is worked out once and kept; each keeps the inputs it depends on,
+or is dropped by whatever changes them, and a test fails when it is not worked out again. None changes a pixel: what is
+kept is what the frame would have worked out -- the same floats, colours and atlas entries, bit for bit -- or, for the
+context, the state the call would have left.
+
+| Kept | Worked out again when | Held by |
+|---|---|---|
+| `GlRenderThread.currentOnSurface`: the context is current on the surface, so a frame does not call `eglMakeCurrent` again (on the PowerVR driver the call re-reads the drawable every frame) | the surface is destroyed or replaced or takes a new size, the context released or lost, a swap fails (the next frame makes it current as before, and a failing call reaches the rebuild) | `EglCurrentOnSurfaceTest` |
+| `SceneTransform.uniformScale()`'s answer, read by every sprite, disc and circle | `scale`, `rotate`/`rotateBy`, `restore`, `reset` write the matrix's linear part; `translate` and `save` do not | `TransformScaleKeptTest` |
+| `GlSceneTarget.drawDisc`'s atlas entry for its level | another drawing, another level, or `GlTextureCache.generation` moved (an entry taken away or numbered again: `clear`, `clearStandalone`, `invalidate`) | `DiscEntryKeptTest` |
+| `StarField`'s turn of each paper star as its cosine and sine (`turnCos`, `turnSin`), passed to `SceneCanvas.rotate(degrees, cos, sin)`, whose degrees, which the Canvas turns by, are `turnOf`'s | the pool is laid out again: a new screen size or a new sky (a theme or a random theme, `theme.starSky`) | `StarTurnTest` |
+| `DistantVillage`'s colours (walls, glass, roofs, doors, the lit windows' alpha) | the mountain's colour, the night or the snow changes (`palette` compares all three) | `VillagePaletteTest` |
+| `PaperMountain.FOLD_SINES`, the fold's bow at each step | never: a constant of the drawing | `PaperMountainFoldTest` |
+
+Within a frame, the wheels of one vehicle share the cosine and the sine of their turn (`SceneObjectRenderer.drawWheel`),
+and a paint coloured afresh before each shape takes its colour and alpha in one call (`setColourWithAlpha`).
+
 ### Sprite blitting
 
 Every sprite goes through `SpriteBlitter`: `draw` (baked-in colours), `drawTinted` and
@@ -1055,29 +1085,18 @@ as one — a single wrapped translate applied to both, with one copy drawn — w
 the sun, moon and stars leave the screen periodically, so the layer
 has two paths.
 
-**The star field is a tiled pattern.** `regenerateStars` lays stars out across
-`[0, screenWidth)`, so its period is exactly one screen width — not the
-`screenWidth * 2` the ground layers use. It is drawn over the half-open range
-`firstStarTileOffset until starTileOffsetLimit`, the same shape as the static
-objects above:
+**The star field is a tiled pattern.** `StarField` lays its stars out across `[0, screenWidth)`, so its period is exactly
+one screen width -- not the `screenWidth * 2` the ground layers use. It is drawn over the half-open range
+`firstStarTileOffset until starTileOffsetLimit`, the same shape as the static objects above:
 
 | Bound | Value |
 |---|---|
 | `firstStarTileOffset(shift, tileWidth, left, right)` | `floor((-shift - tileWidth - right) / tileWidth) + 1` |
 | `starTileOffsetLimit(shift, tileWidth, viewport, left, right)` | `ceil((viewport + left - shift) / tileWidth)` |
 
-`left` and `right` are how far a star sprite reaches either side of the star's
-own x. They are equal, because the sprite is centred on the star,
-and a test pins them so a change to either the asset or the convention has to come
-back through them. The range is derived from what is actually drawn rather than
-from what was intended: both are literally
-`STAR_SPRITE_HALF_UNITS / STAR_SPRITE_RADIUS_DIVISOR × MAX_STAR_RADIUS_PX`, which is
-10.5 px, rather than the star's own radius: the sprite reaches `1.875 × radius`, so
-reserving the radius would under-reserve two-fold and drop a tile copy at a seam.
-In practice it holds 2 copies, and 3 only in the ~2 % of the cycle where a sprite
-extent crosses a seam.
-Neighbouring copies never draw the same star twice in the same place, so there is
-nothing to read as a repetition.
+`left` and `right` are how far the largest star reaches either side of its own x, `StarField.reachPx` (a cross of 9.2
+units of a 720-px screen and a pixel for its soft edge), derived from what the layout deals, so a star crossing a seam is
+drawn whole on both sides.
 
 **The sun and moon are single objects**, so neither a wrap nor a tiling is
 correct for them: a wrap makes the body vanish and reappear once per period, and
@@ -1168,13 +1187,13 @@ screen, particle **count** does not.
 
 **The people behind glass take the size table's head, and the glass is fitted to it.** A driver
 and a passenger are scaled so their head is the table's head (`OCCUPANT_HEAD_METRES`) at 97 %
-(`OCCUPANT_SEATED_FIT`), in the vehicle's own units (`CAR_OCCUPANT_SCALE`, `FIRE_TRUCK_OCCUPANT_SCALE`):
+(`OCCUPANT_SEATED_FIT`) and then at 90 % (`VehicleShapeTable.SEATED_SHARE`, decision 122), in the vehicle's own units (`CAR_OCCUPANT_SCALE`, `FIRE_TRUCK_OCCUPANT_SCALE`):
 the pane was sized to fit the head, never the head to fit the pane. The
-occupant scales are quotients rather than tuned values, so a future complaint about occupant size
-has to move the glass or the artwork and cannot be answered with a fourth constant.
+occupant scales are quotients of the table's head and those two shares rather than tuned values, so a
+future complaint about occupant size moves the glass, the artwork or the maintainer's share, not a constant of its own.
 
-**Three bodies, one metre-per-unit.** `CarShell` carries a compact, a saloon and an estate,
-and a plain car picks one from its own immutable identity (`laneYFraction`, `startDelaySeconds`),
+**Four bodies, one metre-per-unit.** `CarShell` carries a compact, a saloon, an estate and the bus, every number read off
+`VehicleShapeTable` (written by the vehicles' generator), and a plain car picks one from its own immutable identity (`laneYFraction`, `startDelaySeconds`),
 resolved **once** in `CarRuntime`'s constructor, so nothing per-frame can reach the choice.
 A taxi is always the compact and a police
 car always the saloon, so their roof accessories and liveries are drawn to one roof and one door
@@ -1186,27 +1205,27 @@ fields are a lane constant (one of two) and a point on an arithmetic progression
 a distribution -- it would deal one fixed hand, once, forever.
 
 `SceneObjectCatalog.candidateIndexOf` recovers that index by inverting the expression the candidate
-was generated from, and `CarShell` and `SeatedOccupants` deal from it: the body 4/3/3, the driver's
-family 5/5, the passenger's over the other three, both tones 4/3/3, and which of the two adult
-outfits both seats wear. Each deal is as even as ten items allow and is ordered so no lane repeats a
+was generated from, and `CarShell` and `SeatedOccupants` deal from it: the body 3/3/3 and the bus in the near lane's first slot, the driver's
+family 5/5, the passenger's over the other three, both tones 4/3/3, and each seat's outfit from a deal of
+five of its own (`DRIVER_OUTFIT`, `PASSENGER_OUTFIT`); the bus's passengers read the same deals seat by seat. Each deal is as even as ten items allow and is ordered so no lane repeats a
 value at consecutive queue positions. The stability contract is unchanged -- these are still pure
 functions of the vehicle's own immutable fields, resolved outside any per-frame path.
 
-The three bodies are deliberately different heights, so `SceneSpace` governs the family by a
+The cars stand 46.6 units and the bus 61, so `SceneSpace` governs the family by a
 **metre-per-unit** (`CAR_UNIT_METRES`, 1.51/50) rather than by a height: each body's
 metres are that constant times its own units, `CAR_BASE_SCALE` stays a single number, and one local
-unit is the same on-screen pixel on all three. The whole vertical layout of the cabin -- glass top,
-sill, seats, occupant scale -- is shared; only the plan differs. An occupant is therefore exactly
+unit is the same on-screen pixel on all four. The cabin's sill, belt, seats and occupant scale are shared by
+all four, and the three cars share their glass top and roof too; the bus's glass and roof stand higher. An occupant is therefore exactly
 the same size in every car.
 
 **The seat pitch is derived, and an occupant is mirrored.** Two things about
 `drawSeatedOccupant` are load-bearing and neither is obvious from the call site.
 
-The **pitch** (`CAR_PASSENGER_X_UNITS - CAR_HEAD_X_UNITS`, 21.5) is derived from the widest seated
+The **pitch** (`CAR_PASSENGER_X_UNITS - CAR_HEAD_X_UNITS`, the full-size 21.5 at 90 %, 19.35) is derived from the widest seated
 head **converted into the car's units** — one bust unit is `CAR_OCCUPANT_SCALE` of a car unit.
 `CarShell.seatOffsetXUnits` then moves *the pair*, never one seat, so the pitch
-cannot change by moving a body's occupants: only the police saloon takes a non-zero offset, because
-its livery bands the low glass and shortens the pane the pair has to sit in.
+cannot change by moving a body's occupants: each body moves the pair by its own `seatOffsetXUnits` from
+`VehicleShapeTable` (the compact 2, the estate 1, the saloon and the bus 0).
 
 The **mirror** is a constant `scale(-scale, scale)` on the bust alone, inside `drawCar`'s own
 `scale(dir, 1)`. Direction of travel is already handled by the outer transform — the busts turn
@@ -1306,12 +1325,10 @@ water, at its own scale. The climb only ever moves a dolphin backwards, and boat
 keep the order their placement points give them. `LakeLanesTest` and
 `LakeWaterlineOrderTest` carry the property as arithmetic and as a real frame rather than a golden.
 
-**The waves themselves.** Three slots, present only when it is raining or there
-is a thunderstorm; a clear sky gathers none.
-A slot's membership changes only while it is off screen, which is
-`CarSelection.offScreen`'s rule applied to something that also crosses the frame
-in plain sight. Each wave is two blits, body then foam, both tinted per frame by
-`WaveTint` from the water under them; no primitives and no allocation are added.
+**The crests themselves** (decision 125). Thirty in five rows (`WaveCrests`), 6 to 30 by the weather, each in its own
+cell of its row, growing, bobbing and sinking over its life; none under a clear sky or in snow. Each crest is two blits,
+body then foam, both tinted per frame by `WaveTint` from the water under them, squashed to how far it has risen; no
+primitives and no allocation are added.
 
 ---
 
@@ -1348,7 +1365,7 @@ on) for a release that knows the one switch.
 
 ### Stateful vs. stateless drawing
 
-- **Cached**: star field (`regenerateStars`), hill silhouettes
+- **Cached**: star field (`StarField.ensure`, laid out again only on a new screen or sky), hill silhouettes
   (`baseHillShapes` + `cachedPathsThemeId/Width/Height/Variation`), static object
   runtimes, car runtimes. These build `SceneShape`s and object graphs, so rebuilding
   them per frame would be expensive.
@@ -1361,7 +1378,7 @@ on) for a release that knows the one switch.
 Every effect draws from a **fixed candidate pool** of constant size
 (`CLOUD_POOL_SIZE = 41`, `PRECIPITATION_POOL_SIZE = 240`, `BIRD_POOL_SIZE = 6`,
 `MOUNTAIN_POOL_SIZE = 4`, `LAKE_GLITTER_POOL_SIZE = 9`,
-`LAKE_DECORATION_POOL_SIZE = 4`, `LAKE_SPARKLE_POOL_SIZE = 5`; falling leaves are 3 to 13 per visible crown, `SceneObjectRenderer.leafSourceLeafCount`). Pool size is
+`LAKE_DECORATION_POOL_SIZE = 4`, `LAKE_SPARKLE_POOL_SIZE = 5`, `WAVE_POOL = 30` crests, `StarAmount.MOST = 400` stars; falling leaves are 3 to 13 per visible crown, `SceneObjectRenderer.leafSourceLeafCount`). Pool size is
 part of the visual contract: it defines what 100% density looks like.
 
 **Attributes are addressed, not consumed.** `CandidateNoise.value(seed, index,
@@ -1610,7 +1627,7 @@ the Palms switch puts them, read as the wallpaper reads it (`palmsShown` of the 
 `hasPalmSlots`) -- and with palms in the trees' places under the Christmas layer, a fir and a
 palm as the scene keeps them, asked of the layout's own kept slots through `keepCandidate` and
 `palmSpeciesApplied` (`cardTrees`: the firs stay firs among the palms) -- and its
-mountains are `MountainSilhouette`'s parabolic arch.
+mountains are `PaperMountain`'s parabolic arch.
 The objects in front take the same moment too: a tree, a car or a decoration wears
 `ObjectVariantConfig.colorAt`, which is what `colorFor` paints an instance of that variant with, a
 palm carries `nightShadeAt` as a `PreviewSprite.shade` that the painter hands to `SpriteBlitter.draw`
@@ -1633,7 +1650,7 @@ colours and hours, shut with blinds and a shutter -- the shutter the wallpaper's
 (`PreviewSprite.outline`); and its towers only where the
 wallpaper keeps one (*Show Towers* on and *Towers* above 0 %); each building among the houses while its group's switch is on. With *Lights on the buildings* on its buildings carry the
 wallpaper's Christmas decorations, the points from `ChristmasDecorations`, the one sequence the wallpaper draws from too
-(`drawDecorations`, its sill strings and its distant houses' bulbs), laid out as parts marked `PreviewSprite.decoration` -- the
+(`drawDecorations`, its sill strings; the villages' bulbs are `DistantVillage`'s, as on the wallpaper), laid out as parts marked `PreviewSprite.decoration` -- the
 bulbs as discs (`discRadius`, which the painter draws with `SpriteBlitter.drawDisc`, the circle of a Canvas), a tower's star as an
 outline, the wreaths as `deco_wreath` blits at their own `PreviewSprite.scale` -- still and lit, a little larger than the
 wallpaper's (`cardDecorationFactor`: the smallest of a building 2 px or a little more on the BV6600's gallery card), the strings
@@ -1766,11 +1783,10 @@ Every window in the scene crossfades from the day's glass on the frame's own `ni
 warm light) when it is lit, and to `UNLIT_GLASS_NIGHT` (`#343B47`, dark glass) when it is not.
 `windowGlassColor` and `unlitWindowGlassColor` are the only places that blend those constants (a
 house's window across a change is blended between the two results, `drawLitPanes`, and a business's -- a
-shop's, the school's or a tower's -- across its closing, `businessGlassColor`), and four places
-read them: the buildings (`drawNeighbourhoodBuilding`), the distant houses on the mountains
-(`PaperRenderer.drawDistantHouses`, through `DistantHouses.glassColour`), and the gallery card for the
-buildings and for the distant houses (`ThemePreviewScenes.neighbourhood`, `distantHouses`), which reads
-the same functions rather than a second crossfade.
+shop's, the school's or a tower's -- across its closing, `businessGlassColor`), and two places
+read them: the buildings (`drawNeighbourhoodBuilding`) and the gallery card for the buildings
+(`ThemePreviewScenes.neighbourhood`), which reads the same functions rather than a second crossfade; the village on the
+mountains lights its own windows (`DistantVillage`).
 
 **A piece's glass is one `GLASS_MASK` part**, and the composer computes its colour once per
 building. Every building but a house lights all its glass together, and its night is scaled by the
@@ -2118,12 +2134,9 @@ Schema 4 declares, for every sprite, the metadata the asset rules require: a
 convention, the tint class and the season. `contentBox` is re-derived by `validate`
 rather than trusted, so it cannot drift away from the PNG it describes.
 
-`star_sparkle`'s `notes` record a disagreement between the manifest the asset library came with
-and the shipped call site. The sprite was
-declared `CANVAS_PIXELS` there, but read as
-raw pixels the 180 px sparkle would cover 180 local units against a star's own
-`STAR_SPRITE_RADIUS_DIVISOR` of 16, so the registry
-keeps the call site's `SCENE_UNITS`.
+`star_sparkle`'s `notes` record a disagreement between the manifest the asset library came with and the shipped call
+site: the sprite was declared `CANVAS_PIXELS` there, and the registry keeps the call site's `SCENE_UNITS` (the gallery
+card's tree lights draw it at the card's scale).
 Size, convention and origin are only correct together; when two of them
 disagree the answer comes from whichever was actually re-derived.
 
@@ -2302,26 +2315,26 @@ exists as a counter to work around this.
 | Component | Version |
 |---|---|
 | Android Gradle Plugin | 9.5.1 |
-| Gradle | 9.9.2 (wrapper jar SHA-256 matches the checksum Gradle publishes for 9.9.2; the distribution is pinned by `distributionSha256Sum` 971fcd71… in `gradle-wrapper.properties`) |
+| Gradle | 9.9.3 (wrapper jar SHA-256 matches the checksum Gradle publishes for 9.9.3; the distribution is pinned by `distributionSha256Sum` 4f2135b7… in `gradle-wrapper.properties`) |
 | Kotlin Compose plugin | 2.4.21 |
 | Kotlin | AGP built-in, driven by the Compose plugin version above -- 2.4.21 (the `org.jetbrains.kotlin.android` plugin is intentionally not applied) |
-| `compileSdk` | 37 |
+| `compileSdk` | 37.2 (`release(37) { minorApiLevel = 2 }`) |
 | `targetSdk` | 37 |
 | `minSdk` | 26 |
 | Java compatibility | 17 |
 
-**`compileSdk` and `targetSdk` are both 37**, and they are two settings doing two jobs.
-`compileSdk 37` says only which `android.jar` the code links against; it is what
-`androidx.core 1.19` and the Compose `1.12` line require (`minCompileSdk=37` in
-their AAR metadata) and it changes nothing about how the app runs. **The platform's
+**`compileSdk` is 37.2 and `targetSdk` 37**, and they are two settings doing two jobs.
+`compileSdk 37.2` says only which `android.jar` the code links against; it is what
+the Compose `1.13` line requires (a minor compile SDK of 37.1 or later in its AAR metadata) and
+it changes nothing about how the app runs. **The platform's
 behaviour gates read `targetSdk`**, so raising it is a change of its own, assessed against
 each of the platform's behaviour changes, rather than a line moved with a dependency upgrade.
 Lint's `OldTargetApi` would report a target that lags the compile SDK.
 
 Dependencies are declared as hardcoded version strings; there is no Gradle
 version catalog:
-Compose BOM `2026.09.00` (`ui`, `ui-graphics`, `material3` and `material-icons-core`),
-`core-ktx 1.19.1`, `lifecycle 2.11.0`, `activity-compose 1.13.0`,
+Compose BOM `2026.11.01` (`ui`, `ui-graphics`, `material3` and `material-icons-core`),
+`core-ktx 1.19.1`, `lifecycle 2.11.1`, `activity-compose 1.13.0`,
 `datastore-preferences 1.3.0`, `coroutines 1.11.0`. Nothing is on an alpha, beta or rc.
 There is no `appcompat`, no `ui-tooling` (the project has no `@Preview`) and no
 `material-icons-extended`: the icons the settings draw beyond the core set are
@@ -2365,7 +2378,12 @@ and asserts that no workflow builds it.
   scripts through `env:`); then it decodes the keystore to a runner temp path, builds a signed
   release APK, emits a SHA-256 checksum, produces a Sigstore build-provenance attestation, composes
   the body from `release-notes/<tag>.md`, and publishes. The app's *Update available* window shows that body
-  as it is, without reading Markdown, so the note is plain text: a paragraph or a list item a line (decision 95).
+  without reading Markdown, so the note is plain text: a paragraph or a list item a line (decision 95). From v5.22 a note is
+  in two parts (decision 131): a short part of at most six lines and 500 characters, then the whole note inside a
+  `<details>` block with a `<summary>`; the step that checks the note exists refuses one from v5.22 on without that form,
+  GitHub shows the long part closed, and the window shows each release's short part with a line that opens the whole note
+  (`ReleaseNoteParts`, `SettingsScreen`'s `ReleaseNoteBlock`), the markup's lines taken out; a note published before shows
+  its version and that line alone.
   Every checkout is made with
   `persist-credentials: false`.
 
@@ -2373,10 +2391,11 @@ There is **no third job**: CI runs no emulator, and **the instrumented tests are
 instead** — see *Testing* below.
 
 The workflows set up a Temurin JDK 17, which builds
-AGP 9.5.1 / Gradle 9.9.2; the wrapper jar matches the SHA-256 Gradle
-publishes for 9.9.2 so wrapper validation passes, and `compileSdk 37`
-needs nothing installed: the `ubuntu-24.04` runner image ships
-`android-37.0` alongside `android-36`, and build-tools 36.0.0, which is what
+AGP 9.5.1 / Gradle 9.9.3; the wrapper jar matches the SHA-256 Gradle
+publishes for 9.9.3 so wrapper validation passes, and `compileSdk 37.2`
+is installed by each job before Gradle runs (the step "Install the Android platform the build compiles against", which
+stops the job plainly if the platform is missing; the `ubuntu-24.04` image of 2026-11-22 already ships
+`android-37.2` revision 2 beside `android-37.0` and `android-36`), and build-tools 36.0.0, which is what
 AGP 9.5.1 selects by default. The three jobs of the two workflows -- `build` and `release` above and
 `dependency-submission.yml`'s -- name that image (`runs-on: ubuntu-24.04`), the
 maintainer's *«Ubuntu 24»* (2026-10-18): `ubuntu-latest` moves to Ubuntu 26.04
@@ -2445,12 +2464,14 @@ Two figures the build does not print plainly, and how to read them:
   A warning that cannot be removed is suppressed
   at its line with the reason beside it — `WakeLatch`'s lock, which is a `java.lang.Object`
   because the render loop parks on its `wait`; the platform's deprecated trim levels in
-  `RegistryAndTrimPolicyTest`, which the policy still receives below API 36 — so a warning that
+  `RegistryAndTrimPolicyTest`, which the policy still receives below API 36; the slider and the masked key fields of the
+  settings that Compose 1.13 marks deprecated (`PreferenceSlider`, the two API key fields), kept as they are by the
+  maintainer's choice (decision 134) — so a warning that
   appears is a new one. Nothing fails the build on one.
 - **Lint's severities.** The SARIF report files every finding as a warning; the XML
   and the HTML reports keep warnings and hints apart. What lint
   still reports is declared rather than silenced: the notices that a newer Gradle or a newer
-  dependency exists, which move with the calendar;
+  dependency exists, the signal to take a stable one at once (decision 134);
   `ConfigurationScreenWidthHeight` in `SettingsInsets.kt`, left
   as it is because the code was checked on an Android 16 phone (2026-09-28) and there is
   nothing measured wrong in it to change. What moves to a new phone is declared rather than
@@ -2549,7 +2570,7 @@ spans three days either side.
 | `OccupantFacingTest` | Every occupant looks the way their vehicle travels, for four vehicle types in both directions: the direction read off two frames of the real `SceneObjectRenderer`, the artwork's facing off the adult seated heads' hair masks, and the bust's blit off the transform a matrix-keeping `SceneCanvas` records. Reversing the mirror turns it red |
 | `LakeWaterlineOrderTest` | A frame of Beach at its factory settings, in a thunderstorm, on a 720x1440 surface, 80.37 s in -- walked up to at 30 fps through the real `PaperRenderer` and recorded as a draw sequence: the wave and the boat whose waterlines are nearer than the leaping dolphin's belly must be painted after it |
 | `FrameAllocationTest` | A steady frame allocates nothing: every built-in theme, rain, snow, a Live Weather storm, the busiest lake, the sleigh and the fireworks, 150 frames each after a warm-up, counted by ART, with a positive control for the counter |
-| `PaintAlphaEquivalenceTest` | `setAlphaWithoutAllocating` leaves the paint as the platform's `setAlpha` does for all 256 values: colour, alpha, `colorLong` and the pixel drawn |
+| `PaintAlphaEquivalenceTest` | `setAlphaWithoutAllocating` leaves the paint as the platform's `setAlpha` does for all 256 values: colour, alpha, `colorLong` and the pixel drawn; `setColourWithAlpha` leaves it as the colour and then the platform's `setAlpha` do, on a fresh paint and on one reused |
 | `CanvasGradientAllocationTest` | Records the full argument tuple of every gradient the real renderer asks for over 60 animated frames, and checks the cache builds one `Shader` per *distinct* gradient rather than one per request. |
 | `TrafficGoldenTest` | That the traffic goldens actually contain traffic, measured off the finished frame by `VehiclePresence` rather than inferred, that both lanes are occupied, that the frame is bit-identical across two renders, and that three plausible traffic regressions each move more of the frame than the golden's own budget. |
 | `TreeArtworkAlignmentTest` | That the winter tree's snow cap lands entirely on the crown, with no opaque pixel of it off the crown. An assertion about the *artwork*, which nothing else checks. |
@@ -2600,8 +2621,8 @@ The limit is 0.50%. See `GlGolden.Tolerance` for the full table.
 ### Environment requirements
 
 Building requires a full JDK (17 recommended, matching CI), the Android SDK
-with platform 37 (Android 17) and build-tools 36, and network access to Google
-Maven and Maven Central. Platform 37 is what `compileSdk` links against;
+with platform 37.2 (Android 17) and build-tools 36, and network access to Google
+Maven and Maven Central. Platform 37.2 is what `compileSdk` links against;
 build-tools stays at 36.0.0, which is what AGP 9.5.1 selects by default. `README.md`'s *Build*
 section has the minimal setup.
 
@@ -2659,7 +2680,7 @@ decision**: none is visible on the phone, and working on one is new work.
     wholesale. It also fills in first-draw order, so a scene whose sprite set exceeds
     2048² pushes its *later* sprites — the objects and people, which benefit most —
     out to standalone textures. `GlAtlasOccupancyTest` sweeps every built-in theme with the people at their
-    fullest and the distant houses on at 100 % into one atlas -- with Santa's sleigh held in flight by
+    fullest and *Distant houses* (the villages) at 100 % into one atlas -- with Santa's sleigh held in flight by
     day and at night, in two frames a pose apart so the reindeer's four poses are all in it, the Halloween moon with
     its light at night, and Halloween with everything on (the Horseman in flight through his four poses and his
     pumpkin, the moon laughing, the scarecrows and the decorations), at night and at noon under the night by day:

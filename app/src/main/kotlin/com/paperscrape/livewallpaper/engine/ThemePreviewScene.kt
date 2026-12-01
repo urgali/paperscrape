@@ -57,8 +57,8 @@ data class PreviewItem(val x: Float, val y: Float, val scale: Float, val parts: 
 
 /**
  * One mountain: the peak at ([x], [peakY]) and the base [halfWidth] either side of it, on the
- * card's ground line. The painter gives it the wallpaper's own silhouette -- the parabolic arch of
- * [MountainSilhouette] -- in every theme; there is no desert variant, because the wallpaper has none.
+ * card's ground line. The painter gives it the wallpaper's own mountain -- the parabolic arch of
+ * [PaperMountain] -- in every theme; there is no desert variant, because the wallpaper has none.
  */
 data class PreviewPeak(
     val x: Float,
@@ -66,10 +66,23 @@ data class PreviewPeak(
     val halfWidth: Float,
     val colour: Int,
     /**
-     * The distant houses standing on this mountain, painted right after it and before the next one,
-     * as the wallpaper paints them: empty unless the theme turns them on above 0 %.
+     * The village standing on this mountain ([DistantVillage]), painted right after it and before the next one, as the
+     * wallpaper paints it: null unless the theme turns *Distant houses* on above 0 %.
      */
-    val houses: List<PreviewItem> = emptyList(),
+    val village: PreviewVillage? = null,
+)
+
+/**
+ * A card mountain's village ([DistantVillage], decision 52): its seed, how many houses, how dark the night is, the snow
+ * on the roofs (null without the winter palette) and whether the Christmas bulbs hang; a house is [unit] card units tall.
+ */
+data class PreviewVillage(
+    val seed: Int,
+    val houses: Int,
+    val night: Float,
+    val snow: Int?,
+    val christmas: Boolean,
+    val unit: Float,
 )
 
 /** A horizontal band of water. */
@@ -88,6 +101,8 @@ data class PreviewDot(
     val colour: Int,
     val alpha: Int = 255,
     val front: Boolean = false,
+    /** A star's kind ([StarField.DOT], [StarField.CROSS] or [StarField.STAR5]): a cross or a star reaches [radius]. */
+    val kind: Int = StarField.DOT,
 )
 
 /**
@@ -226,15 +241,6 @@ object ThemePreviewScenes {
 
     /** See [car]: where a wheelless preview car's painted floor sits. */
     internal const val PREVIEW_CAR_FLOOR_DROP = 28f
-
-    /**
-     * Where the card's two bodies stop: the last row of ink of `car_body_saloon` and
-     * `car_body_estate` is row 129, so the ink ends 130 / 3 units below the blit origin at
-     * `bodyYUnits` = -17, which is 26.33 (`car_body_compact` ends at 26.00 and is not on any card).
-     * `ThemePreviewTruthTest` R5 measures it off the PNGs, so a redrawn body that moves its last row
-     * fails there instead of floating above the floor [PREVIEW_CAR_FLOOR_DROP] gives it.
-     */
-    private const val CAR_PAINTED_FLOOR_UNITS = -17f + 130f / 3f
 
     /**
      * How wide the card's sleigh is, in the card's 320 units: the size the maintainer kept for it
@@ -417,13 +423,16 @@ object ThemePreviewScenes {
         // --- stars ----------------------------------------------------------------------------
         if (night && c.stars.visible && PaperRenderer.starCountFor(c.stars.density) > 0) {
             var seed = theme.id.hashCode()
-            repeat(34) {
+            repeat(34) { k ->
                 seed = seed * 1664525 + 1013904223
                 val x = ((seed ushr 8) % 3160) / 10f
                 seed = seed * 1664525 + 1013904223
                 val y = ((seed ushr 8) % 1080) / 10f
-                // The scene's stars are fixed cream (`PaperRenderer.STAR_POINT_COLOR`), so the card's are too.
-                dots += PreviewDot(x, y, 0.55f, PaperRenderer.STAR_POINT_COLOR, alpha = 215)
+                // The scene's paper stars (decision 120), in the theme's own four colours: one in eleven a five-pointed star
+                // and one in five a cross, each about 3 px across on the gallery card, the rest points.
+                val kind = if (k % 11 == 0) StarField.STAR5 else if (k % 5 == 2) StarField.CROSS else StarField.DOT
+                val radius = if (kind == StarField.DOT) 0.55f else CARD_STAR_REACH
+                dots += PreviewDot(x, y, radius, theme.starSky.colours[k % 4], alpha = 215, kind = kind)
             }
         }
 
@@ -517,7 +526,11 @@ object ThemePreviewScenes {
                         dead = halloween, frost = winter, shade = c.trees.nightShadeAt(0, dayBlend),
                         lights = c.christmasTreeLightsEnabled,
                     )
-                    CardTree.TREE -> tree(leaf, snow = snow, halloween = halloween, lights = c.christmasTreeLightsEnabled)
+                    // The wallpaper's kinds (decision 126): an oak, and a drop beside it where the card has two.
+                    CardTree.TREE -> tree(
+                        if (index == 0) TreeSpecies.OAK else TreeSpecies.DROP, leaf,
+                        snow = snow, halloween = halloween, lights = c.christmasTreeLightsEnabled,
+                    )
                 }
                 items += PreviewItem(
                     x,
@@ -532,7 +545,7 @@ object ThemePreviewScenes {
         if (c.people.visible) {
             val kinds = listOf("man", "woman", "girl")
             listOf(118f, 142f, 268f).forEachIndexed { index, x ->
-                items += PreviewItem(x, ROW_PEOPLE, 0.34f, person(kinds[index], winter, (index + 1) % 3))
+                items += PreviewItem(x, ROW_PEOPLE, 0.34f, person(kinds[index], c.winterClothes, (index + 1) % 3))
             }
         }
 
@@ -834,76 +847,27 @@ object ThemePreviewScenes {
         // At 0 % the wallpaper draws no mountain of the layer, so neither does the card.
         if (c.mountainsBack.drawsAny) {
             val colour = if (snow != null) GroundSnow.backMountains(snow) else blendRgb(c.mountainsBack.colorNight, c.mountainsBack.colorDay, dayBlend)
-            for ((x, y, w) in BACK_PEAKS) out += PreviewPeak(x, y, w, colour, distantHouses(c, x, y, w, index++, dayBlend, snow))
+            for ((x, y, w) in BACK_PEAKS) out += PreviewPeak(x, y, w, colour, village(c, index++, dayBlend, snow))
         }
         if (c.mountainsFront.drawsAny) {
             val colour = snow ?: blendRgb(c.mountainsFront.colorNight, c.mountainsFront.colorDay, dayBlend)
-            for ((x, y, w) in FRONT_PEAKS) out += PreviewPeak(x, y, w, colour, distantHouses(c, x, y, w, index++, dayBlend, snow))
+            for ((x, y, w) in FRONT_PEAKS) out += PreviewPeak(x, y, w, colour, village(c, index++, dayBlend, snow))
         }
         return out
     }
 
     /**
-     * The distant houses on one of the card's mountains. **The card follows the switch**: none while
-     * *Distant houses* is off or at 0 % (every theme as it ships); on, the wallpaper's three drawings,
-     * snow with the winter palette (multiplied by the card's [snow]), and the wallpaper's own coins for each house's colour (one of the
-     * houses' two) and window (lit in four houses of five), from a seed per mountain of the card. One
-     * house a mountain, alternating sides from one mountain to the next as the wallpaper's do (the
-     * card's first on the right, its second on the left: the card's own count, not
-     * [DistantHouses.startsLeft]'s), and from 50 % two, one on each side, at the wallpaper's places
-     * across the slope ([DistantHouses.SLOTS]); the drawings take turns, so a card shows all three.
+     * The village on one of the card's mountains. **The card follows the switch**: none while *Distant houses* is off or at
+     * 0 % (every theme as it ships); on, the wallpaper's own village ([DistantVillage]) from a seed per mountain of the
+     * card, as many houses as the wallpaper's at that amount, the roofs the card's [snow] under the winter palette.
      */
-    private fun distantHouses(
-        c: SceneCustomization,
-        x: Float,
-        peakY: Float,
-        halfWidth: Float,
-        mountain: Int,
-        dayBlend: Float,
-        snow: Int?,
-    ): List<PreviewItem> {
-        if (!drawn(c.distantHouses.visible, c.distantHouses.density)) return emptyList()
-        // The painter's own base line for a mountain (`ui/ThemePreview.kt`): the horizon, two units down.
-        val base = ThemePreviewScene.HORIZON_UNITS + 2f
-        val height = base - peakY
-        val places = when {
-            c.distantHouses.density >= 0.5f -> CARD_HOUSE_PLACES_TWO
-            mountain % 2 == 1 -> CARD_HOUSE_PLACES_ONE_LEFT
-            else -> CARD_HOUSE_PLACES_ONE
-        }
+    private fun village(c: SceneCustomization, mountain: Int, dayBlend: Float, snow: Int?): PreviewVillage? {
+        if (!drawn(c.distantHouses.visible, c.distantHouses.density)) return null
         val seed = DistantHouses.seedFor(CARD_HOUSE_SEED, mountain)
-        val out = mutableListOf<PreviewItem>()
-        for ((n, slot) in places.withIndex()) {
-            val along = DistantHouses.SLOTS[slot]
-            val piece = NeighbourhoodTable.DISTANT_HOUSES[(mountain + n) % NeighbourhoodTable.DISTANT_HOUSES.size]
-            val surface = DistantHouses.surfaceY(base, height, along)
-            val foot = DistantHouses.footY(surface, DistantHouses.slope(height, halfWidth, along), CARD_HOUSE_UNITS_TALL)
-            val wall = c.houses.colorAt(DistantHouses.colourVariant(seed, slot), dayBlend)
-            val glass = DistantHouses.glassColour(seed, slot, 1f - dayBlend)
-            val parts = mutableListOf<PreviewSprite>()
-            for (part in piece.parts) {
-                when (part.role) {
-                    PartRole.FIXED -> parts += PreviewSprite(part.res, part.x, part.y)
-                    PartRole.WALL_MASK -> parts += PreviewSprite(part.res, part.x, part.y, wall, added = true)
-                    PartRole.GLASS_MASK -> parts += PreviewSprite(part.res, part.x, part.y, glass, added = true)
-                    PartRole.SNOW -> if (snow != null) parts += PreviewSprite(part.res, part.x, part.y, snow)
-                    PartRole.LAMP, PartRole.OCCUPANTS -> Unit
-                }
-            }
-            // Its three bulbs, as the wallpaper hangs them ([ChristmasDecorations.forEachDistantHouseBulb]) -- the
-            // share of the house they are on the BV6600's wallpaper ([CARD_DISTANT_BULB_SHARE]), still and lit as the wallpaper's
-            // -- and, as the buildings' decorations ([decorations]), drawn large enough to be 2 px on the gallery card: 1.46 times.
-            if (c.christmasBuildingLightsEnabled) {
-                val radius = CARD_DISTANT_BULB_SHARE * piece.height / 2f
-                val px = 2f * radius * (CARD_HOUSE_UNITS_TALL / piece.height) * GALLERY_PX_PER_UNIT
-                val drawn = radius * maxOf(1f, CARD_DECORATION_MIN_PX / px)
-                ChristmasDecorations.forEachDistantHouseBulb(piece, radius, slot) { bx, by, colour ->
-                    parts += PreviewSprite(0, bx, by, SceneObjectRenderer.CHRISTMAS_LIGHT_COLOURS[colour], discRadius = drawn, decoration = true)
-                }
-            }
-            out += PreviewItem(x + along * halfWidth, foot, CARD_HOUSE_UNITS_TALL / piece.height, parts)
-        }
-        return out
+        return PreviewVillage(
+            seed, DistantVillage.houseCount(c.distantHouses.density, seed), (1f - dayBlend).coerceIn(0f, 1f), snow,
+            c.christmasBuildingLightsEnabled, CARD_HOUSE_UNITS_TALL,
+        )
     }
 
     /** The card's own layer seed for its distant houses' coins: one card, one fixed set of houses. */
@@ -912,24 +876,8 @@ object ThemePreviewScenes {
     /** How tall a distant house stands on the card, in card units: a fifth of the card's large house. */
     private const val CARD_HOUSE_UNITS_TALL = 9f
 
-    /**
-     * How large a distant house's bulb is on the card, as a share of the house's height: the share the wallpaper's is
-     * on the BV6600 -- [PaperRenderer.DISTANT_BULB_PX] across on a house 14 px tall ([SceneSpace.distantHousePixelsTall]
-     * on its 1440-px screen), so 0.157, and on the card's 9-unit house a bulb 1.41 units across.
-     */
-    internal val CARD_DISTANT_BULB_SHARE =
-        PaperRenderer.DISTANT_BULB_PX / SceneSpace.distantHousePixelsTall(SceneSpace.DISTANT_HOUSE_FLOOR_Y_FRACTION, BV6600_HEIGHT_PX)
-
-    /** The BV6600's screen height, the reference [CARD_DISTANT_BULB_SHARE] is taken on. */
-    private const val BV6600_HEIGHT_PX = 1440f
-
-    /**
-     * Which of [DistantHouses.SLOTS] the card's houses take on a mountain: below 50 % one, on the right and
-     * on the left from one mountain to the next; from 50 % two, one on each side.
-     */
-    private val CARD_HOUSE_PLACES_ONE = intArrayOf(3)
-    private val CARD_HOUSE_PLACES_ONE_LEFT = intArrayOf(1)
-    private val CARD_HOUSE_PLACES_TWO = intArrayOf(1, 3)
+    /** How far a card cross or five-pointed star reaches from its centre, in card units: about 3 px across on the gallery card. */
+    private const val CARD_STAR_REACH = 1.5f
 
     private val BACK_PEAKS = listOf(
         Triple(50f, 108f, 46f), Triple(120f, 116f, 40f), Triple(205f, 104f, 52f), Triple(280f, 118f, 44f),
@@ -1230,8 +1178,9 @@ object ThemePreviewScenes {
 
     /**
      * How many times its size the card draws a building's Halloween decorations at [itemScale] card units a unit:
-     * enough for their narrowest band -- the cobweb's threads, [HalloweenDecorationTable.DECORATION_BAND_UNITS]
-     * -- to be [CARD_DECORATION_MIN_PX] on the BV6600's gallery card, and never less than their size.
+     * enough for the jack-o'-lantern's band, [HalloweenDecorationTable.DECORATION_BAND_UNITS], to be
+     * [CARD_DECORATION_MIN_PX] on the BV6600's gallery card, and never less than their size. The cobweb's threads, narrower
+     * by the maintainer's exception (decision 128), come out at about 1.5 px there.
      */
     internal fun cardHalloweenFactor(itemScale: Float): Float =
         maxOf(1f, CARD_DECORATION_MIN_PX / (HalloweenDecorationTable.DECORATION_BAND_UNITS * itemScale * GALLERY_PX_PER_UNIT))
@@ -1361,37 +1310,35 @@ object ThemePreviewScenes {
     }
 
     /**
-     * The leafy tree at [TreeSpriteLayout]'s origins, read rather than copied, so the card's crown and
-     * snow cap stand where the wallpaper's do; the cap multiplied by the card's [snow], none where it is null.
+     * The leafy tree of [kind] ([TreeSpecies]) at [TreeSpriteLayout]'s origins, read rather than copied, so the card's crown
+     * and snow cap stand where the wallpaper's do; the cap multiplied by the card's [snow], none where it is null. At
+     * Halloween the bare tree as the wallpaper draws it, the old trunk and the bare limbs.
      */
-    private fun tree(leaf: Int, snow: Int?, halloween: Boolean, lights: Boolean): List<PreviewSprite> {
-        val parts = mutableListOf(
-            PreviewSprite(R.drawable.tree_trunk, TreeSpriteLayout.TRUNK_X, TreeSpriteLayout.TRUNK_Y),
-        )
+    private fun tree(kind: Int, leaf: Int, snow: Int?, halloween: Boolean, lights: Boolean): List<PreviewSprite> {
         if (halloween) {
-            parts += PreviewSprite(
-                R.drawable.tree_dead_branches,
-                TreeSpriteLayout.FLAT_DEAD_BRANCHES_X, TreeSpriteLayout.FLAT_DEAD_BRANCHES_Y,
+            return listOf(
+                PreviewSprite(R.drawable.tree_trunk, TreeSpriteLayout.TRUNK_X, TreeSpriteLayout.TRUNK_Y),
+                PreviewSprite(R.drawable.tree_dead_branches, TreeSpriteLayout.FLAT_DEAD_BRANCHES_X, TreeSpriteLayout.FLAT_DEAD_BRANCHES_Y),
             )
-            return parts
         }
-        parts += PreviewSprite(
-            R.drawable.tree_canopy,
-            TreeSpriteLayout.FLAT_CANOPY_X, TreeSpriteLayout.FLAT_CANOPY_Y, leaf,
+        val parts = mutableListOf(
+            PreviewSprite(R.drawable.tree_trunk_limbs, TreeSpriteLayout.TRUNK_X, TreeSpriteLayout.TRUNK_Y),
         )
-        if (snow != null) {
-            parts += PreviewSprite(
-                R.drawable.tree_canopy_snowcap,
-                TreeSpriteLayout.FLAT_SNOWCAP_X, TreeSpriteLayout.FLAT_SNOWCAP_Y, snow,
-            )
+        val crownY = TreeSpriteLayout.CANOPY_Y + TreeSpriteLayout.CANOPY_LIFT_Y
+        val (crown, cap, crownX) = when (kind) {
+            TreeSpecies.POPLAR -> Triple(R.drawable.tree_canopy_poplar, R.drawable.tree_canopy_poplar_snowcap, TreeSpriteLayout.POPLAR_X)
+            TreeSpecies.DROP -> Triple(R.drawable.tree_canopy_drop, R.drawable.tree_canopy_drop_snowcap, TreeSpriteLayout.DROP_X)
+            else -> Triple(R.drawable.tree_canopy_oak, R.drawable.tree_canopy_oak_snowcap, TreeSpriteLayout.CANOPY_X)
         }
+        parts += PreviewSprite(crown, crownX, crownY, leaf)
+        if (snow != null) parts += PreviewSprite(cap, crownX, crownY, snow)
         // *Lights on the trees*: the wallpaper's lights at three of its six points of the crown
         // ([SceneObjectRenderer.CHRISTMAS_LIGHT_X]), as sparkles in the lights' colours, as the card's fir hangs its baubles.
         if (lights) {
             for (i in TREE_CARD_LIGHTS) {
-                val x = SceneObjectRenderer.CHRISTMAS_LIGHT_X[i] * SceneObjectRenderer.TREE_LIGHTS_RADIUS_X
-                val y = TreeSpriteLayout.CANOPY_LIFT_Y + SceneObjectRenderer.TREE_LIGHTS_CENTRE_Y +
-                    SceneObjectRenderer.CHRISTMAS_LIGHT_Y[i] * SceneObjectRenderer.TREE_LIGHTS_RADIUS_Y
+                val x = SceneObjectRenderer.CHRISTMAS_LIGHT_X[i] * TreeSpecies.LIGHTS_RADIUS_X[kind]
+                val y = TreeSpriteLayout.CANOPY_LIFT_Y + TreeSpecies.LIGHTS_CENTRE_Y[kind] +
+                    SceneObjectRenderer.CHRISTMAS_LIGHT_Y[i] * TreeSpecies.LIGHTS_RADIUS_Y[kind]
                 parts += PreviewSprite(
                     R.drawable.star_sparkle, x - SPARKLE_INK_X, y - SPARKLE_INK_Y,
                     SceneObjectRenderer.CHRISTMAS_LIGHT_COLOURS[i % SceneObjectRenderer.CHRISTMAS_LIGHT_COLOURS.size], alpha = 220,
@@ -1575,19 +1522,20 @@ object ThemePreviewScenes {
     )
 
     /**
-     * A preview car, on one of the three bodies. The gallery draws no wheels, so a car stands on its
-     * **painted floor**, [PREVIEW_CAR_FLOOR_DROP] units below the item's ground line whatever the body,
+     * A preview car, on one of the bodies. The gallery draws no wheels, so a car stands on its
+     * **painted floor** ([VehicleShapeTable.INK_BOTTOM_Y_UNITS], measured off each body's drawing),
+     * [PREVIEW_CAR_FLOOR_DROP] units below the item's ground line whatever the body,
      * and the glass follows the body by the gap the renderer uses: neither offset is a hand copy. Under the
      * winter palette the roof's snow follows it the same way ([CarShell.snowYUnits]), multiplied by the card's
      * [snow], after the glass as the wallpaper draws it.
      */
     private fun car(shell: CarShell, c: Int, snow: Int?): List<PreviewSprite> {
-        val oy = PREVIEW_CAR_FLOOR_DROP - (CAR_PAINTED_FLOOR_UNITS - shell.bodyYUnits)
+        val oy = PREVIEW_CAR_FLOOR_DROP - (VehicleShapeTable.INK_BOTTOM_Y_UNITS[shell.ordinal] - shell.bodyYUnits)
         val parts = mutableListOf(
             PreviewSprite(shell.bodyRes, shell.bodyXUnits, oy, c),
             PreviewSprite(
                 shell.glassRes, shell.glassSpriteXUnits,
-                oy + (SceneObjectRenderer.CAR_GLASS_SPRITE_Y_UNITS - shell.bodyYUnits),
+                oy + (shell.glassSpriteYUnits - shell.bodyYUnits),
             ),
         )
         if (snow != null) parts += PreviewSprite(shell.snowRes, shell.snowXUnits, oy + (shell.snowYUnits - shell.bodyYUnits), snow)

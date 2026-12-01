@@ -1,5 +1,6 @@
 package com.paperscrape.livewallpaper.prefs
 
+import com.paperscrape.livewallpaper.engine.StarAmount
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
@@ -74,7 +75,7 @@ class ShootingStarsPreferenceStoreTest {
     fun `a store without the key reads shooting stars on, live edit and archive alike`() = runBlocking {
         plantWithoutTheKey()
         val read = prefs.settingsFlow.first()
-        assertEquals("the planted live edit is the one read", 0.6f, read.pendingCustomization.stars.density, 0f)
+        assertEquals("the planted live edit is the one read, as the stars it drew", StarAmount.fromLegacy(0.6f), read.pendingCustomization.stars.density, 0f)
         assertTrue("the live edit", read.pendingCustomization.stars.shooting)
         assertTrue(read.themeCustomizations.getValue("autumn").stars.shooting)
         assertTrue("the archived Christmas", read.themeCustomizations.getValue("christmas").stars.shooting)
@@ -89,7 +90,7 @@ class ShootingStarsPreferenceStoreTest {
         assertEquals("autumn", read.pendingCustomizationThemeId)
         assertFalse(read.pendingCustomization.stars.shooting)
         assertTrue("Show Stars untouched", read.pendingCustomization.stars.visible)
-        assertEquals("the stars' density untouched", 0.6f, read.pendingCustomization.stars.density, 0f)
+        assertEquals("the stars' density untouched", StarAmount.fromLegacy(0.6f), read.pendingCustomization.stars.density, 0f)
         // An edit on another theme archives Autumn; one on Autumn restores it.
         prefs.setStarsVisible(false, "winter")
         val archived = prefs.settingsFlow.first()

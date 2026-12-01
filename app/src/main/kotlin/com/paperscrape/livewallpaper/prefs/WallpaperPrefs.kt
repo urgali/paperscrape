@@ -42,6 +42,10 @@ import com.paperscrape.livewallpaper.engine.SceneCustomization
 import com.paperscrape.livewallpaper.engine.defaultCustomizationFor
 import com.paperscrape.livewallpaper.engine.publicsCarriedOver
 import com.paperscrape.livewallpaper.engine.SceneObjectCatalog
+import com.paperscrape.livewallpaper.engine.StarAmount
+import com.paperscrape.livewallpaper.engine.spanOf
+import com.paperscrape.livewallpaper.engine.monthDayText
+import com.paperscrape.livewallpaper.engine.ClothesCalendar
 import com.paperscrape.livewallpaper.engine.readAsDrawnBefore
 import com.paperscrape.livewallpaper.engine.sceneCustomizationFromJson
 import com.paperscrape.livewallpaper.engine.themeKnownAs
@@ -189,6 +193,8 @@ data class WallpaperSettings(
      * a factory boundary moved in the code moves for everyone who has not overridden that window.
      */
     val seasonalCalendar: SeasonalCalendar = SeasonalCalendar.DEFAULT,
+    /** The clothes calendar (decision 130), one for every theme. */
+    val clothesCalendar: ClothesCalendar = ClothesCalendar.DEFAULT,
     /** In-progress (not yet saved) scene-object edits, and which theme they belong to. Only
      * applied when [pendingCustomizationThemeId] matches the theme actually being rendered --
      * see [com.paperscrape.livewallpaper.engine.CustomThemeRegistry.resolveActiveCustomization].
@@ -320,6 +326,8 @@ class WallpaperPrefs internal constructor(
          * reads as the road it drew (`keepRoadAsDrawnBefore`); the first edit of a theme writes it ([pinKeepRoad]).
          */
         val KEEP_ROAD = booleanPreferencesKey("keep_road")
+        /** *Parked cars* (`SceneCustomization.parkedCars`); absent, it reads the theme's own, on. */
+        val PARKED_CARS = booleanPreferencesKey("parked_cars")
         /**
          * The one switch the six buildings among the houses had before *Show Shops* and *Show Public buildings*: read only
          * where those are absent, as the scene it drew ([placeSwitchRead]), and removed with them.
@@ -450,7 +458,13 @@ class WallpaperPrefs internal constructor(
         val LAKE_DOLPHINS_VISIBLE = booleanPreferencesKey("lake_dolphins_visible")
         val LAKE_DOLPHINS_DENSITY = floatPreferencesKey("lake_dolphins_density")
         val STARS_VISIBLE = booleanPreferencesKey("stars_visible")
+        /**
+         * *# of Stars* in the earlier linear meaning (at most 70 stars): read only while [STARS_AMOUNT] is absent, as
+         * the stars it drew ([StarAmount.fromLegacy]), and removed by the first write of the amount.
+         */
         val STARS_DENSITY = floatPreferencesKey("stars_density")
+        /** *# of Stars* as drawn today, 4 to 400 stars (decision 120). */
+        val STARS_AMOUNT = floatPreferencesKey("stars_amount")
         /** *Shooting stars* ([StarsConfig.shooting]); absent, it reads the theme's own, on. */
         val SHOOTING_STARS_VISIBLE = booleanPreferencesKey("shooting_stars_visible")
         val SKY_COLOR_DAY_HIGH = intPreferencesKey("sky_color_day_high")
@@ -491,6 +505,14 @@ class WallpaperPrefs internal constructor(
         val RAINBOW_OPACITY = floatPreferencesKey("rainbow_opacity")
         val FALL_COLORS_ENABLED = booleanPreferencesKey("fall_colors_enabled")
         val WINTER_COLORS_ENABLED = booleanPreferencesKey("winter_colors_enabled")
+        /** *Winter clothes* (`SceneCustomization.winterClothes`); absent, it reads the store's own palette, the clothes it drew. */
+        val WINTER_CLOTHES = booleanPreferencesKey("winter_clothes")
+        /** The clothes calendar (`ClothesCalendar`, decision 130): one for every theme. */
+        val CLOTHES_CALENDAR_ENABLED = booleanPreferencesKey("clothes_calendar_enabled")
+        val CLOTHES_WINTER_FROM = stringPreferencesKey("clothes_winter_from")
+        val CLOTHES_WINTER_TO = stringPreferencesKey("clothes_winter_to")
+        val CLOTHES_SUMMER_FROM = stringPreferencesKey("clothes_summer_from")
+        val CLOTHES_SUMMER_TO = stringPreferencesKey("clothes_summer_to")
         /**
          * *Lights on the buildings*, under the key of the single Christmas switch older stores hold, which the other two
          * read where they have no key of their own ([CHRISTMAS_TREE_LIGHTS_ENABLED], [CHRISTMAS_FIRS_ENABLED]).
@@ -623,6 +645,7 @@ class WallpaperPrefs internal constructor(
             scrollSpeed = prefs[Keys.SCROLL_SPEED] ?: 0.15f,
             autoThemeByDate = prefs[Keys.AUTO_THEME_BY_DATE] ?: false,
             seasonalCalendar = seasonalCalendarFromJsonString(prefs[Keys.SEASONAL_CALENDAR]),
+            clothesCalendar = readClothesCalendar(prefs),
             pendingCustomizationThemeId = prefs[Keys.PENDING_CUSTOMIZATION_THEME_ID],
             pendingCustomization = readFlatCustomization(prefs, pendingThemeId ?: "sunset"),
             // The theme under live edit is in the scratch keys until the user leaves it: folded in, so a
@@ -677,6 +700,7 @@ class WallpaperPrefs internal constructor(
             dayDensity = prefs[Keys.density(ObjectCategory.CARS)] ?: defaults.cars.density,
         ),
         keepRoad = prefs[Keys.KEEP_ROAD] ?: false,
+        parkedCars = prefs[Keys.PARKED_CARS] ?: defaults.parkedCars,
         shopsVisible = placeSwitchRead(prefs, Keys.SHOPS_VISIBLE, defaults.shopsVisible, buildings.visible),
         publicsVisible = placeSwitchRead(prefs, Keys.PUBLICS_VISIBLE, defaults.publicsVisible, buildings.visible),
         shopHoursEnabled = shopHoursEnabled,
@@ -734,7 +758,9 @@ class WallpaperPrefs internal constructor(
             ),
             stars = StarsConfig(
                 visible = prefs[Keys.STARS_VISIBLE] ?: defaults.stars.visible,
-                density = prefs[Keys.STARS_DENSITY] ?: defaults.stars.density,
+                density = prefs[Keys.STARS_AMOUNT]
+                    ?: prefs[Keys.STARS_DENSITY]?.let { StarAmount.fromLegacy(it) }
+                    ?: defaults.stars.density,
                 shooting = prefs[Keys.SHOOTING_STARS_VISIBLE] ?: defaults.stars.shooting,
             ),
             sky = SkyConfig(
@@ -794,6 +820,7 @@ class WallpaperPrefs internal constructor(
             ),
             fallColorsEnabled = prefs[Keys.FALL_COLORS_ENABLED] ?: defaults.fallColorsEnabled,
             winterColorsEnabled = prefs[Keys.WINTER_COLORS_ENABLED] ?: defaults.winterColorsEnabled,
+            winterClothes = prefs[Keys.WINTER_CLOTHES] ?: prefs[Keys.WINTER_COLORS_ENABLED] ?: defaults.winterClothes,
             christmasBuildingLightsEnabled = christmasBuildingLights,
             christmasTreeLightsEnabled = christmasTreeLights,
             christmasFirsEnabled = christmasFirs,
@@ -925,6 +952,7 @@ class WallpaperPrefs internal constructor(
         this[Keys.PEOPLE_NIGHT_DENSITY] = c.peopleNightDensity
         this[Keys.CARS_NIGHT_DENSITY] = c.carsNightDensity
         this[Keys.KEEP_ROAD] = c.keepRoad
+        this[Keys.PARKED_CARS] = c.parkedCars
         this[Keys.SHOPS_VISIBLE] = c.shopsVisible
         this[Keys.PUBLICS_VISIBLE] = c.publicsVisible
         this[Keys.SHOP_HOURS_ENABLED] = c.shopHoursEnabled
@@ -965,7 +993,8 @@ class WallpaperPrefs internal constructor(
         this[Keys.LAKE_DOLPHINS_DENSITY] = c.lake.dolphinsDensity
         this[Keys.LAKE_AUTO_MODE] = c.lake.autoMode.storageId
         this[Keys.STARS_VISIBLE] = c.stars.visible
-        this[Keys.STARS_DENSITY] = c.stars.density
+        this[Keys.STARS_AMOUNT] = c.stars.density
+        remove(Keys.STARS_DENSITY)
         this[Keys.SHOOTING_STARS_VISIBLE] = c.stars.shooting
         this[Keys.SKY_COLOR_DAY_HIGH] = c.sky.colorDayHigh
         this[Keys.SKY_COLOR_DAY_LOW] = c.sky.colorDayLow
@@ -1007,6 +1036,7 @@ class WallpaperPrefs internal constructor(
         this[Keys.RAINBOW_OPACITY] = c.rainbow.opacity
         this[Keys.FALL_COLORS_ENABLED] = c.fallColorsEnabled
         this[Keys.WINTER_COLORS_ENABLED] = c.winterColorsEnabled
+        this[Keys.WINTER_CLOTHES] = c.winterClothes
         this[Keys.CHRISTMAS_DECORATIONS_ENABLED] = c.christmasBuildingLightsEnabled
         this[Keys.CHRISTMAS_TREE_LIGHTS_ENABLED] = c.christmasTreeLightsEnabled
         this[Keys.CHRISTMAS_FIRS_ENABLED] = c.christmasFirsEnabled
@@ -1087,6 +1117,7 @@ class WallpaperPrefs internal constructor(
         prefs[Keys.SWIPE_SCROLL] = settings.swipeScroll
         prefs[Keys.SCROLL_SPEED] = settings.scrollSpeed
         prefs[Keys.AUTO_THEME_BY_DATE] = settings.autoThemeByDate
+        prefs.writeClothesCalendar(settings.clothesCalendar)
         // The factory calendar is the absence of the key: a document agreeing with it would pin this
         // install to today's factory dates. A backup without the field, or of an untouched install, is "".
         if (settings.seasonalCalendarJson.isEmpty()) prefs.remove(Keys.SEASONAL_CALENDAR)
@@ -1272,6 +1303,33 @@ class WallpaperPrefs internal constructor(
     suspend fun setAutoThemeByDate(enabled: Boolean) =
         store.editDurably { it[Keys.AUTO_THEME_BY_DATE] = enabled }
 
+    /** The clothes calendar (decision 130): refused, writing nothing, when its two spans share a day. */
+    suspend fun setClothesCalendar(calendar: ClothesCalendar) {
+        if (calendar.overlaps()) return
+        store.editDurably { it.writeClothesCalendar(calendar) }
+    }
+
+    private fun MutablePreferences.writeClothesCalendar(calendar: ClothesCalendar) {
+        this[Keys.CLOTHES_CALENDAR_ENABLED] = calendar.enabled
+        this[Keys.CLOTHES_WINTER_FROM] = monthDayText(calendar.winter.start)
+        this[Keys.CLOTHES_WINTER_TO] = monthDayText(calendar.winter.end)
+        this[Keys.CLOTHES_SUMMER_FROM] = monthDayText(calendar.summer.start)
+        this[Keys.CLOTHES_SUMMER_TO] = monthDayText(calendar.summer.end)
+    }
+
+    private fun readClothesCalendar(prefs: Preferences): ClothesCalendar {
+        val read = ClothesCalendar(
+            enabled = prefs[Keys.CLOTHES_CALENDAR_ENABLED] ?: false,
+            winter = spanOf(prefs[Keys.CLOTHES_WINTER_FROM], prefs[Keys.CLOTHES_WINTER_TO]) ?: ClothesCalendar.DEFAULT_WINTER,
+            summer = spanOf(prefs[Keys.CLOTHES_SUMMER_FROM], prefs[Keys.CLOTHES_SUMMER_TO]) ?: ClothesCalendar.DEFAULT_SUMMER,
+        )
+        return if (read.overlaps()) read.copy(winter = ClothesCalendar.DEFAULT_WINTER, summer = ClothesCalendar.DEFAULT_SUMMER) else read
+    }
+
+    /** *Winter clothes* (`SceneCustomization.winterClothes`, decision 130). */
+    suspend fun setWinterClothes(enabled: Boolean, forThemeId: String) =
+        setFlag(Keys.WINTER_CLOTHES, enabled, forThemeId)
+
     /**
      * Stores [calendar], or removes the key when it is back to the factory shape: "Reset to factory
      * dates" leaves the install like one that never touched the calendar, not frozen on today's dates.
@@ -1319,6 +1377,10 @@ class WallpaperPrefs internal constructor(
     /** *Keep the road* (`SceneCustomization.keepRoad`). */
     suspend fun setKeepRoad(enabled: Boolean, forThemeId: String) =
         setFlag(Keys.KEEP_ROAD, enabled, forThemeId)
+
+    /** *Parked cars* (`SceneCustomization.parkedCars`). */
+    suspend fun setParkedCars(enabled: Boolean, forThemeId: String) =
+        setFlag(Keys.PARKED_CARS, enabled, forThemeId)
 
     /** The night-time car density. The daytime one is `setCategoryDensity(CARS, ...)`. */
     suspend fun setCarsNightDensity(density: Float, forThemeId: String) =
@@ -1516,7 +1578,7 @@ class WallpaperPrefs internal constructor(
         store.editDurably { it.ensureFreshPendingTheme(forThemeId); it[Keys.STARS_VISIBLE] = visible; it[Keys.PENDING_CUSTOMIZATION_THEME_ID] = forThemeId }
 
     suspend fun setStarsDensity(density: Float, forThemeId: String) =
-        store.editDurably { it.ensureFreshPendingTheme(forThemeId); it[Keys.STARS_DENSITY] = density; it[Keys.PENDING_CUSTOMIZATION_THEME_ID] = forThemeId }
+        store.editDurably { it.ensureFreshPendingTheme(forThemeId); it[Keys.STARS_AMOUNT] = density; it.remove(Keys.STARS_DENSITY); it[Keys.PENDING_CUSTOMIZATION_THEME_ID] = forThemeId }
 
     suspend fun setShootingStarsVisible(visible: Boolean, forThemeId: String) =
         store.editDurably { it.ensureFreshPendingTheme(forThemeId); it[Keys.SHOOTING_STARS_VISIBLE] = visible; it[Keys.PENDING_CUSTOMIZATION_THEME_ID] = forThemeId }
@@ -1694,6 +1756,7 @@ class WallpaperPrefs internal constructor(
      * (the Christmas decorations untouched; [SceneCustomization.fallColorsEnabled]). */
     suspend fun setFallColorsEnabled(enabled: Boolean, forThemeId: String) =
         store.editDurably { it.ensureFreshPendingTheme(forThemeId)
+            it.pinWinterClothes(forThemeId)
             it[Keys.FALL_COLORS_ENABLED] = enabled
             if (enabled) it[Keys.WINTER_COLORS_ENABLED] = false
             it[Keys.PENDING_CUSTOMIZATION_THEME_ID] = forThemeId
@@ -1825,6 +1888,7 @@ class WallpaperPrefs internal constructor(
     /** Mutually exclusive with [setFallColorsEnabled] -- see that function's own doc comment. */
     suspend fun setWinterColorsEnabled(enabled: Boolean, forThemeId: String) =
         store.editDurably { it.ensureFreshPendingTheme(forThemeId)
+            it.pinWinterClothes(forThemeId)
             it[Keys.WINTER_COLORS_ENABLED] = enabled
             if (enabled) it[Keys.FALL_COLORS_ENABLED] = false
             it[Keys.PENDING_CUSTOMIZATION_THEME_ID] = forThemeId
@@ -1898,6 +1962,8 @@ class WallpaperPrefs internal constructor(
             // As the theme ships it, written: without a key the store would read as one written before the switch
             // existed ([readAsDrawnBefore]), which reads the other categories' switches too.
             prefs[Keys.KEEP_ROAD] = defaultCustomizationFor(forThemeId).keepRoad
+            // *Parked cars* is on the same page: back to the theme's, on (decision 124), which is the key absent.
+            prefs.remove(Keys.PARKED_CARS)
         }
         // *Reset Shops* and *Reset Public buildings* bring back their switch, written as the theme ships it: without a key
         // the store would read the one switch of before (`placeSwitchRead`). *Reset Towers* is the towers' alone.
@@ -1972,6 +2038,7 @@ class WallpaperPrefs internal constructor(
         remove(Keys.PEOPLE_NIGHT_DENSITY)
         remove(Keys.CARS_NIGHT_DENSITY)
         remove(Keys.KEEP_ROAD)
+        remove(Keys.PARKED_CARS)
         remove(Keys.PLACES_VISIBLE)
         remove(Keys.SHOPS_VISIBLE)
         remove(Keys.PUBLICS_VISIBLE)
@@ -2014,6 +2081,7 @@ class WallpaperPrefs internal constructor(
         remove(Keys.LAKE_DOLPHINS_DENSITY)
         remove(Keys.STARS_VISIBLE)
         remove(Keys.STARS_DENSITY)
+        remove(Keys.STARS_AMOUNT)
         remove(Keys.SHOOTING_STARS_VISIBLE)
         remove(Keys.SKY_COLOR_DAY_HIGH)
         remove(Keys.SKY_COLOR_DAY_LOW)
@@ -2050,6 +2118,7 @@ class WallpaperPrefs internal constructor(
         remove(Keys.RAINBOW_OPACITY)
         remove(Keys.FALL_COLORS_ENABLED)
         remove(Keys.WINTER_COLORS_ENABLED)
+        remove(Keys.WINTER_CLOTHES)
         remove(Keys.CHRISTMAS_DECORATIONS_ENABLED)
         remove(Keys.CHRISTMAS_TREE_LIGHTS_ENABLED)
         remove(Keys.CHRISTMAS_FIRS_ENABLED)
@@ -2079,7 +2148,8 @@ class WallpaperPrefs internal constructor(
      * ([clearAllThemeCustomizationKeys]) and the incoming theme's state is written in: the setter's
      * change lands on that theme's own baseline, never on another theme's leftovers (the hills one
      * theme turned white showing on the next). On the same theme, an older store's shops, hours and
-     * public buildings are carried into their own keys once.
+     * public buildings are carried into their own keys once, and its road, its places' switches and its
+     * clothes written as it reads them ([pinPlaceSwitches], [pinKeepRoad], [pinWinterClothes]).
      */
     private fun MutablePreferences.ensureFreshPendingTheme(forThemeId: String) {
         val outgoing = this[Keys.PENDING_CUSTOMIZATION_THEME_ID]
@@ -2089,6 +2159,7 @@ class WallpaperPrefs internal constructor(
             carryPublicsOver(forThemeId)
             pinPlaceSwitches(forThemeId)
             pinKeepRoad(forThemeId)
+            pinWinterClothes(forThemeId)
             return
         }
         // **Archive, do not destroy**: the scratch is the only place an edit lives until the theme is
@@ -2114,6 +2185,16 @@ class WallpaperPrefs internal constructor(
         this[Keys.SCRATCH_KNOWS_PUBLICS] = true
         pinPlaceSwitches(forThemeId)
         pinKeepRoad(forThemeId)
+    }
+
+    /**
+     * A store written before *Winter clothes* (decision 130) reads the clothes as its palette's; at the first edit of the
+     * theme ([ensureFreshPendingTheme]) and before the palette is changed, the clothes it reads are written under their own
+     * key, so changing or resetting the palette no longer changes them.
+     */
+    private fun MutablePreferences.pinWinterClothes(themeId: String) {
+        if (this[Keys.WINTER_CLOTHES] != null) return
+        this[Keys.WINTER_CLOTHES] = this[Keys.WINTER_COLORS_ENABLED] ?: defaultCustomizationFor(themeId).winterClothes
     }
 
     /**

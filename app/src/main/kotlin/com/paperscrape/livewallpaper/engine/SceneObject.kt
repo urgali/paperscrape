@@ -1849,8 +1849,9 @@ object SceneObjectCatalog {
         val g = REF_SCREEN_H * SceneSpace.groundYFraction(o.depthFraction)
         val x = o.tileFractionX * REF_SCREEN_W * 2f
         return when (v) {
+            // The crown the streets' plan is measured against: [PLANNED_TREE_CROWN], not the drawn ones (decision 126).
             SceneSpace.SceneVariant.TREE ->
-                crownBoxes(SpriteOccluderTable.TREE_CROWN, x, g, s) +
+                crownBoxes(PLANNED_TREE_CROWN, x, g, s) +
                     floatArrayOf(x - 16f * s, g - 62f * s, x + 16f * s, g)
             // The crown is blitted at (-21,-82) on a 56x48-unit canvas; the trunk leans (its 21-unit canvas
             // at -8, the bark inside it at x 0.67..20), so its box is not symmetric about the foot.
@@ -1908,6 +1909,18 @@ object SceneObjectCatalog {
             g + (cy + halfH) * s,
         )
     }
+
+    /**
+     * **The crown the streets' plan ([ShopPlanTable]) is measured against**: the single crown the plan was made with,
+     * from (-50,-118) to (51,-52) over the ground (row and column full), and the bare branches, which still stand there. The
+     * three kinds of tree drawn now (decision 126) hide the shop fronts a little differently, and the plan measured against
+     * them moves the places of eleven streets of twelve and every tree in their way; kept on this crown, no place and no
+     * tree moves. `ShopFrontVisibilityTest` and `StorefrontFrontVisibilityTest` measure the crowns as drawn.
+     */
+    private val PLANNED_TREE_CROWN: List<SpriteOccluderTable.InkBox> = listOf(
+        SpriteOccluderTable.InkBox(-50f, -118f, 51f, -52f, rowMax = 1f, columnMax = 1f),
+        SpriteOccluderTable.InkBox(-39f, -118f, 43.666667f, -52f, rowMax = 0.487903f, columnMax = 0.797980f),
+    )
 
     /** The trunk or pole alone -- the box whose mere crossing of a front is the defect. */
     internal fun verticalMemberBox(o: StaticSceneObject): FloatArray? {

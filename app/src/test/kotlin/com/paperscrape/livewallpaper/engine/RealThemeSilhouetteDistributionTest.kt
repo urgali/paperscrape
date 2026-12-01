@@ -250,12 +250,19 @@ class RealThemeSilhouetteDistributionTest {
     fun `every built-in theme carries all three civilian bodies`() {
         // The shell deal is a fixed table indexed by candidate slot, not seeded. Asserted because
         // a property nobody checks is a property that can be lost.
+        // The bus takes the near lane's first slot when a plain car is dealt there (a special vehicle keeps its own body,
+        // and that street has no bus).
+        val cars = setOf(CarShell.COMPACT, CarShell.SALOON, CarShell.ESTATE)
+        var buses = 0
         for (theme in themes) {
-            val shells = SceneObjectCatalog.layoutFor(theme.id, theme.accentColor).cars
-                .filter { it.type == CarType.PLAIN }
-                .map { CarShell.forCar(it) }.toSet()
-            assertEquals("${theme.id} is missing a civilian body -- $shells", 3, shells.size)
+            val plain = SceneObjectCatalog.layoutFor(theme.id, theme.accentColor).cars.filter { it.type == CarType.PLAIN }
+            val shells = plain.map { CarShell.forCar(it) }.toSet()
+            assertTrue("${theme.id} is missing a civilian body -- $shells", shells.containsAll(cars))
+            val firstSlot = plain.any { SceneObjectCatalog.candidateIndexOf(it) == 0 }
+            assertEquals("${theme.id}: the bus exactly where a plain car holds the first slot -- $shells", firstSlot, CarShell.BUS in shells)
+            if (CarShell.BUS in shells) buses++
         }
+        assertTrue("no built-in street carries the bus", buses > 0)
     }
 
     // ------------------------------------------------------- stability

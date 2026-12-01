@@ -47,8 +47,9 @@ moving on its own.
   Each of the twelve themes has all six buildings among the houses: as the scenery scrolls they take
   turns in five places every two screens, about three on a screen, in an order of their own, never two
   alike along the street on one screen, and they change only as the scenery scrolls: coming back to the home screen finds the
-  same ones. Small houses far away on the mountains can be
-  turned on, in the houses' colours, on both sides of the mountains. (The umbrellas people carry follow the rain and have no switch
+  same ones. A small village, each house its own and a church among three houses or more, can be turned on on every mountain, set into
+  its slope. The trees are of three kinds -- oaks, drops and poplars, each cut from one paper -- turned either way, the
+  mountains round, in two tones of paper over their shadow, and the clouds cut as the sun and the moon are. (The umbrellas people carry follow the rain and have no switch
   of their own.) A switch reads on only while what it promises happens: one that can do nothing -- at an amount where
   nothing stands -- reads off with a line that says why, and your choice is kept. Everything can be turned on on every
   theme: a random, saved or imported theme is given the houses, trees, parasols, towers, shops and public buildings and
@@ -64,7 +65,7 @@ moving on its own.
   colours show the snow and cannot be changed, and your own come back when it is off. With the
   autumn palette the trees' crowns darken at night with their falling leaves. Christmas has a switch for each of its decorations — as the Christmas theme starts, all
   on: **lights on the buildings** (a string along every roof and under the windowsills, a wreath on every
-  front door, a star on every tower and three lights on each distant house), **lights on the trees** and the palms, and **Christmas firs** (one
+  front door, a star on every tower and three lights on each roof of the villages on the mountains), **lights on the trees** and the palms, and **Christmas firs** (one
   tree in three a fir in tiers with lights and presents); the gallery cards show them too. A theme has
   either the Christmas decorations or the Halloween ones, never both: the first turned on stays, and the
   other's switch says the first are on. A decoration with nothing to hang on — no tree for the trees'
@@ -89,9 +90,11 @@ moving on its own.
   combination, and none touches winter or the autumn palette.
 - **Parallax.** Swiping between home screens scrolls the world, with nearer things
   moving further than distant ones.
-- **Traffic and pedestrians.** Two lanes of cars, taxis, police cars and fire engines,
-  each carrying an occupant; people walking the ground on both sides of the
-  road, dressed for the season. Behind the windows there are people too — and behind the
+- **Traffic and pedestrians.** Two lanes of small cars cut from two papers, taxis, police cars, fire engines and a bus,
+  their wheels turning and the cars bouncing a little as they go, the people inside seated at the right size; two cars
+  parked along the far side of the road, with a switch on the Cars page; people walking the ground on both sides of the
+  road. A switch on the People page dresses them for winter or summer, and a clothes calendar can change their clothes
+  by date. Behind the windows there are people too — and behind the
   school's, children; behind the fire and the police station's, grown-ups — and now and then one of
   them walks out of a window and into another (a tower's stay at theirs); in the minute before a building
   with opening hours closes, its people walk out one at a time, and at the minute it opens they walk in. Nobody at a window
@@ -124,8 +127,10 @@ moving on its own.
   hand (the Halloween theme starts with him on), and never in the sky with the sleigh when both are on; fireworks at
   night, with a switch of their own on every theme (New Year's Eve starts with them on): each burst one of four kinds at
   random -- a paper flower that breaks into confetti, flying paper, sparks, sparks that light the sky -- in colours of its
-  own, now and then a salvo of three and every three minutes a finale; a shooting star crossing the night sky about once
-  every three minutes, behind the clouds, with a switch on the Stars page; lightning and birds. *Sun/Cloud
+  own, now and then a salvo of three and every three minutes a finale; stars of paper -- points, crosses and five-pointed
+  stars in each theme's own colours, from a handful to a full sky -- coming out one at a time at dusk; shooting stars
+  crossing the night sky about once every three minutes, each its own way, sometimes two, behind the clouds, with a switch
+  on the Stars page; in bad weather small paper crests on the sea, more and bigger the worse it gets; lightning and birds. *Sun/Cloud
   Height* takes the sun and the moon as high as the screen has room for, the clouds below them.
 - **Traffic and opening hours.** The car count is an explicit setting rather than a curve — at
   0 % no car, and *Keep the road* says whether the road stays, empty, or gives way to the meadow — with a night amount of its own that the road fades to at
@@ -160,7 +165,7 @@ derivation covers all of them, and the worst theme is the one that sets it.
 
 ## Technical overview
 
-Kotlin, minSdk 26, compileSdk 37, targetSdk 37.
+Kotlin, minSdk 26, compileSdk 37.2, targetSdk 37.
 
 **Rendering.** The scene is drawn through `SceneCanvas`, a small drawing interface with
 two implementations. `GlSceneTarget` turns those calls into OpenGL ES 2.0 geometry and
@@ -266,7 +271,8 @@ release-notes/                     user-facing notes, one file per tag
 
 Documentation: `ARCHITECTURE.md` is how the code works — the two rendering backends, the
 scene graph, the asset pipeline and the test layers. What each release contains is on the
-Releases page, and `release-notes/` holds the same text one file per tag.
+Releases page, and `release-notes/` holds the same text one file per tag: from v5.22 a few short lines, then the whole
+write-up in a block the Releases page shows closed and the app's update window opens on a tap.
 
 The project's own working documents — the design reasoning, the plans, the backlogs, the
 per-release verification reports and the log of the pre-release builds — are not published. They are working notes between the author
@@ -276,7 +282,7 @@ and the assistants doing the work, not documentation, and they are written for t
 
 ## Build
 
-Requires JDK 17 and an Android SDK with platform 37 (Android 17). The Gradle wrapper is committed —
+Requires JDK 17 and an Android SDK with platform 37.2 (Android 17). The Gradle wrapper is committed —
 use it rather than a local Gradle install.
 
 ```bash
