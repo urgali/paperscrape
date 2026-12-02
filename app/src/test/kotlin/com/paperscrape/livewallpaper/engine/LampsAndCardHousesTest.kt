@@ -53,7 +53,7 @@ class LampsAndCardHousesTest {
     /**
      * The card stands the wallpaper's village ([DistantVillage]) on each of its mountains while *Distant houses* draws
      * any, and none otherwise: as many houses as the wallpaper's village holds at that amount, dark as the card's hour,
-     * the roofs the card's snow under the winter palette, the bulbs hung while *Lights on the buildings* is on.
+     * the card's snow on the top of the roofs under the winter palette, the bulbs hung while *Lights on the buildings* is on.
      */
     @Test
     fun `the card stands distant houses on its mountains only while the wallpaper would`() {

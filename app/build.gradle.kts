@@ -45,8 +45,8 @@ android {
         // **One release, one step.** A counter bumped twice in the making of one release is how a
         // build installed for a comparison runs into `adb install -r`'s silent refusal of a
         // downgrade.
-        versionCode = 85
-        versionName = "5.22"
+        versionCode = 86
+        versionName = "5.23"
 
         // **No API key is baked into this app, and none may be.** `ShippedApkContractTest` enforces it.
         //

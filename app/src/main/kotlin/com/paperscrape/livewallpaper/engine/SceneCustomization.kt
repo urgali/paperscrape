@@ -37,16 +37,25 @@ data class MountainLayerConfig(
 }
 
 /**
- * The distant houses on the mountains (`DESIGN_NOTES.md` decision 52): a switch and an amount, nothing else. Their
- * colours are the houses' own ([SceneCustomization.houses]), their snow the winter palette's, their windows lit as
- * a house's ([DistantHouses]); with both mountain layers off there is nothing to stand on, and the switch says so
- * (`SettingsUiModel.distantHouses`). **Off when absent**: a payload, store or backup without it reads [OFF], so
- * nobody finds houses on the mountains they did not ask for.
+ * The distant houses on the mountains (`DESIGN_NOTES.md` decision 52): a switch, an amount and their wall colours
+ * (decision 135). The walls wear the houses' Color 1 and Color 2 ([SceneCustomization.houses]) while
+ * [coloursFromHouses] is on, as every theme ships, else their own [colours]; their snow is the winter palette's, their
+ * windows lit as a house's ([DistantVillage]); with both mountain layers off there is nothing to stand on, and the
+ * switch says so (`SettingsUiModel.distantHouses`). **Off when absent**: a payload, store or backup without it reads
+ * [OFF], so nobody finds houses on the mountains they did not ask for; without the colours it reads the houses' and
+ * [OWN_COLOURS].
  */
 data class DistantHousesConfig(
     val visible: Boolean,
     /** 0f..1f -- the share of the places on the mountains that hold a house. */
     val density: Float,
+    /** *Same colours as Houses*: the walls in the houses' pairs; off, in [colours]. */
+    val coloursFromHouses: Boolean = true,
+    /**
+     * The village's own Color 1 and Color 2, day and night, with their automatic modes (only the colours and the modes
+     * are read: the switch and the amount above are the village's).
+     */
+    val colours: ObjectVariantConfig = OWN_COLOURS,
 ) {
     /** Whether any house is drawn: switched on and above 0 %, as every other amount at 0 is. */
     val drawsAny: Boolean get() = visible && density > 0f
@@ -54,6 +63,21 @@ data class DistantHousesConfig(
     companion object {
         /** Where the amount starts when the switch is first turned on, and what a tap at 0 % restores. */
         const val STARTING_DENSITY = 0.5f
+
+        /**
+         * The village's own colours as every theme ships them (decision 135), the colours of the photos the maintainer
+         * chose: the houses' walls as the phone showed them -- by day #C7BDAD and #BFB1A6, at night #584E43 and #4B3D39,
+         * within three levels a channel of the houses' factory pairs a shade darker (`DistantVillage.HOUSE_SHADE`) --
+         * both pairs set by hand (no automatic mode).
+         */
+        val OWN_COLOURS = ObjectVariantConfig(
+            visible = true,
+            density = 1f,
+            colorDay1 = 0xFFC7BDAD.toInt(),
+            colorNight1 = 0xFF584E43.toInt(),
+            colorDay2 = 0xFFBFB1A6.toInt(),
+            colorNight2 = 0xFF4B3D39.toInt(),
+        )
 
         /** What a theme ships with, and what data without the setting reads as. */
         val OFF = DistantHousesConfig(visible = false, density = STARTING_DENSITY)

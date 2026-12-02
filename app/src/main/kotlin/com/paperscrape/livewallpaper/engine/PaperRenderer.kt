@@ -171,7 +171,7 @@ class PaperRenderer(
 
     /**
      * This frame's snow colour under the winter palette ([GroundSnow.snowAt]): the front mountains' colour, the back ones'
-     * darkened from it, and what the distant houses' roof snow is multiplied by. Set once where [draw] starts, on the
+     * darkened from it, and the snow on the top of the distant houses' roofs. Set once where [draw] starts, on the
      * frame's own day blend; [SpriteBlitter.UNTINTED] with the palette off.
      */
     private var frameSnowColour = SpriteBlitter.UNTINTED
@@ -2004,6 +2004,7 @@ class PaperRenderer(
             canvas, sprites, seed, unit, px, mountainPaint.color, (1f - dayBlend).coerceIn(0f, 1f),
             if (sceneCustomization.winterColorsEnabled) frameSnowColour else DistantVillage.NO_SNOW,
             sceneCustomization.christmasBuildingLightsEnabled,
+            config, sceneCustomization.houses,
         )
     }
 

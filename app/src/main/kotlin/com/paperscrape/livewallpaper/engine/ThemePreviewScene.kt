@@ -74,7 +74,8 @@ data class PreviewPeak(
 
 /**
  * A card mountain's village ([DistantVillage], decision 52): its seed, how many houses, how dark the night is, the snow
- * on the roofs (null without the winter palette) and whether the Christmas bulbs hang; a house is [unit] card units tall.
+ * on the roofs (null without the winter palette) and whether the Christmas bulbs hang; a house is [unit] card units tall;
+ * whose colours its walls wear and the houses' pairs, as the wallpaper's ([walls], [houseColours], decision 135).
  */
 data class PreviewVillage(
     val seed: Int,
@@ -83,6 +84,8 @@ data class PreviewVillage(
     val snow: Int?,
     val christmas: Boolean,
     val unit: Float,
+    val walls: DistantHousesConfig = DistantHousesConfig.OFF,
+    val houseColours: ObjectVariantConfig = SceneCustomization.DEFAULT.houses,
 )
 
 /** A horizontal band of water. */
@@ -859,14 +862,15 @@ object ThemePreviewScenes {
     /**
      * The village on one of the card's mountains. **The card follows the switch**: none while *Distant houses* is off or at
      * 0 % (every theme as it ships); on, the wallpaper's own village ([DistantVillage]) from a seed per mountain of the
-     * card, as many houses as the wallpaper's at that amount, the roofs the card's [snow] under the winter palette.
+     * card, as many houses as the wallpaper's at that amount, the snow on the roofs the card's [snow] under the winter
+     * palette, the walls in the colours the wallpaper's would wear (decision 135).
      */
     private fun village(c: SceneCustomization, mountain: Int, dayBlend: Float, snow: Int?): PreviewVillage? {
         if (!drawn(c.distantHouses.visible, c.distantHouses.density)) return null
         val seed = DistantHouses.seedFor(CARD_HOUSE_SEED, mountain)
         return PreviewVillage(
             seed, DistantVillage.houseCount(c.distantHouses.density, seed), (1f - dayBlend).coerceIn(0f, 1f), snow,
-            c.christmasBuildingLightsEnabled, CARD_HOUSE_UNITS_TALL,
+            c.christmasBuildingLightsEnabled, CARD_HOUSE_UNITS_TALL, c.distantHouses, c.houses,
         )
     }
 

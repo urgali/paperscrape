@@ -346,6 +346,7 @@ fun SceneCustomization.withResolvedDayNightColors(): SceneCustomization = copy(
     clouds = clouds.resolved(),
     sky = sky.resolved(),
     precipitation = precipitation.resolved(),
+    distantHouses = distantHouses.copy(colours = distantHouses.colours.resolved()),
     hillsColorDay = DayNightColor.resolve(hillsColorDay, hillsColorNight, hillsAutoMode).first,
     hillsColorNight = DayNightColor.resolve(hillsColorDay, hillsColorNight, hillsAutoMode).second,
 )

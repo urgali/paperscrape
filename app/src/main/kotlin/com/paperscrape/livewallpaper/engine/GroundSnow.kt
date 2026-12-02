@@ -15,8 +15,8 @@ package com.paperscrape.livewallpaper.engine
  * ### What is drawn in it
  *
  * - **The hills** are drawn in that pair ([hillsDay], [hillsNight]), their three bands darkened as the user's colours are.
- * - **The lying snow** -- the roofs' snow, the crowns' caps, the fir's, the drifts, the distant houses' roofs, the cars'
- *   roofs -- is that pair at the frame's day blend, carried a quarter of the way to white ([snowAt]): the ground's own
+ * - **The lying snow** -- the roofs' snow, the crowns' caps, the fir's, the drifts, the snow on the top of the distant houses' roofs
+ *   (decision 135), the cars' roofs -- is that pair at the frame's day blend, carried a quarter of the way to white ([snowAt]): the ground's own
  *   colour would melt a cap into the dark ground at night, a step lighter still reads as snow (decision 117). The
  *   sprites stay fixed art, multiplied by this colour as a tint multiplies a mask; their three tones keep the relief.
  * - **Both mountain layers** are that same snow colour, the back one [BACK_MOUNTAINS_SHADE] of it ([backMountains]) so

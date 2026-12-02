@@ -136,7 +136,8 @@ internal fun ObjectCategorySection(
     afterDensity: @Composable () -> Unit = {},
     /**
      * The line over the two colour pairs: what the colours are for. Buildings says they are the
-     * towers' since the shops have their own, Houses that the distant houses wear them too.
+     * towers' since the shops have their own, Houses that the distant houses wear them too while their *Same colours as
+     * Houses* is on (decision 135).
      */
     colourLine: String = "Each one randomly uses Color 1 or Color 2, and blends into its night version as it gets dark.",
     /**

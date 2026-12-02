@@ -571,9 +571,11 @@ internal fun DayNightColorPair(
     onEditDay: () -> Unit,
     onEditNight: () -> Unit,
     onModeChange: (AutoColorMode) -> Unit,
+    /** False shows the pair and its modes without letting either change (the distant houses' own, decision 135). */
+    enabled: Boolean = true,
 ) {
-    ColorSwatchRow(dayLabel, dayColor, enabled = mode != AutoColorMode.FROM_NIGHT, onClick = onEditDay)
-    ColorSwatchRow(nightLabel, nightColor, enabled = mode != AutoColorMode.FROM_DAY, onClick = onEditNight)
+    ColorSwatchRow(dayLabel, dayColor, enabled = enabled && mode != AutoColorMode.FROM_NIGHT, onClick = onEditDay)
+    ColorSwatchRow(nightLabel, nightColor, enabled = enabled && mode != AutoColorMode.FROM_DAY, onClick = onEditNight)
     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
         val options = listOf(
             AutoColorMode.MANUAL to "Both",
@@ -584,6 +586,7 @@ internal fun DayNightColorPair(
             SegmentedButton(
                 selected = mode == value,
                 onClick = { onModeChange(value) },
+                enabled = enabled,
                 shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
                 // No check mark, as on every segmented row (see [SettingsSegmentedChoice]).
                 icon = {},

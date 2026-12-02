@@ -96,6 +96,40 @@ class DistantHousesAndShopsRowsTest {
         )
     }
 
+    /**
+     * **The walls' colours on the Distant houses page** (decision 135): *Same colours as Houses* wired to its setter, its
+     * line by its position, the row to Houses only while it is on, the village's own two pairs after it -- their line by
+     * the switch's position, changeable only while it is off, each wired to its own colour and mode.
+     */
+    @Test
+    fun `the Distant houses page holds the switch and the village's own colours`() {
+        val page = functionLines(codeLines("ui/WorldSceneScreen.kt"), "private fun DistantHousesSubScreen(")
+        assertTrue(page.contains("title = DISTANT_SAME_COLOURS_TITLE,"))
+        assertTrue(page.contains("subtitle = if (config.coloursFromHouses) DISTANT_SAME_COLOURS_ON else DISTANT_SAME_COLOURS_OFF,"))
+        assertTrue(page.contains("checked = config.coloursFromHouses,"))
+        assertTrue(page.contains("onCheckedChange = { wanted -> scope.launch { prefs.setDistantHousesColoursFromHouses(wanted, forThemeId) } },"))
+        val gate = page.indexOf("if (config.coloursFromHouses) {")
+        val row = page.indexOf("title = \"Colours: from Houses\",")
+        assertTrue("the row to Houses only while the switch is on", gate in 0 until row && page.subList(gate, row).none { it == "}" })
+        assertEquals("and it leads to Houses", "onClick = onOpenHouses,", page.drop(row).first { it.startsWith("onClick") })
+        assertTrue(page.contains("if (config.coloursFromHouses) DISTANT_OWN_COLOURS_LINE_ON else DISTANT_OWN_COLOURS_LINE_OFF,"))
+        assertEquals("both pairs locked while the switch is on", 2, page.count { it == "enabled = !config.coloursFromHouses," })
+        for (v in 1..2) {
+            assertTrue(page.any { "prefs.setDistantHousesColour($v, false, c, forThemeId)" in it })
+            assertTrue(page.any { "prefs.setDistantHousesColour($v, true, c, forThemeId)" in it })
+            assertTrue(page.any { "prefs.setDistantHousesAutoMode($v, it, forThemeId)" in it })
+        }
+        assertEquals("Same colours as Houses", DISTANT_SAME_COLOURS_TITLE)
+        assertTrue(DISTANT_SAME_COLOURS_ON.contains("houses' Color 1 and Color 2"))
+        assertTrue(DISTANT_SAME_COLOURS_OFF.contains("their own"))
+        assertTrue(HOUSES_COLOUR_LINE.contains("unless Same colours as Houses is off"))
+        // The pair's locked state reaches its swatches and its three buttons.
+        val pair = functionLines(codeLines("ui/SettingsComponents.kt"), "internal fun DayNightColorPair(")
+        assertTrue(pair.contains("ColorSwatchRow(dayLabel, dayColor, enabled = enabled && mode != AutoColorMode.FROM_NIGHT, onClick = onEditDay)"))
+        assertTrue(pair.contains("ColorSwatchRow(nightLabel, nightColor, enabled = enabled && mode != AutoColorMode.FROM_DAY, onClick = onEditNight)"))
+        assertTrue(pair.contains("enabled = enabled,"))
+    }
+
     /** The screens use the rules, and say where the colours come from. */
     @Test
     fun `the screens read the rules and name where the distant houses' colours come from`() {

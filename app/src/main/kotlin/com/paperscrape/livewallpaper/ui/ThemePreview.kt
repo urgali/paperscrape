@@ -132,7 +132,7 @@ private fun drawScene(
         val v = peak.village ?: continue
         val px = 1f / ThemePreviewScenes.GALLERY_PX_PER_UNIT
         cardVillage.layout(peak.x, base, peak.halfWidth * 2f, height, v.seed, v.houses, v.unit, px)
-        cardVillage.draw(target, blitter, v.seed, v.unit, px, peak.colour, v.night, v.snow ?: DistantVillage.NO_SNOW, v.christmas, bulbRadius = 1.1f * px)
+        cardVillage.draw(target, blitter, v.seed, v.unit, px, peak.colour, v.night, v.snow ?: DistantVillage.NO_SNOW, v.christmas, v.walls, v.houseColours, bulbRadius = 1.1f * px)
     }
 
     // The hills: one silhouette with a gentle wave, matching the single hill layer the scene

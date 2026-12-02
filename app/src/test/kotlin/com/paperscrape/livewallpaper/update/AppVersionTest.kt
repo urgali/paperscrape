@@ -50,12 +50,20 @@ class AppVersionTest {
     }
 
     /**
-     * **5.20, 5.21 and 5.22 are not 5.2**: the minor is the number, so the 5.22 is newer than the 5.21 installed, the 5.21
-     * newer than the 5.20, both newer than 5.19, 5.9 and the 5.2 of 2026 (`release-notes/v5.2.md`), and "5.20", "5.21" and
-     * "5.22" print back as themselves, not as 5.2.
+     * **5.20 to 5.23 are not 5.2**: the minor is the number, so the 5.23 is newer than the 5.22 installed, than 5.3 and
+     * 5.2, the 5.22 newer than the 5.21, the 5.21 newer than the 5.20, all newer than 5.19, 5.9 and the 5.2 of 2026
+     * (`release-notes/v5.2.md`), and "5.20" to "5.23" print back as themselves, not as 5.2.
      */
     @Test
-    fun `5 dot 22 is newer than 5 dot 21, 5 dot 20, 5 dot 9 and 5 dot 2, and none is 5 dot 2`() {
+    fun `5 dot 23 is newer than 5 dot 22, 5 dot 21, 5 dot 20, 5 dot 9, 5 dot 3 and 5 dot 2, and none is 5 dot 2`() {
+        assertTrue(v("5.23") > v("5.22"))
+        assertTrue(v("v5.23") > v("v5.22"))
+        assertTrue(v("5.23") > v("5.2"))
+        assertTrue(v("5.23") > v("5.3"))
+        assertTrue(v("5.2") < v("5.23"))
+        assertTrue(v("5.23") != v("5.2"))
+        assertEquals(23, v("5.23").minor)
+        assertEquals("5.23", v("v5.23").toString())
         assertTrue(v("5.22") > v("5.21"))
         assertTrue(v("v5.22") > v("v5.21"))
         assertTrue(v("5.22") > v("5.2"))

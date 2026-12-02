@@ -44,6 +44,102 @@ class DistantHousesTest {
         assertEquals(on.distantHouses, sceneCustomizationFromJson(JSONObject(on.toJson().toString())).distantHouses)
     }
 
+    /**
+     * **Their walls' colours** (decision 135): every theme ships *Same colours as Houses* on and the village's own pairs
+     * as [DistantHousesConfig.OWN_COLOURS]; a theme file, saved theme or backup without them (the 5.22's) reads the same,
+     * and the switch and the pairs round-trip.
+     */
+    @Test
+    fun `every theme ships the walls in the houses' colours, and data without them reads the same`() {
+        for (theme in ThemeCatalog.ALL) {
+            val c = defaultCustomizationFor(theme.id).distantHouses
+            assertTrue(theme.id, c.coloursFromHouses)
+            assertEquals(theme.id, DistantHousesConfig.OWN_COLOURS, c.colours)
+        }
+        val by522 = JSONObject(defaultCustomizationFor("christmas").copy(distantHouses = DistantHousesConfig(true, 1f)).toJson().toString())
+        by522.getJSONObject("distantHouses").apply { remove("coloursFromHouses"); remove("colours") }
+        val read = sceneCustomizationFromJson(by522).distantHouses
+        assertEquals(DistantHousesConfig(true, 1f), read)
+        val mine = DistantHousesConfig(
+            true, 0.6f, coloursFromHouses = false,
+            colours = DistantHousesConfig.OWN_COLOURS.copy(colorDay2 = 0xFF2A6F3E.toInt(), autoMode1 = AutoColorMode.FROM_DAY),
+        )
+        val on = defaultCustomizationFor("autumn").copy(distantHouses = mine)
+        assertEquals(mine, sceneCustomizationFromJson(JSONObject(on.toJson().toString())).distantHouses)
+    }
+
+    /**
+     * The rule is the village's ([DistantVillage]) and both drawings hand it the same two things: the wallpaper's
+     * `drawDistantVillage` and the gallery card's painter pass the theme's Distant houses settings and its houses' pairs,
+     * whatever the theme, the snow or the lights (decision 135).
+     */
+    @Test
+    fun `the wallpaper and the card hand the village the same colours`() {
+        val draw = drawVillageLines()
+        assertEquals("config, sceneCustomization.houses,", draw[draw.indexOf("sceneCustomization.christmasBuildingLightsEnabled,") + 1])
+        val card = File(sourceRoot(), "ui/ThemePreview.kt").readText().lines().map { it.trim() }.single { it.startsWith("cardVillage.draw(") }
+        assertTrue(card, card.contains("v.christmas, v.walls, v.houseColours,"))
+        val mine = DistantHousesConfig(true, 1f, coloursFromHouses = false, colours = DistantHousesConfig.OWN_COLOURS.copy(colorDay1 = 0xFF2A6F3E.toInt()))
+        var cards = 0
+        for (theme in ThemeCatalog.ALL) {
+            for (walls in listOf(DistantHousesConfig(true, 1f), mine)) {
+                val c = defaultCustomizationFor(theme.id).copy(distantHouses = walls)
+                // A theme whose card shows no mountain has no village to hand anything to.
+                val village = ThemePreviewScenes.forTheme(theme, c).peaks.firstNotNullOfOrNull { it.village } ?: continue
+                assertEquals(theme.id, walls, village.walls)
+                assertEquals(theme.id, c.houses, village.houseColours)
+                cards++
+            }
+        }
+        assertTrue("$cards cards with a village", cards >= 16)
+    }
+
+    /**
+     * **The snow on the roofs** (decision 135): under the winter palette the top [DistantVillage.SNOW_CAP] of every
+     * roof and the top [DistantVillage.SPIRE_SNOW_CAP] of the spire in the snow's colour, the roof its own colour under
+     * it; without the palette no snow at all. The drawing is the shapes' (the JVM cannot draw them): its lines are held here,
+     * the colours in `VillagePaletteTest`, the shapes on the phone in `GlDrawCallTest` and `DiscAgreementTest`.
+     */
+    @Test
+    fun `under the winter palette the snow lies on the top of every roof, and nowhere without it`() {
+        val source = File(sourceRoot(), "engine/DistantVillage.kt").readText().lines().map { it.trim() }
+        assertEquals("on a house and on the nave", 2, source.count { it == "snowCap(canvas, l - dp, r + dp, t, x[k], t - roofH[k], SNOW_CAP)" })
+        assertEquals(1, source.count { it == "snowCap(canvas, tl - dp * 0.5f, tl + tw + dp * 0.5f, towerTop, tl + tw / 2, towerTop - unit * 0.5f, SPIRE_SNOW_CAP)" })
+        val cap = source.dropWhile { !it.startsWith("private fun snowCap(") }.take(5)
+        assertEquals("no snow without the palette", "if (paletteSnow == NO_SNOW) return", cap[1])
+        assertEquals("val y = capEdge(ry, base, share)", cap[2])
+        assertEquals("tri(canvas, capEdge(rx, l, share), y, capEdge(rx, r, share), y, rx, ry, paletteSnow)", cap[3])
+        // The edge [share] of the way from the ridge down to the eave: half way for a roof, the ridge itself at 0.
+        val v = DistantVillage()
+        assertEquals(15f, v.capEdge(10f, 20f, DistantVillage.SNOW_CAP), 1e-4f)
+        assertEquals(10f, v.capEdge(10f, 20f, 0f), 0f)
+        assertEquals(20f, v.capEdge(10f, 20f, 1f), 0f)
+        assertEquals(13.5f, v.capEdge(10f, 20f, DistantVillage.SPIRE_SNOW_CAP), 1e-4f)
+        assertTrue(DistantVillage.SNOW_CAP in 0.3f..0.7f && DistantVillage.SPIRE_SNOW_CAP in 0.2f..0.5f)
+        // The roof under the cap is drawn first, in its own colour.
+        val house = source.indexOf("tri(canvas, l - dp, t, r + dp, t, x[k], t - roofH[k], roof)")
+        assertEquals("snowCap(canvas, l - dp, r + dp, t, x[k], t - roofH[k], SNOW_CAP)", source[house + 1])
+    }
+
+    /**
+     * **Each house its own Color**: a house and the church wear the wall and the under-paper of the variant their own coin
+     * deals ([DistantVillage.wallVariantOf]), and the coin deals both colours, about half and half.
+     */
+    @Test
+    fun `each house wears Color 1 or Color 2 by its own coin`() {
+        val source = File(sourceRoot(), "engine/DistantVillage.kt").readText().lines().map { it.trim() }
+        assertEquals("on a house and on the church", 2, source.count { it == "val variant = wallVariantOf(seed, k)" })
+        assertEquals(2, source.count { it == "val wall = wallColour[variant]" })
+        assertEquals("a house's walls and the nave's", 2, source.count { it == "rect(canvas, l, t, r, foot[k], wall)" })
+        assertEquals("the bell tower's", 1, source.count { it == "rect(canvas, tl, towerTop, tl + tw, foot[k], wall)" })
+        assertEquals("the church's under-paper", 1, source.count { it == "val under = underColour[variant]" })
+        assertEquals("a house's under-paper", 1, source.count { it == "rect(canvas, l + dp, t + dp, r + dp, foot[k] + dp, underColour[variant])" })
+        val v = DistantVillage()
+        var second = 0; var all = 0
+        for (seed in 1..400) for (k in 0 until DistantVillage.MOST) { all++; second += v.wallVariantOf(seed, k) }
+        assertTrue("$second of $all wear Color 2", second in (all * 4 / 10)..(all * 6 / 10))
+    }
+
     /** Two houses at the least, six at full, never fewer as the amount rises, on every seed. */
     @Test
     fun `a village holds two to six houses, more as the amount rises`() {

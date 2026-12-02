@@ -10,8 +10,10 @@ import android.graphics.Paint
  * - **Two rows**: the front row (even houses) half a house lower down the slope, the houses 0.8 of a house apart, so they
  *   overlap like a village and do not stand in a line.
  * - **Each house its own**: 0.6 to 1 house wide, one storey or two (three in ten), a roof in one of three colours (tile,
- *   slate, brown) hazed with the mountain's colour, a chimney on one in two; cream walls with a fifth of the mountain's
- *   colour; windows by day (glass two pixels and more, two on a wide house) and a door on the front row.
+ *   slate, brown) hazed with the mountain's colour, a chimney on one in two; walls in Color 1 or Color 2 by the house's
+ *   coin (decision 135) -- the houses' pairs a shade darker ([HOUSE_SHADE], as their drawing shows them) while *Same
+ *   colours as Houses* is on, else the village's own -- at the hour's blend of day and night, with a fifth of the
+ *   mountain's colour; windows by day (glass two pixels and more, two on a wide house) and a door on the front row.
  * - **The church** (from three houses up, the back-row house nearest the middle): a nave under one gable roof with two
  *   windows, its bell tower standing from the ground **at one end** (left or right by the seed), rising past the ridge,
  *   a dark belfry slot and a spire, the door at the tower's foot (decision 52).
@@ -19,8 +21,9 @@ import android.graphics.Paint
  *   outline is set lower until it does not.
  * - **Far to near**: the houses are laid out first and drawn by their feet, higher first, so a house lower down the slope
  *   always covers those above it, the church included.
- * - **At night** the walls the mountain's colour darkened, the roofs darker still, warm windows in four houses in five;
- *   **under the winter palette** the roofs the frame's snow; **at Christmas** three still bulbs on every roof, at the eaves,
+ * - **At night** the walls the pairs' night colours, the roofs darker, warm windows in four houses in five; **under the
+ *   winter palette** snow on the top [SNOW_CAP] of every roof (and of the spire, [SPIRE_SNOW_CAP]) in the frame's snow
+ *   colour, the rest of the roof its own (decision 135); **at Christmas** three still bulbs on every roof, at the eaves,
  *   the ridge and the other eaves, [PaperRenderer.DISTANT_BULB_PX] across (decision 52).
  *
  * Drawn with flat shapes (no sprite); nothing is allocated per frame: the layout lives in fixed arrays, one shape and
@@ -42,8 +45,15 @@ class DistantVillage {
         /** How far under the mountain's outline the highest point of a house stays, in pixels of a 1 440-px screen. */
         const val INSIDE_PX = 2f
 
-        /** The walls' cream, the roofs' three colours, the warm window light. */
+        /** The cream the glass is mixed from, the roofs' three colours, the warm window light. */
         const val WALL_CREAM = 0xFFF4EBDD.toInt()
+
+        /** How much darker than the houses' pair the walls are with *Same colours as Houses* on: their drawing's shade. */
+        const val HOUSE_SHADE = 0.18f
+
+        /** How far down a roof the snow reaches from its ridge, and down the church's spire, under the winter palette. */
+        const val SNOW_CAP = 0.5f
+        const val SPIRE_SNOW_CAP = 0.35f
         val ROOF_COLOURS = intArrayOf(0xFFB5583A.toInt(), 0xFF6E6A73.toInt(), 0xFF7A5238.toInt())
         const val CHURCH_ROOF = 0xFF6E6A73.toInt()
         const val WARM_WINDOW = 0xFFFFD27A.toInt()
@@ -148,14 +158,16 @@ class DistantVillage {
     /**
      * Draws the village of the last [layout]. [mountain] is the mountain's colour this frame, [night] 0 by day to 1 at
      * night, [snow] the frame's snow colour or [NO_SNOW] without the winter palette (an `Int`, never boxed: this runs on
-     * every frame), [christmas] whether the bulbs hang.
+     * every frame), [christmas] whether the bulbs hang; [walls] says whose colours the walls wear, [houses] the houses'
+     * pairs (decision 135). Nothing is allocated: the two wall colours are worked out as two `Int`s.
      */
     fun draw(
         canvas: SceneCanvas, sprites: SpriteBlitter, seed: Int, unit: Float, px: Float, mountain: Int, night: Float,
-        snow: Int, christmas: Boolean, bulbRadius: Float = PaperRenderer.DISTANT_BULB_PX / 2f * px,
+        snow: Int, christmas: Boolean, walls: DistantHousesConfig, houses: ObjectVariantConfig,
+        bulbRadius: Float = PaperRenderer.DISTANT_BULB_PX / 2f * px,
     ) {
         this.bulbRadius = bulbRadius
-        palette(mountain, night, snow)
+        palette(mountain, night, snow, wallPair(walls, houses, 0, night), wallPair(walls, houses, 1, night))
         for (a in 0 until count) {
             val k = order[a]
             if (k == church) drawChurch(canvas, sprites, k, unit, px, seed, night, christmas)
@@ -163,8 +175,18 @@ class DistantVillage {
         }
     }
 
-    private fun wallOf(mountain: Int, night: Float): Int =
-        SceneColour.blendArgb(SceneColour.blendArgb(WALL_CREAM, mountain, 0.20f), SceneColour.blendArgb(mountain, 0xFF000000.toInt(), 0.18f), night)
+    /**
+     * Color [variant] + 1 of the walls at [night] (decision 135), before the mountain's haze: the houses' pair a shade
+     * darker while *Same colours as Houses* is on, else the village's own; each blended from day to night as a house's.
+     */
+    internal fun wallPair(walls: DistantHousesConfig, houses: ObjectVariantConfig, variant: Int, night: Float): Int {
+        val dayBlend = 1f - night
+        return if (walls.coloursFromHouses) SceneColour.blendArgb(houses.colorAt(variant, dayBlend), 0xFF000000.toInt(), HOUSE_SHADE)
+        else walls.colours.colorAt(variant, dayBlend)
+    }
+
+    /** A wall of colour [pair] ([wallPair]) far away: a fifth of the mountain's colour over it. */
+    private fun wallOf(pair: Int, mountain: Int): Int = SceneColour.blendArgb(pair, mountain, 0.20f)
 
     private fun glassOf(mountain: Int, night: Float): Int = SceneColour.blendArgb(
         SceneColour.blendArgb(SceneColour.blendArgb(WALL_CREAM, mountain, 0.20f), GLASS_INK, 0.6f),
@@ -172,21 +194,24 @@ class DistantVillage {
         night,
     )
 
-    private fun roofOf(paper: Int, mountain: Int, night: Float, snow: Int): Int =
-        if (snow != NO_SNOW) snow else SceneColour.blendArgb(SceneColour.blendArgb(paper, mountain, 0.35f), 0xFF000000.toInt(), 0.5f * night)
+    private fun roofOf(paper: Int, mountain: Int, night: Float): Int =
+        SceneColour.blendArgb(SceneColour.blendArgb(paper, mountain, 0.35f), 0xFF000000.toInt(), 0.5f * night)
 
     private fun litAlpha(night: Float): Int = (255 * ((night - 0.3f) / 0.4f).coerceIn(0f, 1f)).toInt()
 
     /**
-     * The village's colours for one mountain colour, night and snow -- the walls and their under-paper, the glass, the lit
-     * windows' alpha, the three roofs and their doors, the church's roof and door -- worked out again only when one of the
-     * three changes ([palette]): the same for every house of a layer, of its copies and, at a fixed hour, of every frame.
+     * The village's colours for one mountain colour, night, snow and pair of wall colours -- the two walls and their
+     * under-papers, the glass, the lit windows' alpha, the three roofs and their doors, the church's roof and door, the
+     * snow on the roofs -- worked out again only when one of the five changes ([palette]): the same for every house of a
+     * layer, of its copies and, at a fixed hour, of every frame.
      */
     private var paletteMountain = 0
     private var paletteNight = Float.NaN
     private var paletteSnow = NO_SNOW
-    private var wallColour = 0
-    private var underColour = 0
+    private var paletteWall1 = 0
+    private var paletteWall2 = 0
+    private val wallColour = IntArray(2)
+    private val underColour = IntArray(2)
     private var glassColour = 0
     private var litWindowAlpha = 0
     private val houseRoofColour = IntArray(ROOF_COLOURS.size)
@@ -194,25 +219,31 @@ class DistantVillage {
     private var churchRoofColour = 0
     private var churchDoorColour = 0
 
-    internal fun palette(mountain: Int, night: Float, snow: Int) {
-        if (mountain == paletteMountain && night == paletteNight && snow == paletteSnow) return
+    internal fun palette(mountain: Int, night: Float, snow: Int, wall1: Int, wall2: Int) {
+        if (mountain == paletteMountain && night == paletteNight && snow == paletteSnow && wall1 == paletteWall1 && wall2 == paletteWall2) return
         paletteMountain = mountain
         paletteNight = night
         paletteSnow = snow
-        wallColour = wallOf(mountain, night)
-        underColour = SceneColour.blendArgb(wallColour, 0xFF000000.toInt(), 0.25f)
+        paletteWall1 = wall1
+        paletteWall2 = wall2
+        wallColour[0] = wallOf(wall1, mountain)
+        wallColour[1] = wallOf(wall2, mountain)
+        for (v in 0..1) underColour[v] = SceneColour.blendArgb(wallColour[v], 0xFF000000.toInt(), 0.25f)
         glassColour = glassOf(mountain, night)
         litWindowAlpha = litAlpha(night)
         for (i in ROOF_COLOURS.indices) {
-            houseRoofColour[i] = roofOf(ROOF_COLOURS[i], mountain, night, snow)
+            houseRoofColour[i] = roofOf(ROOF_COLOURS[i], mountain, night)
             houseDoorColour[i] = SceneColour.blendArgb(houseRoofColour[i], 0xFF000000.toInt(), 0.2f)
         }
-        churchRoofColour = roofOf(CHURCH_ROOF, mountain, night, snow)
+        churchRoofColour = roofOf(CHURCH_ROOF, mountain, night)
         churchDoorColour = SceneColour.blendArgb(churchRoofColour, 0xFF000000.toInt(), 0.2f)
     }
 
-    /** The walls' colour [palette] holds, for the tests. */
-    internal fun wallColourNow() = wallColour
+    /** The walls' Color [variant] + 1 that [palette] holds, for the tests. */
+    internal fun wallColourNow(variant: Int) = wallColour[variant]
+
+    /** Which of the two wall colours house [k] of a village of [seed] wears: its own coin. */
+    internal fun wallVariantOf(seed: Int, k: Int): Int = if (hash(seed, k, 12) < 0.5f) 1 else 0
 
     /** The colour [palette] holds for the roofs of paper [paper] (an index of [ROOF_COLOURS]), for the tests. */
     internal fun roofColourNow(paper: Int) = houseRoofColour[paper]
@@ -220,19 +251,21 @@ class DistantVillage {
     private fun drawHouse(
         canvas: SceneCanvas, sprites: SpriteBlitter, k: Int, unit: Float, px: Float, seed: Int, night: Float, christmas: Boolean,
     ) {
-        val wall = wallColour
+        val variant = wallVariantOf(seed, k)
+        val wall = wallColour[variant]
         val paper = (hash(seed, k, 10) * 3f).toInt().coerceIn(0, 2)
         val roof = houseRoofColour[paper]
         val dp = maxOf(1f, unit / UNIT_PX)
         val l = x[k] - w[k] / 2; val r = x[k] + w[k] / 2; val t = foot[k] - h[k]
-        // The under-paper, the walls, the chimney, the roof.
-        rect(canvas, l + dp, t + dp, r + dp, foot[k] + dp, underColour)
+        // The under-paper, the walls, the chimney, the roof and the snow on its top.
+        rect(canvas, l + dp, t + dp, r + dp, foot[k] + dp, underColour[variant])
         rect(canvas, l, t, r, foot[k], wall)
         if (hash(seed, k, 9) < 0.5f) {
             val cxh = x[k] + w[k] * 0.22f
             rect(canvas, cxh - px, t - roofH[k] * 0.95f, cxh + px, t - roofH[k] * 0.3f, roof)
         }
         tri(canvas, l - dp, t, r + dp, t, x[k], t - roofH[k], roof)
+        snowCap(canvas, l - dp, r + dp, t, x[k], t - roofH[k], SNOW_CAP)
         // Windows: glass by day, warm at night in four houses in five; a door on the front row.
         val ws = maxOf(2f * px, unit * 0.15f)
         val wy = t + h[k] * 0.28f
@@ -254,18 +287,20 @@ class DistantVillage {
     private fun drawChurch(
         canvas: SceneCanvas, sprites: SpriteBlitter, k: Int, unit: Float, px: Float, seed: Int, night: Float, christmas: Boolean,
     ) {
-        val wall = wallColour
-        val under = underColour
+        val variant = wallVariantOf(seed, k)
+        val wall = wallColour[variant]
+        val under = underColour[variant]
         val roof = churchRoofColour
         val dark = glassColour
         val dp = maxOf(1f, unit / UNIT_PX)
         val left = hash(seed, k, 11) < 0.5f // the same end [towerCentreX] reads
         val tw = maxOf(3f * px, unit * 0.3f)
         val l = x[k] - w[k] / 2; val r = x[k] + w[k] / 2; val t = foot[k] - h[k]
-        // The nave: under-paper, walls, gable roof, two windows.
+        // The nave: under-paper, walls, gable roof and the snow on its top, two windows.
         rect(canvas, l + dp, t + dp, r + dp, foot[k] + dp, under)
         rect(canvas, l, t, r, foot[k], wall)
         tri(canvas, l - dp, t, r + dp, t, x[k], t - roofH[k], roof)
+        snowCap(canvas, l - dp, r + dp, t, x[k], t - roofH[k], SNOW_CAP)
         val ws = maxOf(2f * px, unit * 0.15f)
         val lit = night > 0.3f && hash(seed, k, 7) < 0.8f
         val naveFrom = if (left) l + tw else l
@@ -275,16 +310,31 @@ class DistantVillage {
             rect(canvas, wx - ws / 2, t + h[k] * 0.25f, wx + ws / 2, t + h[k] * 0.25f + ws * 1.5f, dark)
             if (lit) rect(canvas, wx - ws / 2, t + h[k] * 0.25f, wx + ws / 2, t + h[k] * 0.25f + ws * 1.5f, WARM_WINDOW, litWindowAlpha)
         }
-        // The bell tower at one end, from the ground up past the ridge, its belfry slot, its spire, the door at its foot.
+        // The bell tower at one end, from the ground up past the ridge, its belfry slot, its spire and the snow on its tip,
+        // the door at its foot.
         val tl = if (left) l - dp else r - tw + dp
         val towerTop = t - roofH[k] - unit * 0.3f
         rect(canvas, tl + dp, towerTop + dp, tl + tw + dp, foot[k] + dp, under)
         rect(canvas, tl, towerTop, tl + tw, foot[k], wall)
         rect(canvas, tl + tw / 2 - px * 0.6f, towerTop + unit * 0.12f, tl + tw / 2 + px * 0.6f, towerTop + unit * 0.12f + ws * 1.4f, dark)
         tri(canvas, tl - dp * 0.5f, towerTop, tl + tw + dp * 0.5f, towerTop, tl + tw / 2, towerTop - unit * 0.5f, roof)
+        snowCap(canvas, tl - dp * 0.5f, tl + tw + dp * 0.5f, towerTop, tl + tw / 2, towerTop - unit * 0.5f, SPIRE_SNOW_CAP)
         rect(canvas, tl + tw / 2 - px, foot[k] - ws * 1.6f, tl + tw / 2 + px, foot[k], churchDoorColour)
         if (christmas) bulbs(canvas, sprites, l - dp * 0.5f, x[k], r + dp * 0.5f, t, t - roofH[k], k)
     }
+
+    /**
+     * Under the winter palette, the snow on a roof from ([l]..[r], [base]) up to its ridge ([rx], [ry]): the top [share]
+     * of it, a triangle like the roof's, in the frame's snow colour (decision 135). Nothing without the palette.
+     */
+    private fun snowCap(canvas: SceneCanvas, l: Float, r: Float, base: Float, rx: Float, ry: Float, share: Float) {
+        if (paletteSnow == NO_SNOW) return
+        val y = capEdge(ry, base, share)
+        tri(canvas, capEdge(rx, l, share), y, capEdge(rx, r, share), y, rx, ry, paletteSnow)
+    }
+
+    /** Where the snow's edge stands between a ridge's coordinate [ridge] and an eave's [eave] (across or down): [share] of the way. */
+    internal fun capEdge(ridge: Float, eave: Float, share: Float): Float = ridge + (eave - ridge) * share
 
     private var bulbRadius = PaperRenderer.DISTANT_BULB_PX / 2f
 

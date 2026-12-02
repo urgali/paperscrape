@@ -551,6 +551,19 @@ class WallpaperPrefs internal constructor(
         val DISTANT_HOUSES_DENSITY = floatPreferencesKey("distant_houses_density")
 
         /**
+         * Their walls (decision 135): *Same colours as Houses*, absent on (the houses' pairs), and the village's own
+         * pairs and their modes, absent the pairs and modes of
+         * [com.paperscrape.livewallpaper.engine.DistantHousesConfig.OWN_COLOURS] (both set by hand).
+         */
+        val DISTANT_HOUSES_COLOURS_FROM_HOUSES = booleanPreferencesKey("distant_houses_colours_from_houses")
+        val DISTANT_HOUSES_COLOR_DAY_1 = intPreferencesKey("distant_houses_color_day_1")
+        val DISTANT_HOUSES_COLOR_NIGHT_1 = intPreferencesKey("distant_houses_color_night_1")
+        val DISTANT_HOUSES_COLOR_DAY_2 = intPreferencesKey("distant_houses_color_day_2")
+        val DISTANT_HOUSES_COLOR_NIGHT_2 = intPreferencesKey("distant_houses_color_night_2")
+        val DISTANT_HOUSES_AUTO_MODE_1 = stringPreferencesKey("distant_houses_auto_mode_1")
+        val DISTANT_HOUSES_AUTO_MODE_2 = stringPreferencesKey("distant_houses_auto_mode_2")
+
+        /**
          * Whether the live edit's keys were written by a build that knows the shops have colours of
          * their own. Absent in a store whose shops were drawn in the Buildings colours; set by the
          * first edit, which carries those colours into the shops' keys first ([ensureFreshPendingTheme],
@@ -744,6 +757,15 @@ class WallpaperPrefs internal constructor(
             distantHouses = DistantHousesConfig(
                 visible = prefs[Keys.DISTANT_HOUSES_VISIBLE] ?: defaults.distantHouses.visible,
                 density = prefs[Keys.DISTANT_HOUSES_DENSITY] ?: defaults.distantHouses.density,
+                coloursFromHouses = prefs[Keys.DISTANT_HOUSES_COLOURS_FROM_HOUSES] ?: defaults.distantHouses.coloursFromHouses,
+                colours = defaults.distantHouses.colours.copy(
+                    colorDay1 = prefs[Keys.DISTANT_HOUSES_COLOR_DAY_1] ?: defaults.distantHouses.colours.colorDay1,
+                    colorNight1 = prefs[Keys.DISTANT_HOUSES_COLOR_NIGHT_1] ?: defaults.distantHouses.colours.colorNight1,
+                    colorDay2 = prefs[Keys.DISTANT_HOUSES_COLOR_DAY_2] ?: defaults.distantHouses.colours.colorDay2,
+                    colorNight2 = prefs[Keys.DISTANT_HOUSES_COLOR_NIGHT_2] ?: defaults.distantHouses.colours.colorNight2,
+                    autoMode1 = prefs[Keys.DISTANT_HOUSES_AUTO_MODE_1]?.let { AutoColorMode.fromStorageId(it) } ?: defaults.distantHouses.colours.autoMode1,
+                    autoMode2 = prefs[Keys.DISTANT_HOUSES_AUTO_MODE_2]?.let { AutoColorMode.fromStorageId(it) } ?: defaults.distantHouses.colours.autoMode2,
+                ),
             ),
             lake = LakeConfig(
                 visible = prefs[Keys.LAKE_VISIBLE] ?: defaults.lake.visible,
@@ -983,6 +1005,13 @@ class WallpaperPrefs internal constructor(
         }
         this[Keys.DISTANT_HOUSES_VISIBLE] = c.distantHouses.visible
         this[Keys.DISTANT_HOUSES_DENSITY] = c.distantHouses.density
+        this[Keys.DISTANT_HOUSES_COLOURS_FROM_HOUSES] = c.distantHouses.coloursFromHouses
+        this[Keys.DISTANT_HOUSES_COLOR_DAY_1] = c.distantHouses.colours.colorDay1
+        this[Keys.DISTANT_HOUSES_COLOR_NIGHT_1] = c.distantHouses.colours.colorNight1
+        this[Keys.DISTANT_HOUSES_COLOR_DAY_2] = c.distantHouses.colours.colorDay2
+        this[Keys.DISTANT_HOUSES_COLOR_NIGHT_2] = c.distantHouses.colours.colorNight2
+        this[Keys.DISTANT_HOUSES_AUTO_MODE_1] = c.distantHouses.colours.autoMode1.storageId
+        this[Keys.DISTANT_HOUSES_AUTO_MODE_2] = c.distantHouses.colours.autoMode2.storageId
         this[Keys.LAKE_VISIBLE] = c.lake.visible
         this[Keys.LAKE_COLOR_DAY] = c.lake.colorDay
         this[Keys.LAKE_COLOR_NIGHT] = c.lake.colorNight
@@ -1501,6 +1530,28 @@ class WallpaperPrefs internal constructor(
             it[Keys.DISTANT_HOUSES_DENSITY] = density.coerceIn(0f, 1f)
             it[Keys.PENDING_CUSTOMIZATION_THEME_ID] = forThemeId
         }
+
+    /** *Same colours as Houses* on [forThemeId] (decision 135). */
+    suspend fun setDistantHousesColoursFromHouses(on: Boolean, forThemeId: String) =
+        setFlag(Keys.DISTANT_HOUSES_COLOURS_FROM_HOUSES, on, forThemeId)
+
+    /** One of the village's own colours on [forThemeId]: Color [variant] (1 or 2), by day or at [night]. */
+    suspend fun setDistantHousesColour(variant: Int, night: Boolean, color: Int, forThemeId: String) =
+        store.editDurably { it.ensureFreshPendingTheme(forThemeId)
+            it[
+                when {
+                    variant == 1 && !night -> Keys.DISTANT_HOUSES_COLOR_DAY_1
+                    variant == 1 -> Keys.DISTANT_HOUSES_COLOR_NIGHT_1
+                    !night -> Keys.DISTANT_HOUSES_COLOR_DAY_2
+                    else -> Keys.DISTANT_HOUSES_COLOR_NIGHT_2
+                },
+            ] = color
+            it[Keys.PENDING_CUSTOMIZATION_THEME_ID] = forThemeId
+        }
+
+    /** The automatic mode of the village's own Color [variant] (1 or 2) on [forThemeId]. */
+    suspend fun setDistantHousesAutoMode(variant: Int, mode: AutoColorMode, forThemeId: String) =
+        setAutoMode(if (variant == 1) Keys.DISTANT_HOUSES_AUTO_MODE_1 else Keys.DISTANT_HOUSES_AUTO_MODE_2, mode, forThemeId)
 
     suspend fun setMountainVisible(front: Boolean, visible: Boolean, forThemeId: String) =
         store.editDurably { it.ensureFreshPendingTheme(forThemeId)
@@ -2067,6 +2118,13 @@ class WallpaperPrefs internal constructor(
         }
         remove(Keys.DISTANT_HOUSES_VISIBLE)
         remove(Keys.DISTANT_HOUSES_DENSITY)
+        remove(Keys.DISTANT_HOUSES_COLOURS_FROM_HOUSES)
+        remove(Keys.DISTANT_HOUSES_COLOR_DAY_1)
+        remove(Keys.DISTANT_HOUSES_COLOR_NIGHT_1)
+        remove(Keys.DISTANT_HOUSES_COLOR_DAY_2)
+        remove(Keys.DISTANT_HOUSES_COLOR_NIGHT_2)
+        remove(Keys.DISTANT_HOUSES_AUTO_MODE_1)
+        remove(Keys.DISTANT_HOUSES_AUTO_MODE_2)
         // The marker belongs to the space it describes: an empty space holds no Buildings colour,
         // so the shops read the theme's own either way, and the edit that fills it sets it again.
         remove(Keys.SCRATCH_KNOWS_SHOPS)

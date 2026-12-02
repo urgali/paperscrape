@@ -376,6 +376,9 @@ fun SceneCustomization.toJson(): JSONObject = JSONObject().apply {
     put("distantHouses", JSONObject().apply {
         put("visible", distantHouses.visible)
         put("density", distantHouses.density.toDouble())
+        // Decision 135: the walls' colours; a file without them reads the houses' and the village's own.
+        put("coloursFromHouses", distantHouses.coloursFromHouses)
+        put("colours", distantHouses.colours.toJson())
     })
     put("lake", JSONObject().apply {
         put("visible", lake.visible)
@@ -585,6 +588,9 @@ fun sceneCustomizationFromJson(json: JSONObject?, theme: SceneTheme? = null, lay
             DistantHousesConfig(
                 visible = it.optBoolean("visible", defaults.distantHouses.visible),
                 density = it.optFinite("density", defaults.distantHouses.density).coerceIn(0f, 1f),
+                coloursFromHouses = it.optBoolean("coloursFromHouses", defaults.distantHouses.coloursFromHouses),
+                colours = it.optJSONObject("colours")?.let { c -> objectVariantConfigFromJson(c, defaults.distantHouses.colours) }
+                    ?: defaults.distantHouses.colours,
             )
         } ?: defaults.distantHouses,
         lake = json.optJSONObject("lake")?.let {

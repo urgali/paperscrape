@@ -462,10 +462,23 @@ internal const val BUILDINGS_COLOUR_LINE =
     "These are the towers' colours - the shops and the public buildings have their own, on their pages. " +
         "Each tower randomly uses Color 1 or Color 2, and blends into its night version as it gets dark."
 
-/** The line over the Houses colours: the distant houses on the mountains wear them too. */
+/** The line over the Houses colours: the distant houses on the mountains wear them too, while their switch says so. */
 internal const val HOUSES_COLOUR_LINE =
     "Each house randomly uses Color 1 or Color 2, and blends into its night version as it gets dark. " +
-        "The distant houses on the mountains wear these colours too."
+        "The distant houses on the mountains wear these colours too, unless Same colours as Houses is off on their page."
+
+/** *Same colours as Houses* on the Distant houses page (decision 135), and what each position says. */
+internal const val DISTANT_SAME_COLOURS_TITLE = "Same colours as Houses"
+internal const val DISTANT_SAME_COLOURS_ON =
+    "The walls wear the houses' Color 1 and Color 2, day and night"
+internal const val DISTANT_SAME_COLOURS_OFF =
+    "The walls wear their own Color 1 and Color 2, below"
+
+/** The line over the distant houses' own colours, by the switch's position. */
+internal const val DISTANT_OWN_COLOURS_LINE_ON =
+    "Their own colours, used while Same colours as Houses is off."
+internal const val DISTANT_OWN_COLOURS_LINE_OFF =
+    "Each distant house randomly uses Color 1 or Color 2, and blends into its night version as it gets dark."
 
 /**
  * A car density as the slider prints it: the per cent. At 0 % no car drives at that hour (`CarSelection.countFor`,
@@ -1151,8 +1164,8 @@ private fun HillsSubScreen(customization: SceneCustomization, forThemeId: String
 }
 
 /**
- * The distant houses (`DESIGN_NOTES.md` §12, decision 52): a switch, an amount, and a line saying their
- * colours come from another page. The switch follows decision 40 through
+ * The distant houses (`DESIGN_NOTES.md` §12, decision 52): a switch, an amount, and their walls' colours (decision 135):
+ * *Same colours as Houses*, with the row to that page while it is on, and their own two pairs, changeable while it is off. The switch follows decision 40 through
  * [SettingsUiModel.distantHouses]: off at 0 % with the tap bringing back 50 %, off with no mountain
  * layer on with the tap going to Mountains; the stored choice is never rewritten.
  */
@@ -1169,6 +1182,7 @@ private fun DistantHousesSubScreen(
     val config = customization.distantHouses
     val mountains = mountainsShown(customization)
     val state = SettingsUiModel.distantHouses(config.visible, config.density, mountains)
+    var editingTarget by remember { mutableStateOf<ColorEditTarget?>(null) }
     SettingsFormSubScreen("Distant houses", onBack) {
         SettingSwitchRow(
             title = "Show distant houses",
@@ -1202,12 +1216,48 @@ private fun DistantHousesSubScreen(
             valueRange = 0f..1f,
             enabled = SettingsUiModel.amountSliderEnabled(config.visible) && mountains,
         )
-        SettingsRow(
-            title = "Colours: from Houses",
-            supporting = "The distant houses wear the houses' Color 1 and Color 2, day and night. " +
-                "Tap to change them in Houses.",
-            onClick = onOpenHouses,
+        // Their walls' colours (decision 135): the houses' while the switch is on, the row under it leading there; their
+        // own pairs below, shown and not changeable while it is on.
+        SettingSwitchRow(
+            title = DISTANT_SAME_COLOURS_TITLE,
+            subtitle = if (config.coloursFromHouses) DISTANT_SAME_COLOURS_ON else DISTANT_SAME_COLOURS_OFF,
+            checked = config.coloursFromHouses,
+            onCheckedChange = { wanted -> scope.launch { prefs.setDistantHousesColoursFromHouses(wanted, forThemeId) } },
         )
+        if (config.coloursFromHouses) {
+            SettingsRow(
+                title = "Colours: from Houses",
+                supporting = "The distant houses wear the houses' Color 1 and Color 2, day and night. " +
+                    "Tap to change them in Houses.",
+                onClick = onOpenHouses,
+            )
+        }
+        val own = config.colours
+        Text(
+            if (config.coloursFromHouses) DISTANT_OWN_COLOURS_LINE_ON else DISTANT_OWN_COLOURS_LINE_OFF,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        DayNightColorPair(
+            dayLabel = "Day Color 1", nightLabel = "Night Color 1",
+            dayColor = own.colorDay1, nightColor = own.colorNight1, mode = own.autoMode1,
+            onEditDay = { editingTarget = ColorEditTarget("Distant houses - Day Color 1", own.colorDay1) { c -> scope.launch { prefs.setDistantHousesColour(1, false, c, forThemeId) } } },
+            onEditNight = { editingTarget = ColorEditTarget("Distant houses - Night Color 1", own.colorNight1) { c -> scope.launch { prefs.setDistantHousesColour(1, true, c, forThemeId) } } },
+            onModeChange = { scope.launch { prefs.setDistantHousesAutoMode(1, it, forThemeId) } },
+            enabled = !config.coloursFromHouses,
+        )
+        DayNightColorPair(
+            dayLabel = "Day Color 2", nightLabel = "Night Color 2",
+            dayColor = own.colorDay2, nightColor = own.colorNight2, mode = own.autoMode2,
+            onEditDay = { editingTarget = ColorEditTarget("Distant houses - Day Color 2", own.colorDay2) { c -> scope.launch { prefs.setDistantHousesColour(2, false, c, forThemeId) } } },
+            onEditNight = { editingTarget = ColorEditTarget("Distant houses - Night Color 2", own.colorNight2) { c -> scope.launch { prefs.setDistantHousesColour(2, true, c, forThemeId) } } },
+            onModeChange = { scope.launch { prefs.setDistantHousesAutoMode(2, it, forThemeId) } },
+            enabled = !config.coloursFromHouses,
+        )
+    }
+    editingTarget?.let { target ->
+        ColorPickerDialog(title = target.label, initialColor = target.color,
+            onConfirm = { c -> target.onChange(c); editingTarget = null }, onDismiss = { editingTarget = null })
     }
 }
 
