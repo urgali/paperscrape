@@ -9,7 +9,7 @@ import org.junit.Test
  *
  * Lights and occupants are two separate call paths -- the glass's light rides the building's
  * `glassNight` (its glass mask's colour, `businessGlassColor`, and its door lamp), the
- * figures come from each building's doorway (`WindowWalk.Doorway`, v5.12) -- and one schedule must govern both: touch one and the
+ * figures come from each building's doorway (`WindowWalk.Doorway`) -- and one schedule must govern both: touch one and the
  * other silently stays open. No pixel test can prove a *pair* of call sites is wired (a frame
  * where both respond cannot say they respond for the same reason), so this pins the call sites
  * themselves, the way [SkyscraperWindowTest] already pins the window-colour coupling by reading
@@ -20,13 +20,12 @@ class BusinessHoursWiringTest {
     // ---------------------------------------------------------------- the lights, in one line
 
     /**
-     * **Three tests became one, because three call sites became one.**
+     * **One test, because one call site.**
      *
-     * Until v5.0 the restaurant, the bar and the tower each computed their own night and each had
-     * to remember to scale it -- so this pinned three near-identical expressions in three draw
-     * functions, and a fourth business would have needed a fourth. The composer computes it once
-     * for whatever family it is drawing, so the rule is a single line and the only way to lose it
-     * is to edit that line.
+     * The composer computes the night once for whatever family it is drawing, so the rule is a
+     * single line and the only way to lose it is to edit that line. A restaurant, a bar and a tower
+     * each computing their own night would each have to remember to scale it, and a fourth business
+     * would need a fourth.
      *
      * Both halves are asserted, because they fail differently: dropping `businessOpenness` leaves
      * shops lit all night, and dropping the house test makes homes go dark at closing time.
@@ -46,7 +45,7 @@ class BusinessHoursWiringTest {
     }
 
     /**
-     * **Whose hours** (v5.12; three groups since v5.13): the openness a building is drawn with is its
+     * **Whose hours**: the openness a building is drawn with is its
      * own group's -- the towers', the shops' or the public buildings' -- asked of
      * [SceneCustomization.opennessFor] with what it is (one of the six among the houses by itself, a
      * tower by the variant it is drawn as), the rule its colours follow (`OpeningHoursGroupsTest` holds
@@ -61,9 +60,9 @@ class BusinessHoursWiringTest {
             body.contains("customization.opennessFor(storefront, frameHour)") &&
                 body.contains("customization.opennessFor(variant, frameHour)"),
         )
-        // The occupants (v5.12): walked out and in at the hours by the building's doorway, which is
+        // The occupants: walked out and in at the hours by the building's doorway, which is
         // moved on once a frame with the same group's hours at the same hour, by the same rule --
-        // what it is drawn as -- and handed to the figures the building is drawn with; and since v5.14 the
+        // what it is drawn as -- and handed to the figures the building is drawn with; and the
         // doorway eases the glass the building is drawn with.
         val doorways = drawSource("advanceDoorways")
         for (call in listOf(
@@ -92,9 +91,8 @@ class BusinessHoursWiringTest {
      * And a door's lamp lights with its own building's glass: a home's on the sky's own night, a
      * shop's and a tower's only while they are open.
      *
-     * Since v5.11 (inventory I-405 and I-409, the maintainer's «sì» of 2026-10-06) the composer hands
-     * the lamp `glassNight`, the number the building's glass crossfades on -- until then the lamp was
-     * given the unscaled night, so a closed shop's lamp burned beside its dark glass. A home's
+     * The composer hands the lamp `glassNight`, the number the building's glass crossfades on
+     * (decision 50): given the unscaled night, a closed shop's lamp would burn beside its dark glass. A home's
      * `glassNight` *is* the unscaled `1f - dayBlend` (the test above pins the house branch), which is
      * what keeps an evening street inhabited; this pins both halves of that.
      */
@@ -114,14 +112,14 @@ class BusinessHoursWiringTest {
     // ---------------------------------------------------------------- the occupants, once
 
     /**
-     * Since v5.12 the hours reach the occupants through a building's doorway ([WindowWalk.Doorway]),
+     * The hours reach the occupants through a building's doorway ([WindowWalk.Doorway]),
      * which walks them out and in: every building that is not a house is given one, and a house none
      * -- without a doorway every person of the roster is in, whatever the hour.
      */
     @Test
     fun `every commercial occupant goes through the openness and every house occupant does not`() {
         // One function gives every building -- a house, a tower, one of the six among the houses -- its
-        // roster, windows and doorway (v5.13: `giveRosters` hands the houses and towers to it, and the
+        // roster, windows and doorway (`giveRosters` hands the houses and towers to it, and the
         // six are given theirs once, as the renderer is built).
         val give = drawSource("giveRoster")
         assertTrue(

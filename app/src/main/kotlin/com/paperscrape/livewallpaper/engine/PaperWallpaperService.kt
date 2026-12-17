@@ -35,6 +35,8 @@ import com.paperscrape.livewallpaper.weather.LiveWeatherSnapshot
 import com.paperscrape.livewallpaper.weather.LiveWeatherStatus
 import com.paperscrape.livewallpaper.weather.ShowingRefresh
 import com.paperscrape.livewallpaper.weather.WeatherFetchResult
+import com.paperscrape.livewallpaper.weather.HeldWeatherStore
+import com.paperscrape.livewallpaper.weather.HiddenWeatherJobService
 import com.paperscrape.livewallpaper.weather.WeatherRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -161,12 +163,16 @@ class PaperWallpaperService : WallpaperService() {
         // cancels the job, and the wallpaper's process starting again is one of the two moments the
         // app may put it back (the settings screen opening is the other). A pending job is kept.
         UpdateCheckJobs.reconcile(applicationContext)
+        // The hidden hour's weather (`HiddenWeatherJobService`, decision 99): not persisted, so put back at each start. Its
+        // kept answer is read and written by the showing too, from the first request of a process the job has not run in.
+        HeldWeatherStore.attach(applicationContext)
+        HiddenWeatherJobService.reconcile(applicationContext)
     }
 
     override fun onDestroy() {
         iconController?.stop()
         iconController = null
-        runCatching { unregisterReceiver(dateReceiver) }
+        val _ = runCatching { unregisterReceiver(dateReceiver) }
         super.onDestroy()
     }
 
@@ -331,6 +337,13 @@ class PaperWallpaperService : WallpaperService() {
          * clock: it is a timestamp compared with dates.
          */
         private var lastWeatherFetchElapsed: Long = Long.MIN_VALUE / 4
+
+        /**
+         * Whether the next request is one the user asked for: *Update weather now*, or a new key or provider
+         * ([LiveWeatherInputs]). It asks the provider, never the answer the hidden hour's job kept ([HeldWeatherStore]),
+         * which may be the old key's or a few minutes old. Main thread, like every field of the loop.
+         */
+        private var weatherAskAnew = false
         // The fix updateSunTimesFromLocation derived sunrise and sunset from, kept so the weather
         // loop asks WeatherRepository.fetchCurrentConditions for the same place without asking the
         // phone again (DeviceLocationFix says why). Volatile for the reason [settings] is.
@@ -433,6 +446,10 @@ class PaperWallpaperService : WallpaperService() {
         /** Whether the settings collector has applied this engine's first settings. Main thread. */
         private var settingsApplied = false
         private var lastAppliedThemeId = "sunset"
+
+        /** The scene's day this engine's renderer draws ([SceneDay]), null until the first settings. Main thread. */
+        private var engineDay: Int? = null
+        private var engineMonth = 0
         private var lastAppliedCustomization: SceneCustomization = SceneCustomization.DEFAULT
 
         private val drawRunnable = Runnable { drawFrame() }
@@ -497,6 +514,35 @@ class PaperWallpaperService : WallpaperService() {
         }
 
         /**
+         * Hands the renderer the scene's day: the stored one, turned to today's date first when [allowTurn] (the engine
+         * becoming visible, [SceneDay.turn]), the turn written back to the store. Main thread.
+         */
+        private fun refreshSceneDay(allowTurn: Boolean) {
+            val stored = SceneDay.Turn(settings.sceneDay, settings.sceneDayDate ?: Long.MIN_VALUE, settings.sceneMonth)
+            val turn = if (allowTurn) {
+                val turned = SceneDay.turn(
+                    settings.sceneDay, settings.sceneDayDate, java.time.LocalDate.now().toEpochDay(), settings.sceneMonth,
+                )
+                if (turned != stored && ::prefs.isInitialized) {
+                    scope.launch { val _ = runCatching { prefs.setSceneDay(turned.day, turned.date, turned.month) } }
+                }
+                turned
+            } else {
+                stored
+            }
+            val day = turn.day
+            val month = turn.month
+            if (day == engineDay && month == engineMonth) return
+            engineDay = day
+            engineMonth = month
+            onRenderThread {
+                renderer?.sceneDay = day
+                renderer?.sceneMonth = month
+                requestRedraw()
+            }
+        }
+
+        /**
          * Resolves the theme to render now (the user's pick, or the seasonal one when *automatic theme
          * by date* is on and a window applies) and its customization
          * ([CustomThemeRegistry.resolveActiveCustomization]). Returns true if anything rendered
@@ -546,7 +592,7 @@ class PaperWallpaperService : WallpaperService() {
             // (ApkDownloader.pruneInstalled).
             if (!isPreview) {
                 scope.launch(Dispatchers.IO) {
-                    runCatching { ApkDownloader.pruneInstalled(applicationContext, BuildConfig.VERSION_NAME) }
+                    val _ = runCatching { ApkDownloader.pruneInstalled(applicationContext, BuildConfig.VERSION_NAME) }
                 }
             }
             scope.launch {
@@ -554,7 +600,7 @@ class PaperWallpaperService : WallpaperService() {
                 // preferences new and the saved themes old: the pending document is applied here,
                 // before the collector below or a frame can see the half-applied state. One
                 // preference read on every start; after such a kill, the write that was owed.
-                runCatching { BackupRepository(prefs, customThemeStore, "").finishPendingImport() }
+                val _ = runCatching { BackupRepository(prefs, customThemeStore, "").finishPendingImport() }
                 customThemeStore.dataFlow.collect { data ->
                     onRenderThread {
                         CustomThemeRegistry.update(data)
@@ -579,20 +625,32 @@ class PaperWallpaperService : WallpaperService() {
                     // answer on screen came from another service or from none. Another provider's key
                     // is not one: no request reads it ([LiveWeatherInputs], decision 108).
                     if (LiveWeatherInputs.changed(previousSettings, newSettings)) {
-                        // Makes a fetch due now: the loop only decides *whether* one is due.
+                        // Makes a fetch due now: the loop only decides *whether* one is due. The provider is asked anew
+                        // for the user's change, not for the engine's own start, which "turns on" Live Weather from the
+                        // defaults: that first request may take the hidden hour's answer.
                         lastWeatherFetchElapsed = Long.MIN_VALUE / 4
+                        weatherAskAnew = settingsApplied
                         forgetPublishedWeatherStatus()
                         weatherWakeUp.trySend(Unit)
                     }
                     // A window moved on the Seasons screen moves the icon too: both read this calendar.
                     iconController?.onCalendarChanged(newSettings.seasonalCalendar)
                     onRenderThread {
-                        val changed = applyEffectiveTheme()
+                        val grainChanged = renderer?.paperGrain != newSettings.paperGrain
+                        val changed = applyEffectiveTheme() || grainChanged
+                        renderer?.paperGrain = newSettings.paperGrain
                         renderer?.parallaxStrength = newSettings.parallaxStrength
                         renderer?.scrollBackground = newSettings.scrollBackground
                         renderer?.swipeScrollEnabled = newSettings.swipeScroll
                         renderer?.scrollSpeed = newSettings.scrollSpeed
                         if (changed) requestRedraw()
+                    }
+                    // The scene's day: the first settings set it (turned at once if the wallpaper is already seen); a
+                    // day another engine turned reaches this one only while it is not seen, never under the eyes. Queued
+                    // before the gate opens, as the theme is, or the first frame would show day 0's street and sky.
+                    if (engineDay == null) refreshSceneDay(allowTurn = visible)
+                    else if (!visible && (newSettings.sceneDay != engineDay || newSettings.sceneMonth != engineMonth)) {
+                        refreshSceneDay(allowTurn = false)
                     }
                     // After the update is queued, as with the saved themes above.
                     firstFrameGate.settingsArrived()
@@ -652,6 +710,7 @@ class PaperWallpaperService : WallpaperService() {
                         }
                         lastWeatherFetchLocation = null
                         lastWeatherFetchElapsed = Long.MIN_VALUE / 4
+                        weatherAskAnew = true
                         weatherWakeUp.trySend(Unit)
                     }
                     settingsApplied = true
@@ -758,12 +817,16 @@ class PaperWallpaperService : WallpaperService() {
                         if (liveWeatherRuns && inputsUnchanged && fix != null && (movedSinceLastFetch || timerExpired || forShowing)) {
                             lastWeatherFetchElapsed = SystemClock.elapsedRealtime()
                             lastWeatherFetchLocation = fix
-                            result = WeatherRepository.fetchCurrentConditions(
+                            val fetched = WeatherRepository.fetchCurrentConditions(
                                 providerId = provider,
                                 latitude = fix.latitude,
                                 longitude = fix.longitude,
                                 apiKey = settings.apiKeyForWeatherProvider,
+                                mayTakeHeld = !weatherAskAnew.also { weatherAskAnew = false },
                             )
+                            result = fetched.result
+                            // An answer the hidden hour's job (or an earlier showing) kept counts from when it came.
+                            lastWeatherFetchElapsed -= fetched.heldAgeMillis
                             // A failure keeps the previous snapshot, so one dropped request does not
                             // revert the scene to the theme's own weather, for at most
                             // LiveWeatherSchedule.SNAPSHOT_MAX_AGE_MILLIS and **only if it is this
@@ -867,6 +930,9 @@ class PaperWallpaperService : WallpaperService() {
                     scrollBackground = settings.scrollBackground
                     swipeScrollEnabled = settings.swipeScroll
                     scrollSpeed = settings.scrollSpeed
+                    paperGrain = settings.paperGrain
+                    sceneDay = engineDay ?: 0
+                    sceneMonth = engineMonth
                 }
                 applyEffectiveTheme()
             } else {
@@ -947,6 +1013,9 @@ class PaperWallpaperService : WallpaperService() {
             // midnight reaches the icon and the theme through the service's [dateReceiver]; this
             // catches the case where it was not.
             if (visible) iconController?.refresh()
+            // **The scene's day turns here, and only here** ([SceneDay]): at the first showing on a new date, before the
+            // frame that shows it, so a new sky and a new street never come under the eyes.
+            if (visible && settingsApplied) refreshSceneDay(allowTurn = true)
             // **Nothing about the street changes here**: a building among the houses changes only by
             // scrolling (`DESIGN_NOTES.md` §12, decision 60), so coming back from an app or the screen
             // off shows the same ones (`StorefrontStreet`).

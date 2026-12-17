@@ -16,9 +16,9 @@ Three of its parts are numbers in this file rather than preferences:
    framed like the ground floor's, without a sill. They are added **after** the plaque and the
    pencil ([upper_bays]), for the reason below.
 
-**The group is named `k2_s_orologio_c` (Italian for «S2 Clock», corrected), and that name is
+**The group is named `k2_s_orologio_c` (Italian for "S2 Clock", corrected), and that name is
 load-bearing.** `core.Group.add` seeds each card's wobble from `name#index`, so renaming the group
-moves every vertex by up to a unit and the drawing is no longer the approved one: the same figure
+moves every vertex by up to a unit and makes it another drawing: the same figure
 under six names differs by +-8 kB of pure cropping noise. `names.py` maps it to the shipped
 `school_*`, exactly as it maps `k2_r_padiglione` to `restaurant_pavilion`. The plaque and the emblem
 come after the shell and the ground bays, for the same reason: every card before them keeps the
@@ -102,7 +102,7 @@ def upper_bays(g, p):
     """The upper floor: four framed windows, two each side of the plaque, at the end of the cards.
 
     The school's cards are seeded by their index (see above), so the four windows are added after
-    every other card, and the ground bays, the plaque and the pencil keep their approved wobble. The
+    every other card, and the ground bays, the plaque and the pencil keep their wobble. The
     Christmas strings hang under the two pairs, first in the list: which strings of a building light
     is dealt by their order.
 

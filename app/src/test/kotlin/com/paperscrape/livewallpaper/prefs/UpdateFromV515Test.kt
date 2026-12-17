@@ -24,15 +24,15 @@ import org.junit.Test
 import java.io.File
 
 /**
- * **Who updates from the 5.15** (v5.16): the files a 5.15 user has, written by the 5.15's own code -- a backup, the
- * saved-theme store, a shared theme (`resources/update/`, written on 2026-10-21 by a probe run in the published 5.15's
+ * **Who updates from the 5.15**: the files a 5.15 user has, written by the 5.15's own code -- a backup, the
+ * saved-theme store, a shared theme (`resources/update/`, written by a probe run in the published 5.15's
  * tree, `ScrittiDalla515Probe`, kept outside the repository) -- and a preference store as the 5.15 left it, read by this
  * release.
  *
- * What the 5.16 changes for them: *Christmas lights* became three switches -- the buildings', the trees', the firs' --
- * and **whoever had it on finds the three on** (the two new ones read its stored value where they have none); the five
- * Halloween switches v5.16 added, and the scarecrows, are **on in the Halloween theme and off in every other**, as a fresh install has them
- * (the maintainer, 2026-10-21: *«il resto, si a tutte»*, with the night by day *«il nuovo default del tema halloween»*) --
+ * What they read: *Christmas lights* is three switches -- the buildings', the trees', the firs' -- and **whoever had
+ * it on finds the three on** (the trees' and the firs' read its stored value where they have none); the five Halloween
+ * switches no 5.15 file holds, and the scarecrows, are **on in the Halloween theme and off in every other**, as a fresh install has them
+ * (decisions 75 and 82) --
  * except the Halloween decorations of a theme the 5.15 lit for Christmas, which stay off: the Christmas ones were on
  * first, and the two are never on together (`DecorationExclusion`).
  */
@@ -110,7 +110,7 @@ class UpdateFromV515Test {
 
     /**
      * **The preference store as the 5.15 left it**: the live edit in the flat keys -- *Christmas lights* stored on for
-     * Autumn, no key of the 5.16's -- and the Halloween theme's archived edit. Read by this release's own reader.
+     * Autumn, none of the keys a 5.15 store lacks -- and the Halloween theme's archived edit. Read by this release's own reader.
      */
     @Test
     fun `a preference store as the 5_15 left it reads the three Christmas switches from its one key`() = runBlocking {

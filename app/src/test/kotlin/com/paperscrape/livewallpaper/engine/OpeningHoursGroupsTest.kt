@@ -12,15 +12,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * **The opening hours in three groups** (v5.12 made two, the maintainer's *«vorrei inoltre aggiungere
- * uno slide per orari solo grattacieli e solo negozi, al momento è globale per grattacieli e negozi»*,
- * 2026-10-09; v5.13 the third, his *«il resto accetto i consigliati»* of 2026-10-11): the towers keep
+ * **The opening hours in three groups** (decision 62): the towers keep
  * the towers' hours, the shops -- the restaurant, the bar and the shop -- the shops', the public
- * buildings -- the school, the fire station and the police station -- theirs, each building by what it
+ * buildings -- the school, the fire station, the police station and the hospital (decision 62) -- theirs, each building by what it
  * is, the rule its colours follow; a house keeps none. And **whoever had the hours on finds them on**:
  * every payload written before v5.12 holds one setting for all, and each group reads it; every payload
- * written by the 5.12 holds the shops' and the towers', and the public buildings read the shops', which
- * the school kept until then.
+ * written by the 5.12 holds the shops' and the towers', and the public buildings read the shops', the
+ * hours the school kept in it.
  *
  * The preference store's side of the same promise is `OpeningHoursPreferenceStoreTest`.
  */
@@ -37,7 +35,7 @@ class OpeningHoursGroupsTest {
     @Test
     fun `the groups are the ones the maintainer asked for`() {
         assertEquals(listOf(Storefront.RESTAURANT, Storefront.BAR, Storefront.SHOP), shops)
-        assertEquals(listOf(Storefront.SCHOOL, Storefront.FIRE_STATION, Storefront.POLICE_STATION), publics)
+        assertEquals(listOf(Storefront.SCHOOL, Storefront.FIRE_STATION, Storefront.POLICE_STATION, Storefront.HOSPITAL), publics)
     }
 
     @Test
@@ -51,7 +49,8 @@ class OpeningHoursGroupsTest {
             assertEquals("$b does not follow the public buildings'", 1f, publicsOnly.opennessFor(b, midnight), 0f)
         }
         for (b in publics) {
-            // The school keeps the public buildings' hours; the fire and the police station never close (2026-10-12).
+            // The school keeps the public buildings' hours; the fire and the police station never close, nor
+            // the hospital (decision 62: always open).
             val expected = if (b == Storefront.SCHOOL) 0f else 1f
             assertEquals("$b and the public buildings' hours", expected, publicsOnly.opennessFor(b, midnight), 0f)
             assertEquals("$b does not follow the shops'", 1f, shopsOnly.opennessFor(b, midnight), 0f)
@@ -87,13 +86,13 @@ class OpeningHoursGroupsTest {
     }
 
     /**
-     * **The fire station and the police station never close** (the maintainer, 2026-10-12: *«pompieri e
-     * polizia sono sempre aperti, 24 ore su 24, tutti i giorni, perché nella realtà non chiudono mai.
-     * L'interruttore e il "dalle / alle" degli edifici pubblici valgono solo per la scuola»*): at every hour,
-     * with every group's hours on at any span, their glass is the open one and their people are in ([peopleFor]).
+     * **The fire station and the police station never close** (decision 62: open at every hour of every day, as
+     * in the real world; the public buildings' switch and hours hold for the school alone): at every hour,
+     * with every group's hours on at any span, their glass is the open one and their people are in ([peopleFor]). The
+     * hospital too, always open as they are (decision 62).
      */
     @Test
-    fun `the fire and the police station are open at every hour, whatever the hours say`() {
+    fun `the fire and the police station and the hospital are open at every hour, whatever the hours say`() {
         assertEquals(listOf(Storefront.SCHOOL), publics.filter { it.keepsHours })
         val spans = listOf(9f to 20f, 22f to 6f, 12f to 12.25f, 0f to 0.25f)
         for ((open, close) in spans) {
@@ -109,6 +108,8 @@ class OpeningHoursGroupsTest {
                 assertEquals("police station at $h, $open-$close", 1f, c.opennessFor(Storefront.POLICE_STATION, h), 0f)
                 assertEquals("the fire station's people at $h, $open-$close", 7, c.peopleFor(Storefront.FIRE_STATION, 7, h))
                 assertEquals("the police station's people at $h, $open-$close", 7, c.peopleFor(Storefront.POLICE_STATION, 7, h))
+                assertEquals("hospital at $h, $open-$close", 1f, c.opennessFor(Storefront.HOSPITAL, h), 0f)
+                assertEquals("the hospital's people at $h, $open-$close", 7, c.peopleFor(Storefront.HOSPITAL, 7, h))
                 if (c.opennessFor(Storefront.SCHOOL, h) < 1f) schoolShut = true
             }
             assertTrue("the school does keep the hours $open-$close", schoolShut)
@@ -116,11 +117,11 @@ class OpeningHoursGroupsTest {
     }
 
     /**
-     * **A shut building has nobody at its glass, and an open one all its people but in its last minute** (v5.14, the
+     * **A shut building has nobody at its glass, and an open one all its people but in its last minute** (the
      * hours to the minute): with each group's hours on, for every building that keeps hours -- the towers, the restaurant,
      * the bar, the shop, the school -- at every minute of the day, [peopleFor] gives none while [opennessFor] says shut,
      * all of them while it says open, and none in the minute before the closing, when they walk out; a house keeps all
-     * its people whatever the hours. Held for the people what `BusinessHoursRenderTest` can no longer tell on a frame by
+     * its people whatever the hours. Held for the people what `BusinessHoursRenderTest` cannot tell on a frame by
      * day, where the blinds and the shutter change it on their own.
      */
     @Test
@@ -170,9 +171,8 @@ class OpeningHoursGroupsTest {
     }
 
     /**
-     * **Shut at night, a business's glass is dark like a house's unlit window** (v5.12, the
-     * maintainer's *«Scuri, come le case (consigliato)»* of 2026-10-09): open it is the lit window to
-     * the bit, by day both are the day's glass, and over the glass's two seconds (the doorway's, v5.14) it goes from one to
+     * **Shut at night, a business's glass is dark like a house's unlit window** (decision 58): open it is the lit window to
+     * the bit, by day both are the day's glass, and over the glass's two seconds (the doorway's) it goes from one to
      * the other.
      */
     @Test
@@ -292,7 +292,7 @@ class OpeningHoursGroupsTest {
         assertEquals(7.5f, saved.towerOpenHour, 0f)
         assertEquals(22f, saved.shopCloseHour, 0f)
         assertEquals(7.5f, saved.publicOpenHour, 0f)
-        // A backup: written by this build, its customization put back in the shape of before.
+        // A backup: written by this build, its customization put back in the shape a build before v5.12 wrote.
         val backup = JSONObject(
             AppBackup.from(
                 WallpaperSettings(themeCustomizations = mapOf("winter" to SceneCustomization.DEFAULT)),

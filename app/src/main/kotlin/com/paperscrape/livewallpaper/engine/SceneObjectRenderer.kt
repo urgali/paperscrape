@@ -55,19 +55,40 @@ private class StaticRuntime(val spec: StaticSceneObject) {
 
     /**
      * For a place among the houses, its rank across the tile ([StorefrontStreet.places]): which
-     * building stands in it, copy by copy, is the street's ([StorefrontStreet]), and the place draws it.
+     * building stands in it is the dice's, rolled as the place comes on the screen ([BuildingDice]), and the place draws it.
      * -1 for everything else.
      */
     var place: Int = -1
 
     /**
-     * Whether this place is one of the near row's, below the road: the six buildings take turns in it, never the one over
-     * it ([SceneObjectCatalog.nearBuilding]), each with its runtime in [SceneObjectRenderer]'s near buildings.
+     * Whether this place is one of the near row's, below the road: the seven buildings by the dice ([BuildingDice]), each
+     * with its runtime in [SceneObjectRenderer]'s near buildings.
      */
     var nearShop = false
 
     /**
-     * For the runtime of one of the six buildings among the houses, which one: its [spec] is the
+     * For a house or a tower, one runtime for each silhouette of its family (a house keeps its size: decision 8), each with
+     * its own roster and, for a tower, its own doorway, the dice ([BuildingDice]) choosing which one this copy draws;
+     * [alternativesBase] is the first one's index in its catalogue. Null for anything else.
+     */
+    var alternatives: Array<StaticRuntime>? = null
+    var alternativesBase = 0
+
+    /**
+     * Which of [alternatives] the dice may give, a bit each from the first ([BuildingDice.ALL_FACES]: all): a house in front
+     * of a place only the shapes that keep every front behind it covered at most 40 % (decision 141,
+     * `SceneObjectCatalog.houseShapeMasks`).
+     */
+    var allowedShapes = BuildingDice.ALL_FACES
+
+    /**
+     * How far, in units of its drawing, the widest shape the dice can give this house, tower or place reaches either side
+     * of its foot (`SceneObjectCatalog.halfWidthUnits`, which the streets' plan measures too). 0 for anything else.
+     */
+    val diceHalfUnits: Float = SceneObjectCatalog.inkHalfWidthUnits(spec)
+
+    /**
+     * For the runtime of one of the seven buildings among the houses, which one: its [spec] is the
      * building's identity ([StorefrontStreet.identities]) and its roster, windows and doorway are the
      * building's, whichever place it stands in. Null for every object of the layout.
      */
@@ -100,6 +121,12 @@ private class CarRuntime(val spec: CarObject, val layoutIndex: Int, val selectio
      * depend on nothing per frame and a rebuilt list gives each car the same body.
      */
     val shell: CarShell = CarShell.forCar(spec)
+
+    /**
+     * The fleet's card this slot drives ([VehicleDeck]): dealt when the slot joins the road and again each time its car
+     * wraps round its loop, off screen; -1 while it holds none (off the road).
+     */
+    var card = -1
 }
 
 class SceneObjectRenderer(
@@ -112,10 +139,33 @@ class SceneObjectRenderer(
      * street on every device and every run. The default is for tests; [PaperRenderer] passes the id.
      */
     private val themeId: String = "",
+    /**
+     * The seed of the fleet's deck ([VehicleDeck]), drawn for each renderer: which vehicle comes when, and which slots
+     * drive at a count, are not the theme's (nothing fixed by theme). A test passes its own, so two renderers it
+     * compares see the same vehicles.
+     */
+    private val deckSeed: Int = VehicleDeck.newSeed(),
+    /**
+     * The scene's day ([SceneDay]): its street salt is `xor`ed into the theme's seed ([themeSeed]), so who stands in the
+     * places among the houses and below the road, who walks the pavement and in what, and who is at the windows are
+     * the day's, and so is each building's identity ([StorefrontStreet.ofDay]). 0, street 0, unless the renderer
+     * is handed another. The hills' crest the towers are planted
+     * by is the same every day ([SceneSpace.hillCrestPhase]).
+     */
+    private val day: Int = 0,
 ) {
 
-    /** The per-theme seed [CarSelection] reads -- see [themeId] for why it is the id's hash. */
-    private val themeSeed = themeId.hashCode()
+    /**
+     * The seed of the street and of its people: the theme's id's hash ([themeId]) with the day's salt
+     * ([SceneDay.streetSalt]) -- the id's hash alone on day 0.
+     */
+    private val themeSeed = themeId.hashCode() xor SceneDay.streetSalt(day)
+
+    /**
+     * The bar's upper windows' deal, its roster's ([giveRoster], [BarTerrace.upperFloors]); scratch. Made before
+     * [storefronts], whose rosters are given as the renderer is built.
+     */
+    private val barUpperDeal = NeighbourhoodComposer.Deal()
 
     /**
      * The places among the houses in their order across the tile ([StorefrontStreet.places]), each
@@ -124,16 +174,23 @@ class SceneObjectRenderer(
     private val places: List<StaticSceneObject> = StorefrontStreet.places(layout)
 
     /**
-     * The six buildings among the houses, one runtime each in [Storefront.ALL]'s order, its spec the
+     * The shapes the dice may give each house of the street in front of a place (decision 141), worked out once from the
+     * layout ([SceneObjectCatalog.houseShapeMasks]); a house not in it may take any of its size. Declared above
+     * [staticRuntimes], which is built at construction.
+     */
+    private val houseShapeMasks: Map<StaticSceneObject, Int> = SceneObjectCatalog.houseShapeMasks(layout.staticObjects)
+
+    /**
+     * The seven buildings among the houses, one runtime each in [Storefront.ALL]'s order, its spec the
      * building's identity ([StorefrontStreet.identities]); kept for the life of this renderer, list
      * rebuilds included, so whoever walks out at the hours goes on walking. A place draws the one the
-     * street deals it ([drawStaticObject]). Null on a layout with no place among the houses.
+     * dice gives it ([drawStaticObject]). Null on a layout with no place among the houses.
      */
     // The id is passed for a built-in street's own layout only: a saved theme keeps the identities it stores,
     // unless its places are the built-in street's ([StorefrontStreet.builtInStreetOf]).
     private val storefronts: Array<StaticRuntime>? = StorefrontStreet.identities(
         layout, themeId.takeIf { CustomThemeRegistry.overrideLayoutFor(it) == null },
-    )?.let { identities ->
+    )?.let { StorefrontStreet.ofDay(it, day) }?.let { identities ->
         val deal = NeighbourhoodComposer.Deal()
         Array(Storefront.ALL.size) { k ->
             val storefront = Storefront.ALL[k]
@@ -144,9 +201,6 @@ class SceneObjectRenderer(
         }
     }
 
-    /** Scratch for [StorefrontStreet.storefrontAt] on the draw path: two decks, reused every call. */
-    private val streetDeckA = IntArray(StorefrontStreet.DECK)
-    private val streetDeckB = IntArray(StorefrontStreet.DECK)
 
     /**
      * The near row below the road ([SceneObjectCatalog.nearRowOf], `DESIGN_NOTES.md` §12, decision 96), planned once:
@@ -155,13 +209,13 @@ class SceneObjectRenderer(
     private val nearPlan: SceneObjectCatalog.NearRowPlan = SceneObjectCatalog.nearRowOf(layout)
 
     /**
-     * The near row's six buildings, one runtime each at its [Storefront.ordinal]: of their own, apart from the street's
-     * six, so a building below the road has its own colour coin, people and doorway, and is never the twin of one behind
+     * The near row's seven buildings, one runtime each at its [Storefront.ordinal]: of their own, apart from the street's
+     * seven, so a building below the road has its own colour coin, people and doorway, and is never the twin of one behind
      * it. Its identity is the street's building's, half a tile along. Null on a street with no place among the houses.
      */
     private val nearShops: Array<StaticRuntime>? = if (nearPlan.shops.isEmpty()) null else StorefrontStreet.identities(
         layout, themeId.takeIf { CustomThemeRegistry.overrideLayoutFor(it) == null },
-    )?.let { identities ->
+    )?.let { StorefrontStreet.ofDay(it, day) }?.let { identities ->
         val deal = NeighbourhoodComposer.Deal()
         Array(Storefront.ALL.size) { k ->
             val storefront = Storefront.ALL[k]
@@ -173,8 +227,69 @@ class SceneObjectRenderer(
         }
     }
 
-    /** Scratch for [SceneObjectCatalog.nearBuilding] on the draw path. */
-    private val nearShopDeck = IntArray(3)
+    /**
+     * The dice for the houses' shapes, the seven buildings in the places and the towers' crowns ([BuildingDice]), and the
+     * slot the draw loop is drawing ([diceSlot]): a street's object its index, a near row's [DICE_SLOTS] / 2 on; -1 past
+     * either half (a layout of more objects than the dice holds), where the dice gives the first face allowed.
+     */
+    private val dice = BuildingDice(DICE_SLOTS)
+    private var diceSlot = 0
+
+    /** The frame's screen width, for [diceInside]. */
+    private var diceScreenWidth = 0f
+
+    /**
+     * Whether any of the paper of the copy of [r] at [x], drawn at [scale], can be on the screen: the widest drawing its
+     * dice can give it, at most [StaticRuntime.diceHalfUnits] either side of its foot, and [DICE_INK_MARGIN_UNITS] more
+     * for what stands on it (snow, lights, a chimney's first smoke).
+     */
+    private fun diceInside(x: Float, scale: Float, r: StaticRuntime): Boolean {
+        val half = (r.diceHalfUnits + DICE_INK_MARGIN_UNITS) * scale
+        return x + half >= 0f && x - half <= diceScreenWidth
+    }
+
+    /**
+     * Whether the widest drawing the dice can give the copy of [r] at [x], drawn at [scale], can be on the screen, what
+     * stands on it left out: how the dice counts the shapes shown when it chooses. A house of which only the snow or the
+     * smoke shows is not counted, or a house coming in could take the shape of one in full view.
+     */
+    private fun diceShows(x: Float, scale: Float, r: StaticRuntime): Boolean {
+        val half = r.diceHalfUnits * scale
+        return x + half >= 0f && x - half <= diceScreenWidth
+    }
+
+    /**
+     * Gives each house and tower of [runtimes] its alternatives ([StaticRuntime.alternatives]), one per silhouette of its
+     * family (the houses' size kept, decision 8), each with its own roster and, for a tower, its own doorway. A place has
+     * none: the dice chooses its building.
+     */
+    private fun giveAlternatives(runtimes: List<StaticRuntime>) {
+        val deal = NeighbourhoodComposer.Deal()
+        val smallHouses = SilhouetteDeal.HOUSES.count { it.variant == SceneSpace.SceneVariant.HOUSE_SMALL }
+        val largeHouses = SilhouetteDeal.HOUSES.count { it.variant == SceneSpace.SceneVariant.HOUSE_LARGE }
+        for (r in runtimes) {
+            val spec = r.spec
+            if (r.place >= 0 || r.nearShop) continue
+            val variant = variantFor(spec)
+            val base: Int
+            val size: Int
+            when {
+                spec.type == SceneObjectType.HOUSE && variant == SceneSpace.SceneVariant.HOUSE_SMALL -> { base = 0; size = smallHouses }
+                spec.type == SceneObjectType.HOUSE && variant == SceneSpace.SceneVariant.HOUSE_LARGE -> { base = smallHouses; size = largeHouses }
+                spec.type == SceneObjectType.SKYSCRAPER && variant == SceneSpace.SceneVariant.TOWER -> { base = 0; size = SilhouetteDeal.TOWERS.size }
+                else -> continue
+            }
+            val family = NeighbourhoodTable.FAMILIES[variant] ?: continue
+            r.alternativesBase = base
+            r.allowedShapes = houseShapeMasks[spec] ?: BuildingDice.ALL_FACES
+            r.alternatives = Array(size) { k ->
+                StaticRuntime(spec.copy(silhouette = base + k)).also { alt ->
+                    alt.drawDepth = r.drawDepth
+                    giveRoster(alt, family, null, deal)
+                }
+            }
+        }
+    }
 
     /**
      * The active per-category configuration, applied **in place**, rebuilding only the runtime list
@@ -215,20 +330,23 @@ class SceneObjectRenderer(
      * ones; sorted when the list is built or the crest moves ([plantedAndSorted]), never per frame.
      */
     private var staticRuntimes: List<StaticRuntime> = buildStaticRuntimes()
+    /** The fleet's deck of the current car list, made with it ([buildCarRuntimes]); declared before the list. */
+    private var deck = VehicleDeck(deckSeed, 0)
+
     private var carRuntimes: List<CarRuntime> = buildCarRuntimes()
 
     /**
      * The near row's runtimes, back to front by their own depths in the street, which is the order of their lines of feet
      * ([SceneSpace.nearRowFeetYFraction] grows with the depth: a deeper object is drawn lower, larger and later): the
      * objects the switches and amounts keep of the street they repeat ([SceneObjectCatalog.NearRowEntry.source]), and its
-     * places, where the six buildings take turns, while the street's stand (*Show Shops* or *Show Public buildings*).
+     * places, where the dice rolls the seven buildings, while the street's stand (*Show Shops* or *Show Public buildings*).
      * Built with [staticRuntimes], from the same inputs.
      */
     private var nearRuntimes: List<StaticRuntime> = buildNearRuntimes()
 
     private fun buildNearRuntimes(): List<StaticRuntime> {
         val objects = nearPlan.objects
-            .filter { customization.keepCandidate(it.source, layout.densityScheme) }
+            .filter { it.source.type != SceneObjectType.PARASOL && customization.keepCandidate(it.source, layout.densityScheme) }
             .map { entry ->
                 StaticRuntime(customization.palmSpeciesApplied(entry.spec, layoutPlantsPalms)).also { r ->
                     r.scarecrowAside = customization.scarecrowStandsAside(entry.source, layout.densityScheme)
@@ -241,11 +359,13 @@ class SceneObjectRenderer(
                 .filter { k -> customization.keepCandidate(nearPlan.shopSources[k], layout.densityScheme) }
                 .map { k -> StaticRuntime(nearPlan.shops[k]).also { it.place = k; it.nearShop = true } }
         }
-        return (objects + shops).sortedBy { it.spec.depthFraction }.also(::giveRosters)
+        return (objects + shops).sortedBy { it.spec.depthFraction }.also(::giveRosters).also(::giveAlternatives)
     }
 
     private fun buildStaticRuntimes(): List<StaticRuntime> = layout.staticObjects
-        .filter { spec -> customization.keepCandidate(spec, layout.densityScheme) }
+        // The street's parasols stay in the layout, where the plan measures them, and are drawn nowhere: the parasols
+        // stand on the lake's shore ([drawLakeParasols], decision 137).
+        .filter { spec -> spec.type != SceneObjectType.PARASOL && customization.keepCandidate(spec, layout.densityScheme) }
         // The palms switch is resolved here and nowhere downstream (`DESIGN_NOTES.md` decisions 37 and
         // 39): from here on the slot *is* a tree or a palm, to the drawing, the size, the occlusion box
         // and the leaf recorder alike, so flipping it rebuilds this list (`staticStructurallyEquals`).
@@ -259,6 +379,7 @@ class SceneObjectRenderer(
         }
         .let(::plantedAndSorted)
         .also(::giveRosters)
+        .also(::giveAlternatives)
 
     /**
      * Every house and tower its roster and window layout, and every tower its doorway, once, as the
@@ -280,21 +401,26 @@ class SceneObjectRenderer(
 
     /**
      * [r]'s roster, windows and -- for anything but a house -- doorway, for the building drawn as
-     * [family]: one of the six among the houses when [storefront] is set ([r]'s spec its identity), a
+     * [family]: one of the seven among the houses when [storefront] is set ([r]'s spec its identity), a
      * house or a tower otherwise. [deal] is scratch.
      */
     private fun giveRoster(r: StaticRuntime, family: BuildingFamily, storefront: Storefront?, deal: NeighbourhoodComposer.Deal) {
         val spec = r.spec
         if (storefront != null) dealStorefront(family, storefront, spec, deal) else NeighbourhoodComposer.deal(family, spec, deal)
         val buildingSeed = buildingSeedOf(spec)
-        val people = WindowOccupants.occupantCount(themeSeed, buildingSeed, deal.peopleWindows, family.kind)
-        val house = family.kind == WindowBuildingKind.HOUSE
-        r.roster = WindowRoster.plan(
-            themeSeed, buildingSeed, deal.windowCount, deal.paneCount, people,
-            house = house,
-            moves = family.kind != WindowBuildingKind.SKYSCRAPER,
+        // Dealt nobody, a house, a station or a hospital with windows has one person ([WindowRoster.neverEmpty]).
+        val allPeople = WindowRoster.neverEmpty(
+            WindowOccupants.occupantCount(themeSeed, buildingSeed, deal.peopleWindows, family.kind), deal.peopleWindows, family.kind,
         )
-        r.windowLayout = WindowWalk.layoutOf(deal, open = !house)
+        // The bar's people, as many as it has, stand at its first floor's windows: its shop window is its customers'
+        // ([BarTerrace.upperFloors], [drawBarShowcase]).
+        val bar = storefront == Storefront.BAR
+        if (bar) BarTerrace.upperFloors(deal, barUpperDeal)
+        val rosterDeal = if (bar) barUpperDeal else deal
+        val people = if (bar) minOf(allPeople, rosterDeal.windowCount) else allPeople
+        val house = family.kind == WindowBuildingKind.HOUSE
+        r.roster = WindowRoster.plan(themeSeed, buildingSeed, rosterDeal.windowCount, rosterDeal.paneCount, people, house = house)
+        r.windowLayout = WindowWalk.layoutOf(rosterDeal, open = !house)
         if (!house) r.doorway = WindowWalk.Doorway()
     }
 
@@ -325,13 +451,18 @@ class SceneObjectRenderer(
         // Ranked once; per frame the count is compared with each stored rank ([update]), allocating
         // nothing. Every runtime starts off screen, so the first update() sets the hour's membership
         // before anything is drawn.
-        val ranks = CarSelection.selectionRanks(layout.cars, themeSeed)
+        // The slots' ranks on the deck's seed: which slots drive at a count is the deck's, a new one with each renderer
+        // ([VehicleDeck.newSeed]). A new deck with each list, every card in hand.
+        val ranks = CarSelection.selectionRanks(layout.cars, deckSeed)
         val n = CarSelection.countFor(customization.cars.density, layout.cars.size)
+        val newDeck = VehicleDeck(deckSeed, layout.cars.size)
+        deck = newDeck
         return layout.cars
             .mapIndexed { index, spec ->
                 CarRuntime(spec, index, ranks[index]).apply {
                     active = CarSelection.isKept(ranks[index], n)
                     targetActive = active
+                    if (active) card = newDeck.deal(index)
                 }
             }
             .sortedBy { it.spec.laneYFraction }
@@ -364,6 +495,22 @@ class SceneObjectRenderer(
     private val roadLaneMaxFraction: Float = layout.cars.maxOfOrNull { it.laneYFraction } ?: 0f
 
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+
+    /**
+     * The tables before the bar ([BarTerrace]): when the terrace was last in use or out of it (the bar's people in and no
+     * rain), and when the bar's people were last in or out (its shop window). Moved on once a frame in [advanceDoorways].
+     */
+    private val terraceFlips = BarTerrace.Flips()
+
+    /** The bar's chairs and window as read for this renderer's frame ([BarTerrace.Reading]): its own. */
+    private val barReading = BarTerrace.Reading()
+    private val barHoursFlips = BarTerrace.Flips()
+
+    /** The seed of the bar being drawn, its copy's ([barSeedOf]): set before the bar is drawn, read by its shop window. */
+    private var barSeed = 0
+
+    /** The moving vehicles' headlights on the road ahead ([HeadlightCone]). */
+    private val headlightCone = HeadlightCone()
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 2.5f
@@ -373,7 +520,7 @@ class SceneObjectRenderer(
 
     /**
      * This frame's scene hour, for the opening hours ([BusinessHours], [draw]'s `hour24`): a building
-     * asks [SceneCustomization.opennessFor] at it, a tower by what it is drawn as, one of the six among
+     * asks [SceneCustomization.opennessFor] at it, a tower by what it is drawn as, one of the seven among
      * the houses by what it is ([Storefront]). A field set once a frame, like the paints, rather than a
      * parameter threaded several calls deep. With a group's switch off the openness is 1.
      */
@@ -515,6 +662,12 @@ class SceneObjectRenderer(
         /** How far a wheel of [radius] has turned after [driven] units of road, in degrees: it rolls, never slides. */
         fun wheelTurnDegrees(driven: Float, radius: Float): Float = -(driven / radius) * 57.29578f
 
+        /** How high the fire engine stands off its wheels after [driven] units of its road: 0 to [FIRE_TRUCK_BOUNCE_UNITS]. */
+        fun fireTruckBounceUnits(driven: Float): Float {
+            val s = kotlin.math.sin(driven * FIRE_TRUCK_BOUNCE_RATE)
+            return s * s * FIRE_TRUCK_BOUNCE_UNITS
+        }
+
         /** How high a car stands off its wheels after [driven] units of road (decision 121): 0 to [CAR_BOUNCE_UNITS]. */
         fun carBounceUnits(driven: Float): Float {
             val s = kotlin.math.sin(driven * CAR_BOUNCE_RATE)
@@ -629,7 +782,7 @@ class SceneObjectRenderer(
                     }
             // By depth, never by a hash of the position (which would tie identity to the jitter): a
             // tower on the skyline, a place among the houses in a third of the shop band, its row of the
-            // size table; which of the six stands there is the street's ([StorefrontStreet]). These
+            // size table; which of the seven stands there is the dice's ([BuildingDice]). These
             // arms read the same thresholds as `SceneObject.singleShopPerVariant`,
             // `SilhouetteDeal.catalogueFor` and `CustomThemeData.migrateDuplicateStorefronts`
             // (`SceneVariantResolutionTest`, `PrePassSixThemeMigrationTest`).
@@ -922,10 +1075,43 @@ class SceneObjectRenderer(
 
         /**
          * The bounce of a driving car (decision 121): `sin^2` of the road it has driven, [CAR_BOUNCE_UNITS] at its top
-         * (about 2 px in the near lane), at [CAR_BOUNCE_RATE] radians a unit of road. The fire engine does not bounce.
+         * (about 2 px in the near lane), at [CAR_BOUNCE_RATE] radians a unit of road. The fire engine has a bounce of its own, below.
          */
         const val CAR_BOUNCE_UNITS = 2.4f
         const val CAR_BOUNCE_RATE = 0.12f
+
+        /**
+         * The fire engine's bounce (decision 121): `sin^2` of the road it has driven, slower and
+         * lower than a car's -- up to [FIRE_TRUCK_BOUNCE_UNITS] of its own units, about 2 px in the near lane.
+         */
+        const val FIRE_TRUCK_BOUNCE_UNITS = 1.6f
+        const val FIRE_TRUCK_BOUNCE_RATE = 0.08f
+
+        /** The police car's wide blue band (decision 121): its colour, and where it stands about the livery line. */
+        val POLICE_BAND_COLOUR = 0xFF2B4A73.toInt()
+        const val POLICE_BAND_INSET_UNITS = 4f
+        const val POLICE_BAND_TOP_UNITS = -1f
+        const val POLICE_BAND_BOTTOM_UNITS = 5.5f
+
+        /** The taxi's second row of chequer (decision 121): under the first livery's, squares of [LIVERY_CHEQUER_UNITS]. */
+        const val LIVERY_SECOND_ROW_OFFSET_UNITS = 4.5f
+        const val LIVERY_SECOND_ROW_HEIGHT_UNITS = 3.4f
+        const val LIVERY_CHEQUER_UNITS = 4f
+        val TAXI_CHEQUER_DARK = 0xFF2B2A33.toInt()
+        val TAXI_CHEQUER_LIGHT = 0xFFF5F0E2.toInt()
+
+        /** The ambulance's colours (decision 121), in the order of [VehicleShapeTable.AMBULANCE_PARTS]' roles. */
+        val AMBULANCE_WHITE = 0xFFF4F1EA.toInt()
+        val AMBULANCE_UNDER = 0xFFC9C3B6.toInt()
+        val AMBULANCE_RED = 0xFFC8352E.toInt()
+        val AMBULANCE_BLUE = 0xFF3D64B8.toInt()
+        val AMBULANCE_BAR_BASE = 0xFF2B2A33.toInt()
+        /** How deep the snow lies on the ambulance's roof under the winter palette. */
+        const val AMBULANCE_SNOW_DEPTH_UNITS = 2.6f
+        val AMBULANCE_COLOURS = intArrayOf(
+            WINDOW_GLASS_DAY, AMBULANCE_WHITE, CAR_FRAME_COLOUR, 0xFFDCE2E4.toInt(), AMBULANCE_UNDER,
+            0xFFDAD5CB.toInt(), 0xFFB9B2A4.toInt(), AMBULANCE_RED,
+        )
 
         /** The parked cars (decision 124): their lane, just behind the far lane, and where along a tile they stand. */
         const val PARKED_LANE_OFFSET_FRACTION = -0.017f
@@ -1131,7 +1317,7 @@ class SceneObjectRenderer(
         const val CAR_PASSENGER_Y_UNITS = CAR_SILL_Y_UNITS
 
         /**
-         * No seat back is drawn: «Cut-out» cuts a car's glass as *two* holes with a 3.5-unit pillar of
+         * No seat back is drawn: "Cut-out" cuts a car's glass as *two* holes with a 3.5-unit pillar of
          * body paper between them (x 0.5 to 4), where a seat back would stand, so the mark between the
          * seats is the artwork's and the shoulders close over its lower half.
          */
@@ -1139,7 +1325,7 @@ class SceneObjectRenderer(
         /**
          * The fire engine's cab glass, painted into `firetruck_body`: 19 units from -13 to the sill
          * at 6, following the upright windscreen. Its driver sits at 90 % as every seated person
-         * (decision 122) and keeps the cab's glass as it is drawn, the maintainer's choice: about 26 %
+         * (decision 122) and keeps the cab's glass as it is drawn: about 26 %
          * of air above the head, the one cabin past the 10-25 % band (decision 122 says so).
          */
         const val FIRE_TRUCK_GLASS_HEIGHT_UNITS = 19f
@@ -1148,7 +1334,7 @@ class SceneObjectRenderer(
         const val FIRE_TRUCK_HEAD_Y_UNITS = FIRE_TRUCK_SILL_Y_UNITS
 
         /**
-         * The fire engine in the cars' «Cut-out» language, its cab roof eight units below the body roof
+         * The fire engine in the cars' "Cut-out" language, its cab roof eight units below the body roof
          * (the line that says truck, not a large car), its windscreen upright with room for a table-sized
          * head. The canvas, trimmed to the ink, is blitted at its top-left (-50,-25).
          */
@@ -1191,6 +1377,12 @@ class SceneObjectRenderer(
 
         /** Added to a near-row runtime's index for its leaves' identity ([leafCopyId]), apart from the street's. */
         internal const val NEAR_LEAF_RUNTIME_OFFSET = 10_000
+
+        /** The dice's slots: the street's objects from 0, the near row's from half of them ([BuildingDice]). */
+        const val DICE_SLOTS = 1024
+
+        /** What can stand on a house's or a building's paper past its walls, in units: snow, lights, a chimney's first smoke. */
+        const val DICE_INK_MARGIN_UNITS = 12f
 
         /** Added to a flower's or a pile's index under the road, so the near meadow's scatter is not the street's. */
         private const val NEAR_SCATTER_SALT = 7919
@@ -1307,7 +1499,7 @@ class SceneObjectRenderer(
          * The physical copy [anchorXOf]'s representative belongs to (the copy at `x + tileIndex *
          * tileWidth` is `representativeCopy + tileIndex`), by [anchorXOf]'s own expressions, with the
          * scroll's whole tiles ([GroundGeometry.scrollTileBias]) taken out: a copy keeps its number while
-         * the wrap moves on. [StorefrontStreet] deals a place's building by it.
+         * the wrap moves on. [BuildingDice] rolls a copy that comes in with a new number.
          */
         internal fun representativeCopy(tileFractionX: Float, geom: GroundGeometry): Int {
             val wrapped = geom.shiftXWrapped + tileFractionX * geom.tileWidth < -geom.tileWidth * 0.5f
@@ -1325,11 +1517,9 @@ class SceneObjectRenderer(
     }
 
     /**
-     * The two accent colours tinted at run time, belonging to no sprite: the parasol's pole (a
-     * `drawRect`) and the penguin's belly (a mask). Every other accent is its sprite's own colour, and a
-     * tint over finished art would compound a second one (`SpriteTintClassTest`).
+     * The accent colour tinted at run time over a mask: the penguin's belly. Every other accent is its sprite's own colour,
+     * and a tint over finished art would compound a second one (`SpriteTintClassTest`).
      */
-    private val parasolPoleColor = 0xFFEFE0CE.toInt()
     private val penguinBellyColor = PENGUIN_BELLY_COLOR
 
     // Road (drawn under any cars the theme has); its asphalt is [ROAD_COLOR_DAY]/[ROAD_COLOR_NIGHT]
@@ -1356,7 +1546,11 @@ class SceneObjectRenderer(
             // Wrap by subtracting the span, never by assigning a fixed value: subtracting keeps the
             // head start a car has over the one behind it, so a queue laid out evenly at generation
             // stays evenly spaced indefinitely instead of closing into a pack on its first lap.
-            if (c.progress > 1.3f) c.progress -= SceneObjectCatalog.CAR_LOOP_SPAN
+            var wrapped = false
+            if (c.progress > 1.3f) {
+                c.progress -= SceneObjectCatalog.CAR_LOOP_SPAN
+                wrapped = true
+            }
             // Membership sync: a count change -- a slider, or the dusk crossfade above -- takes
             // effect per car, and only while that car is off the visible span: an addition
             // drives in from its loop entry, a removal finishes the pass it is on. On screen,
@@ -1364,6 +1558,11 @@ class SceneObjectRenderer(
             c.targetActive = CarSelection.isKept(c.selectionRank, targetCount)
             if (c.active != c.targetActive && CarSelection.offScreen(c.progress)) {
                 c.active = c.targetActive
+                // The deck (decision 123): a slot that joins the road takes a card, one that leaves gives its back.
+                if (c.active) c.card = deck.deal(c.layoutIndex) else { deck.giveBack(c.layoutIndex); c.card = -1 }
+            } else if (wrapped && c.active) {
+                // Off screen, round its loop: it comes back as the next vehicle of the deck.
+                c.card = deck.deal(c.layoutIndex)
             }
         }
     }
@@ -1507,7 +1706,7 @@ class SceneObjectRenderer(
     ): IntArray {
         personColours[PeopleLayerTable.SKIN] = PeopleColours.skin(skinIndex)
         personColours[PeopleLayerTable.HEAD] = PeopleColours.head(
-            themeId.hashCode(), address, crossing, PeopleLayerTable.HEAD_WORN[kind][season], headChannel,
+            themeSeed, address, crossing, PeopleLayerTable.HEAD_WORN[kind][season], headChannel,
         )
         personColours[PeopleLayerTable.TOP] = PeopleColours.top(outfit)
         personColours[PeopleLayerTable.BOTTOM] = PeopleColours.bottom(outfit)
@@ -1761,6 +1960,12 @@ class SceneObjectRenderer(
      * class's own: the opening hours' [frameHour] and the people's colour clock ([clockSeconds]).
      * Noon by default, for the tests that draw a frame directly.
      */
+    /**
+     * The rain and the snow drawn with the street, back to front ([GroundedPrecipitation], decision 138): set by
+     * `PaperRenderer` each frame; its drops that land behind a thing are drawn before it. Null where nobody set it.
+     */
+    internal var precipitation: GroundedPrecipitation? = null
+
     fun draw(canvas: SceneCanvas, geom: GroundGeometry, dayBlend: Float, elapsedSeconds: SceneTime, screenWidth: Float, screenHeight: Float, hour24: Float = 12f) {
         // The people's colours are dealt per crossing off this clock, not `elapsedSeconds`, which
         // restarts with the process and would deal the same hand every time ([PeopleColours]).
@@ -1768,7 +1973,10 @@ class SceneObjectRenderer(
         frameHour = hour24
         frameSnowColour = if (customization.winterColorsEnabled) GroundSnow.snowAt(customization, dayBlend) else SpriteBlitter.UNTINTED
         advanceDoorways(elapsedSeconds)
+        dice.beginFrame()
+        diceScreenWidth = screenWidth
         leafSourceCount = 0
+        val precip = precipitation
         drawGroundFlowers(canvas, geom, screenWidth, screenHeight)
         drawGroundPiles(canvas, geom, screenWidth, screenHeight)
         // Already depth-sorted. The index is each object's identity for its leaves; an indexed loop,
@@ -1776,6 +1984,8 @@ class SceneObjectRenderer(
         for (runtimeIndex in staticRuntimes.indices) {
             val r = staticRuntimes[runtimeIndex]
             val groundY = screenHeight * SceneSpace.groundYFraction(r.drawDepth)
+            // The drops that land behind this object, drawn before it.
+            precip?.drawUpTo(groundY)
             // Properties of the object, once here rather than per copy, at its drawn depth.
             val effectiveScale = effectiveScaleFor(r.spec, r.drawDepth, screenHeight)
             val halfWidth = MAX_OBJECT_HALF_WIDTH_UNITS * effectiveScale
@@ -1783,6 +1993,7 @@ class SceneObjectRenderer(
             // Each copy drawn is numbered ([copyOf]): a place draws the building the street deals that copy, and a
             // tree sheds that copy's leaves.
 
+            diceSlot = if (runtimeIndex < DICE_SLOTS / 2) runtimeIndex else -1
             if (geom.tileWidth <= 0f) {
                 // No tiling period before the surface is sized (tileWidth 0): draw the object once
                 // if visible. A correctness guard: the enumeration below divides by tileWidth.
@@ -1806,6 +2017,7 @@ class SceneObjectRenderer(
             }
         }
 
+        precip?.drawUpTo(screenHeight * SceneSpace.roadTopYFraction())
         drawRoad(canvas, dayBlend, screenWidth, screenHeight, geom.shiftXWrapped, geom.tileWidth)
 
         // **People before traffic: every pedestrian is farther away than every car.** The pavement
@@ -1831,11 +2043,14 @@ class SceneObjectRenderer(
         }
 
         // **Below the road, in front of the cars: the near row** (`DESIGN_NOTES.md` §12, decision 96) -- its meadow's
-        // flowers and piles, its houses, trees, decorations and shops, then the people of its pavement in front of them.
+        // flowers and piles, its houses, trees, decorations and shops, then the people of its pavement in front of them; the
+        // drops that land on the road and the pavement before them.
+        precip?.drawUpTo(screenHeight * SceneSpace.NEAR_MEADOW_TOP_Y_FRACTION)
         drawGroundFlowers(canvas, geom, screenWidth, screenHeight, near = true)
         drawGroundPiles(canvas, geom, screenWidth, screenHeight, near = true)
         drawNearRow(canvas, geom, dayBlend, elapsedSeconds, screenWidth, screenHeight)
         drawPeople(canvas, geom, screenWidth, screenHeight, elapsedSeconds, dayBlend, nearPavement)
+        dice.endFrame()
     }
 
     /**
@@ -1855,6 +2070,8 @@ class SceneObjectRenderer(
         for (index in nearRuntimes.indices) {
             val r = nearRuntimes[index]
             val groundY = screenHeight * SceneSpace.nearRowFeetYFraction(r.spec.depthFraction)
+            // The drops that land behind this object, drawn before it.
+            precipitation?.drawUpTo(groundY)
             val scale = nearScaleFor(r.spec, screenHeight)
             val halfWidth = MAX_OBJECT_HALF_WIDTH_UNITS * scale
             val x = anchorX(r.spec, geom)
@@ -1864,6 +2081,7 @@ class SceneObjectRenderer(
                 val copyX = x + tileIndex * geom.tileWidth
                 if (!isHorizontallyVisible(copyX, halfWidth, screenWidth)) continue
                 val copy = copyOf(r.spec.tileFractionX, geom, tileIndex)
+                diceSlot = if (index < DICE_SLOTS / 2) DICE_SLOTS / 2 + index else -1
                 drawStaticObject(canvas, r, copyX, groundY, scale, dayBlend, elapsedSeconds, copy)
                 recordLeafSource(r, leafCopyId(NEAR_LEAF_RUNTIME_OFFSET + index, copy), x = copyX, groundY = groundY, scale = scale)
             }
@@ -1879,8 +2097,22 @@ class SceneObjectRenderer(
         val settle = doorwaysSettle || WindowWalk.hourJumped(doorwayHour, frameHour)
         doorwaysSettle = false
         doorwayHour = frameHour
+        // The bar's people, the rain and the snow, for its tables and its shop window: a cut makes nobody walk.
+        val barIn = customization.peopleFor(Storefront.BAR, 1, frameHour) > 0
+        barHoursFlips.update(barIn, elapsed.seconds, settle)
+        terraceFlips.update(barIn && !rainingNow && !snowingNow, elapsed.seconds, settle)
         for (index in staticRuntimes.indices) {
             val r = staticRuntimes[index]
+            // A tower's alternatives keep their own hours too: the one the dice shows next is where its clock says.
+            val alternatives = r.alternatives
+            if (alternatives != null) for (a in alternatives) {
+                val d = a.doorway ?: continue
+                val ro = a.roster ?: continue
+                val la = a.windowLayout ?: continue
+                val v = variantFor(a.spec)
+                d.advance(ro, la, elapsed, present = customization.peopleFor(v, ro.people, frameHour),
+                    open = customization.opennessFor(v, frameHour) >= 1f, settle = settle)
+            }
             val doorway = r.doorway ?: continue
             val roster = r.roster ?: continue
             val layout = r.windowLayout ?: continue
@@ -1892,7 +2124,7 @@ class SceneObjectRenderer(
                 settle = settle,
             )
         }
-        // The near row's six buildings, whether a place shows them or not.
+        // The near row's seven buildings, whether a place shows them or not.
         val near = nearShops
         if (near != null) {
             for (index in near.indices) {
@@ -1909,7 +2141,7 @@ class SceneObjectRenderer(
                 )
             }
         }
-        // The six buildings among the houses too, whether a place shows them or not.
+        // The seven buildings among the houses too, whether a place shows them or not.
         val buildings = storefronts ?: return
         for (index in buildings.indices) {
             val r = buildings[index]
@@ -2027,7 +2259,7 @@ class SceneObjectRenderer(
         )
         // The population arrives sorted far-to-near by each figure's own baseline
         // ([PedestrianPopulation]), so drawing it in order puts the nearest figure on top.
-        val population = populationAt(pavement, themeId.hashCode() xor pavement.seedSalt, density)
+        val population = populationAt(pavement, themeSeed xor pavement.seedSalt, density)
         val umbrellaCarrying = pavement.umbrellaCarrying
         val personCrossing = pavement.personCrossing
         val personTone = pavement.personTone
@@ -2085,7 +2317,7 @@ class SceneObjectRenderer(
             val crossing = personCrossing[walkStagger]
             val colours = coloursFor(
                 walkStagger, crossing, person.kindIndex, seasonIdx,
-                PeopleColours.outfit(themeId.hashCode(), walkStagger, crossing),
+                PeopleColours.outfit(themeSeed, walkStagger, crossing),
                 // The tone, rotated by the crossing and held with it ([dealTone]).
                 personTone[walkStagger],
             )
@@ -2136,13 +2368,16 @@ class SceneObjectRenderer(
      */
     private fun dealTone(person: Pedestrian, address: Int, crossing: Int, presentMask: Int, personTone: IntArray): Int =
         PeopleColours.keepingSpread(
-            PeopleColours.toneIndex(person.skinIndex, themeId.hashCode(), address, crossing),
+            PeopleColours.toneIndex(person.skinIndex, themeSeed, address, crossing),
             address, personTone, presentMask,
         )
 
     // ---- The umbrella in the hand --------------------------------------------------------------
     /** Set once per frame by [PaperRenderer]: exactly the predicate `drawPrecipitation` rains on. */
     var rainingNow = false
+
+    /** Set once per frame by [PaperRenderer]: snow falling, which empties the bar's tables as the rain does (decision 136). */
+    var snowingNow = false
 
     private val umbrellaHandlePaint = Paint().apply { color = 0xFF5B4A3E.toInt(); style = Paint.Style.FILL }
 
@@ -2165,7 +2400,7 @@ class SceneObjectRenderer(
         // already in hand.
         val colour = PedestrianCarry.canopyColour(
             CandidateNoise.value(
-                PeopleColours.crossingSeed(themeId.hashCode(), crossing),
+                PeopleColours.crossingSeed(themeSeed, crossing),
                 addr,
                 PedestrianCarry.CH_UMBRELLA_COLOUR,
             ),
@@ -2237,14 +2472,6 @@ class SceneObjectRenderer(
     }
 
     /**
-     * The building the street's place of rank `rank` deals in its copy `copy` ([StorefrontStreet.storefrontAt]), for the near
-     * row's ([SceneObjectCatalog.nearBuilding]): made once, so the draw path allocates nothing.
-     */
-    private val streetDeal = SceneObjectCatalog.StreetDeal { copy, rank ->
-        StorefrontStreet.storefrontAt(themeSeed, StorefrontStreet.placeIndex(copy, rank, places.size), streetDeckA, streetDeckB)
-    }
-
-    /**
      * Paints one tile copy of an object at [x]/[y], at [effectiveScale]. No culling here: [draw] culls
      * with the extent of this same scale, or an object would be culled at one size and drawn at another.
      */
@@ -2262,46 +2489,62 @@ class SceneObjectRenderer(
         canvas.translate(x, y)
         canvas.scale(effectiveScale, effectiveScale)
 
-        // A place of the near row draws the building its deck deals this copy, never one the street's places over it deal
-        // in their copies, nor its neighbours' ([SceneObjectCatalog.nearBuilding]), with that building's own runtime
-        // ([nearShops]); a turn of a group switched off stays empty (decision 109), the others' turns as they are.
+        // A place of the near row draws the building the dice gives this copy, never one on the screen in either row
+        // ([BuildingDice]), with that building's own runtime ([nearShops]); a building of a group switched off leaves the
+        // place empty (decision 109).
         val nearBuildings = nearShops
         if (r.nearShop && nearBuildings != null) {
-            val shop = SceneObjectCatalog.nearBuilding(themeSeed, nearPlan, copy, r.place, streetDeal, nearShopDeck)
+            val shop = Storefront.ALL[dice.valueFor(diceSlot, BuildingDice.POP_BUILDINGS, copy, 0, Storefront.ALL.size, themeSeed, x, diceInside(x, effectiveScale, r), drawingShows = diceShows(x, effectiveScale, r))]
             if (customization.groupStands(shop.group)) {
-                drawNeighbourhoodBuilding(canvas, nearBuildings[shop.ordinal], elapsed, dayBlend, variantFor(r.spec), shop)
+                val building = nearBuildings[shop.ordinal]
+                if (shop == Storefront.BAR) barSeed = barSeedOf(building, r.place * 7 + copy * 131 + 5)
+                drawNeighbourhoodBuilding(canvas, building, elapsed, dayBlend, variantFor(r.spec), shop)
+                if (shop == Storefront.BAR) drawBarTables(canvas, building, elapsed, dayBlend, variantFor(r.spec))
             }
             canvas.restore()
             return
         }
-        // A place draws, at its own size, the building the street deals this copy ([StorefrontStreet]),
-        // with that building's own runtime ([storefronts]); empty in a turn of a group switched off.
+        // A place draws, at its own size, the building the dice gives this copy ([BuildingDice]), with that building's own
+        // runtime ([storefronts]); empty for a building of a group switched off.
         val buildings = storefronts
         if (r.place >= 0 && buildings != null) {
-            val storefront = StorefrontStreet.storefrontAt(
-                themeSeed, StorefrontStreet.placeIndex(copy, r.place, places.size), streetDeckA, streetDeckB,
-            )
+            val storefront = Storefront.ALL[dice.valueFor(diceSlot, BuildingDice.POP_BUILDINGS, copy, 0, Storefront.ALL.size, themeSeed, x, diceInside(x, effectiveScale, r), drawingShows = diceShows(x, effectiveScale, r))]
             if (customization.groupStands(storefront.group)) {
-                drawNeighbourhoodBuilding(canvas, buildings[storefront.ordinal], elapsed, dayBlend, variantFor(r.spec), storefront)
+                val building = buildings[storefront.ordinal]
+                if (storefront == Storefront.BAR) barSeed = barSeedOf(building, r.place * 7 + copy * 131)
+                drawNeighbourhoodBuilding(canvas, building, elapsed, dayBlend, variantFor(r.spec), storefront)
+                if (storefront == Storefront.BAR) drawBarTables(canvas, building, elapsed, dayBlend, variantFor(r.spec))
             }
             canvas.restore()
             return
         }
 
+        // A house's or a tower's silhouette by the dice, this copy's ([giveAlternatives]): the street's and the near row's
+        // houses one population, never a shape already on the screen while one is free; a house in front of a place
+        // only among its allowed shapes ([StaticRuntime.allowedShapes], decision 141).
+        val alternatives = r.alternatives
+        val shape = if (alternatives != null) {
+            val pop = when {
+                r.spec.type == SceneObjectType.SKYSCRAPER -> BuildingDice.POP_CROWN
+                r.alternativesBase == 0 -> BuildingDice.POP_HOUSE_SMALL
+                else -> BuildingDice.POP_HOUSE_LARGE
+            }
+            alternatives[dice.valueFor(diceSlot, pop, copy, r.alternativesBase, alternatives.size, themeSeed, x, diceInside(x, effectiveScale, r), r.allowedShapes, diceShows(x, effectiveScale, r)) - r.alternativesBase]
+        } else r
         // Dispatched on the same variant the scale was derived from, so an object can never be
         // sized as one drawing and painted as another.
         when (variantFor(r.spec)) {
             SceneSpace.SceneVariant.HOUSE_SMALL ->
                 if (r.spec.type == SceneObjectType.HOUSE) {
-                    drawNeighbourhoodBuilding(canvas, r, elapsed, dayBlend, SceneSpace.SceneVariant.HOUSE_SMALL)
+                    drawNeighbourhoodBuilding(canvas, shape, elapsed, dayBlend, SceneSpace.SceneVariant.HOUSE_SMALL)
                 }
             SceneSpace.SceneVariant.HOUSE_LARGE ->
-                drawNeighbourhoodBuilding(canvas, r, elapsed, dayBlend, SceneSpace.SceneVariant.HOUSE_LARGE)
+                drawNeighbourhoodBuilding(canvas, shape, elapsed, dayBlend, SceneSpace.SceneVariant.HOUSE_LARGE)
             // Never dispatched: a fir is a state of a TREE ([standsAsFir]), in the variant table only
             // for its height.
             SceneSpace.SceneVariant.FIR -> Unit
             SceneSpace.SceneVariant.TOWER ->
-                drawNeighbourhoodBuilding(canvas, r, elapsed, dayBlend, SceneSpace.SceneVariant.TOWER)
+                drawNeighbourhoodBuilding(canvas, shape, elapsed, dayBlend, SceneSpace.SceneVariant.TOWER)
             SceneSpace.SceneVariant.RESTAURANT ->
                 drawNeighbourhoodBuilding(canvas, r, elapsed, dayBlend, SceneSpace.SceneVariant.RESTAURANT)
             SceneSpace.SceneVariant.BAR ->
@@ -2310,7 +2553,8 @@ class SceneObjectRenderer(
                 drawNeighbourhoodBuilding(canvas, r, elapsed, dayBlend, SceneSpace.SceneVariant.SCHOOL)
             SceneSpace.SceneVariant.TREE -> drawTree(canvas, r, elapsed, dayBlend)
             SceneSpace.SceneVariant.PALM_TREE -> drawPalmTree(canvas, r, elapsed, dayBlend)
-            SceneSpace.SceneVariant.PARASOL -> drawParasol(canvas, r, elapsed, dayBlend)
+            // Never kept in the street ([buildStaticRuntimes]): the parasols stand on the lake's shore.
+            SceneSpace.SceneVariant.PARASOL -> Unit
             SceneSpace.SceneVariant.SNOWMAN -> drawSnowman(canvas, r, elapsed, dayBlend)
             SceneSpace.SceneVariant.GIFT -> drawGift(canvas, r, dayBlend)
             SceneSpace.SceneVariant.PENGUIN -> drawPenguin(canvas, r, elapsed, dayBlend)
@@ -2605,13 +2849,20 @@ class SceneObjectRenderer(
                     PartRole.LAMP -> drawPorchLight(canvas, x = part.x, y = footY + part.y, lit = glassNight)
                     PartRole.OCCUPANTS -> if (roster != null && layout != null) {
                         val windows = piece.windows
+                        // The bar's people at its upper windows, numbered as they come ([giveRoster]); its ground-floor glass is
+                        // its customers' ([drawBarShowcase]).
+                        val bar = storefront == Storefront.BAR
+                        val firstWindow = if (bar) BarTerrace.upperWindowsBefore(deal, index) else placed.firstWindow
+                        var upper = 0
                         for (windowIndex in windows.indices) {
                             val window = windows[windowIndex]
+                            if (bar && !BarTerrace.isUpper(piece, footY, window)) continue
                             drawWindowPeople(
-                                canvas, r, roster, layout, family.kind, placed.firstWindow + windowIndex,
+                                canvas, r, roster, layout, family.kind, firstWindow + (if (bar) upper++ else windowIndex),
                                 window.x, footY + window.y, window.w, window.h,
                             )
                         }
+                        if (bar && footY == 0f) drawBarShowcase(canvas, r, piece, family.kind, elapsed.seconds)
                     }
                 }
             }
@@ -2746,6 +2997,326 @@ class SceneObjectRenderer(
      * window), on a sill at [cx], [cy], sized by a pane [winW] wide, [facing] +1 as drawn or -1 mirrored.
      * [clipped]: only the part inside the clip box, in the building's units -- a walker cut to its pane.
      */
+    // ------------------------------------------------------------------ the tables before the bar
+
+    /** The seed of a bar's tables and shop window: its identity's, and [salt] -- its place and copy, the near row's apart. */
+    private fun barSeedOf(r: StaticRuntime, salt: Int): Int = buildingSeedOf(r.spec) * 17 + salt
+
+    /** The bar's door in [neighbourhoodDeal] once dealt: its middle and its width, in the bar's units. */
+    private var barDoor = 8f
+    private var barDoorW = 12f
+
+    private fun findBarDoor() {
+        val deal = neighbourhoodDeal
+        barDoor = 14f
+        barDoorW = 12f
+        for (index in 0 until deal.size) {
+            val d = deal[index].piece.door ?: continue
+            if (deal[index].baseY == 0f) { barDoor = d.x + d.w * 0.5f; barDoorW = d.w }
+        }
+    }
+
+    /**
+     * The tables before the bar [r] (the bar's runtime), at the size the place draws the bar ([drawNeighbourhoodBuilding]'s
+     * scale), in its units: the chairs, the customers sitting or walking between the door and their chair, then the tables
+     * in front ([BarTerrace]). Shut or in the rain they stay out, empty. Nothing allocated.
+     */
+    private fun drawBarTables(canvas: SceneCanvas, r: StaticRuntime, elapsed: SceneTime, dayBlend: Float, variant: SceneSpace.SceneVariant) {
+        val placeFamily = NeighbourhoodTable.FAMILIES[variant] ?: return
+        dealStorefront(Storefront.BAR.family, Storefront.BAR, r.spec, neighbourhoodDeal)
+        findBarDoor()
+        val door = barDoor
+        val doorW = barDoorW
+        val t = elapsed.seconds
+        val scale = variant.spriteUnitsTall / placeFamily.unitsTall
+        canvas.save()
+        canvas.scale(scale, scale)
+        val p = fillPaint
+        for (c in 0 until BarTerrace.CHAIRS) drawBarChair(canvas, p, BarTerrace.chairX(c, door, doorW), BarTerrace.chairFacing(c), dayBlend)
+        val season = outdoorSeasonIndex()
+        val k = BarTerrace.SPRITE_TO_PIECE
+        for (c in 0 until BarTerrace.CHAIRS) {
+            when (barReading.chair(t, barSeed, c, door, doorW, terraceFlips)) {
+                BarTerrace.WALKING -> {
+                    val frame = ((t * 3.2).toLong() % 4).toInt()
+                    drawBarCustomer(canvas, PeopleLayerTable.WALK[barReading.family][season][frame], -PERSON_ANCHOR_X_UNITS, -PERSON_ANCHOR_Y_UNITS,
+                        barReading.x, k, barReading.facing < 0, barReading.who, barReading.family, season)
+                }
+                BarTerrace.SITTING -> drawBarCustomer(
+                    canvas, PeopleLayerTable.SEAT[barReading.family][season][if (barReading.cup) 1 else 0],
+                    PeopleLayerTable.SEAT_X, PeopleLayerTable.SEAT_GROUND_Y, barReading.x, k, barReading.facing < 0,
+                    barReading.who, barReading.family, season,
+                )
+            }
+        }
+        for (table in 0 until BarTerrace.TABLES) drawBarTable(canvas, p, BarTerrace.tableX(table, door, doorW), dayBlend)
+        canvas.restore()
+    }
+
+    /** The parasols' sail, the deckchairs' cloth: scratch for [drawLakeParasols], made with the renderer. */
+    private val lakeShape = SceneShape(6)
+
+    /** Who is under each parasol ([LakeParasols.Visitor]): this renderer's own reader. */
+    private val shoreVisitor = LakeParasols.Visitor()
+
+    /**
+     * **The parasols on the lake's shore** ([LakeParasols], decision 137), drawn by `PaperRenderer` after the lake and before
+     * the hills, which cover what stands below the crest's line: under *Show Parasols* at its amount, only where the lake has
+     * a shore ([LakeParasols.shore]). [lakeTop] is the water's top on the screen, [shift] and [tileWidth] the hills' own
+     * scroll and [tileBias] the tiles that scroll is past its wrap ([LakeParasols.groupCopy]), [phase] the crest's
+     * ([SceneSpace.hillCrestPhase]); [t] the scene's time; [falling] whether rain or snow falls this frame. Nothing allocated.
+     */
+    fun drawLakeParasols(
+        canvas: SceneCanvas, t: Double, screenW: Float, screenH: Float, lakeTop: Float, shift: Float, tileWidth: Float,
+        tileBias: Int, phase: Float, dayBlend: Float, falling: Boolean,
+    ) {
+        val c = customization
+        if (!c.parasols.visible) return
+        val crest = crestShapeAt(phase)
+        if (LakeParasols.shore(c.lake, c.hillsVariation, crest) != LakeParasols.Shore.SHORE) return
+        val count = LakeParasols.count(c.parasols.density)
+        if (count == 0 || tileWidth <= 0f) return
+        val m = SceneSpace.LAKE_PIXELS_PER_METRE * SceneSpace.sceneScale(screenH)
+        val variation = c.hillsVariation
+        // Nobody by night, while rain or snow falls, or in winter clothes.
+        val people = dayBlend > 0.5f && !falling && outdoorSeasonIndex() == 0
+        val stripe1 = c.parasolStripeColor(0, dayBlend)
+        val stripe2 = c.parasolStripeColor(1, dayBlend)
+        val water = LakeParasols.WATER_ABOVE_METRES * m
+        val humps = crest.humpTileX
+        for (copy in -1..2) for (hump in humps.indices) {
+            // Every hump of the crest, the two big ones and the small ones: a group on each.
+            val high = humps[hump]
+            val peakX = shift + (high + copy) * tileWidth
+            if (peakX < -tileWidth * 0.5f - 12f * m || peakX > screenW + 12f * m) continue
+            // The group's middle: the high point where the water stands above it, else down the right-hand slope to the first
+            // spot where it does, at most to the valley after it ([LakeParasols.groupTileX]).
+            val cx = shift + (LakeParasols.groupTileX(high, lakeTop, screenH, tileWidth, m, variation, phase) + copy) * tileWidth
+            if (cx.isNaN() || cx < -12f * m || cx > screenW + 12f * m) continue
+            val peak = LakeParasols.groupNumber(LakeParasols.groupCopy(copy, tileBias), hump, crest)
+            for (k in 0 until count) {
+                val x = cx + LakeParasols.SLOTS[k] * m
+                val y = lakeCrestY(x, screenH, shift, tileWidth, variation, phase)
+                // No water above this spot: no shore to stand on.
+                if (lakeTop > y - water) continue
+                val seed = peak * 17 + k
+                drawShoreSpot(canvas, x, y, m, seed, dayBlend)
+                drawShoreParasol(canvas, x, y, m, t, seed, stripe1, stripe2, dayBlend)
+                if (people) drawShoreVisitor(canvas, x, y, m, t, seed)
+            }
+        }
+    }
+
+    /** The crest's shape at [phase] ([SceneSpace.hillCrestShape]), worked out once a phase: the theme's, frame after frame. */
+    private var heldCrestShape: SceneSpace.HillCrestShape? = null
+
+    private fun crestShapeAt(phase: Float): SceneSpace.HillCrestShape {
+        val held = heldCrestShape
+        if (held != null && held.phase == phase) return held
+        return SceneSpace.hillCrestShape(phase).also { heldCrestShape = it }
+    }
+
+    /** The crest's y on the screen at [x]: the hills' own line, a pixel below it so that a foot does not float. */
+    private fun lakeCrestY(x: Float, screenH: Float, shift: Float, tileWidth: Float, variation: Float, phase: Float): Float {
+        val f = (x - shift) / tileWidth
+        return screenH * SceneSpace.hillCrestYFraction(f - kotlin.math.floor(f), variation, phase) + 1f
+    }
+
+    /** A striped beach parasol at [x], its pole on the crest at [y]: six sails in the parasols' two colours, swaying 2 degrees. */
+    private fun drawShoreParasol(canvas: SceneCanvas, x: Float, y: Float, m: Float, t: Double, seed: Int, c1: Int, c2: Int, dayBlend: Float) {
+        val p = fillPaint
+        val pole = maxOf(2f, 0.06f * m)
+        val top = y - 2.2f * m
+        p.color = BarTerrace.shade(LakeParasols.POLE_COLOUR, dayBlend)
+        canvas.drawRect(x - pole / 2f, top, x + pole / 2f, y, p)
+        val sway = (kotlin.math.sin(t * 1.3 + seed) * 2.0).toFloat()
+        canvas.save()
+        canvas.translate(x, top)
+        canvas.rotate(sway)
+        for (i in 0 until 6) {
+            p.color = if (i % 2 == 0) c1 else c2
+            canvas.drawWedge(0f, 0.35f * m, 1.15f * m, 180f + i * 30f, 30f, p)
+        }
+        canvas.restore()
+    }
+
+    /** The parasol [seed]'s deckchair or towel ([LakeParasols.towelSpot]), empty or not, by day and by night. */
+    private fun drawShoreSpot(canvas: SceneCanvas, x: Float, y: Float, m: Float, seed: Int, dayBlend: Float) {
+        val p = fillPaint
+        val cloth = LakeParasols.cloth(seed)
+        val cx = x + LakeParasols.spotMetres(seed) * m
+        if (LakeParasols.towelSpot(seed)) {
+            // Seen almost edge on from the street, a towel is a line: 0.35 m deep so that, empty, it still reads.
+            p.color = BarTerrace.shade(cloth, dayBlend)
+            canvas.drawRect(cx - 1.0f * m, y - 0.32f * m, cx + 1.0f * m, y + 0.05f * m, p)
+            return
+        }
+        // The deckchair, facing d: a wooden frame, the seat 0.33 m up, the back leaning away to 1 m.
+        val d = if (LakeParasols.spotFacesLeft(seed)) -1f else 1f
+        val s = lakeShape
+        p.color = BarTerrace.shade(LakeParasols.WOOD_COLOUR, dayBlend)
+        val leg = maxOf(1.5f, 0.05f * m)
+        val back = cx - d * 0.25f * m
+        val front = cx + d * 0.45f * m
+        canvas.drawRect(minOf(back, back + d * leg), y - 0.36f * m, maxOf(back, back + d * leg), y, p)
+        canvas.drawRect(minOf(front, front - d * leg), y - 0.32f * m, maxOf(front, front - d * leg), y, p)
+        p.color = BarTerrace.shade(cloth, dayBlend)
+        s.reset()
+        s.moveTo(cx - d * 0.25f * m, y - 0.40f * m)
+        s.lineTo(cx - d * 0.72f * m, y - 1.05f * m)
+        s.lineTo(cx - d * 0.62f * m, y - 1.10f * m)
+        s.lineTo(cx - d * 0.13f * m, y - 0.42f * m)
+        s.close()
+        canvas.drawShape(s, p)
+        s.reset()
+        s.moveTo(cx - d * 0.28f * m, y - 0.42f * m)
+        s.lineTo(cx + d * 0.48f * m, y - 0.36f * m)
+        s.lineTo(cx + d * 0.48f * m, y - 0.29f * m)
+        s.lineTo(cx - d * 0.28f * m, y - 0.33f * m)
+        s.close()
+        canvas.drawShape(s, p)
+    }
+
+    /**
+     * Who is under the parasol at [x] at [t] ([LakeParasols.Visitor.visit]): lying on the towel or sitting back in the deckchair, a
+     * second person now and then standing beside it, or walking up from behind the dune or back down; in a swimsuit.
+     */
+    private fun drawShoreVisitor(canvas: SceneCanvas, x: Float, y: Float, m: Float, t: Double, seed: Int) {
+        if (!shoreVisitor.visit(t, seed)) return
+        val kind = shoreVisitor.kind
+        val address = shoreVisitor.address
+        val scale = m * SceneSpace.PERSON_METRES_TALL / SceneSpace.PERSON_SPRITE_UNITS_TALL
+        val cx = x + LakeParasols.spotMetres(seed) * m
+        if (shoreVisitor.along < 1f) {
+            // Up from behind the dune, or back down: the hills drawn after uncover the figure from the head down.
+            val f = shoreVisitor.along
+            val wx = cx + shoreVisitor.side * LakeParasols.WALK_ALONG_METRES * m * (1f - f)
+            val wy = y + LakeParasols.WALK_RISE_METRES * m * (1f - f)
+            val frame = ((t * 3.2).toLong() % 4).toInt()
+            drawSwimmer(canvas, PeopleLayerTable.SWIM_WALK[kind][frame], -PERSON_ANCHOR_X_UNITS, -PERSON_ANCHOR_Y_UNITS, wx, wy, scale, !shoreVisitor.goingRight, address, kind)
+            return
+        }
+        val left = LakeParasols.spotFacesLeft(seed)
+        if (LakeParasols.towelSpot(seed)) {
+            // On the towel, on the back.
+            drawSwimmer(canvas, PeopleLayerTable.SWIM_LIE[kind], PeopleLayerTable.LIE_X, PeopleLayerTable.LIE_GROUND_Y, cx, y - 0.22f * m, scale, left, address, kind)
+            return
+        }
+        // In the deckchair: the sitting drawing leaning back with the chair, about the hip.
+        val d = if (left) -1f else 1f
+        val hipY = y - 0.38f * m
+        canvas.save()
+        canvas.translate(cx, hipY)
+        canvas.rotate(-d * 18f)
+        canvas.translate(-cx, -hipY)
+        drawSwimmer(canvas, PeopleLayerTable.SWIM_SEAT[kind], PeopleLayerTable.SEAT_X, PeopleLayerTable.SEAT_GROUND_Y, cx, y, scale, left, address, kind)
+        canvas.restore()
+        if (shoreVisitor.withFriend) {
+            val other = (kind + 1) % 2
+            drawSwimmer(canvas, PeopleLayerTable.SWIM_WALK[other][1], -PERSON_ANCHOR_X_UNITS, -PERSON_ANCHOR_Y_UNITS, cx + d * 1.4f * m, y, scale, !left, address + 1, other)
+        }
+    }
+
+    /**
+     * A figure in a swimsuit: [slots] (a row of [PeopleLayerTable]) with the drawing's point ([ax], [ay], its own units) at
+     * ([x], [y]), at [scale], mirrored when [mirror]; coloured as every figure by [address] and [kind], the summer's.
+     */
+    private fun drawSwimmer(
+        canvas: SceneCanvas, slots: IntArray, ax: Float, ay: Float, x: Float, y: Float, scale: Float, mirror: Boolean,
+        address: Int, kind: Int,
+    ) {
+        val outfit = PeopleColours.outfit(themeSeed, address, 0)
+        val skin = PeopleColours.pick(themeSeed, address, PeopleColours.CH_SKIN, 0, PeopleColours.SKIN.size)
+        val colours = coloursFor(address, 0, kind, 0, outfit, skin)
+        canvas.save()
+        canvas.translate(x, y)
+        canvas.scale(if (mirror) -scale else scale, scale)
+        drawPersonLayers(canvas, slots, -ax, -ay, colours)
+        canvas.restore()
+    }
+
+    /** A chair seen from the side, its back away from the table ([facing] the way its sitter looks). */
+    private fun drawBarChair(canvas: SceneCanvas, p: Paint, x: Float, facing: Int, dayBlend: Float) {
+        p.color = BarTerrace.shade(BarTerrace.CHAIR_COLOUR, dayBlend)
+        val seatY = -4.4f
+        canvas.drawRect(x - 2.6f, seatY - 0.8f, x + 2.6f, seatY, p)
+        canvas.drawRect(x - 2.4f, seatY, x - 1.4f, 0f, p)
+        canvas.drawRect(x + 1.4f, seatY, x + 2.4f, 0f, p)
+        val back = x - facing * 2.6f
+        canvas.drawRect(back - 0.55f, seatY - 6.5f, back + 0.55f, seatY, p)
+    }
+
+    /** A round café table seen from the side, its foot, its stem, its top, and a cup on it (bigger than life: 2 px). */
+    private fun drawBarTable(canvas: SceneCanvas, p: Paint, x: Float, dayBlend: Float) {
+        p.color = BarTerrace.shade(BarTerrace.TABLE_FOOT_COLOUR, dayBlend)
+        canvas.drawOval(x - 2.4f, -0.8f, x + 2.4f, 0.2f, p)
+        canvas.drawRect(x - 0.7f, -7.6f, x + 0.7f, -0.3f, p)
+        p.color = BarTerrace.shade(BarTerrace.TABLE_TOP_COLOUR, dayBlend)
+        canvas.drawOval(x - 4.2f, -8.4f, x + 4.2f, -7.0f, p)
+        p.color = BarTerrace.shade(BarTerrace.CUP_COLOUR, dayBlend)
+        canvas.drawRect(x - 2.6f, -9.6f, x - 1.2f, -8.0f, p)
+    }
+
+    /**
+     * One of the bar's customers: [slots] (a row of [PeopleLayerTable]) with the drawing's point ([ax], [ay], its own units)
+     * at ([x], 0), at [scale] of its units, mirrored when [mirror]; coloured as every figure, by [address] and [kind].
+     */
+    private fun drawBarCustomer(
+        canvas: SceneCanvas, slots: IntArray, ax: Float, ay: Float, x: Float, scale: Float, mirror: Boolean,
+        address: Int, kind: Int, season: Int,
+    ) {
+        val outfit = PeopleColours.outfit(themeSeed, address, 0)
+        val skin = PeopleColours.pick(themeSeed, address, PeopleColours.CH_SKIN, 0, PeopleColours.SKIN.size)
+        val colours = coloursFor(address, 0, kind, season, outfit, skin)
+        canvas.save()
+        canvas.translate(x, 0f)
+        canvas.scale(if (mirror) -scale else scale, scale)
+        drawPersonLayers(canvas, slots, -ax, -ay, colours)
+        canvas.restore()
+    }
+
+    /**
+     * The bar's customers standing inside at its ground-floor windows ([piece], the ground piece) while their table is empty,
+     * or walking there from the door or back, cut to the glass they pass ([BarTerrace.Reading.customer]). Nothing allocated.
+     */
+    private fun drawBarShowcase(canvas: SceneCanvas, r: StaticRuntime, piece: BuildingPiece, kind: WindowBuildingKind, t: Double) {
+        val door = piece.door ?: return
+        val doorMid = door.x + door.w * 0.5f
+        val windows = piece.windows
+        for (k in 0 until BarTerrace.TABLES) {
+            // The ground-floor window nearest the table.
+            val tx = BarTerrace.tableX(k, doorMid, door.w)
+            var best = -1
+            for (i in windows.indices) {
+                if (BarTerrace.isUpper(piece, 0f, windows[i])) continue
+                if (best < 0 || kotlin.math.abs(windows[i].x + windows[i].w * 0.5f - tx) <
+                    kotlin.math.abs(windows[best].x + windows[best].w * 0.5f - tx)) best = i
+            }
+            if (best < 0) continue
+            val target = windows[best]
+            val spot = target.x + target.w * 0.5f
+            if (!barReading.customer(k, t, barSeed, spot, doorMid, door.w, terraceFlips, barHoursFlips)) continue
+            if (barReading.standing) {
+                drawWindowOccupant(canvas, r, barReading.look, kind, barReading.windowX, target.y + target.h, target.w, facing = barReading.windowFacing)
+                continue
+            }
+            // Walking inside: seen through each ground-floor pane it crosses, cut to its sides.
+            for (i in windows.indices) {
+                val w = windows[i]
+                if (BarTerrace.isUpper(piece, 0f, w)) continue
+                val paneLeft = w.x + WindowWalk.PANE_INSET
+                val paneRight = w.x + w.w - WindowWalk.PANE_INSET
+                val x = barReading.windowX
+                if (WindowWalk.bustRight(x, barReading.windowFacing, target.w) <= paneLeft ||
+                    WindowWalk.bustLeft(x, barReading.windowFacing, target.w) >= paneRight) continue
+                drawWindowOccupant(
+                    canvas, r, barReading.look, kind, x, target.y + target.h, target.w, barReading.windowFacing,
+                    clipped = true, clipLeft = paneLeft, clipTop = w.y - 1f, clipRight = paneRight, clipBottom = w.y + w.h + 1f,
+                )
+            }
+        }
+    }
+
     private fun drawWindowOccupant(
         canvas: SceneCanvas,
         r: StaticRuntime,
@@ -2763,7 +3334,7 @@ class SceneObjectRenderer(
     ) {
         // The building's identity, fixed for the life of the scene: nobody moves house.
         val buildingSeed = buildingSeedOf(r.spec)
-        val seed = themeId.hashCode()
+        val seed = themeSeed
         // Indoors there is no season: [PeopleLayerTable.WINDOW] has one column. Two integers, not a
         // [WindowOccupant], so no object is made per lit window per frame.
         val occupantKind = WindowOccupants.occupantKindIndexAt(seed, buildingSeed, origin, kind)
@@ -2880,7 +3451,7 @@ class SceneObjectRenderer(
             drawFir(canvas, r, elapsed, dayBlend)
             return
         }
-        // **Halloween strips the crown**: the bare tree as it always was, the old trunk and the bare limbs on the oak's canvas
+        // **Halloween strips the crown**: the bare tree, the trunk and the bare limbs on the oak's canvas
         // and origin, so they meet the trunk and sway as the leaves do, unmirrored, with nothing that decorates a crown.
         if (customization.halloweenEnabled) {
             drawGroundShadow(canvas, 26f)
@@ -3078,26 +3649,6 @@ class SceneObjectRenderer(
         canvas.restore()
     }
 
-    private fun drawParasol(canvas: SceneCanvas, r: StaticRuntime, elapsed: SceneTime, dayBlend: Float) {
-        // The canopy sways by a rotation about the pole tip (0, -50), never a vertical bob, which
-        // would open a gap at the mount and read as hovering.
-        fillPaint.color = 0x55000000
-        canvas.drawOval(-22f, -4f, 22f, 4f, fillPaint)
-        fillPaint.color = parasolPoleColor
-        canvas.drawRect(-2.5f, -50f, 2.5f, 0f, fillPaint)
-        val sway = elapsed.sinAt(1.6f, r.idleSeed) * 2.5f
-        canvas.save()
-        canvas.translate(0f, -50f)
-        canvas.rotate(sway)
-        val sweep = 36
-        for (i in 0 until 5) {
-            fillPaint.color = customization.parasolStripeColor(i, dayBlend)
-            // A sector per stripe: a primitive both backends draw directly.
-            canvas.drawWedge(0f, 0f, 34f, 180f + i * sweep, sweep.toFloat(), fillPaint)
-        }
-        canvas.restore()
-    }
-
     /** Body and belly are tintable masks; the beak and the feet carry their own orange and are
      * blitted untinted. The waddle is one `canvas.rotate` around the whole group. */
     private fun drawPenguin(canvas: SceneCanvas, r: StaticRuntime, elapsed: SceneTime, dayBlend: Float) {
@@ -3188,7 +3739,8 @@ class SceneObjectRenderer(
     /**
      * The amber-forward, red-aft lamps that say which way a vehicle goes, from the fleet's four
      * sprites: the day pair always, fixed art, so amber stays amber on a red car (a lens baked into
-     * the tinted shell would take the paint); the lit pair fades in over it after dark.
+     * the tinted shell would take the paint); the lit pair fades in over it after dark, and with it the front lamp's
+     * light on the road ahead ([HeadlightCone]).
      */
     private fun drawVehicleLamps(
         canvas: SceneCanvas, nightGlow: Float,
@@ -3200,6 +3752,8 @@ class SceneObjectRenderer(
         if (lit > 0) {
             drawSpriteFaded(canvas, R.drawable.car_lamp_front_lit, frontX, frontY, lit)
             drawSpriteFaded(canvas, R.drawable.car_lamp_rear_lit, rearX, rearY, lit)
+            // The front lamp's light on the road ahead, with the lamps: a parked car's glow is 0 and draws none.
+            headlightCone.draw(canvas, frontX, frontY, lit)
         }
     }
 
@@ -3301,8 +3855,10 @@ class SceneObjectRenderer(
         // **The vehicle artwork faces left** (the long bonnet and the raked windscreen are at its left end), so the
         // unflipped blit drives leftward.
         val dir = if (c.spec.reverse) 1f else -1f
-        val shell = c.shell
-        val isFireTruck = c.spec.type == CarType.FIRE_TRUCK
+        // What drives is the slot's card ([VehicleDeck], decision 123); a slot holding none draws its own vehicle.
+        val type = if (c.card >= 0) VehicleDeck.typeOf(c.card) else c.spec.type
+        val shell = if (c.card >= 0) VehicleDeck.shellOf(c.card) else c.shell
+        val isFireTruck = type == CarType.FIRE_TRUCK
         // Sized by the projection at its own lane, as everything on the ground; the cars and the bus share one base
         // scale, being one metre-per-unit ([SceneSpace.CAR_UNIT_METRES]).
         val vehicleScale = (
@@ -3317,10 +3873,21 @@ class SceneObjectRenderer(
         canvas.scale(dir * vehicleScale, vehicleScale)
         // The wheel-bottom is at local y=37 ([VEHICLE_GROUND_Y_UNITS]): lifted here, not renumbered.
         canvas.translate(0f, -VEHICLE_GROUND_Y_UNITS)
-        drawVehicleShadow(canvas, if (isFireTruck) FIRE_TRUCK_SHADOW_HALF_LENGTH_UNITS else shell.shadowHalfLengthUnits)
+        drawVehicleShadow(
+            canvas,
+            when (type) {
+                CarType.FIRE_TRUCK -> FIRE_TRUCK_SHADOW_HALF_LENGTH_UNITS
+                CarType.AMBULANCE -> VehicleShapeTable.AMBULANCE_SHADOW_HALF_LENGTH_UNITS
+                else -> shell.shadowHalfLengthUnits
+            },
+        )
 
         val seasonIdx = outdoorSeasonIndex()
         if (isFireTruck) {
+            // The fire engine bounces too, slower and lower than a car (decision 121): about
+            // 2 px in the near lane; its shadow and its wheels do not.
+            canvas.save()
+            canvas.translate(0f, -fireTruckBounceUnits(driven))
             drawFireTruck(canvas, nightGlow)
             val kind = SeatedOccupants.driverKind(c.spec)
             drawSeatedOccupant(
@@ -3328,6 +3895,7 @@ class SceneObjectRenderer(
                 PeopleLayerTable.CAR[kind][seasonIdx],
                 carColours(c.spec, kind, seasonIdx, 0, SeatedOccupants.driverOutfit(c.spec), SeatedOccupants.driverSkin(c.spec)),
             )
+            canvas.restore()
             val wheelY = VEHICLE_GROUND_Y_UNITS - FIRE_TRUCK_WHEEL_RADIUS_UNITS
             val turn = wheelTurnDegrees(driven, FIRE_TRUCK_WHEEL_RADIUS_UNITS)
             // One turn for the axle set: its cosine and sine worked out once, for the three wheels.
@@ -3344,13 +3912,25 @@ class SceneObjectRenderer(
         val bounce = carBounceUnits(driven)
         canvas.save()
         canvas.translate(0f, -bounce)
-        val bodyColor = when (c.spec.type) {
+        if (type == CarType.AMBULANCE) {
+            drawAmbulance(canvas, c.spec, seasonIdx, nightGlow)
+            canvas.restore()
+            val wheelY = VEHICLE_GROUND_Y_UNITS - CAR_WHEEL_RADIUS_UNITS
+            val turn = wheelTurnDegrees(driven, CAR_WHEEL_RADIUS_UNITS)
+            val turnCos = SceneTransform.cosOf(turn)
+            val turnSin = SceneTransform.sinOf(turn)
+            drawWheel(canvas, VehicleShapeTable.AMBULANCE_WHEEL_FRONT_X_UNITS, wheelY, CAR_WHEEL_RADIUS_UNITS, turn, turnCos, turnSin)
+            drawWheel(canvas, VehicleShapeTable.AMBULANCE_WHEEL_REAR_X_UNITS, wheelY, CAR_WHEEL_RADIUS_UNITS, turn, turnCos, turnSin)
+            canvas.restore()
+            return
+        }
+        val bodyColor = when (type) {
             CarType.POLICE -> POLICE_BODY_COLOUR
             CarType.TAXI -> TAXI_BODY_COLOUR
             else -> customization.colorFor(c.spec, dayBlend)
         }
         drawCarShell(canvas, shell, bodyColor)
-        when (c.spec.type) {
+        when (type) {
             CarType.POLICE -> drawPoliceLivery(canvas, shell, nightGlow)
             CarType.TAXI -> drawTaxiLivery(canvas, shell, nightGlow)
             else -> {}
@@ -3360,7 +3940,7 @@ class SceneObjectRenderer(
             canvas, nightGlow,
             shell.lampFrontXUnits, shell.lampFrontYUnits, shell.lampRearXUnits, shell.lampRearYUnits,
         )
-        drawCarOccupants(canvas, c.spec, shell, seasonIdx)
+        drawCarOccupants(canvas, c.spec, shell, seasonIdx, type.seatsTwo)
         // The door over the shoulders: the body's own paper from the belt to a little below the people's sill, so the
         // jaw is at the belt and nothing of the shoulders shows below it (decision 122).
         sprites.drawClipped(
@@ -3421,10 +4001,23 @@ class SceneObjectRenderer(
         for (i in shapes.indices) canvas.drawShape(shapes[i], fillPaint)
     }
 
-    /** The police car's stripe along the doors, at the body's livery line, and its light bar on the roof. */
+    /**
+     * The police car: a wide blue band along its side under the windows (decision 121), its
+     * stripe along the doors over it, at the body's livery line, and its light bar on the roof, the two lamps lit by day
+     * as the chosen prototype drew them, steady (they do not blink, decision 121), and with the other lamps by night.
+     */
     private fun drawPoliceLivery(canvas: SceneCanvas, shell: CarShell, nightGlow: Float) {
+        fillPaint.color = POLICE_BAND_COLOUR
+        canvas.drawRect(
+            shell.noseXUnits + POLICE_BAND_INSET_UNITS, shell.liveryYUnits + POLICE_BAND_TOP_UNITS,
+            shell.tailXUnits - POLICE_BAND_INSET_UNITS, shell.liveryYUnits + POLICE_BAND_BOTTOM_UNITS, fillPaint,
+        )
         drawSprite(canvas, R.drawable.police_stripe, CAR_LIVERY_X_UNITS, shell.liveryYUnits)
         drawSprite(canvas, R.drawable.police_lightbar, POLICE_LIGHTBAR_X_UNITS, POLICE_LIGHTBAR_Y_UNITS)
+        fillPaint.color = BEACON_RED_LIT
+        canvas.drawRect(POLICE_LAMP_RED_LEFT_X, POLICE_LAMP_TOP_Y_UNITS, POLICE_LAMP_RED_RIGHT_X, POLICE_LAMP_BOTTOM_Y_UNITS, fillPaint)
+        fillPaint.color = BEACON_BLUE_LIT
+        canvas.drawRect(POLICE_LAMP_BLUE_LEFT_X, POLICE_LAMP_TOP_Y_UNITS, POLICE_LAMP_BLUE_RIGHT_X, POLICE_LAMP_BOTTOM_Y_UNITS, fillPaint)
         val lit = litVehicleAlpha(nightGlow)
         if (lit > 0) {
             // The alpha with the colour, in one call: the alpha lives in the colour, so a colour set after it would lose it
@@ -3437,14 +4030,119 @@ class SceneObjectRenderer(
         }
     }
 
-    /** The taxi's chequer along the doors, at the body's livery line, and its sign on the roof, lit at night. */
+    /** The taxi's chequer along the doors, at the body's livery line, and its sign on the roof, lit by day and at night. */
     private fun drawTaxiLivery(canvas: SceneCanvas, shell: CarShell, nightGlow: Float) {
         drawSprite(canvas, R.drawable.taxi_checker, CAR_LIVERY_X_UNITS, shell.liveryYUnits)
+        // A second row of chequer under the first (decision 121), squares of LIVERY_CHEQUER_UNITS.
+        val top = shell.liveryYUnits + LIVERY_SECOND_ROW_OFFSET_UNITS
+        var x = CAR_LIVERY_X_UNITS
+        var k = 0
+        while (x < CAR_LIVERY_X_UNITS + CAR_LIVERY_WIDTH_UNITS) {
+            fillPaint.color = if (k % 2 == 0) TAXI_CHEQUER_DARK else TAXI_CHEQUER_LIGHT
+            canvas.drawRect(x, top, x + LIVERY_CHEQUER_UNITS, top + LIVERY_SECOND_ROW_HEIGHT_UNITS, fillPaint)
+            x += LIVERY_CHEQUER_UNITS
+            k++
+        }
         drawSprite(canvas, R.drawable.taxi_sign, TAXI_SIGN_X_UNITS, TAXI_SIGN_Y_UNITS)
+        // The sign lit by day too, as its chosen drawing shows it; by night drawn again with the other lamps' light.
+        fillPaint.color = TAXI_SIGN_LIT
+        canvas.drawRect(TAXI_SIGN_BOX_LEFT_X, TAXI_SIGN_BOX_TOP_Y, TAXI_SIGN_BOX_RIGHT_X, TAXI_SIGN_BOX_BOTTOM_Y, fillPaint)
         val lit = litVehicleAlpha(nightGlow)
         if (lit > 0) {
             fillPaint.setColourWithAlpha(TAXI_SIGN_LIT, lit)
             canvas.drawRect(TAXI_SIGN_BOX_LEFT_X, TAXI_SIGN_BOX_TOP_Y, TAXI_SIGN_BOX_RIGHT_X, TAXI_SIGN_BOX_BOTTOM_Y, fillPaint)
+            fillPaint.setAlphaWithoutAllocating(255)
+        }
+    }
+
+    /** The ambulance's papers and windscreen ([VehicleShapeTable]), built once: a fan from the first point, each convex. */
+    private val ambulanceBody = shapeOf(VehicleShapeTable.AMBULANCE_BODY)
+    private val ambulanceUnder = shapeOf(VehicleShapeTable.AMBULANCE_UNDER)
+    private val ambulanceScreen = shapeOf(VehicleShapeTable.AMBULANCE_SCREEN)
+
+    private fun shapeOf(points: FloatArray): SceneShape = SceneShape(points.size / 2 + 1).apply {
+        moveTo(points[0], points[1])
+        var i = 2
+        while (i < points.size) { lineTo(points[i], points[i + 1]); i += 2 }
+        close()
+    }
+
+    /**
+     * The ambulance (decision 121: a van with its roof raised, a cab for one person, and short): a high-roof white van,
+     * nose to tail [VehicleShapeTable.AMBULANCE_LENGTH_UNITS] units and [VehicleShapeTable.AMBULANCE_UNITS_TALL] tall,
+     * drawn from flat shapes -- its under-paper and paper, the windscreen and the cab's glass, the one driver behind,
+     * then [VehicleShapeTable.AMBULANCE_PARTS] over them (the door, the frames, the box's frosted window and seams, the
+     * slab, the rocker, the red bands and the cross), the bumpers and the lamps, the snow on its roof under the winter
+     * palette, the blue bar over the cab and a lamp at the roof's rear corner, lit with the other lamps by night and
+     * steady. The wheels are the caller's. The driver is dealt from the slot as every driver is ([SeatedOccupants]).
+     */
+    private fun drawAmbulance(canvas: SceneCanvas, spec: CarObject, seasonIdx: Int, nightGlow: Float) {
+        fillPaint.color = AMBULANCE_UNDER
+        canvas.drawShape(ambulanceUnder, fillPaint)
+        fillPaint.color = AMBULANCE_WHITE
+        canvas.drawShape(ambulanceBody, fillPaint)
+        fillPaint.color = WINDOW_GLASS_DAY
+        canvas.drawShape(ambulanceScreen, fillPaint)
+        val glass = VehicleShapeTable.AMBULANCE_CAB_GLASS
+        canvas.drawRect(glass[0], glass[1], glass[2], glass[3], fillPaint)
+        val driverKind = SeatedOccupants.driverKind(spec)
+        drawSeatedOccupant(
+            canvas, (VehicleShapeTable.AMBULANCE_CAB_LEFT_X_UNITS + VehicleShapeTable.AMBULANCE_CAB_RIGHT_X_UNITS) / 2f,
+            CAR_SILL_Y_UNITS, CAR_OCCUPANT_SCALE, PeopleLayerTable.CAR[driverKind][seasonIdx],
+            carColours(spec, driverKind, seasonIdx, 0, SeatedOccupants.driverOutfit(spec), SeatedOccupants.driverSkin(spec)),
+        )
+        val parts = VehicleShapeTable.AMBULANCE_PARTS
+        var i = 0
+        while (i < parts.size) {
+            fillPaint.color = AMBULANCE_COLOURS[parts[i].toInt()]
+            canvas.drawRect(parts[i + 1], parts[i + 2], parts[i + 3], parts[i + 4], fillPaint)
+            i += 5
+        }
+        val nose = VehicleShapeTable.AMBULANCE_NOSE_X_UNITS
+        val tail = VehicleShapeTable.AMBULANCE_TAIL_X_UNITS
+        fillPaint.color = CAR_BUMPER_COLOUR
+        canvas.drawRect(
+            nose - CAR_BUMPER_OUT_UNITS, VehicleShapeTable.AMBULANCE_BUMPER_TOP_Y_UNITS,
+            nose + CAR_BUMPER_IN_UNITS, VehicleShapeTable.AMBULANCE_BUMPER_BOTTOM_Y_UNITS, fillPaint,
+        )
+        canvas.drawRect(
+            tail - CAR_BUMPER_IN_UNITS, VehicleShapeTable.AMBULANCE_BUMPER_TOP_Y_UNITS,
+            tail + CAR_BUMPER_OUT_UNITS, VehicleShapeTable.AMBULANCE_BUMPER_BOTTOM_Y_UNITS, fillPaint,
+        )
+        val lamps = VehicleShapeTable.AMBULANCE_LAMPS
+        drawVehicleLamps(canvas, nightGlow, lamps[0], lamps[1], lamps[2], lamps[3])
+        val roof = VehicleShapeTable.AMBULANCE_ROOF_Y_UNITS
+        val snow = customization.winterColorsEnabled
+        if (snow) {
+            fillPaint.color = frameSnowColour
+            canvas.drawRect(
+                VehicleShapeTable.AMBULANCE_SNOW_LEFT_X_UNITS, roof - AMBULANCE_SNOW_DEPTH_UNITS,
+                VehicleShapeTable.AMBULANCE_SNOW_RIGHT_X_UNITS, roof + 0.2f, fillPaint,
+            )
+        }
+        val base = roof - (if (snow) AMBULANCE_SNOW_DEPTH_UNITS - 0.2f else 0f)
+        val lit = litVehicleAlpha(nightGlow)
+        // The bar over the cab: a dark base, two blue lamps.
+        val left = VehicleShapeTable.AMBULANCE_BAR_LEFT_X_UNITS
+        val right = VehicleShapeTable.AMBULANCE_BAR_RIGHT_X_UNITS
+        val mid = (left + right) / 2f
+        fillPaint.color = AMBULANCE_BAR_BASE
+        canvas.drawRect(left, base - 2.4f, right, base, fillPaint)
+        fillPaint.color = AMBULANCE_BLUE
+        canvas.drawRect(left + 0.8f, base - 6.4f, mid - 1.2f, base - 2.4f, fillPaint)
+        canvas.drawRect(mid + 1.2f, base - 6.4f, right - 0.8f, base - 2.4f, fillPaint)
+        // The lamp at the roof's rear corner.
+        val rl = VehicleShapeTable.AMBULANCE_REAR_LAMP_LEFT_X_UNITS
+        val rr = VehicleShapeTable.AMBULANCE_REAR_LAMP_RIGHT_X_UNITS
+        fillPaint.color = AMBULANCE_BAR_BASE
+        canvas.drawRect(rl, base - 1.6f, rr, base, fillPaint)
+        fillPaint.color = AMBULANCE_BLUE
+        canvas.drawRect(rl + 0.8f, base - 5f, rr - 0.8f, base - 1.6f, fillPaint)
+        if (lit > 0) {
+            fillPaint.setColourWithAlpha(BEACON_BLUE_LIT, lit)
+            canvas.drawRect(left + 0.8f, base - 6.4f, mid - 1.2f, base - 2.4f, fillPaint)
+            canvas.drawRect(mid + 1.2f, base - 6.4f, right - 0.8f, base - 2.4f, fillPaint)
+            canvas.drawRect(rl + 0.8f, base - 5f, rr - 0.8f, base - 1.6f, fillPaint)
             fillPaint.setAlphaWithoutAllocating(255)
         }
     }
@@ -3455,7 +4153,7 @@ class SceneObjectRenderer(
      * rides is dealt from the candidate's immutable slot ([SeatedOccupants]). In the bus the driver sits behind the
      * windscreen and a passenger at the middle of each side pane ([SeatedOccupants.busPassengerKind]).
      */
-    private fun drawCarOccupants(canvas: SceneCanvas, spec: CarObject, shell: CarShell, seasonIdx: Int) {
+    private fun drawCarOccupants(canvas: SceneCanvas, spec: CarObject, shell: CarShell, seasonIdx: Int, seatsTwo: Boolean) {
         val driverKind = SeatedOccupants.driverKind(spec)
         val driverOutfit = SeatedOccupants.driverOutfit(spec)
         val driverSkin = SeatedOccupants.driverSkin(spec)
@@ -3475,7 +4173,7 @@ class SceneObjectRenderer(
             )
             return
         }
-        if (spec.type.seatsTwo) {
+        if (seatsTwo) {
             // **Never the driver's family, never the driver's outfit**: either would read as one person drawn twice.
             val kind = SeatedOccupants.passengerKind(spec)
             drawSeatedOccupant(

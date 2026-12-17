@@ -8,15 +8,14 @@ import org.junit.Test
 import java.io.File
 
 /**
- * **The notification of v5.15: its icon in the status bar, among the normal ones in the shade, on the lock screen,
- * and no sound** -- the maintainer's *«A – icona in alto, senza suono (consigliata)»* (2026-10-19, inventory I-919 to
- * I-925).
+ * **The update notification: its icon in the status bar, among the normal ones in the shade, on the lock screen,
+ * and no sound** (decision 71).
  *
  * A channel's importance cannot be raised once it exists, so the louder notification is a new channel and the one of
- * v5.14 is deleted; **a user who had turned the old one off finds the new one off** (I-923) -- [UpdateNotifier.channelImportance],
+ * v5.14 is deleted; **a user who had turned the old one off finds the new one off** -- [UpdateNotifier.channelImportance],
  * pure. The rest is the notifier's wiring, held on its source: the channel's importance, its sound and vibration taken
  * off, the old channel deleted, the glyph drawn for the status bar as the small icon, the app's orange on the header.
- * The phone's half -- the channel turned off on the BV6600 and found off after the update -- is the round's photograph.
+ * The phone's half -- the channel turned off on the BV6600 and found off after the update -- is seen on the phone, not here.
  */
 class UpdateChannelTest {
 
@@ -39,7 +38,7 @@ class UpdateChannelTest {
         assertTrue("no sound", ensure.contains(".setSound(null, null)"))
         assertTrue("no vibration", ensure.contains(".setVibrationEnabled(false)"))
         assertTrue("the old channel deleted", ensure.contains("manager.deleteNotificationChannel(OLD_CHANNEL_ID)"))
-        // Read at all, then before the delete: an index of -1 is "before" anything (v5.15C2, inventory I-975).
+        // Read at all, then before the delete: an index of -1 is "before" anything.
         val read = ensure.indexOf("getNotificationChannelCompat(OLD_CHANNEL_ID)?.importance")
         assertTrue("the old channel's importance is not read", read >= 0)
         assertTrue("its importance read before it goes", read < ensure.indexOf("deleteNotificationChannel"))

@@ -1,18 +1,15 @@
 #!/usr/bin/env python3
-"""K1 «Box» -- the grammar: a building is a STACK of pieces chosen per instance.
+"""K1 "Box" -- the grammar: a building is a STACK of pieces chosen per instance.
 
 There is no facade: there are ground floors, storeys and roofs, each a card with its shadow,
 in two widths (A 60 u: small house; B 84 u: large house). For
 each slot the composer picks an alternative and a number of repeats from the building's
-identity, so two neighbouring houses have different roofs, heights and colours (from the
-maintainer's reference: silhouettes all different; ground floor different from the storeys;
-small windows in a grid; the signs are plaques). The flanks are flat: a piece looks right both
-standing alone and side by side.
+identity, so two neighbouring houses have different roofs, heights and colours (silhouettes all
+different; ground floor different from the storeys; small windows in a grid; the signs are
+plaques). The flanks are flat: a piece looks right both standing alone and side by side.
 
-The concept also drew A-width pieces for the bar and the tower and a C width (96 u) for the
-restaurant: eleven pieces that the shipped mix never took (`build_neighbourhood.families()` takes
-the houses' nine), and that v5.9F removed (inventory row I-33). The neighbourhood regenerates
-byte for byte without them.
+This module draws the houses' nine pieces and nothing else: they are the ones
+`build_neighbourhood.families()` takes.
 """
 from core import (Group, Piece, W, WALL, DARK, rect)
 from vocab import (ROOF_TILE, ROOF_SLATE, wall_face, grid_windows, bay_window, door, steps, chimney,
@@ -47,15 +44,12 @@ def ground_house_B():
     return p
 
 
-#: A storey's windows (v5.12, inventory I-505; version A of the proposals, the maintainer's *«va bene A
-#: come avevi consigliato»* of 2026-10-09): **every window of a storey the same** -- the bay a person
-#: has always stood at, 13 x 12 units with its cream frame and its sill -- two on the small house's 60
-#: units, three on the large house's 84, evenly along the wall. Until v5.12 a storey had that one bay
-#: and, beside it, one or three bare grid windows of 8 x 10, the mismatch the maintainer saw. The first
-#: of each row is where the bay always was, and is drawn first: a group's cards are seeded by their
-#: index, so the wall and that bay are the cards they were. A person may stand at any of them, and a
-#: storey still brings the people one window did (`Piece.people`): the number at a house is the one it
-#: always had.
+#: A storey's windows (decision 54): **every window of a storey the same** -- a bay 13 x 12 units
+#: with its cream frame and its sill -- two on the small house's 60 units, three on the large house's
+#: 84, evenly along the wall. The first of each row is drawn first: a group's cards are seeded by
+#: their index, so the wall and that bay keep their edges whatever follows them. A person may stand at
+#: any of them, and a storey brings one window's worth of people (`Piece.people`): how many people a
+#: house shows does not change with its windows.
 STOREY_BAY_W, STOREY_BAY_H, STOREY_BAY_Y = 13, 12, -18
 STOREY_BAYS_SMALL = (-22, 9)
 STOREY_BAYS_LARGE = (-34, -6.5, 21)
@@ -142,7 +136,7 @@ def roof_turret_B():
 
 
 def pieces():
-    """The houses' pieces by name: all nine are the ones the mix takes (phase 4)."""
+    """The houses' pieces by name: all nine are the ones the mix takes."""
     gh_a, gh_b = ground_house_A(), ground_house_B()
     sh_a, sh_b = storey_house_A(), storey_house_B()
     gable_a = roof_gable("k1_roof_gable_a", 34, 30, H, ROOF_TILE, chim_x=13)

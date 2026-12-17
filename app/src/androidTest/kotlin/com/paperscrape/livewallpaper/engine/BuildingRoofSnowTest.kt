@@ -45,7 +45,7 @@ class BuildingRoofSnowTest {
      * Every winter roof overlay the scene owns; the winter-off render may blit none of these.
      *
      * The buildings' half is **read out of [NeighbourhoodTable]** rather than listed, which is
-     * what keeps this test honest now that a building is a stack of pieces: a roof alternative
+     * what keeps this test honest while a building is a stack of pieces: a roof alternative
      * added tomorrow brings its own drift into this set without anybody remembering to add it,
      * and a roof alternative that ships *without* a drift fails [everyBuildingWearsSnowInWinterAndNoneWithoutIt]
      * because its family will have a deal that blits none.
@@ -112,7 +112,7 @@ class BuildingRoofSnowTest {
                 Roofed(setOf(R.drawable.palmtree_fronds_frost), setOf(R.drawable.palmtree_trunk), false),
         )
 
-    /** Roofless by design, each with the reason a review accepted. */
+    /** Roofless by design, each with its reason. */
     private val BARE_BY_DESIGN: Map<SceneSpace.SceneVariant, String> = mapOf(
         SceneSpace.SceneVariant.PARASOL to
             "a parasol in the snow is a contradiction; every winter theme hides them instead",
@@ -143,20 +143,33 @@ class BuildingRoofSnowTest {
     }
 
     /**
-     * **A place among the houses wears the snow of whichever building stands in it**: the street
-     * deals any of the six to any place ([StorefrontStreet]), so each place is rendered once per building,
-     * scrolled to the first copy of it the street gives that building, and asked for that building's snow.
+     * **A place among the houses wears the snow of whichever building stands in it**: the dice rolls any of the seven
+     * in any place ([BuildingDice]), so each place is scrolled copy after copy, the buildings each copy draws read off what
+     * was drawn (their walls: the street's, and the near row's below the road), and asked for each one's snow, until every one of the seven has stood there. What
+     * stands is read, not worked out: the copy the screen shows is numbered from the scroll
+     * ([SceneObjectRenderer.representativeCopy]), and a slot drawn at more than one copy rolls again.
      */
     @Test
     fun everyBuildingWearsSnowInWinterAndNoneWithoutIt() {
         for ((variant, roofed) in SNOW_BY_VARIANT) {
             if (variant in PLACES) {
-                for (storefront in Storefront.ALL) {
-                    val copy = (0 until 200).first {
-                        StorefrontStreet.storefrontAt(THEME.hashCode(), StorefrontStreet.placeIndex(it, 0, 1)) == storefront
+                val layout = layoutFor(variant)
+                val walls = Storefront.ALL.associateWith { familyRoofed(it.family, walls = true) }
+                val stood = LinkedHashSet<Storefront>()
+                for (copy in 0 until 200) {
+                    if (stood.size == Storefront.ALL.size) break
+                    val offset = ((layout.first().tileFractionX + copy) * 2f - 0.5f) / PaperRenderer.HILL_PARALLAX
+                    val drawn = render(layout, winter = true, christmas = false, offset = offset).map { it.resId }.toSet()
+                    val standing = Storefront.ALL.filter { s -> walls.getValue(s).reference.any { it in drawn } }
+                    // The street's copy and the near row's below the road (decisions 96 and 105), which may show another copy.
+                    assertTrue("$variant at copy $copy draws the walls of ${standing.size} buildings: $standing", standing.size in 1..2)
+                    for (storefront in standing) {
+                        if (stood.add(storefront)) {
+                            assertSnowed("$variant/$storefront", layout, walls.getValue(storefront), christmas = false, copy = copy)
+                        }
                     }
-                    assertSnowed("$variant/$storefront", layoutFor(variant), familyRoofed(storefront.family, walls = true), christmas = false, copy = copy)
                 }
+                assertEquals("the buildings that stood in the $variant place over 200 copies", Storefront.ALL.toSet(), stood)
             } else {
                 assertSnowed("$variant", layoutFor(variant), roofed, christmas = variant == SceneSpace.SceneVariant.FIR, copy = null)
             }

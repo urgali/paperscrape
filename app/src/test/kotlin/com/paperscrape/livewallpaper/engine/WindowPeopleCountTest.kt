@@ -5,9 +5,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * **The number of people at a building's windows is the one it had before v5.12** -- the table the
- * maintainer approved on 2026-10-09 said it stays, with more windows to stand at (*«il resto si a
- * tutto»*); the scene's quantities are his and do not move. A piece that gained windows in v5.12 brings
+ * **The number of people at a building's windows is the one it had before v5.12** -- decision 54: it
+ * stays, with more windows to stand at; the scene's quantities do not move. A piece that gained windows in v5.12 brings
  * the people it brought before ([BuildingPiece.people]), so every building deals its people over the
  * windows it had (`NeighbourhoodComposer.Deal.peopleWindows`) and stands them at any of the windows it
  * has.
@@ -107,11 +106,10 @@ class WindowPeopleCountTest {
 
     /**
      * **The restaurant, the school and the bar keep the people and the colour coin they had in the 5.12, on every
-     * built-in street** (v5.13). The places were planned again for six buildings and moved along the street, and the
-     * people at a building are dealt from where it stands: counted against the 5.12 theme by theme, seven of the
-     * twelve streets had a building with one person more or fewer, until each of the three took its identity from
-     * where it stood in the 5.12 (`StorefrontStreet.identities`). The number of people at a building is one of the
-     * quantities the maintainer keeps.
+     * built-in street.** The places stand elsewhere along the street, and the people at a building are dealt from
+     * where it stands: each of the three takes its identity from where it stood in the 5.12
+     * (`StorefrontStreet.identities`), or a street can show a building with one person more or fewer. The number
+     * of people at a building is one of the quantities that stay (decision 54).
      */
     @Test
     fun `the restaurant, the school and the bar keep their 5_12 people and colour on every built-in street`() {
@@ -144,7 +142,7 @@ class WindowPeopleCountTest {
     /**
      * The shop, the fire station and the police station as v5.13B gave them -- people over the windows they are
      * dealt across, and which of their group's two colours (`c1`, `c2`) -- read from the 5.13B tree with its own
-     * code, by a probe run on it in v5.13B2.
+     * code.
      */
     private val NEW_THREE_5_13B: Map<String, List<String>> = mapOf(
         "sunset" to listOf("1/3c1", "1/2c2", "1/3c1"),
@@ -162,10 +160,10 @@ class WindowPeopleCountTest {
     )
 
     /**
-     * **All six keep the people and the colour coin v5.13B gave them, on every built-in street** (v5.13B2). The
-     * plan of the five places moved every place along the street, and the people at a building are dealt from
-     * its identity: the identities are the ones v5.13B gave (`StorefrontStreet.identities`), so the restaurant,
-     * the school and the bar keep the 5.12's (the test above) and the three new buildings v5.13B's.
+     * **All six keep the people and the colour coin v5.13B gave them, on every built-in street.** The
+     * plan of the five places stands every place elsewhere along the street, and the people at a building are
+     * dealt from its identity: the identities are the ones v5.13B gave (`StorefrontStreet.identities`), so the
+     * restaurant, the school and the bar keep the 5.12's (the test above) and the other three v5.13B's.
      */
     @Test
     fun `the shop and the two stations keep their v5_13B people and colour on every built-in street`() {

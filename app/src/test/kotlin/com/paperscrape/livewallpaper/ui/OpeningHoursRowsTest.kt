@@ -97,20 +97,21 @@ class OpeningHoursRowsTest {
 
     /**
      * **The page says the hours are the school's** (`DESIGN_NOTES.md` §12, decision 62: the fire station and
-     * the police station never close), and the row of *Landscape* says the two stations are always open.
+     * the police station never close, and the hospital, decision 62), and the row of *Landscape* says the two stations and
+     * the hospital are always open.
      */
     @Test
     fun `the public buildings' page and row say the hours are the school's, the stations never close`() {
         val screen = source("ui/WorldSceneScreen.kt")
         val line = screen.substringAfter("private const val PUBLIC_HOURS_LINE =").substringBefore("\n\n")
         assertTrue(line, line.contains("These hours are the school's"))
-        assertTrue(line, line.contains("The fire station and the police station never close"))
+        assertTrue(line, line.contains("The fire station, the police station and the hospital never close"))
         assertEquals(
-            "School open 09:00-20:00, fire and police station always open",
+            "School open 09:00-20:00, fire and police station and hospital always open",
             SettingsUiModel.storefrontRowSummary(com.paperscrape.livewallpaper.engine.StorefrontGroup.PUBLIC, true, 9f, 20f, placesOnTheme = true, groupVisible = true),
         )
         assertEquals(
-            "School, fire and police station, always open",
+            "School, fire and police station and hospital, always open",
             SettingsUiModel.storefrontRowSummary(com.paperscrape.livewallpaper.engine.StorefrontGroup.PUBLIC, false, 9f, 20f, placesOnTheme = true, groupVisible = true),
         )
         assertEquals(

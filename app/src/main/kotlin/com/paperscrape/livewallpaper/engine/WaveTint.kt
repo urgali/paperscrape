@@ -13,10 +13,9 @@ package com.paperscrape.livewallpaper.engine
  *
  * ### Paper lighter than the water
  *
- * The papers are always lighter than the water they lie on, the maintainer's choice (*«Sì, più chiara (consigliata)»*,
- * 2026-11-26): the body [LIGHTER_BODY_MIN_GAP] or the day's or night's gap above the surface, whichever is more, the foam
- * the foam's gap above the surface and never less than [FOAM_OVER_BODY] above the body. A paper carried toward black on a
- * light sea reads as a rock or a fin, not as a wave.
+ * The papers are always lighter than the water they lie on (decision 125): the body [LIGHTER_BODY_MIN_GAP] or the day's
+ * or night's gap above the surface, whichever is more, the foam the foam's gap above the surface and never less than
+ * [FOAM_OVER_BODY] above the body. A paper carried toward black on a light sea reads as a rock or a fin, not as a wave.
  *
  * ### Where there is no white left
  *

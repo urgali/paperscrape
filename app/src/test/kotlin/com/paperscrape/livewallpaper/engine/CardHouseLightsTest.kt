@@ -33,7 +33,7 @@ class CardHouseLightsTest {
             val scene = ThemePreviewScenes.forTheme(theme, c, forceNight = true)
             val night = 1f - ThemePreviewScenes.cardPhase(theme, true).dayBlend
             assertTrue("${theme.id}: a night card", night > 0.5f)
-            val rects = scene.items.flatMap { item -> item.parts.filter { it.rectWidth > 0f }.map { item to it } }
+            val rects = scene.items.flatMap { item -> item.parts.filter { it.rectWidth > 0f && !it.terrace }.map { item to it } }
             if (!(c.houses.visible && c.houses.density > 0f)) {
                 assertEquals("${theme.id}: no houses, no lit windows", 0, rects.size)
                 continue
@@ -86,7 +86,7 @@ class CardHouseLightsTest {
             val c = defaultCustomizationFor(theme.id)
             if (!(c.houses.visible && c.houses.density > 0f)) continue
             val scene = ThemePreviewScenes.forTheme(theme, c, forceNight = true)
-            val onCard = scene.items.map { item -> item.parts.filter { it.rectWidth > 0f }.map { listOf(it.ox, it.oy, it.rectWidth, it.rectHeight) }.toSet() }
+            val onCard = scene.items.map { item -> item.parts.filter { it.rectWidth > 0f && !it.terrace }.map { listOf(it.ox, it.oy, it.rectWidth, it.rectHeight) }.toSet() }
                 .filter { it.isNotEmpty() }
             val large = expectedRects(theme, SceneSpace.SceneVariant.HOUSE_LARGE, identity.HOUSE_LARGE_X, identity.HOUSE_LARGE_DEPTH)
             val small = expectedRects(theme, SceneSpace.SceneVariant.HOUSE_SMALL, identity.HOUSE_SMALL_X, identity.HOUSE_SMALL_DEPTH)
@@ -104,7 +104,7 @@ class CardHouseLightsTest {
             if (c.nightOverDayActive()) continue
             val scene = ThemePreviewScenes.forTheme(theme, c, forceNight = false)
             if (ThemePreviewScenes.cardPhase(theme, false).dayBlend < 1f) continue
-            assertEquals("${theme.id}", 0, scene.items.sumOf { item -> item.parts.count { it.rectWidth > 0f } })
+            assertEquals("${theme.id}", 0, scene.items.sumOf { item -> item.parts.count { it.rectWidth > 0f && !it.terrace } })
         }
     }
 
@@ -112,7 +112,7 @@ class CardHouseLightsTest {
     fun `the lit card is laid at the pane, inside it`() {
         val theme = ThemeCatalog.byId("new_year")
         val scene = ThemePreviewScenes.forTheme(theme, defaultCustomizationFor(theme.id), forceNight = true)
-        val rects = scene.items.flatMap { it.parts }.filter { it.rectWidth > 0f }
+        val rects = scene.items.flatMap { it.parts }.filter { it.rectWidth > 0f && !it.terrace }
         assertTrue(rects.isNotEmpty())
         val inset = SceneObjectRenderer.LIT_PANE_INSET
         val paneSizes = NeighbourhoodTable.FAMILIES.values.flatMap { f -> f.slots.flatMap { it.options + it.heights } }

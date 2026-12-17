@@ -5,8 +5,8 @@ import kotlin.math.abs
 import kotlin.math.sin
 
 /**
- * The Halloween moon laughing (v5.16, the proposal 2 of v5.16A, the maintainer's *«2 risata (consigliata)»*,
- * 2026-10-21): every [EVERY_SECONDS] of the scene's clock, for [LAUGH_SECONDS], the carved face throws itself open --
+ * The Halloween moon laughing (decision 81): every [EVERY_SECONDS] of the scene's clock, for [LAUGH_SECONDS], the
+ * carved face throws itself open --
  * `moon_jack_o_lantern_laugh`, its eyes two arches and its grin wide, with its own light -- and the moon shakes
  * [SHAKE_DEGREES] either way [SHAKES] times, dying down, and hops a little ([HOP_OF_RADIUS] of its radius). The first
  * laugh is [FIRST_SECONDS] into the scene. On the scene's clock, which stops while the wallpaper is hidden, so a laugh

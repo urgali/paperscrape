@@ -47,7 +47,7 @@ class VehicleAndShopFrontTest {
             )
         }
         val wheels = body.filter { it.startsWith("drawWheel(") }
-        assertEquals("the fire engine's three wheels and a car's front and rear ones: $wheels", 5, wheels.size)
+        assertEquals("the fire engine's three wheels, the ambulance's two and a car's front and rear ones: $wheels", 7, wheels.size)
         for (wheel in wheels) {
             assertTrue(
                 "a wheel drawn off the ground line's centre or the radius: $wheel",
@@ -58,8 +58,8 @@ class VehicleAndShopFrontTest {
         // The wheels of a vehicle share their turn's cosine and sine, worked out once from that same turn, as the canvas
         // would work them out from the degrees.
         assertEquals(
-            "both families take the turn's cosine and sine from the turn",
-            listOf(2, 2),
+            "the three families (the fire engine, the ambulance, the cars) take the turn's cosine and sine from the turn",
+            listOf(3, 3),
             listOf("val turnCos = SceneTransform.cosOf(turn)", "val turnSin = SceneTransform.sinOf(turn)").map { line -> body.count { it == line } },
         )
         assertTrue(
@@ -214,7 +214,7 @@ class VehicleAndShopFrontTest {
      * -- carry at least [BODY_PAPERS_MIN_SHARE] of the whole-paper (opaque) pixels, and every other
      * one is a grey between the darkest and the lightest paper, the antialiasing where two papers
      * meet. A panel
-     * line creeping back in, or a colour, fails here.
+     * line, or a colour, fails here.
      */
     @Test
     fun `the body is a few flat papers whose only other pixels are their edges`() {
@@ -646,7 +646,10 @@ class VehicleAndShopFrontTest {
         val body = codeLines(drawCarSource())
         val branch = body.indexOf("if (isFireTruck) {")
         assertTrue("drawCar's fire truck branch", branch >= 0)
-        assertEquals("the branch draws the appliance first", "drawFireTruck(canvas, nightGlow)", body[branch + 1])
+        // It lifts the appliance by its own bounce (decision 121) and draws it first.
+        assertEquals("the branch lifts the appliance", "canvas.save()", body[branch + 1])
+        assertEquals("by the fire engine's bounce", "canvas.translate(0f, -fireTruckBounceUnits(driven))", body[branch + 2])
+        assertEquals("the branch draws the appliance first", "drawFireTruck(canvas, nightGlow)", body[branch + 3])
         var depth = 1
         var end = branch + 1
         while (end < body.size) {
@@ -672,7 +675,7 @@ class VehicleAndShopFrontTest {
      * a lens in the wrong place would sit in the middle of a door. Measured on the shipped pixels
      * rather than on the numbers, so a redraw of either part is caught.
      *
-     * The shells bake no housing, and «Cut-out» sets each lens half a unit past the nose or the
+     * The shells bake no housing, and "Cut-out" sets each lens half a unit past the nose or the
      * tail so it reads as the lamp *on* the corner rather than as a sticker behind it: part of a
      * lens's ink is over the chamfer and off the paper, which in the near lane is the corner pixel
      * and not a floating lamp. What must hold is that the lens is a lamp and not a decal: most of
@@ -876,7 +879,7 @@ class VehicleAndShopFrontTest {
             (0 until image.height).firstOrNull { (image.getRGB(x, it) ushr 24) >= 200 } ?: image.height
         }
         val highest = tops.min()
-        // **Within one unit of the highest row, not exactly on it.** A «Cut-out» roof is a cut
+        // **Within one unit of the highest row, not exactly on it.** A "Cut-out" roof is a cut
         // edge: it carries a per-vertex wobble and the saloon's own roof line falls from front to
         // back, so the single topmost *row* is reached by one end of the run and not by the
         // other, and an exact-row reading misses part of the roof. One unit is the wobble's own

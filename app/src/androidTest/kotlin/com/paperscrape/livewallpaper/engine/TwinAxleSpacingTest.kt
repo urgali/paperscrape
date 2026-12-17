@@ -49,7 +49,7 @@ class TwinAxleSpacingTest {
                 ),
             ),
         )
-        val renderer = SceneObjectRenderer(layout, customization, context, "sunset")
+        val renderer = OneCarDeck.around(layout) { SceneObjectRenderer(layout, customization, context, "sunset") }
         renderer.draw(
             target, GroundGeometry(0f, WIDTH.toFloat()), dayBlend = 1f,
             elapsedSeconds = SceneTime(120.0), screenWidth = WIDTH.toFloat(), screenHeight = HEIGHT.toFloat(),

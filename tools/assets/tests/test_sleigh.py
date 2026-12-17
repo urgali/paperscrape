@@ -1,12 +1,13 @@
 """Santa's sleigh: `sleigh/build_sleigh.py` draws it and declares it, from one geometry.
 
 The sleigh is `DESIGN_NOTES.md` §12, decision 73: its side raised, and a size in proportion to the people. These hold
-that every file the generator writes -- the five SVG sources, the five PNGs the pipeline renders of them and
+that every file the generator writes -- the seven SVG sources, the seven PNGs the pipeline renders of them and
 `SantaSleighTable.kt` -- is its output today; that no piece of any colour of the group as the renderer draws it -- its
 pieces and its cords, in the order `SantaSleighDrawer.draw` draws them, at every moment of a stride (Rudolph in each of his
 four poses, the second reindeer half a stride behind, both bobbing, the sleigh swaying) -- is under 2 px everywhere at the
 BV6600's size: each holds a square of 2 px somewhere (the cords are in the composition: a cord cuts the papers it
-crosses); that the buckle's four bars and its hole are 2 px or more where they show, not only somewhere (a thin bar
+crosses); that with Santa's arm, his head and the sleigh turned through their swings each holds a disc 2 px across
+somewhere (a turned paper is measured by a disc: a band turned 45 degrees holds an upright square at 0.71); that the buckle's four bars and its hole are 2 px or more where they show, not only somewhere (a thin bar
 joined to the frame's thick sides passes the rule "somewhere"); that the cords are 2 px or more; that the points the
 renderer hangs the cords on -- the collars, their fronts, the girths and Santa's fist --, the nose and the gifts from lie
 on the paper they belong to, and that the traces reach the sleigh (their end, a quarter to half a unit off the sleigh's
@@ -45,13 +46,15 @@ assert re.search(r"val DEER_PHASE = floatArrayOf\(0f, 2f\)", DRAWER), "the secon
 
 
 def drawing_order() -> list[str]:
-    """The order `SantaSleighDrawer.draw` lays the group down in, read off its body: "traces", "sleigh", "reins",
-    "reindeer", "nose" -- what the composition below follows, so it composes the group as the renderer draws it."""
+    """The order `SantaSleighDrawer.draw` lays the group down in, read off its body: "traces", "sleigh", "arm", "head",
+    "reins", "reindeer", "nose" (each found by its blit's resource and the comma after it) -- what the composition below follows, so it composes the group as the renderer draws it."""
     body = DRAWER[DRAWER.index("fun draw(canvas: SceneCanvas"):]
     body = body[:body.index("\n    }\n")]
     marks = {
         "traces": "canvas, x, y, dir, sc, trace,",
-        "sleigh": "SantaSleighTable.SLEIGH_RES",
+        "sleigh": "SantaSleighTable.SLEIGH_RES, ",
+        "arm": "SantaSleighTable.ARM_RES, ",
+        "head": "SantaSleighTable.HEAD_RES, ",
         "reins": "line(canvas, x, y, dir, sc, rein, hx, hy,",
         "reindeer": "drawDeer(canvas, x, y, dir, sc, a,",
         "nose": "sprites.drawDisc(",
@@ -60,6 +63,20 @@ def drawing_order() -> list[str]:
     missing = [k for k, i in found.items() if i < 0]
     assert not missing, f"SantaSleighDrawer.draw no longer draws {missing} as this test reads it"
     return sorted(found, key=found.get)
+
+
+def erode_disc(m, d):
+    """[m] eroded by a disc [d] px across: what is left is where a disc that wide fits."""
+    r = d / 2
+    k = int(math.floor(r))
+    out = m.copy()
+    for dy in range(-k, k + 1):
+        for dx in range(-k, k + 1):
+            if dx * dx + dy * dy > r * r:
+                continue
+            p = np.pad(m, k, constant_values=False)
+            out &= p[k + dy:k + dy + m.shape[0], k + dx:k + dx + m.shape[1]]
+    return out
 
 
 def erode(m, r):
@@ -124,13 +141,16 @@ class SleighTest(unittest.TestCase):
                 self.assertTrue(same_output(path, data), f"{path.name} is not what sleigh/build_sleigh.py writes: run it with --res")
 
     def composed(self, pose: int, crisp: bool = False, lead_bob: float = 0.0, sleigh_bob: float = 0.0,
-                 only: tuple[str, ...] | None = None) -> Image.Image:
+                 only: tuple[str, ...] | None = None, arm: float = 0.0, head: float = 0.0, rock: float = 0.0) -> Image.Image:
         """The group as the renderer draws it at 3 px a unit (`SantaSleighDrawer.draw`, in its order, [drawing_order]):
         the traces; the sleigh swaying by [sleigh_bob] units; the reins from Santa's fist to each collar's front; the
         reindeer -- Rudolph in pose [pose], the second two poses on, half a stride behind (`DEER_PHASE`), each bobbing with
         its stride, the second against Rudolph ([lead_bob] units, the second's the opposite) -- and Rudolph's nose; each
-        cord a line [`SANTA_REIN_UNITS`/`SANTA_TRACE_UNITS`] wide with round ends, as the renderer's paints. With [crisp],
-        from the renders without antialiasing (the cords are drawn without it too); [only], the steps to draw."""
+        cord a line [`SANTA_REIN_UNITS`/`SANTA_TRACE_UNITS`] wide with round ends, as the renderer's paints. Santa's arm
+        turned [arm] degrees round the shoulder, his head [head] round the neck, the sleigh with both [rock] round its
+        front, the fist the reins leave with it (the renderer's `canvas.rotate`: clockwise on the screen for a positive
+        angle). With [crisp], from the renders without antialiasing (the cords are drawn without it too, the turns by the
+        nearest pixel); [only], the steps to draw."""
         images = self.crisp if crisp else self.images
         left, right = self.table["left"], self.table["right"]
         top, bottom = -60, 50
@@ -157,7 +177,24 @@ class SleighTest(unittest.TestCase):
         lx, ly = build_sleigh.LEAD_DEER[0], build_sleigh.LEAD_DEER[1] + lead_bob
         nx0, ny0 = build_sleigh.NEAR_DEER[0], build_sleigh.NEAR_DEER[1] - lead_bob
         rein, trace = table_value(self.kt, "SANTA_REIN_UNITS"), table_value(self.kt, "SANTA_TRACE_UNITS")
-        hand = (self.table["hand"][0], self.table["hand"][1] + sleigh_bob)
+        fx, fy = self.table["front"][0], self.table["front"][1] + sleigh_bob
+        c, s_ = math.cos(math.radians(rock)), math.sin(math.radians(rock))
+        hx, hy = self.table["hand"][0] - self.table["front"][0], self.table["hand"][1] - self.table["front"][1]
+        hand = (fx + hx * c - hy * s_, fy + hx * s_ + hy * c)
+        resample = Image.NEAREST if crisp else Image.BICUBIC
+
+        def turned(layer, degrees, ux, uy):
+            if degrees == 0:
+                return layer
+            return layer.rotate(-degrees, resample=resample, center=atf(ux, uy))
+
+        def piece(name, key):
+            layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+            sl = self.table[key]
+            layer.alpha_composite(images[name], at(sl["ox"], sl["oy"] + sleigh_bob))
+            return layer
+
+        santa_layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
 
         def traces():
             cord((lx + L["girth"][0], ly + L["girth"][1]), (nx0 + N["collar"][0], ny0 + N["collar"][1]), trace, build_sleigh.TRACE_COLOUR)
@@ -179,13 +216,24 @@ class SleighTest(unittest.TestCase):
             canvas.alpha_composite(disc)
 
         def sleigh():
-            sl = self.table["sleigh"]
-            canvas.alpha_composite(images["santa_sleigh"], at(sl["ox"], sl["oy"] + sleigh_bob))
+            santa_layer.alpha_composite(piece("santa_sleigh_body", "sleigh"))
 
-        steps = dict(traces=traces, reins=reins, reindeer=reindeer, nose=nose, sleigh=sleigh)
-        for step in drawing_order():
-            if only is None or step in only:
+        def arm_():
+            santa_layer.alpha_composite(turned(piece("santa_arm", "arm"), arm, self.table["shoulder"][0], self.table["shoulder"][1] + sleigh_bob))
+
+        def head_():
+            santa_layer.alpha_composite(turned(piece("santa_head", "head"), head, self.table["neck"][0], self.table["neck"][1] + sleigh_bob))
+
+        def santa_done():
+            canvas.alpha_composite(turned(santa_layer, rock, fx, fy))
+
+        steps = dict(traces=traces, reins=reins, reindeer=reindeer, nose=nose, sleigh=sleigh, arm=arm_, head=head_)
+        order = drawing_order()
+        for step in order:
+            if only is None or step in only or (step in ("arm", "head") and "sleigh" in only):
                 steps[step]()
+            if step == "head":
+                santa_done()
         return canvas
 
     @staticmethod
@@ -198,6 +246,39 @@ class SleighTest(unittest.TestCase):
                 theta = (pose + k / 4) * math.pi / 2
                 for sleigh_bob in (-SANTA_SLEIGH_BOB_UNITS, SANTA_SLEIGH_BOB_UNITS):
                     yield pose, round(SANTA_DEER_BOB_UNITS * math.sin(theta), 3), sleigh_bob
+
+    @staticmethod
+    def swings():
+        """Santa through his swings (`SantaSleighTable`): the arm every 2 degrees from one end of its wave to the other,
+        each with the head and the sleigh's rock at both ends and at rest -- the three swings run at rates that never
+        keep step, so every pairing comes. The sleigh's sway moves the group by whole pixels at this size and is left at
+        rest."""
+        lo, hi = build_sleigh.ARM_REST - build_sleigh.ARM_SWING, build_sleigh.ARM_REST + build_sleigh.ARM_SWING
+        for i in range(int(round((hi - lo) / 2)) + 1):
+            arm = lo + 2.0 * i
+            for head in (-build_sleigh.HEAD_SWING, 0.0, build_sleigh.HEAD_SWING):
+                for rock in (-build_sleigh.ROCK_SWING, 0.0, build_sleigh.ROCK_SWING):
+                    yield arm, head, rock, 0.0
+
+    def test_through_its_swings_no_colour_is_a_piece_under_a_two_pixel_disc(self):
+        """Santa waving, nodding and rocking (`SantaSleighDrawer`): through every swing ([swings]), every piece of
+        one colour of the group holds a disc 2 px across on the BV6600 somewhere -- a turned paper is measured by a disc,
+        which a band holds at any angle -- on the crisp renders turned by the nearest pixel. Pieces under 12 px are the
+        corners where three papers meet."""
+        side = 2.0 / build_sleigh.px_per_unit_on_the_bv6600() * PX
+        for arm, head, rock, sleigh_bob in self.swings():
+            a = np.array(self.composed(0, crisp=True, sleigh_bob=sleigh_bob, arm=arm, head=head, rock=rock)).astype(int)
+            opaque = a[:, :, 3] == 255
+            keys = (a[:, :, 0] << 16) | (a[:, :, 1] << 8) | a[:, :, 2]
+            for k in np.unique(keys[opaque]):
+                c = (int(k) >> 16, (int(k) >> 8) & 255, int(k) & 255)
+                m = opaque & (keys == k)
+                er = erode_disc(m, side)
+                for pts in pieces(m):
+                    if len(pts) < 12:
+                        continue
+                    with self.subTest(arm=arm, head=head, rock=rock, sway=sleigh_bob, colour="#%02X%02X%02X" % c, at=pts[0]):
+                        self.assertTrue(any(er[y, x] for y, x in pts), f"{len(pts)} px of #{'%02X%02X%02X' % c} under a {side:.1f} px disc everywhere")
 
     def test_no_colour_is_a_piece_under_two_pixels_on_the_bv6600(self):
         """The group is drawn at `px_per_unit_on_the_bv6600` px a unit there, so 2 px are 2 / that units, `side` px of the
@@ -225,7 +306,7 @@ class SleighTest(unittest.TestCase):
         """The composition above is the renderer's: the traces behind everything, the reins over the sleigh and behind
         the reindeer (drawn last, the reins would cut the details they cross), and the cords are in it -- a cord cuts the
         papers it crosses, so a composition without the cords passes pieces under 2 px that the phone shows."""
-        self.assertEqual(["traces", "sleigh", "reins", "reindeer", "nose"], drawing_order())
+        self.assertEqual(["traces", "sleigh", "arm", "head", "reins", "reindeer", "nose"], drawing_order())
         bare = np.array(self.composed(0, crisp=True, only=("sleigh", "reindeer", "nose")))
         whole = np.array(self.composed(0, crisp=True))
         for colour in (build_sleigh.REIN_COLOUR, build_sleigh.TRACE_COLOUR):
@@ -240,7 +321,7 @@ class SleighTest(unittest.TestCase):
         and the hole itself -- each 2 px on the BV6600 or more, everywhere it shows. The rule above holds a piece 2 px
         *somewhere*, which a thin bar joined to the frame's thick sides passes (a lower bar of 1.66 px, say)."""
         need = math.ceil(2.0 / build_sleigh.px_per_unit_on_the_bv6600() * PX)
-        a = np.array(self.crisp["santa_sleigh"]).astype(int)
+        a = np.array(self.crisp["santa_sleigh_body"]).astype(int)
         def is_(colour):
             rgb = np.array([int(colour[i:i + 2], 16) for i in (1, 3, 5)])
             return (np.abs(a[:, :, :3] - rgb).sum(axis=2) == 0) & (a[:, :, 3] == 255)
@@ -295,7 +376,7 @@ class SleighTest(unittest.TestCase):
         """Where the traces end on the sleigh ([FRONT], `SantaSleighDrawer` draws them there before the sleigh): not on the
         sleigh's paper -- a quarter to half a unit off its edge --, but no farther from it than the trace's round end
         reaches, half the trace's width, so no sky shows between a trace and the sleigh."""
-        a = np.array(self.images["santa_sleigh"])[:, :, 3]
+        a = np.array(self.images["santa_sleigh_body"])[:, :, 3]
         sl = self.table["sleigh"]
         x, y = self.table["front"]
         px, py = (x - sl["ox"]) * PX, (y - sl["oy"]) * PX
@@ -320,8 +401,8 @@ class SleighTest(unittest.TestCase):
                 self.assertGreater(count(before), 20, "Rudolph has no brown nose to cover")
                 self.assertEqual(0, count(after), "the red nose leaves some of the brown one")
 
-    def test_the_hand_holds_the_reins_and_the_gifts_leave_the_presents(self):
-        a = np.array(self.images["santa_sleigh"])[:, :, 3]
+    def test_the_hand_holds_the_reins_and_the_gifts_leave_the_sack(self):
+        a = np.array(self.images["santa_sleigh_body"])[:, :, 3]
         sl = self.table["sleigh"]
         for what in ("hand", "sack"):
             x, y = self.table[what]
@@ -329,10 +410,10 @@ class SleighTest(unittest.TestCase):
                 self.assertGreater(a[int(round((y - sl["oy"]) * PX)), int(round((x - sl["ox"]) * PX))], 250)
 
     def test_santa_is_as_tall_as_the_size_says(self):
-        """The size is Santa's height against a pedestrian's: the top of the sleigh's sprite is his hat's top."""
-        a = np.array(self.images["santa_sleigh"])[:, :, 3]
+        """The size is Santa's height against a pedestrian's: the top of his head's sprite is his hat's top."""
+        a = np.array(self.images["santa_head"])[:, :, 3]
         top_row = int(np.where(a.max(axis=1) > 128)[0].min())
-        measured_top = self.table["sleigh"]["oy"] + top_row / PX
+        measured_top = self.table["head"]["oy"] + top_row / PX
         self.assertAlmostEqual(self.table["santa_top"], measured_top, delta=0.7)
         self.assertAlmostEqual(build_sleigh.SANTA_UNITS_TALL, self.table["santa_bottom"] - self.table["santa_top"], delta=0.05)
 

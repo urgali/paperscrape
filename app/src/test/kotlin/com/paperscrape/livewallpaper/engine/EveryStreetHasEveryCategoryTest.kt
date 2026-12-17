@@ -10,8 +10,8 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * **No switch is locked because of the theme** (`DESIGN_NOTES.md` §12, decision 102): the maintainer's *«non devono esserci
- * limitazioni legate ai temi default»* (2026-11-06) and *«Resta spento (consigliata)»* (2026-11-07). Every street the app
+ * **No switch is locked because of the theme** (`DESIGN_NOTES.md` §12, decision 102): no limit
+ * tied to the built-in themes, and what a theme was born without stays off. Every street the app
  * lays has houses, trees, parasols, towers and places among the houses ([SceneObjectCatalog.withEveryCategory]); on a random
  * theme what its street was born without starts off ([offWhereBornWithout]), so the theme looks as it was born; a saved
  * theme keeps every candidate and its switches.
@@ -39,7 +39,6 @@ class EveryStreetHasEveryCategoryTest {
         assertTrue("$label: houses", s.themeHasHouses)
         assertTrue("$label: towers", s.themeHasTowers)
         assertTrue("$label: trees", s.themeHasTrees)
-        assertTrue("$label: parasols", s.themeHasParasols)
         assertTrue("$label: places", s.themeHasPlaces)
         assertTrue("$label: cars", street.cars.isNotEmpty())
     }
@@ -84,10 +83,9 @@ class EveryStreetHasEveryCategoryTest {
     /**
      * **On a random theme nothing appears by itself**: what stands at its starting settings is what stood on the street it
      * was born with -- on the themes born with towers and no place among the houses too, whose places wait for *Show shops
-     * and public buildings* (the maintainer, 2026-11-08: *«Aggiungili, ma spenti: dai a negozi ed edifici pubblici un
-     * interruttore loro, come le altre cose.»*, *«Uno solo (consigliata)»*) -- but for the trees, houses and parasols a
-     * random theme whose own keep none at 65 % is given (decision 97; *«D2 no: correggiamo i numeri come per gli alberi»*,
-     * 2026-11-08), and only those. Turned on, the switch brings the four places.
+     * and public buildings* (decision 109: added, but off, with a switch of their own as the other things have) -- but
+     * for the trees, houses and parasols a random theme whose own keep none at 65 % is given (decision 97), and only
+     * those. Turned on, the switch brings the four places.
      */
     @Test
     fun `on a random theme what stands as it ships is what it was born with`() {

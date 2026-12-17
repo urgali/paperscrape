@@ -4,23 +4,20 @@ package com.paperscrape.livewallpaper.update
  * When the update check runs with the screen off: the rules of the job the phone's own scheduler runs
  * ([UpdateCheckJobService]), with no Android in them, so the JVM holds them (`UpdateCheckCadenceTest`).
  *
- * ### Why a job of the phone's scheduler (v5.15)
+ * ### Why a job of the phone's scheduler
  *
- * The maintainer, 2026-10-18: *«check update app anche a schermo spento»*; shown the three ways it could
- * be done, *«S sì»* (2026-10-19, the table of the v5.15A round), the phone's job scheduler. Until v5.15 the
- * check rode the wallpaper engine's own loop (his decision of 2026-09-23, kept on 2026-09-30 every three
- * hours), which parks while the wallpaper is not on screen: with the screen off it never ran, with
- * another wallpaper set never at all, and a check that failed was tried again only while the screen
- * stayed on -- a check that failed at 13:22 on 2026-10-17 (GitHub's limit or the phone's network: the
- * v5.15A round could not tell which) left the notice for that evening. `JobScheduler` is part
- * of Android since API 21 (this app starts at 26), so nothing is added to the build.
+ * The update check runs with the screen off too (decision 72), so it is a job of the phone's scheduler. The wallpaper
+ * engine's own loop parks while the wallpaper is not on screen: riding it, the check would never run with the screen
+ * off, never at all with another wallpaper set, and a check that failed would be tried again only while the screen
+ * stayed on -- a check failed at lunchtime could leave the notice for the evening. `JobScheduler` is part of Android
+ * since API 21 (this app starts at 26), so nothing is added to the build.
  *
  * - **One periodic job, every [PERIOD_MILLIS]**, with a network (`JobInfo.NETWORK_TYPE_ANY`) and
  *   persisted across a restart of the phone (`RECEIVE_BOOT_COMPLETED` in the manifest is what that
  *   needs), **due in the last [FLEX_MILLIS] of each period** -- so its first run is due a period after it
  *   is scheduled, not at once: `setPeriodic(interval)` alone is a window of the whole period, which opens
- *   the moment the job is scheduled, and a caller that checks by itself and puts the job back asked GitHub
- *   twice in one instant (inventory I-956, proved on the BV6600 by v5.15C). The phone chooses when: with
+ *   the moment the job is scheduled, and a caller that checks by itself and puts the job back would ask
+ *   GitHub twice in one instant. The phone chooses when: with
  *   the screen off for long, in Doze's maintenance windows, and later still for an app it judges rarely
  *   used (on Android 10 up to 8 hours in the "frequent" bucket, 24 in "rare"); and a run made more than
  *   half an hour after its window counts for the next window too (Android's rule for a window shorter
@@ -29,28 +26,26 @@ package com.paperscrape.livewallpaper.update
  *   either goes off ([reconcile]).
  * - **A check that found nothing out** -- no connection, GitHub not answering, a reply not readable --
  *   is tried again on the scheduler's own back-off, from [RETRY_BACKOFF_MILLIS] doubling (Android caps
- *   it at five hours), with a network. The engine's loop doubled from two minutes too, up to three hours,
- *   and a screen turned off stopped it.
+ *   it at five hours), with a network.
  * - **GitHub's limit**: a check turned away by it ([UpdateCheckResult.Unreachable.Reason.RATE_LIMITED])
  *   is not tried again on the back-off -- every try would be refused too, and GitHub's documentation warns
  *   that an address that keeps asking may be blocked -- but **once**, [AFTER_LIMIT_MARGIN_MILLIS] after
  *   the moment GitHub gave ([afterLimitDelayMillis]); and no check nobody asked for is made before it
  *   ([UpdateChecker.checkForUpdate]'s `honourLimit`).
- * - **One run at a time** (inventory I-945): the periodic job and the one run can be started together
- *   (two did, on 2026-10-19 at 13:21:38, in the v5.15A prototype); the second finds the first still
+ * - **One run at a time**: the periodic job and the one run can be started together; the second finds the first still
  *   checking and ends at once. And one request for one moment, whoever asks ([UpdateChecker.checkForUpdate]):
  *   a run that finds the screen's check on the network, or answered less than a minute ago, takes its answer.
- * - **Nothing asked that could not be shown** (inventory I-970): a run asks GitHub only while the phone would
+ * - **Nothing asked that could not be shown**: a run asks GitHub only while the phone would
  *   show the notification -- the permission held on Android 13+, PaperScrape's notifications and the channel
  *   on in the phone's settings ([beforeCheck]); the settings screen's check (while its switch is on) and the
- *   button still ask, as before.
- * - **The switches read, not guessed** (inventory I-968): a read of the store that fails for a passing reason
- *   leaves the job as it is ([Reconcile.LEAVE]) and a run tries again on the back-off; until v5.15C2 it read
- *   both switches off, as a fresh install's, and cancelled the job.
+ *   button still ask.
+ * - **The switches read, not guessed**: a read of the store that fails for a passing reason
+ *   leaves the job as it is ([Reconcile.LEAVE]) and a run tries again on the back-off; read as both switches off,
+ *   as a fresh install's, it would cancel the job.
  * - **A force stop cancels the job**, the phone's own or the user's (`am force-stop`, "Force stop", and
  *   on the BV6600 its firmware at every restart of the phone and after half an hour of an idle app): it
  *   comes back when PaperScrape starts again -- the wallpaper's service or the settings screen
- *   ([reconcile] finds it missing) -- and then a check runs at once, as a fresh engine's did: the one run of
+ *   ([reconcile] finds it missing) -- and then a check runs at once: the one run of
  *   the job for the wallpaper's service ([runSoon]), the screen's own for the settings.
  */
 object UpdateCheckSchedule {
@@ -61,7 +56,7 @@ object UpdateCheckSchedule {
     /** The one-off run's id: the check at once, or the one after GitHub's limit -- one replaces the other. */
     const val ONE_RUN_JOB_ID = 1516
 
-    /** Three hours: the cadence the maintainer chose on 2026-09-30, kept ([UpdateNotificationPolicy.UPDATE_CHECK_INTERVAL_MILLIS]). */
+    /** Three hours: the cadence of decision 72 ([UpdateNotificationPolicy.UPDATE_CHECK_INTERVAL_MILLIS]). */
     const val PERIOD_MILLIS = UpdateNotificationPolicy.UPDATE_CHECK_INTERVAL_MILLIS
 
     /**
@@ -105,8 +100,8 @@ object UpdateCheckSchedule {
     /**
      * What to do with the periodic job, from whether it is [wanted] (null: the switches could not be read)
      * and the period and window of the one pending, if any ([pendingPeriodMillis], null for none). A pending
-     * job with another period or another window -- a job scheduled with the whole period as its window, as
-     * until v5.15C2 -- is scheduled again, which replaces it.
+     * job with another period or another window -- a job scheduled with the whole period as its window, say
+     * -- is scheduled again, which replaces it.
      */
     fun reconcile(wanted: Boolean?, pendingPeriodMillis: Long?, pendingFlexMillis: Long?): Reconcile = when {
         wanted == null -> Reconcile.LEAVE
@@ -117,9 +112,9 @@ object UpdateCheckSchedule {
 
     /**
      * Whether the job runs once at once, besides its periodic runs (whose first is a period away): when the
-     * user has just turned *Notify me* on ([userTurnedOn], D of v5.15: the switches turned on make a check at
-     * once), or when the job had to be scheduled again ([Reconcile.SCHEDULE]: a first start, or a force stop
-     * that took it away), as a fresh engine's loop checked at once -- unless the caller makes that check
+     * user has just turned *Notify me* on ([userTurnedOn]: the switches turned on make a check at once), or
+     * when the job had to be scheduled again ([Reconcile.SCHEDULE]: a first start, or a force stop that took
+     * it away) -- unless the caller makes that check
      * itself ([checkAtOnce] false: the settings screen, which checks when it opens and when *Check for
      * updates when I open PaperScrape* comes on), so GitHub is not asked twice in a moment.
      */
@@ -148,8 +143,8 @@ object UpdateCheckSchedule {
      * Whether a run asks GitHub: [wanted] as the switches were read (null: they could not be), [mayPost] the
      * permission's answer ([UpdateNotificationPolicy.mayPost]), [blockedByPhone] the phone's settings'
      * ([UpdateNotifier.PhoneState.blocks] with the switch on). A check whose result could not be shown to
-     * anybody is a request made for nothing (inventory I-970; until v5.15C2 only the permission was read here,
-     * and the channel or the app's notifications turned off were found only when posting).
+     * anybody is a request made for nothing (with the permission alone read here, the channel or the app's
+     * notifications turned off would be found only when posting).
      */
     fun beforeCheck(wanted: Boolean?, mayPost: Boolean, blockedByPhone: Boolean): Before = when {
         wanted == null -> Before.UNREAD

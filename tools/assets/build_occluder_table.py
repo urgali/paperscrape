@@ -22,7 +22,7 @@ It writes the **artwork's own geometry** -- where the ink is and how much of the
 in object units, and nothing about occlusion. The inset model (how a coverage becomes a smaller
 rectangle) lives in Kotlin and is written twice on purpose, once in the pass and once in the test:
 that is the half of the independence worth keeping, because it is a judgement rather than a
-measurement. What this replaces is the half that would only be a transcription.
+measurement. What it writes is the half that, typed by hand, would only be a transcription.
 
 `SpriteOccluderTableFreshnessTest` re-measures every figure below straight from the PNG, in
 Kotlin, without this script -- so the table cannot fall behind a redraw in silence, as a
@@ -94,16 +94,13 @@ FAMILIES = {
     },
 }
 
-#: The parasol's fan is not a sprite: `drawParasol` sweeps five 36-degree wedges of radius 34 from
-#: 180 degrees, which is a filled half-disc with no PNG and no transparent pixel inside it. It is
-#: measured the same way all the same -- rasterised from its own declared geometry and put through
-#: the identical profile code -- so the table holds one rule and not two, and the number it lands
-#: on is the exact pi/4 the shape's area gives. The check is in `main`, below: the run stops unless
-#: the fan rasterises to pi/4 within 5e-4.
+#: A shape whose profile is known exactly, measured by the same code as the drawings, so the run proves that code measures
+#: what it claims: a filled half-disc of radius 34 in its own circumscribed rectangle covers exactly pi/4 of it, with one
+#: full row and one full column. The check is in `main`, below: the run stops unless it rasterises to pi/4 within 5e-4.
+#: Not written into the table: nothing the street draws has this shape (the street has no parasols, decision 137, and
+#: the streets' plan keeps no room for them).
 PARASOL = {
     "radius": 34.0,
-    "top": -84.0,
-    "bottom": -50.0,
     "supersample": 12,
 }
 
@@ -153,7 +150,7 @@ def measure_sprite(name: str) -> tuple[tuple[int, int, int, int], dict[str, floa
 
 
 def parasol_profile() -> dict[str, float]:
-    """The half-disc, rasterised from `drawParasol`'s own numbers and profiled by the same code."""
+    """The half-disc, rasterised from its own numbers and profiled by the same code as the drawings."""
     radius = PARASOL["radius"]
     supersample = PARASOL["supersample"]
     rows = int(round(radius * supersample))
@@ -286,8 +283,7 @@ HEADER = '''package com.paperscrape.livewallpaper.engine
  * it is the half of the independence worth keeping.
  *
  * `SpriteOccluderTableFreshnessTest` re-measures every sprite figure below straight from the PNG,
- * in Kotlin, without the generator, and checks the parasol fan against its own geometry -- so
- * this table cannot fall behind a redraw in silence.
+ * in Kotlin, without the generator -- so this table cannot fall behind a redraw in silence.
  *
  * ### The units
  *
@@ -363,30 +359,13 @@ def main() -> int:
     fan = parasol_profile()
     coverage = fan["coverage"]
     exact = math.pi / 4
-    if abs(coverage - exact) > 5e-4:
+    if abs(coverage - exact) > 5e-4 or abs(fan["row_max"] - 1.0) > 1e-3 or abs(fan["column_max"] - 1.0) > 1e-3:
         raise SystemExit(
-            f"the parasol fan rasterises to {coverage:.6f}, and a filled half-disc in its own "
-            f"circumscribed rectangle is exactly pi/4 = {exact:.6f}. One of the two is wrong."
+            f"a filled half-disc rasterises to coverage {coverage:.6f}, rowMax {fan['row_max']:.6f}, columnMax "
+            f"{fan['column_max']:.6f}; in its own circumscribed rectangle it is exactly pi/4 = {exact:.6f}, 1 and 1. "
+            "The profile code is not measuring what it claims."
         )
-    body.append(
-        "    /**\n"
-        "     * The parasol's fan. **Not a sprite**: `drawParasol` sweeps five 36-degree wedges of\n"
-        f"     * radius {PARASOL['radius']:.0f} from 180 degrees, so it is a filled half-disc with no PNG and no\n"
-        "     * transparent pixel inside it. Measured the same way all the same -- rasterised from\n"
-        "     * that declared geometry and put through the identical profile code -- so the table\n"
-        "     * holds one rule and not two. The generator refuses to write this line unless the\n"
-        "     * rasterised figure agrees with the exact pi/4 a half-disc's area gives, which is the\n"
-        "     * check that the profile code itself is measuring what it claims to.\n"
-        "     */\n"
-        "    val PARASOL_FAN: List<InkBox> = listOf(\n"
-        + entry("the wedge fan", -PARASOL["radius"], PARASOL["top"], PARASOL["radius"], PARASOL["bottom"], fan)
-        + "    )"
-    )
-    console.append(
-        f"PARASOL_FAN  (procedural half-disc)      units ({-PARASOL['radius']:.3f},{PARASOL['top']:.3f}).."
-        f"({PARASOL['radius']:.3f},{PARASOL['bottom']:.3f}) coverage {coverage:.4f} "
-        f"(pi/4 = {exact:.6f})"
-    )
+    console.append(f"half-disc check: coverage {coverage:.4f} (pi/4 = {exact:.6f}), rowMax {fan['row_max']:.4f}, columnMax {fan['column_max']:.4f}")
 
     TABLE_KT.write_text(HEADER + "\n\n".join(body) + "\n}\n", encoding="utf-8")
     print("\n".join(console))

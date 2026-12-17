@@ -8,10 +8,10 @@ import org.junit.Test
 /**
  * Who appears at a window, and how varied they are.
  *
- * The user's report was that the faces at the windows all look the same. These tests measure that
- * claim rather than asserting it away: variety is checked by sweeping buildings and windows and
- * counting what comes out, and the independence claims are checked as *distributions*, because a
- * generator can technically produce every value while still being heavily biased.
+ * Faces at the windows that all look the same are the defect these tests measure rather than
+ * assert away: variety is checked by sweeping buildings and windows and counting what comes out,
+ * and the independence claims are checked as *distributions*, because a generator can technically
+ * produce every value while still being heavily biased.
  */
 class WindowOccupantsTest {
 
@@ -20,9 +20,9 @@ class WindowOccupantsTest {
     /**
      * A pane count for the rate sweep.
      *
-     * v4.2 made occupancy a count dealt across a building's own windows, so how many a building
-     * has is now an input rather than an irrelevance: eight is a plain, kind-neutral pool that
-     * keeps the sweep measuring the rate itself.
+     * Occupancy is a count dealt across a building's own windows, so how many a building has is an
+     * input rather than an irrelevance: eight is a plain, kind-neutral pool that keeps the sweep
+     * measuring the rate itself.
      */
     private companion object {
         const val WINDOWS = 8
@@ -31,10 +31,9 @@ class WindowOccupantsTest {
     /**
      * Everyone the sweep finds at a window of a building of this [kind].
      *
-     * **v5.6F hands the kind to `occupantAt` as well as to `isOccupied`.** It did not before, and
-     * it did not matter before -- the kind reached presence only. Now that a school shows children
-     * it decides identity too, and a sampler that dropped the argument would have made every claim
-     * below a claim about a house.
+     * **The kind goes to `occupantAt` as well as to `isOccupied`.** A school shows children, so the
+     * kind decides identity as well as presence, and a sampler that dropped the argument would make
+     * every claim below a claim about a house.
      */
     private fun occupants(kind: WindowBuildingKind, windowsPerBuilding: Int, buildings: Int = 60) =
         buildList {
@@ -64,8 +63,8 @@ class WindowOccupantsTest {
     /**
      * The rates have to be honoured, not merely declared.
      *
-     * The regression guarded here is a gate that ignores its rate -- which is how v4.0's
-     * `seed % 3` behaved once the pool changed underneath it.
+     * The defect guarded here is a gate that ignores its rate -- as a `seed % 3` does once the pool
+     * changes underneath it.
      */
     @Test
     fun `the occupancy rate is the one each building kind declares`() {
@@ -90,15 +89,13 @@ class WindowOccupantsTest {
     }
 
     /**
-     * A tower's people stand at its entrance storey, at the rate of street-level glass (v5.11,
-     * inventory I-406; the maintainer's B2 with two windows by the door, 2026-10-06).
+     * A tower's people stand at its entrance storey, at the rate of street-level glass (decision 51,
+     * two windows by the door).
      *
-     * Until v5.11 a tower's three bust windows stood among its grid of small ones, so its rate was
-     * held *below* a home's -- a face in every pane up a tower reads as a doll's house -- and at 0.12
-     * the three panes dealt nobody most of the time. The doll's house is now kept off by the drawing:
-     * every bust window of every body is in the hall, the six of it, and the grid above holds none;
-     * so the rate is a shop's. Both halves are asserted, because the rate alone would let a later
-     * body put busts up the grid at a shop's rate.
+     * A face in every pane up a tower reads as a doll's house. The drawing keeps that off: every bust
+     * window of every body is in the hall, the six of it, and the grid above holds none; so the rate
+     * is a shop's. Both halves are asserted, because the rate alone would let a later body put busts
+     * up the grid at a shop's rate.
      */
     @Test
     fun `a tower's people stand in its hall, at the shops' rate`() {
@@ -122,11 +119,11 @@ class WindowOccupantsTest {
     // -------------------------------------------------------------- variety
 
     /**
-     * The reported defect: the faces must not all be the same person.
+     * The faces must not all be the same person.
      *
      * **The school and the stations are excluded, and they are the only exclusions.** They are the
      * kinds whose whole purpose is to *not* show all four -- a school shows children, a station adults
-     * (v5.13) -- and the two halves each does show are asserted directly below, balanced against each
+     * -- and the two halves each does show are asserted directly below, balanced against each
      * other. An exclusion with nothing in its place would be the shape of a rule quietly dropped.
      */
     @Test
@@ -139,9 +136,8 @@ class WindowOccupantsTest {
     }
 
     /**
-     * **The fire station and the police station show adults only** (v5.13, the maintainer's *«Ai pompieri
-     * e alla polizia stanno solo adulti»* of 2026-10-11): the man and the woman, in roughly equal numbers,
-     * at the shops' rate -- the school's rule turned the other way, the same one field changed.
+     * **The fire station and the police station show adults only** (decision 62): the man and the woman, in roughly
+     * equal numbers, at the shops' rate -- the school's rule turned the other way, the same one field changed.
      */
     @Test
     fun `a station shows both adults and never a child`() {
@@ -177,9 +173,8 @@ class WindowOccupantsTest {
     /**
      * No kind of person may dominate: each of the four should be near a quarter of the total.
      *
-     * Sampled over houses, which is where it has always been sampled and which the school's age
-     * gate does not touch -- see `a school shows both kinds of child and neither dominates` for
-     * the school's own half of this.
+     * Sampled over houses, which the school's age gate does not touch -- see `a school shows both
+     * kinds of child and neither dominates` for the school's own half of this.
      */
     @Test
     fun `the four kinds of person appear in roughly equal numbers`() {
@@ -226,16 +221,14 @@ class WindowOccupantsTest {
     /**
      * Who is at a window depends on the building only through the school's age gate.
      *
-     * **This method used to be a tautology and is the reason to read the rest of this comment.**
-     * It read `assertEquals(occupantAt(seed, b, w), occupantAt(seed, b, w))` under the heading
-     * "the occupant does not depend on the building kind" -- which is true of any pure function of
-     * two arguments and says nothing about the third, because there was no third. It guarded the
-     * claim it was named for only as long as the signature made that claim unbreakable, and v5.6F
-     * is where the signature changed.
+     * **Not a tautology.** `assertEquals(occupantAt(seed, b, w), occupantAt(seed, b, w))` under the
+     * heading "the occupant does not depend on the building kind" is true of any pure function of
+     * two arguments and says nothing about the third, the kind.
      *
-     * So it compares the three kinds that must agree **with each other and with the pre-v5.6
-     * signature**, at the same address, and then says exactly what the school changes: the age,
-     * and nothing else. A house, a shop, a bar and a tower are bitwise what they were.
+     * So it compares the three kinds that must agree **with each other and with the answer of the
+     * address alone** (`occupantAt` without a kind), at the same address, and then says exactly what
+     * the school changes: the age, and nothing else. A house, a shop, a bar and a tower are bitwise
+     * the address's answer.
      */
     @Test
     fun `the occupant depends on the kind only through the school's age gate`() {
@@ -264,7 +257,7 @@ class WindowOccupantsTest {
     /**
      * **A school never shows an adult**, over four hundred seeds and forty buildings.
      *
-     * The rule the maintainer asked for, stated as the thing that can fail: swept rather than
+     * The rule, stated as the thing that can fail: swept rather than
      * spot-checked, because the age is a coin at every other kind of window and a single sample
      * would pass half the time on a broken gate.
      */
@@ -289,10 +282,9 @@ class WindowOccupantsTest {
     /**
      * **The restaurant and the bar are untouched**, and this is what says so rather than a golden.
      *
-     * The goldens move anyway in v5.6F -- a third shop band changes which building stands at which
-     * depth in every scene -- so "the shops did not change" cannot be read off a frame this
-     * release. It is read off the two things that decide a commercial occupant: the rate, and the
-     * person.
+     * A golden moves with which building stands at which depth, so "the shops did not change" cannot
+     * be read off a frame. It is read off the two things that decide a commercial occupant: the rate,
+     * and the person.
      */
     @Test
     fun `the restaurant and the bar are exactly what they were`() {
@@ -322,12 +314,11 @@ class WindowOccupantsTest {
     /**
      * The school's rate, and the count it deals over four panes.
      *
-     * 0.60 rather than the commercial 0.40, and the reason is arithmetic the maintainer was shown
-     * before choosing it: `windowCount * rate` over **four** panes is 1.6 at the commercial rate,
-     * and measured across the shipped themes that dealt one child in 13 of 24 samples and never
-     * more than two. At 0.60 it is 2.4, which deals two or three -- measured on all twelve shipped
-     * themes at the school's own position: two on six of them and three on the other six, and
-     * never fewer.
+     * 0.60 rather than the commercial 0.40, and the reason is arithmetic: `windowCount * rate` over
+     * **four** panes is 1.6 at the commercial rate, which measured across the shipped themes deals one
+     * child in 13 of 24 samples and never more than two. At 0.60 it is 2.4, which deals two or three --
+     * measured on all twelve shipped themes at the school's own position: two on six of them and three
+     * on the other six, and never fewer.
      */
     @Test
     fun `a school of four windows shows two or three children`() {
@@ -364,7 +355,7 @@ class WindowOccupantsTest {
     /**
      * Presence and identity must be independent.
      *
-     * v4.0 read both from one number, so who appeared was entangled with whether anyone appeared.
+     * Read from one number, who appears would be entangled with whether anyone appears.
      * Here the occupants of occupied windows must have the same kind distribution as the occupants
      * computed for *all* windows.
      */
@@ -427,9 +418,9 @@ class WindowOccupantsTest {
     /**
      * Occupants must not depend on the clock, or a face would flicker between frames.
      *
-     * This used to call the rule, sleep 5 ms and call it again, which a rule reading the clock by
-     * the second or the minute passes (v5.8B). The file itself names no clock -- see
-     * [ClockFreeSource] -- and the same arguments give the same answer.
+     * A rule called, a sleep of 5 ms and the rule called again would pass a rule reading the clock by
+     * the second or the minute. So the file itself names no clock -- see [ClockFreeSource] -- and the
+     * same arguments give the same answer.
      */
     @Test
     fun `occupancy does not depend on the clock`() {
@@ -443,9 +434,9 @@ class WindowOccupantsTest {
         assertEquals(before, after)
     }
 
-    // ---------------------------------------------------------------- business openness (v4.22)
+    // ---------------------------------------------------------------- business openness
 
-    /** Openness 1 -- the default, and every house always -- is bitwise the pre-v4.22 answer. */
+    /** Openness 1 -- the default, and every house always -- is bitwise the answer without an openness. */
     @Test
     fun `full openness changes nothing about occupancy`() {
         for (seed in seeds(50)) {
@@ -473,7 +464,7 @@ class WindowOccupantsTest {
 
     /**
      * Lowering the openness never seats anybody: the occupied set at any openness is a subset of the set at any
-     * higher one -- the same nesting rule the car count keeps. Since v5.14 a building is open (everybody) or shut
+     * higher one -- the same nesting rule the car count keeps. A building is open (everybody) or shut
      * (nobody) by the minute ([BusinessHours]); the walk between, one at a time, is the doorway's (`WindowWalkTest`).
      */
     @Test
@@ -500,9 +491,9 @@ class WindowOccupantsTest {
     }
 
     /**
-     * The two integers the draw path reads (v5.10B) are [WindowOccupants.occupantAt]'s own fields,
-     * for every kind of building -- the renderer stopped building a [WindowOccupant] per lit window
-     * per frame, and must still seat the same person.
+     * The two integers the draw path reads are [WindowOccupants.occupantAt]'s own fields, for every
+     * kind of building -- the renderer builds no [WindowOccupant] per lit window per frame, and must
+     * seat the same person.
      */
     @Test
     fun `the occupant's kind and skin read as integers are the occupant's own`() {

@@ -3,21 +3,21 @@ package com.paperscrape.livewallpaper.engine
 /**
  * The two groups the buildings among the houses keep their colours and their opening hours by: the
  * shops -- the restaurant, the bar and the shop -- and the public buildings -- the school, the fire
- * station and the police station. The towers are the third group, the Buildings category. Three
+ * station, the police station and the hospital. The towers are the third group, the Buildings category. Three
  * groups, each with colours and opening hours of its own:
  * `DESIGN_NOTES.md` §12, decision 62.
  */
 enum class StorefrontGroup { SHOPS, PUBLIC }
 
 /**
- * The six buildings that stand among the houses, and what each of them carries wherever it
+ * The seven buildings that stand among the houses, and what each of them carries wherever it
  * stands: its group ([StorefrontGroup]: its colours and its opening hours), the people at its windows
  * ([kind]: children at the school, adults elsewhere) and the place its identity is taken from
  * ([home]).
  *
- * **A street has five places among the houses and six buildings to stand in them** ([StorefrontStreet]):
- * all six in every theme, taking turns as the wallpaper scrolls,
- * `DESIGN_NOTES.md` §12, decision 60. The place -- its depth, and with it the size table's row
+ * **A street has five places among the houses and seven buildings to stand in them**: all seven in every theme,
+ * the dice choosing one each time a place comes on the screen ([BuildingDice]), `DESIGN_NOTES.md` §12, decision 60;
+ * the gallery card shows three of [StorefrontStreet]'s first stretch. The place -- its depth, and with it the size table's row
  * the building is drawn at ([SceneObjectRenderer.variantFor]) -- is the street's; which building
  * stands in it is this.
  *
@@ -27,8 +27,8 @@ enum class StorefrontGroup { SHOPS, PUBLIC }
  * people at its windows -- so the restaurant of a theme has the same people, colour and figure in
  * every place it stands (how many people a building shows does not change,
  * `DESIGN_NOTES.md` §12, decision 54).
- * The other three take theirs from a place too, half a tile along ([StorefrontStreet.identities]),
- * so no two of the six share one.
+ * The other four take theirs from a place too, half a tile along ([StorefrontStreet.identities]),
+ * so no two of the seven share one.
  */
 enum class Storefront(
     val group: StorefrontGroup,
@@ -48,6 +48,7 @@ enum class Storefront(
     SHOP(StorefrontGroup.SHOPS, SceneSpace.SceneVariant.RESTAURANT, WindowBuildingKind.COMMERCIAL, 35.0f),
     FIRE_STATION(StorefrontGroup.PUBLIC, SceneSpace.SceneVariant.SCHOOL, WindowBuildingKind.STATION, 51.333f),
     POLICE_STATION(StorefrontGroup.PUBLIC, SceneSpace.SceneVariant.BAR, WindowBuildingKind.STATION, 52.667f),
+    HOSPITAL(StorefrontGroup.PUBLIC, SceneSpace.SceneVariant.SCHOOL, WindowBuildingKind.STATION, 55.333f),
     ;
 
     /** The building drawn: its family of pieces in the generated table. */
@@ -71,12 +72,12 @@ enum class Storefront(
     }
 
     /**
-     * Whether this building keeps its group's opening hours: all but the fire station and the police
-     * station, which never close; the public buildings' hours are the school's.
+     * Whether this building keeps its group's opening hours: all but the fire station, the police
+     * station and the hospital, which never close; the public buildings' hours are the school's.
      * `DESIGN_NOTES.md` §12, decision 62.
      */
     internal val keepsHours: Boolean
-        get() = this != FIRE_STATION && this != POLICE_STATION
+        get() = this != FIRE_STATION && this != POLICE_STATION && this != HOSPITAL
 
     /** Whether this building takes its identity from its [home] itself, not half a tile along: the restaurant, the school and the bar. */
     internal val stoodThere: Boolean
@@ -85,61 +86,52 @@ enum class Storefront(
     internal companion object {
         /** [values], once: the street reads it on the draw path, and `values()` copies the array. */
         val ALL: Array<Storefront> = values()
+
+        /**
+         * The buildings the street's places are planned with (`SceneObjectCatalog.frontRects`, the plan's table
+         * `ShopPlanTable`): every one but the hospital. Its front is as wide as the widest of them (the
+         * school's) and lower than the fire station's, and `StorefrontFrontVisibilityTest` holds that it keeps both rules
+         * in every place of every built-in street as planned, so planning with it too would only move places it does not
+         * need moved (Halloween's): street 0 stays the plan's table, bit for bit (decision 139, the plan kept as day 0).
+         */
+        val PLANNED: Array<Storefront> = ALL.filter { it != HOSPITAL }.toTypedArray()
     }
 }
 
 /**
- * Which of the six buildings stands in each place among the houses, copy by copy of the street: five
- * places a tile, and never the same building in four places in a row.
+ * The places among the houses ([places]), the seven buildings' identities ([identities]) and the gallery card's three
+ * buildings ([firstStretch]), dealt from a street of decks: on the wallpaper which building stands in a place is the
+ * dice's ([BuildingDice], `DESIGN_NOTES.md` §12, decision 60), and the card keeps the street's own deal
+ * (decision 65).
  *
- * ### The street
+ * ### The card's street
  *
- * The scene repeats every tile -- two screens wide ([GroundGeometry.tileWidth]) -- and the street is
- * the tile's places in a row, copy after copy: place `p` of the street is the `rank`-th place of the
- * tile (by where it stands across the tile) of copy `c`, `p = c * placesPerTile + rank` ([placeIndex]).
- * A **copy** is one physical repetition of the tile, [SceneObjectRenderer.copyOf] in
- * [SceneObjectRenderer.draw] (the number the falling leaves key on too): it keeps its number for as
- * long as it exists, so the building in a place never changes under the eyes, and scrolling back finds
- * the same one.
+ * Place `p` of the street is the `rank`-th place of the tile (by where it stands across the tile) of copy `c`,
+ * `p = c * placesPerTile + rank` ([placeIndex]); the card shows copy 0's.
  *
- * ### Decks of six, and never the same building in four places in a row
+ * ### Decks of seven, and never the same building in four places in a row
  *
- * The street is dealt in **decks of six**: places `6d .. 6d + 5` hold the six buildings once each. A
- * built-in street has five places a tile, and the plan never lets a screen show five of them
- * (`SceneObjectCatalog`, `fiveOnAScreen`), so **no building is twice in any four places in a row**, which is
- * every set of places a screen can show at once: never two alike on the screen. A deck is a **head** -- its
- * first three places -- and a **tail** -- its last three. The street has an anchor, one of the six drawn by
- * its seed, which stands in every deck's head with two of the other five; the tail holds the other three. So no deck's head is the tail before it, and the seam between two decks is cleared by
- * order alone: the tail ends on a building that is not in the next head, the next head never starts with
- * one of the tail's buildings and never has the tail's second-to-last second. Every order is the deck's own
- * shuffle but for those moves, and every place is worked out from three shuffles, the deck's and its two
- * neighbours': nothing is carried along the street.
- *
- * Each deck holds all six -- 1.2 tiles, 2.4 screens of a built-in street -- and any eleven places in a row
- * hold a whole deck.
- *
- * ### Deterministic
- *
- * Nothing but the theme's seed and the place: no clock, no random number. The same frame is the same
- * picture, which is what the goldens and the tests rely on. **A building changes only by scrolling**: a
- * copy keeps its buildings for as long as it exists, coming back from an app and with the screen on again
- * alike, and a new one comes in from the edge as the scene scrolls -- at *Scroll speed* 0 % never; a new
- * engine (the phone restarted, the app updated) starts the theme's street again at copy 0, where the
- * scroll starts. `DESIGN_NOTES.md` §12, decision 60.
+ * The street is dealt in **decks of seven**: places `7d .. 7d + 6` hold the seven buildings once each, and **no building
+ * is twice in any four places in a row**. A deck is a **head** -- its first three places -- and a **tail** -- its last
+ * four. The street has an anchor, one of the seven drawn by its seed, which stands in every deck's head with two of the
+ * other six; the tail holds the other four. So no deck's head is the tail before it, and the seam between two decks is
+ * cleared by order alone: the tail ends on a building that is not in the next head, the next head never starts with one
+ * of the tail's last three and never has the tail's second-to-last second. Every order is the deck's own shuffle but for
+ * those moves, and every place is worked out from three shuffles, the deck's and its two neighbours'. Nothing but the
+ * theme's seed and the place: no clock, no random number.
  */
 internal object StorefrontStreet {
 
     /** How many places a deck deals: one of each building. */
-    const val DECK = 6
+    const val DECK = 7
 
-    /** A deck's head and its tail: three places each. */
+    /** A deck's head: three places; its tail the other four. */
     private const val HALF = DECK / 2
 
     /**
-     * **No building twice in this many places in a row**, across a deck's seam too: so never two alike on a
-     * screen that shows this many places or fewer -- every screen of a built-in street (`SceneObjectCatalog`,
-     * `fiveOnAScreen`) and of a random theme, which stands at most this many places in a tile
-     * (`RandomSceneGenerator.atMostFourPlaces`).
+     * **No building twice in this many places in a row**, across a deck's seam too; and the most places a random theme
+     * stands in a tile (`RandomSceneGenerator.atMostFourPlaces`), as a built-in street's screen shows at most this many
+     * (`SceneObjectCatalog`, `fiveOnAScreen`).
      */
     const val RUN = 4
 
@@ -155,11 +147,10 @@ internal object StorefrontStreet {
     /** The street's place for the `rank`-th place of a tile, in copy [copy]. */
     fun placeIndex(copy: Int, rank: Int, placesPerTile: Int): Int = copy * placesPerTile + rank
 
-    /**
-     * The building at street place [place] for the theme seeded [seed]. [a] and [b] are scratch arrays of
-     * [DECK] ints, overwritten: the draw path asks this once a place a frame and allocates nothing.
-     */
-    fun storefrontAt(seed: Int, place: Int, a: IntArray, b: IntArray): Storefront {
+    /** The building at street place [place] for the theme seeded [seed]: for the card and the tests. */
+    fun storefrontAt(seed: Int, place: Int): Storefront {
+        val a = IntArray(DECK)
+        val b = IntArray(DECK)
         val anchor = anchorOf(seed)
         val deck = Math.floorDiv(place, DECK)
         val i = Math.floorMod(place, DECK)
@@ -175,17 +166,13 @@ internal object StorefrontStreet {
         return Storefront.ALL[a[i]]
     }
 
-    /** [storefrontAt], with scratch arrays of its own: for the card and the tests, off the draw path. */
-    fun storefrontAt(seed: Int, place: Int): Storefront =
-        storefrontAt(seed, place, IntArray(DECK), IntArray(DECK))
-
     /** The anchor of the street seeded [seed]: the building every deck has in its head, drawn by the seed. */
     private fun anchorOf(seed: Int): Int =
         Math.floorMod((CandidateNoise.value(seed, 0, ANCHOR_CHANNEL) * DECK).toInt(), DECK)
 
     /**
-     * Deck [deck]'s shuffle into [into], before its seams are cleared: [anchor] and two of the other five
-     * in its head, the other three in its tail, each half in an order of its own -- Fisher-Yates, one coin a
+     * Deck [deck]'s shuffle into [into], before its seams are cleared: [anchor] and two of the other six
+     * in its head, the other four in its tail, each half in an order of its own -- Fisher-Yates, one coin a
      * step, on the street's seed.
      */
     private fun shuffled(s: Int, anchor: Int, deck: Int, into: IntArray) {
@@ -211,7 +198,7 @@ internal object StorefrontStreet {
     /**
      * [deck]'s tail made to end on a building that is not in [next]'s head: the last of its tail that is
      * not moves to the end, the others keeping their order. The anchor is in every head and in no tail, so
-     * at most two of a tail's three are in the next head.
+     * at most two of a tail's four are in the next head.
      */
     private fun endTail(deck: IntArray, next: IntArray) {
         var k = DECK - 1
@@ -223,12 +210,14 @@ internal object StorefrontStreet {
 
     /**
      * [deck]'s head ordered against the tail before it, [previous] with its tail already ended
-     * ([endTail]): the tail's second-to-last, if this head holds it, goes third; its first, if it stands
-     * first, swaps with the second. The tail's last is in no head that follows it.
+     * ([endTail]): the tail's second-to-last, if this head holds it, goes third; its third-to-last, if it
+     * stands first, swaps with the second. The tail's last is in no head that follows it. So in any [RUN]
+     * places across the seam no building comes twice: the head's first is none of the tail's last three, its
+     * second none of the last two, its third not the last.
      */
     private fun startHead(deck: IntArray, previous: IntArray) {
-        val first = previous[HALF]
-        val second = previous[HALF + 1]
+        val first = previous[DECK - 3]
+        val second = previous[DECK - 2]
         for (k in 0 until HALF - 1) {
             if (deck[k] == second) { deck[k] = deck[HALF - 1]; deck[HALF - 1] = second; break }
         }
@@ -251,15 +240,20 @@ internal object StorefrontStreet {
     private val PLACE_ORDER = compareBy<StaticSceneObject>({ it.tileFractionX }, { it.depthFraction })
 
     /**
-     * The built-in theme whose street's places [places] are -- the same positions to the bit, the plan's
-     * ([ShopPlanTable.SHOP_X]) -- or null. A built-in theme saved with five places stores its street with
-     * them where the plan put them, and no other street stands its places there: a street saved by v5.12
-     * has three, a random theme's stand where they were rolled.
+     * The built-in theme whose street's places [places] are -- the same positions to the bit, street 0's plan
+     * ([ShopPlanTable.SHOP_X]), or street 0 as earlier builds planned it ([EarlierStreetPlaces.SHOP_X]: a theme saved
+     * before the plan stopped keeping room for the street's parasols) -- or null. A built-in theme saved with five places
+     * stores its street 0 with them where the plan put them, whatever the scene's day ([SceneObjectCatalog.layoutFor] with
+     * no day, which the gallery saves from), and no other street 0 stands its places there: a street saved by v5.12 has
+     * three, a random theme's stand where they were rolled. The other 29 streets are not asked: their places stand on the
+     * same grid, and over 360 streets two themes' could share a set.
      */
     internal fun builtInStreetOf(places: List<StaticSceneObject>): String? {
         val xs = FloatArray(places.size) { places[it].tileFractionX }.also { it.sort() }
-        for ((id, planned) in ShopPlanTable.SHOP_X) {
-            if (planned.size == xs.size && planned.copyOf().also { it.sort() }.contentEquals(xs)) return id
+        for (table in arrayOf(ShopPlanTable.SHOP_X, EarlierStreetPlaces.SHOP_X)) {
+            for ((id, planned) in table) {
+                if (planned.size == xs.size && planned.copyOf().also { it.sort() }.contentEquals(xs)) return id
+            }
         }
         return null
     }
@@ -277,7 +271,7 @@ internal object StorefrontStreet {
     )
 
     /**
-     * **The six buildings' identities on each built-in street, fixed** -- the object each one's colour
+     * **The six buildings' identities on each built-in street, fixed** (the hospital's is worked out, [identities]) -- the object each one's colour
      * coin, figure and people are taken from ([identities]), in [Storefront.ALL]'s order, bit for bit, so a
      * literal: the places move, the identities do not. The restaurant, the school and the bar take theirs
      * from where they stood on the v5.12 street -- that release's place of each, its position, depth and
@@ -391,9 +385,11 @@ internal object StorefrontStreet {
      * and its people are taken from, in [Storefront.ALL]'s order. On a built-in street ([themeId], its
      * own layout) the fixed ones ([IDENTITIES]). Elsewhere -- a saved theme, a theme of the user's
      * own, a random one -- the restaurant, the school and the bar take the first place of their own row as
-     * it stands, and the shop, the fire station and the police station their [Storefront.home]'s, half a
-     * tile along. Where a layout has no place in a building's home (a random theme), it takes the first
-     * place's, moved along by a share of the tile of its own. **No two of the six share one**: an
+     * it stands, and the shop, the fire station, the police station and the hospital their [Storefront.home]'s, half a
+     * tile along. The hospital has no fixed identity: on a built-in street too it takes its home's place half a tile
+     * along, moved off the fire station's (the same home) as below, so the other six keep their fixed ones to the bit.
+     * Where a layout has no place in a building's home (a random theme), it takes the first
+     * place's, moved along by a share of the tile of its own. **No two of the seven share one**: an
      * identity whose seed ([SceneObjectRenderer.buildingSeedOf], its position) an earlier one already has
      * is moved along a ninety-seventh of the tile until it is its own -- which never happens on the
      * built-in streets (`StorefrontStreetTest`); without it, on a random theme whose only place stands in a
@@ -409,14 +405,15 @@ internal object StorefrontStreet {
      * theme stores them, before the loader moved any ([SceneObjectLayout.placesAsSaved]): moving a
      * place keeps its buildings' colours and people. And a saved street whose places are a built-in street's
      * -- a built-in theme saved with five places, under its own name or as a copy, or shared as a file -- is that
-     * street, and its six buildings keep the identities the built-in theme gives them ([builtInStreetOf]):
+     * street, and its seven buildings keep the identities the built-in theme gives them ([builtInStreetOf]):
      * saving a theme keeps their colours and people (a copy, a new id, deals them to other places).
      */
     fun identities(places: List<StaticSceneObject>, themeId: String? = null): Array<StaticSceneObject>? {
         if (places.isEmpty()) return null
-        themeId?.let { IDENTITIES[it] }?.let { return it.copyOf() }
         val out = ArrayList<StaticSceneObject>(Storefront.ALL.size)
+        themeId?.let { IDENTITIES[it] }?.let { out += it }
         for ((k, storefront) in Storefront.ALL.withIndex()) {
+            if (k < out.size) continue
             val home = places.firstOrNull { SceneObjectRenderer.variantFor(it) == storefront.home }
             var identity = when {
                 home != null && storefront.stoodThere -> home
@@ -435,9 +432,33 @@ internal object StorefrontStreet {
     }
 
     /**
+     * [identities] as the scene's [day] wears them ([SceneDay], decision 139: the buildings' identity is the day's): on day
+     * 0 the same array; on another day each building's identity moved along
+     * the tile by a share of its own, from the day's street salt ([SceneDay.streetSalt]) and its index, so its colour coin,
+     * its pieces (signs, awnings) and its people's seed are the day's, the same all that day. The figure ([StaticSceneObject.silhouette])
+     * and the depth stay, so each building is as tall as on every other day. No two share one, as in [identities].
+     */
+    fun ofDay(identities: Array<StaticSceneObject>, day: Int): Array<StaticSceneObject> {
+        val salt = SceneDay.streetSalt(day)
+        if (salt == 0) return identities
+        val out = ArrayList<StaticSceneObject>(identities.size)
+        for ((k, id) in identities.withIndex()) {
+            var identity = id.copy(tileFractionX = (id.tileFractionX + CandidateNoise.value(salt, k, DAY_IDENTITY_CHANNEL)).mod(1f))
+            while (out.any { SceneObjectRenderer.buildingSeedOf(it) == SceneObjectRenderer.buildingSeedOf(identity) }) {
+                identity = identity.copy(tileFractionX = (identity.tileFractionX + 1f / 97f).mod(1f))
+            }
+            out += identity
+        }
+        return out.toTypedArray()
+    }
+
+    /** The noise channel of [ofDay]'s shares. */
+    private const val DAY_IDENTITY_CHANNEL = 139
+
+    /**
      * The three buildings a gallery card draws among its houses, far to near (its restaurant's, school's
      * and bar's rows): **three of the street's first stretch**, copy 0 -- one stretch of the street, not the
-     * buildings a given wallpaper shows, which deals others as it scrolls -- in each row of the size table, the place of copy 0 the card stands for it ([cardPlaceOf]); the far
+     * buildings a given wallpaper shows, where the dice deals them -- in each row of the size table, the place of copy 0 the card stands for it ([cardPlaceOf]); the far
      * place of the restaurant's row and of the bar's are left out (`DESIGN_NOTES.md` §12, decision 65). A row
      * with no place on the layout (a random theme) takes the next places of the street, so the three are
      * three different buildings.

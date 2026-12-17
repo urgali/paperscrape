@@ -60,8 +60,8 @@ enum class SpriteScale {
  * flattened away. The trade-off is that the on-screen colour is not bit-exact to the hex the
  * user picked: it is darkened by a few percent wherever mottling sits. The mottling is deliberately
  * low-strength and confined to individual object sprites rather than applied as a full-scene
- * overlay, so the deviation stays minor, but it is real. Measured on the BV6600's GPU on 2026-09-27,
- * the real renderer at noon: a tree's crown shows the picked colour a median of 1.1 to 6.6
+ * overlay, so the deviation stays minor, but it is real. Measured on the BV6600's GPU, the real
+ * renderer at noon: a tree's crown shows the picked colour a median of 1.1 to 6.6
  * units of L* darker over seven colours, exactly what the multiplication predicts, while a car's
  * body shows the picked colour itself: the body sprite is flat where the tint lands.
  *
@@ -220,6 +220,11 @@ class SpriteBlitter(private val context: Context) : SpriteSource {
      * 21 -- so the GPU only ever reduces it ([SpriteDetailLevel]), and an edge is never a magnified texel.
      */
     fun drawDisc(canvas: SceneCanvas, cx: Float, cy: Float, radius: Float, colour: Int, alpha: Int = 255) {
+        // On the GPU the same call made on the class, not through the interface (a saving that changes nothing drawn).
+        if (canvas is GlSceneTarget) {
+            canvas.drawDisc(R.drawable.deco_bulb, this, cx, cy, radius, colour, alpha)
+            return
+        }
         canvas.drawDisc(R.drawable.deco_bulb, this, cx, cy, radius, colour, alpha)
     }
 
@@ -230,7 +235,8 @@ class SpriteBlitter(private val context: Context) : SpriteSource {
      * pre-multiplies the origin by the same factor, so the `drawBitmap` call itself needs no
      * per-call `Matrix`. [SpriteScale.CANVAS_PIXELS] blits straight through: it deliberately does
      * not take the save/scale/restore path with a factor of 1, which would be arithmetically
-     * identical but would add canvas work to every sky sprite of every frame for no result.
+     * identical but would add canvas work to every sky sprite of every frame for no result. On the GPU the same calls are
+     * made on the class, not through the interface: a saving that changes nothing drawn.
      */
     private fun blit(
         canvas: SceneCanvas,
@@ -242,6 +248,20 @@ class SpriteBlitter(private val context: Context) : SpriteSource {
         alpha: Int,
         additive: Boolean,
     ) {
+        if (canvas is GlSceneTarget) {
+            when (scale) {
+                SpriteScale.SCENE_UNITS -> {
+                    canvas.save()
+                    canvas.scale(1f / SPRITE_PIXELS_PER_UNIT, 1f / SPRITE_PIXELS_PER_UNIT)
+                    canvas.drawSprite(
+                        resId, this, originX * SPRITE_PIXELS_PER_UNIT, originY * SPRITE_PIXELS_PER_UNIT, tintColor, alpha, additive,
+                    )
+                    canvas.restore()
+                }
+                SpriteScale.CANVAS_PIXELS -> canvas.drawSprite(resId, this, originX, originY, tintColor, alpha, additive)
+            }
+            return
+        }
         when (scale) {
             SpriteScale.SCENE_UNITS -> {
                 canvas.save()

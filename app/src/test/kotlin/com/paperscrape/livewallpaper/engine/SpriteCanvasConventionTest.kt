@@ -37,11 +37,11 @@ class SpriteCanvasConventionTest {
         "vehicle_wheel_fire_truck",
         "star_paper_cross",
         "star_paper_five",
-        // The swallow's flap axis is canvas row 15 of its 51x21 canvas, which `BIRD_SPRITE_ORIGIN_Y_PX`
-        // (-15) blits against. A forked tail and swept-back wings do not reach the canvas corners, and
-        // trimming the canvas onto them would move row 15 and with it the axis the wing-beat mirrors
-        // about. The margin is the registration, as it is for the moons.
-        "bird_body",
+        // The swallow's six poses share one 57x54 canvas whose middle is the flight point
+        // (`BIRD_SPRITE_ORIGIN_X/Y_PX`): the lean turns each about it and a bird flying left is mirrored about it, and
+        // the wings rise and fall inside the one canvas. Trimming a pose onto its ink would move it against the others,
+        // and the bird would jump between beats. The margin is the registration, as it is for the moons.
+        "bird_swallow_0", "bird_swallow_1", "bird_swallow_2", "bird_swallow_3", "bird_swallow_4", "bird_swallow_5",
         "moon_crescent",
         "moon_full",
         "moon_gibbous",
@@ -90,6 +90,11 @@ class SpriteCanvasConventionTest {
         // which no crop on the grid can take off. Its origin is the generator's (`FirTable.SNOW_X`/`SNOW_Y`),
         // derived with the fir's from one frame.
         "tree_fir_snow",
+        // **The swimmers lying on a towel share one canvas and one point** (`PeopleLayerTable.LIE_X`/`LIE_GROUND_Y`, decision
+        // 137): the man's and the boy's fixed layers lie inside the canvas the four poses set together, and a crop onto
+        // either's ink would slide it off its towel and away from its own masks.
+        "person_man_swim_seat2_fx",
+        "person_boy_swim_seat2_fx",
     )
 
     @Test
@@ -148,11 +153,12 @@ class SpriteCanvasConventionTest {
         val all = sprites()
         val touching = all.count { touchesAnEdge(ImageIO.read(it)) }
         // How many PNGs ship: a sprite added or removed moves it.
-        assertEquals("491 sprites are expected", 491, all.size)
+        assertEquals("643 sprites are expected", 643, all.size)
         // How many of them reach an edge: it moves when a sprite gains or loses a margin, and when a
         // sprite is added or removed. Many layers and grid-trimmed pieces do not reach one, and are
-        // exempted above; the rest of the set does.
-        assertEquals("258 of them reach a canvas edge", 258, touching)
+        // exempted above; the rest of the set does (Santa's arm among them: its ink starts on the unit grid's top row and
+        // ends on its right column).
+        assertEquals("320 of them reach a canvas edge", 320, touching)
     }
 
     private companion object {
@@ -176,14 +182,14 @@ class SpriteCanvasConventionTest {
          * it is a drift cut to a roof it must land on, which is the same registration.
          *
          * `(.*_)?` and not `.*_`: the school's figure is one piece with no sub-name, so its layers
-         * are `school_fx` and `school_mg` with nothing between, and so are the shop's and the two
-         * stations', whose production names are their pieces' own.
+         * are `school_fx` and `school_mg` with nothing between, and so are the shop's, the two
+         * stations' and the hospital's, whose production names are their pieces' own.
          */
-        val NEIGHBOURHOOD_LAYER = Regex("""(house|tower|restaurant|bar|school|shop|fire_station|police_station)_(.*_)?(fx|mw|mg)""")
+        val NEIGHBOURHOOD_LAYER = Regex("""(house|tower|restaurant|bar|school|shop|fire_station|police_station|hospital)_(.*_)?(fx|mw|mg)""")
 
         /** Generated pieces trimmed on the grid, or with a guard pixel: see the exemption where it is read. */
         val GRID_TRIMMED = Regex(
-            """santa_sleigh|santa_reindeer_\d|moon_jack_o_lantern_light|moon_jack_o_lantern_laugh_light|""" +
+            """santa_(sleigh_body|arm|head)|santa_reindeer_\d|moon_jack_o_lantern_light|moon_jack_o_lantern_laugh_light|""" +
                 """horseman_(horse_\d|legs_\d|rider_body|rider_arm|rider_pumpkin|cape)|scarecrow|scarecrow_light|""" +
                 """deco_(cobweb|jack_o_lantern|jack_o_lantern_light)""",
         )
@@ -231,7 +237,7 @@ class SpriteCanvasConventionTest {
                 }
             }
         }
-        assertEquals(24, seen.size)
+        assertEquals(26, seen.size)
     }
 
     /** Transparent columns and rows between the ink and each edge: left, top, right, bottom. */

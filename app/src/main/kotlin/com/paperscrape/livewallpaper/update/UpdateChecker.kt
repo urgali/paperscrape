@@ -220,18 +220,17 @@ interface UpdateReplyStore {
 }
 
 /**
- * The one line every update check writes into the phone's log (the maintainer, 2026-10-19: *«D sì,
- * con la riga»*): what came of it, GitHub's HTTP code and how many requests GitHub says this network
- * has left -- nothing else: no address, no version list, no identifier. Written by
- * [UpdateChecker.checkForUpdate] for every caller, the release build included, so a notification that
- * did not arrive can be explained afterwards (`adb logcat -s PaperScrapeUpdate`). [sink] is the
- * platform log; on the JVM, where `android.util.Log` is not implemented, nowhere unless a test listens.
+ * The one line every update check writes into the phone's log: what came of it, GitHub's HTTP code and how many
+ * requests GitHub says this network has left -- nothing else: no address, no version list, no identifier. Written by
+ * [UpdateChecker.checkForUpdate] for every caller, the release build included, so a notification that did not arrive
+ * can be explained afterwards (`adb logcat -s PaperScrapeUpdate`). [sink] is the platform log; on the JVM, where
+ * `android.util.Log` is not implemented, nowhere unless a test listens.
  */
 object UpdateCheckLog {
     const val TAG = "PaperScrapeUpdate"
 
     @Volatile
-    var sink: (String) -> Unit = { line -> runCatching { Log.i(TAG, line) } }
+    var sink: (String) -> Unit = { line -> val _ = runCatching { Log.i(TAG, line) } }
 
     /** The line for a check: [outcome], the last reply's [httpCode] (null: no reply) and [remaining] as GitHub sent it. */
     fun line(outcome: String, httpCode: Int?, remaining: String?): String =
@@ -312,9 +311,8 @@ object UpdateChecker {
      *
      * ### Every release between the installed one and the newest, whole
      *
-     * The maintainer, 2026-09-30: *«deve scaricare tutto il changelog di diff tra la versione installata
-     * e l'ultima disponibile come fix, non solo l'ultima»*. The notes of every release newer than the
-     * installed one, newest first, each as its release publishes it and none cut (the dialog scrolls):
+     * Decision 131: the notes of every release newer than the installed one, newest first,
+     * each as its release publishes it and none cut (the dialog scrolls):
      * the pages are followed until one names the installed version or an older one, at most [MAX_PAGES].
      */
     suspend fun checkForUpdate(
@@ -428,7 +426,7 @@ object UpdateChecker {
             }
             early ?: answerFor(parsed, current).also { answered ->
                 if (store != null && etag != null) {
-                    runCatching { store.writeReply(SavedUpdateReply(etag, currentVersionName, apiUrl, answered)) }
+                    val _ = runCatching { store.writeReply(SavedUpdateReply(etag, currentVersionName, apiUrl, answered)) }
                 }
             }
         } catch (_: IOException) {
@@ -444,8 +442,8 @@ object UpdateChecker {
             val limitedUntil = (result as? UpdateCheckResult.Unreachable)
                 ?.takeIf { it.reason == UpdateCheckResult.Unreachable.Reason.RATE_LIMITED }?.limitedUntilMillis
             when {
-                limitedUntil != null && limitedUntil > 0L -> runCatching { store.writeLimitedUntil(limitedUntil) }
-                result !is UpdateCheckResult.Unreachable -> runCatching { store.writeLimitedUntil(0L) }
+                limitedUntil != null && limitedUntil > 0L -> { val _ = runCatching { store.writeLimitedUntil(limitedUntil) } }
+                result !is UpdateCheckResult.Unreachable -> { val _ = runCatching { store.writeLimitedUntil(0L) } }
             }
         }
         lastAsked = AskedCheck(apiUrl, currentVersionName, ++asked, nowMillis(), result)

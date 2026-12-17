@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Round 4 of the v4.26 sky-and-water concepts: soft clouds and a new, smaller bird. The dolphin
-and the sailboat stay as concept B "Relief" delivered them.
+"""Sky-and-water proposals: soft clouds and a smaller bird, beside the dolphin and the sailboat
+of concept B "Relief" as ``build_skywater_concepts.py`` draws them. ``promote_v4_26.py`` takes its
+cloud and its bird from here.
 
 Run from ``tools/assets`` with the pinned venv:
 
-    /home/bober/.venvs/paperscrape-assets/bin/python concepts/skywater/build_skywater_round4.py
+    python concepts/skywater/build_skywater_round4.py
 
-Two combinations, paired for capture economy only:
+Two combinations, one directory each under ``concepts/skywater/round4/``, paired for capture
+economy only. Nothing is written outside that directory:
 
     puff_dove           cloud C1 "Puff"      (edge feathered 1.5 units) + bird A "Dove"
     vapour_gull         cloud C2 "Vapour"    (edge feathered 3 units)   + bird B "Soft gull"
@@ -30,7 +32,7 @@ r = g = b everywhere): the ramps end at #DEDEDE (13 % below white) and the scrip
 mean and the minimum for every sprite. Low-alpha pixels left at 0 by the blur's unpremultiply
 are set back to white so nothing in the mask is darker than the ramp.
 
-Canvases: cloud 798x396 (unchanged); bird 51x21 px, CANVAS_PIXELS, flap axis at row 15 --
+Canvases: cloud 798x396 (the shipped one); bird 51x21 px, CANVAS_PIXELS, flap axis at row 15 --
 ``BIRD_SPRITE_ORIGIN_X/Y_PX`` become (-25, -15) in the capture build.
 """
 from __future__ import annotations

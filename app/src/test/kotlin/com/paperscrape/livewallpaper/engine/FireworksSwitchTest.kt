@@ -7,8 +7,8 @@ import org.junit.Test
 import java.io.File
 
 /**
- * ***Fireworks*, a switch on every theme** (`DESIGN_NOTES.md` §12, decision 103; the maintainer, 2026-11-07: *«interruttore
- * fuochi ok, da mettere nella sezione seasonal»*): on as New Year's Eve ships, off on the other eleven built-ins; a theme
+ * ***Fireworks*, a switch on every theme** (`DESIGN_NOTES.md` §12, decision 103, a switch among the
+ * seasonal ones): on as New Year's Eve ships, off on the other eleven built-ins; a theme
  * file or a saved theme without the field reads its theme's own; the wallpaper and the gallery card read the switch.
  */
 class FireworksSwitchTest {
@@ -43,6 +43,35 @@ class FireworksSwitchTest {
         assertFalse(renderer.contains("theme.hasFireworks"))
         val card = source("ThemePreviewScene.kt")
         assertTrue("if (c.fireworksEnabled && night) {" in codeLines(card))
+    }
+
+    /**
+     * **The card's night follows the switch, not the theme** (decision 103; nothing fixed by the theme, decision 139):
+     * New Year's Eve with the fireworks off is a day card at noon, any theme with them on a night card at midnight
+     * with its three paper flowers; Sunset's card stays at 19:00 (decision 103).
+     */
+    @Test
+    fun `the card is at night while the fireworks are on, whatever the theme`() {
+        val newYear = ThemeCatalog.byId("new_year")
+        val on = defaultCustomizationFor("new_year")
+        assertTrue(on.fireworksEnabled)
+        val atNight = ThemePreviewScenes.forTheme(newYear, on)
+        val atDay = ThemePreviewScenes.forTheme(newYear, on.copy(fireworksEnabled = false))
+        assertTrue(atNight.backdrop.containsAll(ThemePreviewScenes.CARD_FIREWORKS))
+        assertFalse(atDay.backdrop.any { it in ThemePreviewScenes.CARD_FIREWORKS })
+        val off = on.copy(fireworksEnabled = false)
+        assertEquals("New Year's Eve off is a day card", ThemePreviewScenes.forTheme(newYear, off, forceNight = false).skyTop, atDay.skyTop)
+        assertTrue(ThemePreviewScenes.forTheme(newYear, off, forceNight = true).skyTop != atDay.skyTop)
+        assertEquals("New Year's Eve on is a night card", ThemePreviewScenes.forTheme(newYear, on, forceNight = true).skyTop, atNight.skyTop)
+        val autumn = ThemeCatalog.byId("autumn")
+        val autumnC = defaultCustomizationFor("autumn")
+        val autumnOn = ThemePreviewScenes.forTheme(autumn, autumnC.copy(fireworksEnabled = true))
+        assertEquals("Autumn with the fireworks on is a night card",
+            ThemePreviewScenes.forTheme(autumn, autumnC, forceNight = true).skyTop, autumnOn.skyTop)
+        assertTrue(autumnOn.backdrop.containsAll(ThemePreviewScenes.CARD_FIREWORKS))
+        assertEquals(ThemePreviewScenes.forTheme(autumn, autumnC, forceNight = false).skyTop, ThemePreviewScenes.forTheme(autumn, autumnC).skyTop)
+        assertEquals(ThemePreviewScenes.CARD_DUSK_HOUR, ThemePreviewScenes.cardHour(ThemeCatalog.byId("sunset"), night = false))
+        assertFalse(source("ThemePreviewScene.kt").contains("theme.hasFireworks"))
     }
 
     /**

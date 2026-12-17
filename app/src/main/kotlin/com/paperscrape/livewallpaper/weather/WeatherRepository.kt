@@ -25,7 +25,11 @@ object WeatherRepository {
     fun providerFor(id: WeatherProviderId): WeatherProvider = providers.getValue(id)
 
     /**
-     * Fetches from [providerId] and translates the answer into the renderer's vocabulary.
+     * Fetches from [providerId] and translates the answer into the renderer's vocabulary -- or, with [mayTakeHeld], hands
+     * back the answer the hidden hour's job or an earlier showing kept, under an hour old for the same place, provider and
+     * key ([HeldWeatherStore]), asking nothing; every real answer is kept. A request the user asked for (*Update weather now*,
+     * a new key or provider) passes [mayTakeHeld] false and asks. The answer comes with how old it is
+     * ([Fetched.heldAgeMillis], 0 for a real request), so each caller counts its own.
      *
      * Returns the full [WeatherFetchResult] rather than a nullable snapshot so the caller can tell
      * "no key configured" from "the network dropped" -- one is a state for the settings screen to
@@ -36,7 +40,20 @@ object WeatherRepository {
         latitude: Double,
         longitude: Double,
         apiKey: String,
-    ): WeatherFetchResult = providerFor(providerId).fetch(latitude, longitude, apiKey)
+        mayTakeHeld: Boolean,
+    ): Fetched {
+        // The hidden hour's answer, when under an hour old for this place, provider and key: nothing is asked ([HiddenWeather]).
+        if (mayTakeHeld) {
+            val now = System.currentTimeMillis()
+            HeldWeatherStore.takenFor(providerId, apiKey, latitude, longitude, now)?.let { return Fetched(it, now - it.observation.observedAtMillis) }
+        }
+        val result = providerFor(providerId).fetch(latitude, longitude, apiKey)
+        HeldWeatherStore.keep(providerId, apiKey, latitude, longitude, result)
+        return Fetched(result, 0L)
+    }
+
+    /** A provider's answer and, when it was the held one, how old it is ([heldAgeMillis]; 0 for a real request). */
+    class Fetched(val result: WeatherFetchResult, val heldAgeMillis: Long)
 
     /** [WeatherSnapshotMapper] applied to a successful fetch; null for anything else. */
     fun snapshotOf(result: WeatherFetchResult): LiveWeatherSnapshot? =

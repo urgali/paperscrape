@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Round 2 of the v4.26 sky-and-water concepts: the cloud and the bird go back to the drawing
-board, the dolphin and the sailboat stay as concept B "Relief" delivered them.
+"""Sky-and-water proposals: three clouds drawn for the band and three birds drawn for the flap,
+beside the dolphin and the sailboat of concept B "Relief" as ``build_skywater_concepts.py`` draws
+them.
 
 Run from ``tools/assets`` with the pinned venv:
 
-    /home/bober/.venvs/paperscrape-assets/bin/python concepts/skywater/build_skywater_round2.py
+    python concepts/skywater/build_skywater_round2.py
 
 Three combinations are built, one directory each under ``concepts/skywater/round2/``, so that
 one capture build carries one cloud variant and one bird variant; the pairing is for capture
-economy only and the two families are judged independently:
+economy only and the two families are judged independently. Nothing is written outside that
+directory: these sprites are not shipped.
 
     cauliflower_full       cloud N1 "Cauliflower"     + bird U1 "Full"
     shaded_scalloped       cloud N2 "Shaded belly"    + bird U2 "Scalloped"
@@ -32,7 +34,7 @@ dark tint the relief is invisible by arithmetic (14% of an already dark colour),
 reading has to come from the silhouette alone, which is what U2's scalloped trailing edge is
 for.
 
-Canvases, conventions and tint classes are the shipped ones, as in round 1.
+Canvases, conventions and tint classes are the shipped ones, as in ``build_skywater_concepts.py``.
 """
 from __future__ import annotations
 
@@ -224,12 +226,12 @@ def wing_polygon(leading, trailing, seed, scallop=False):
     return cut(leading + trail, seed, 0.4)
 
 
-#: The name each bird style had when it was drawn, **which is part of its wobble seed**.
+#: Each bird style's seed name, **which is part of its wobble seed**.
 #:
 #: [bird] seeds its three cuts with ``bird-<style>-<piece>``, so the style name is written into
-#: every vertex of the bird. The styles were renamed into English in v5.9F (rule 15.2); feeding the
-#: new names to the seed would have redrawn the three round-2 birds. These strings are the seed
-#: input that keeps the drawing byte-identical, not names: nothing else reads them.
+#: every vertex of the bird. The styles are named in English, and feeding those names to the seed
+#: would redraw the three birds of this script. These strings are the seed input that keeps the
+#: drawing byte-identical, not names: nothing else reads them.
 SEED_STYLE = {"full": "pieno", "scalloped": "smerlato", "three_quarter": "trequarti"}
 
 

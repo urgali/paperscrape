@@ -13,11 +13,10 @@ import org.junit.Test
  * change model while it crosses the screen, while the home screen is swiped, or when another vehicle
  * enters or leaves the frame.
  *
- * That is exactly the class of defect falling leaves once had, where the colour came from
- * `i % visibleCount` over a list the visibility pass rebuilt every frame, so a leaf changed colour
- * whenever a *different* leaf appeared. The shape of the fix is that the body is a pure function
- * of the vehicle's own immutable identity and is resolved once, at runtime construction, where no
- * per-frame state can reach it.
+ * That is exactly the class of defect a colour taken as `i % visibleCount` over a list the
+ * visibility pass rebuilds every frame has: an object changes colour whenever a *different* one
+ * appears. So the body is a pure function of the vehicle's own immutable identity and is resolved
+ * once, at runtime construction, where no per-frame state can reach it.
  *
  * So this file attacks the property from three directions: the function is pure (same spec, same
  * body, every time), nothing per-frame is in the expression (read out of the renderer's own
@@ -55,7 +54,7 @@ class VehicleShellRotationTest {
             val all = SceneObjectCatalog.layoutFor(theme.id, theme.accentColor).cars
             val expected = all.associateWith { CarShell.forCar(it) }
             // Every prefix of the candidate list stands in for a density setting, and the sort by
-            // lane reorders what survives -- both of which changed a leaf's colour in v4.17.
+            // lane reorders what survives -- both of which would move a choice read off the list's order.
             for (keep in 1..all.size) {
                 val visible = all.take(keep).sortedBy { it.laneYFraction }
                 for (spec in visible) {
@@ -80,8 +79,8 @@ class VehicleShellRotationTest {
         val source = rendererSource().readText()
         val drawCar = source.substringAfter("private fun drawCar(").substringBefore("\n    private fun ")
         assertTrue(
-            "drawCar must take the body from the runtime",
-            drawCar.contains("val shell = c.shell"),
+            "drawCar must take the body from the runtime: its card's, or its own while it holds none (decision 123)",
+            drawCar.contains("val shell = if (c.card >= 0) VehicleDeck.shellOf(c.card) else c.shell"),
         )
         assertTrue(
             "and must not resolve one itself, which would put the choice in the draw path",
@@ -172,7 +171,7 @@ class VehicleShellRotationTest {
     }
 
     /**
-     * The maintainer's criterion, on the population it is about: **no car under 25% or over 40%
+     * The criterion, on the population it is about: **no car under 25% or over 40%
      * of the civilian traffic**, over a sample of at least a thousand, and the bus, one slot in ten,
      * no more than 15% of it.
      *
@@ -232,7 +231,7 @@ class VehicleShellRotationTest {
     }
 
     private fun rendererSource(): File {
-        // Walked to null rather than tested through `parentFile`, a platform type: the older shape
+        // Walked to null rather than tested through `parentFile`, a platform type: the other shape
         // does not compile against the platform type.
         var dir: File? = File(".").absoluteFile
         while (dir != null) {

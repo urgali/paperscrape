@@ -53,17 +53,15 @@ object UpdateNotificationPolicy {
 
     /**
      * The wait between two automatic update checks: **3 hours**, derived -- the period of the job the
-     * phone's scheduler runs since v5.15 ([UpdateCheckSchedule.PERIOD_MILLIS]).
+     * phone's scheduler runs ([UpdateCheckSchedule.PERIOD_MILLIS]).
      *
-     * Written as a multiple of [WEATHER_REFRESH_INTERVAL_MS] so a reader can see what it is a multiple
-     * *of*: the two schedules shared the wallpaper engine's loop until v5.15.
+     * Written as a multiple of [WEATHER_REFRESH_INTERVAL_MS], the weather's hour, so a reader can see what
+     * it is a multiple *of*.
      *
-     * **Why 3, the maintainer's decision of 2026-09-30** (row 3 of the v5.10A table, *«3 - voglio B»*,
-     * which replaces his choice of 2026-09-23, once a day). It was 24 until v5.10D, and the v5.9
-     * release reached him without a notification: published at 20:54, it waited for a check that
-     * came up to a day after his wallpaper's last one, and he had installed it by then. Every three
+     * **Why 3** (decision 72): with one check a day a release could wait up to a day for its notice,
+     * and be installed by hand before the notice came. Every three
      * hours the notice arrives within a few hours. What it costs is eight requests a day to GitHub
-     * instead of one, and only with both update switches on; and since the same round a check that
+     * instead of one, and only with both update switches on; and a check that
      * finds the list unchanged downloads nothing (`UpdateChecker`, `If-None-Match`: GitHub answers 304
      * with no body). The list also changes when somebody downloads a release's file (it carries the
      * download counts), and then the check downloads it again, once.
@@ -72,9 +70,8 @@ object UpdateNotificationPolicy {
      * found nothing out is tried again from two minutes, doubling, and a job a force stop took away
      * checks at once when it is put back. It can be less: the phone decides when the job runs inside
      * its period, and with the screen off for long, or for an app it judges rarely used, it holds it
-     * longer ([UpdateCheckSchedule]). Until v5.15 the check rode the wallpaper's loop, which parks while
-     * the wallpaper is not on screen, so a phone with another wallpaper set was never checked -- the
-     * limit the maintainer accepted on 2026-09-23, and reversed on 2026-10-19 (*«S sì»*).
+     * longer ([UpdateCheckSchedule]). The job runs with another wallpaper set too, unlike the wallpaper's
+     * own loop, which parks while the wallpaper is not on screen.
      */
     const val UPDATE_CHECK_INTERVAL_MILLIS = 3 * WEATHER_REFRESH_INTERVAL_MS
 
@@ -164,7 +161,7 @@ object UpdateNotificationPolicy {
         DESCRIPTION,
     }
 
-    /** What a tap on *Notify me about new versions* does (v5.10C). */
+    /** What a tap on *Notify me about new versions* does. */
     enum class NotifyTap {
         /** The row is greyed: nothing. */
         NOTHING,
@@ -193,9 +190,8 @@ object UpdateNotificationPolicy {
      * How *Notify me about new versions* is drawn and what a tap on it does.
      *
      * @property shownOn what the switch shows: **on only if a notification can really arrive**
-     *   (v5.10C, the maintainer's rule of 2026-09-29: *«l'utente normale non legge, vede il toggle e si
-     *   arrabbia perché non funziona»*). The saved choice is not changed to make it so; it comes back
-     *   by itself as soon as what was missing is in place.
+     *   (decision 40: a user who reads no line sees only the switch). The saved choice is not changed to make it so; it
+     *   comes back by itself as soon as what was missing is in place.
      * @property enabled whether the row accepts a tap: only the automatic check above greys it.
      */
     data class NotifyRowState(
@@ -213,13 +209,11 @@ object UpdateNotificationPolicy {
      * `UpdateCheckJobs.runOnce`); and the phone lets PaperScrape post -- the permission on Android 13+
      * ([mayPost]), the app's notifications and the *Update available* channel left on
      * ([blockedInPhoneSettings] judged as if the switch were on, which is how [UpdateNotifier.post]
-     * judges). Until v5.10C the switch read the saved choice and the automatic check alone, and said
-     * the rest in the line under it -- the defect the maintainer met on Android 16 (inventory I-201).
+     * judges). A switch that read the saved choice and the automatic check alone, and said the rest in the
+     * line under it, would read on while no notification could arrive.
      *
-     * **Whether PaperScrape is the wallpaper is no longer one of them** (v5.15): the phone's job
-     * scheduler checks with any wallpaper, the screen off included (`UpdateCheckJobService`). From
-     * v5.10C to v5.14 the check ran inside the wallpaper, and the row read off with "Works only while
-     * PaperScrape is your wallpaper" while it was not -- true then, false since.
+     * **Whether PaperScrape is the wallpaper is not one of them**: the phone's job scheduler checks with
+     * any wallpaper, the screen off included (`UpdateCheckJobService`).
      *
      * When something is missing, the line names the first one, in the order a user can fix them
      * without leaving the app first: the automatic check, then the phone's settings.
@@ -259,8 +253,8 @@ object UpdateNotificationPolicy {
     /**
      * Whether "remind me later" is still suppressing this exact release.
      *
-     * The same expression the settings screen's launch check has always used, moved here so the two
-     * places that must agree about a snooze read it from one. The keying is on the **version tag**,
+     * One expression, so the two places that must agree about a snooze -- this and the settings screen's
+     * launch check -- read it from one. The keying is on the **version tag**,
      * so a month-long snooze on `v5.6` does not hide `v5.7`: a rejected release is rejected, not the
      * idea of being told about releases.
      *

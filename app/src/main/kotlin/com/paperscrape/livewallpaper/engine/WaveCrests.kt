@@ -7,8 +7,8 @@ import kotlin.math.sin
  * The sea in bad weather (decision 125): small paper crests (`wave_crest_body`, `wave_crest_foam`) spread over the whole
  * water in [ROWS] rows down to the shore, one to each cell of a row so they cover it evenly and never pile up, smaller
  * toward the horizon; each grows, bobs and sinks over its life and comes up again elsewhere in its cell. **How many, how
- * big and how quick follow the weather** (the maintainer, 2026-11-26: *«una differenza concreta in frequenza e dimensione
- * in base a quanto c'è brutto tempo»*): with a little rain [FEWEST] small slow ones, with full rain 25 bigger and quicker,
+ * big and how quick follow the weather** (decision 125): with a little rain [FEWEST] small slow ones, with full rain 25
+ * bigger and quicker,
  * in a thunderstorm all [POOL], the biggest and the most restless.
  *
  * Every rule is a pure function of the weather's strength and the scene clock; positions come from the crests' own

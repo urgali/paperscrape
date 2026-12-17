@@ -16,6 +16,12 @@ moving on its own.
   every frame; under the road the town seen again, nearer and with room between: houses, trees, the shops and the public
   buildings, decorations and people walking, on several levels as the street above the road is -- what stands farther
   back higher and smaller.
+- **A new scene every day.** On a new date, the first time the screen shows the wallpaper -- never while you look at it --
+  the sky, the mountains and their villages, the street, its people and their clothes, who is at the windows and the
+  decorations change, keeping the theme's colours; the gallery card changes with it. Each built-in theme has thirty
+  streets, one a day; a random theme makes a new one in each new month, the first time it is seen.
+- **Paper grain.** A crinkled paper laid over the whole scene, which scrolls with the street and leaves the colours as
+  they are on average; a switch on the World & scene page, on as the app ships.
 - **A day that follows yours.** The sun and moon move with your device clock, and the
   whole palette blends from night through dawn to day and back. Sunrise and sunset
   times can come from the clock alone, from your location, or from a place you pick —
@@ -36,31 +42,35 @@ moving on its own.
 - **Custom themes.** Save your own, built on any of the twelve, and keep them; share one as a file, or back up the whole
   app. A theme's name holds up to 100 characters, typed or read from a file. A backup or a restore is not made while the
   settings or the saved themes cannot be read, and the settings say so.
-- **Every part of the scene is adjustable.** Houses, towers, trees, garden parasols, cars,
+- **Every part of the scene is adjustable.** Houses, towers, trees, beach parasols on the lake's shore, cars,
   people, mountains, clouds, stars, rainbows, the lake and its boats and dolphins: each can be
   shown, hidden, thinned out, and — where the artwork allows it — recoloured, with separate day
   and night colours; the hills can be recoloured and varied. Every theme, a random one included,
   starts its towers in colours that stand out from its hills. The buildings come in three groups,
   each with colours of its own and a page of its own under World & scene, Landscape (beside the
   houses' page): the towers and offices on the skyline; among the houses, the shops — the restaurant,
-  the bar and a shop — and the public buildings — the school, a fire station and a police station.
-  Each of the twelve themes has all six buildings among the houses: as the scenery scrolls they take
-  turns in five places every two screens, about three on a screen, in an order of their own, never two
-  alike along the street on one screen, and they change only as the scenery scrolls: coming back to the home screen finds the
-  same ones. A small village, each house its own and a church among three houses or more, can be turned on on every mountain, set into
+  the bar and a shop — and the public buildings — the school, a fire station, a police station and a hospital.
+  Each of the twelve themes has all seven buildings among the houses, in five places every two screens, about three on a
+  screen: each time a place comes on the screen one of the seven is chosen at random for it, never one already on the
+  screen, and each house takes one of the shapes of its size the same way, a shape not on the screen while one is free (where
+  more houses of a size are on the screen than it has shapes, two can match); nothing changes while you see it, so coming
+  back to the home screen finds the same ones, and scrolling back finds new ones. A small village, each house its own and a church among three houses or more, can be turned on on every mountain, set into
   its slope. The trees are of three kinds -- oaks, drops and poplars, each cut from one paper -- turned either way, the
   mountains round, in two tones of paper over their shadow, and the clouds cut as the sun and the moon are. (The umbrellas people carry follow the rain and have no switch
   of their own.) A switch reads on only while what it promises happens: one that can do nothing -- at an amount where
   nothing stands -- reads off with a line that says why, and your choice is kept. Everything can be turned on on every
-  theme: a random, saved or imported theme is given the houses, trees, parasols, towers, shops and public buildings and
+  theme: a random, saved or imported theme is given the houses, trees, towers, shops and public buildings and
   cars its street lacks; on a random theme they start off where it was born without them (not the trees), a saved theme
-  keeps the switches it was saved with, and a random theme shows trees as it comes; with houses or parasols on, a random theme
-  shows some too, given more where its own would all be thinned out. The towers, the shops and the public buildings each
-  have a switch at the top of their own page; with the shops or the public buildings off, their turns among the houses
-  stay empty.
+  keeps the switches it was saved with, and a random theme shows trees as it comes; with houses on, a random theme
+  shows some too, given more where its own would all be thinned out. The parasols stand on the lake's shore, with deckchairs
+  and towels and now and then people in swimsuits by day: their switch turns on only with the lake on and high enough to
+  have a shore, and says so; Beach starts them on. The towers, the shops and the public buildings each
+  have a switch at the top of their own page; with the shops or the public buildings off, a place that gets one of
+  them stays empty.
 - **Seasonal decorations** on any theme at any time of year: snowmen, presents,
   pumpkins, scarecrows, Easter eggs, penguins, rabbits, wildflowers, and snow that settles on
-  roofs, cars and trees. With the winter palette the hills and the mountains turn to snow and all the snow lying in the
+  roofs, cars and trees. Winter's **Turn rain to snow** makes every rain, the theme's or the forecast's, fall as snow, with
+  no lightning; it is off in every theme, and never on together with Halloween's blood rain. With the winter palette the hills and the mountains turn to snow and all the snow lying in the
   scene takes the colour of that snowy ground a step lighter, by day and by night; while it is on the hills and mountains
   colours show the snow and cannot be changed, and your own come back when it is off. With the
   autumn palette the trees' crowns darken at night with their falling leaves. Christmas has a switch for each of its decorations — as the Christmas theme starts, all
@@ -90,39 +100,47 @@ moving on its own.
   combination, and none touches winter or the autumn palette.
 - **Parallax.** Swiping between home screens scrolls the world, with nearer things
   moving further than distant ones.
-- **Traffic and pedestrians.** Two lanes of small cars cut from two papers, taxis, police cars, fire engines and a bus,
-  their wheels turning and the cars bouncing a little as they go, the people inside seated at the right size; two cars
+- **Traffic and pedestrians.** Two lanes of small cars cut from two papers, taxis, police cars, fire engines, an
+  ambulance and a bus, dealt like a deck of cards so every one of them comes by, their wheels turning and the cars and the
+  fire engine bouncing a little as they go, at night their headlights throwing a beam on the road, the people inside seated at the right size; two cars
   parked along the far side of the road, with a switch on the Cars page; people walking the ground on both sides of the
   road. A switch on the People page dresses them for winter or summer, and a clothes calendar can change their clothes
   by date. Behind the windows there are people too — and behind the
-  school's, children; behind the fire and the police station's, grown-ups — and now and then one of
-  them walks out of a window and into another (a tower's stay at theirs); in the minute before a building
+  school's, children; behind the fire and the police station's and the hospital's, grown-ups — and now and then one of
+  them walks out of a window and into another; in the minute before a building
   with opening hours closes, its people walk out one at a time, and at the minute it opens they walk in. Nobody at a window
-  appears or vanishes: they walk.
+  appears or vanishes: they walk. Every 30 to 60 seconds someone changes window, on every floor now and then, and a light
+  inside goes with the person; at the bar two round tables stand outside, where people sit with their cups while it is
+  open and walk back in when it rains, snows or closes.
 - **Houses, day and night.** A house lights half its windows at night, every one with somebody at it among
   them, and leaves the rest dark; now and then, one at a time, a light goes out as another
   comes on. Every window of a floor matches, framed, on the houses, the school and the bars. Chimneys smoke — a slow column rising from the top and fading, light grey by day
   and a middle grey at night — on themes with the autumn or the winter palette, or wherever you
   turn either on.
-- **Weather.** Rain, snow and cloud cover per theme — or Live Weather, which replaces
-  them with the real conditions where you are, fetched from Open-Meteo (no account
-  needed), WeatherAPI.com or OpenWeather (free account, own API key). If no location is available,
-  or the chosen provider needs a key it does not have or refuses the one it has, it says so and falls back to the
-  theme's own weather rather than quietly asking the other service. A request the provider refuses is asked again at
-  the next hourly refresh. When the wallpaper comes back on screen and the last update is an hour old or more, the
+- **Weather.** Rain, snow and cloud cover per theme — or Live Weather, which replaces them with the real conditions
+  where you are, fetched from Open-Meteo (no account needed), WeatherAPI.com or OpenWeather (free account, own API key).
+  If no location is available, or the chosen provider needs a key it does not have or refuses the one it has, it says so
+  and falls back to the theme's own weather rather than quietly asking the other service. A request the provider refuses
+  is asked again at the next hourly refresh. The weather is asked once an hour even while the wallpaper is hidden or the
+  screen is off, by a job of the phone's scheduler, from the last position PaperScrape knows (no new position is read
+  for it), when the phone has a network and lets it run (a phone left asleep makes it wait); after a failed
+  request, or one the phone stops, it waits for its next hour; an answer under an hour old, for the same place, provider and key, is what the
+  wallpaper shows when it comes back. When it comes back on screen and the last update is an hour old or more, the
   weather is asked for at once, and again within seconds if the network is not up yet. The weather is asked for again at
-  once for a new custom location, and for the phone's position once it has moved more than 3 km: that position is the one
-  the phone already knows, read with no request every couple of minutes while the wallpaper is on screen, so it is new at
-  once only when another app, a map say, has asked for it, or you have tapped *Update location now*. A position found that
-  way, or *Update weather now* under a custom place, asks the weather as soon as you are back on the home screen. The rain falls from the clouds and only from
-  them: with the theme's clouds off or at 0 % nothing falls and no storm flashes, a forecast of rain under a clear sky is drawn
-  with a few clouds to fall from, and as the last clouds go the rain stops with them. The drops are thin strokes with
-  square ends. While Live Weather is on, the clouds and the rain and snow are the forecast's: their pages leave out their
-  controls and say what the scene draws, the forecast or, until one is in effect, the theme's own weather; their colours
-  stay yours. Changing the provider, the key of the provider in use or where the location comes from drops the old
-  forecast at once (another provider's key changes nothing). No rainbow shows under the forecast's rain, snow or
-  thunderstorm: it fades out as they begin and back in as they end, over the second and a half a cloud takes.
-- **Visitors in the sky.** Santa's sleigh about once a minute, dropping gifts, while its switch is
+  once for a new custom location, and for the phone's position once it has moved more than 3 km: that position is the
+  one the phone already knows, read with no request every couple of minutes while the wallpaper is on screen, so it is
+  new at once only when another app, a map say, has asked for it, or you have tapped *Update location now*. A position
+  found that way, or *Update weather now* under a custom place, asks the weather as soon as you are back on the home
+  screen. The rain falls from the clouds and only from them: with the theme's clouds off or at 0 % nothing falls and no
+  storm flashes, a forecast of rain under a clear sky is drawn with a few clouds to fall from, and as the last clouds go
+  the rain stops with them. The drops are thin strokes with square ends, and each stops on the ground of its distance: a
+  splash on the ground, a ring on the lake, a flake lying a moment where it fell. While Live Weather is on, the clouds
+  and the rain and snow are the forecast's: their pages leave out their controls and say what the scene draws, the
+  forecast or, until one is in effect, the theme's own weather; their colours stay yours. Changing the provider, the key
+  of the provider in use or where the location comes from drops the old forecast at once (another provider's key changes
+  nothing). No rainbow shows under the forecast's rain, snow or thunderstorm: it fades out as they begin and back in as
+  they end, over the second and a half a cloud takes.
+- **Visitors in the sky.** Santa's sleigh about once a minute, Santa waving and rocking, dropping gifts, while its switch is
   on (the Christmas theme starts with it on); the Headless Horseman, the same way, throwing pumpkins on fire from his
   hand (the Halloween theme starts with him on), and never in the sky with the sleigh when both are on; fireworks at
   night, with a switch of their own on every theme (New Year's Eve starts with them on): each burst one of four kinds at
@@ -130,14 +148,15 @@ moving on its own.
   own, now and then a salvo of three and every three minutes a finale; stars of paper -- points, crosses and five-pointed
   stars in each theme's own colours, from a handful to a full sky -- coming out one at a time at dusk; shooting stars
   crossing the night sky about once every three minutes, each its own way, sometimes two, behind the clouds, with a switch
-  on the Stars page; in bad weather small paper crests on the sea, more and bigger the worse it gets; lightning and birds. *Sun/Cloud
+  on the Stars page; in bad weather small paper crests on the sea, more and bigger the worse it gets; lightning, and swallows opening and
+  closing their wings. *Sun/Cloud
   Height* takes the sun and the moon as high as the screen has room for, the clouds below them.
 - **Traffic and opening hours.** The car count is an explicit setting rather than a curve — at
   0 % no car, and *Keep the road* says whether the road stays, empty, or gives way to the meadow — with a night amount of its own that the road fades to at
   dusk (as it comes, the same as the day's). The towers, the shops (the restaurant, the bar and
   the shop) and the school can each be given opening hours of their own, kept to the minute: outside
   them the blinds are down (on a tower, in its entrance hall), a shutter is down over the front door, nobody stands at the glass, and the
-  windows and the lamp by the door stay unlit — dark glass at night, like a house's unlit windows. The fire station and the police station never close, and houses are homes
+  windows and the lamp by the door stay unlit — dark glass at night, like a house's unlit windows. The fire station, the police station and the hospital never close, and houses are homes
   and are unaffected. All three switches are off by default. By day every lamp by a door is off.
 - **Realistic moon phases**, as an optional switch. Halloween overrides it — the carved moon
   is always full, in the theme's moon colour — and shows the switch off and locked while Halloween is on, without

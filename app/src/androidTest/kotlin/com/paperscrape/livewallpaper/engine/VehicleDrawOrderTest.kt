@@ -9,14 +9,12 @@ import org.junit.runner.RunWith
 import com.paperscrape.livewallpaper.R
 
 /**
- * The livery is painted before the people: rc2 criterion, asserted as a draw sequence.
+ * The livery is painted before the people, asserted as a draw sequence.
  *
- * The rc1 frames showed a police driver's shirt meeting the blue stripe on the door -- the shirt
- * was outside the glass (fixed by the fit tests) and the encounter raised the ordering question:
- * if anything of an occupant and the livery ever share pixels, the person must win. The renderer
- * already drew livery first; what was missing was anything that would *fail* if a refactor
- * reordered the two, which is exactly the kind of regression a picture-free suite never sees.
- * The scene is driven through a recording canvas and the order is read back off the actual call
+ * If anything of an occupant and the livery ever share pixels -- a police driver's shirt meeting the
+ * blue stripe on the door -- the person must win. The fit tests keep the people inside the glass and
+ * none of them would *fail* if a refactor reordered the two, which is exactly the kind of regression
+ * a picture-free suite never sees. The scene is driven through a recording canvas and the order is read back off the actual call
  * sequence, not off the source text.
  */
 @RunWith(AndroidJUnit4::class)
@@ -61,7 +59,7 @@ class VehicleDrawOrderTest {
                 ),
             ),
         )
-        val renderer = SceneObjectRenderer(layout, customization, context, "sunset")
+        val renderer = OneCarDeck.around(layout) { SceneObjectRenderer(layout, customization, context, "sunset") }
         val recorder = SpriteOrderRecorder()
         renderer.draw(
             recorder, GroundGeometry(0f, 1080f), dayBlend = 1f,
@@ -109,7 +107,7 @@ class VehicleDrawOrderTest {
             bottomColor: Int,
         ) = Unit
         override fun drawRadialGlow(cx: Float, cy: Float, radius: Float, color: Int, centerAlpha: Int) = Unit
-        // A sprite cut to a box (v5.12, a person walking out of a window) is recorded as the blit it is.
+        // A sprite cut to a box (a person walking out of a window) is recorded as the blit it is.
         override fun drawSpriteClipped(
             resId: Int,
             source: SpriteSource,
@@ -138,24 +136,17 @@ class VehicleDrawOrderTest {
     }
 
     private companion object {
-        /** rc4: the occupant is a `head_car` skin drawable -- any adult member, either season,
-         * any tone, since the driver's identity is a per-candidate roll. */
         /**
-         * Every sprite a seated occupant can be.
+         * Every sprite a seated occupant can be: any member of the family, either season, any tone and any outfit,
+         * since the driver's identity is a per-candidate roll.
          *
-         * It used to list the twelve adult first-outfit tones, which was every occupant there was.
-         * v4.20 doubled the adult rows with the clothing axis and v4.19 had already made a child a
-         * possible passenger, so a list of twelve stopped being "an occupant" and became "some
-         * occupants" -- and the failure mode is silent in the wrong direction: the test reports
-         * *no occupant drawn* and blames the renderer. It did exactly that on the police car, whose
-         * candidate slot happens to deal the second outfit.
-         *
-         * **v4.30 stopped listing anything and reads the engine's own table.** A seated occupant is
-         * now a shape drawn in layers -- fixed art plus one weight mask per colourable region -- and
-         * the tone and the outfit are colours rather than files, so the list this used to keep in
-         * step went from 36 names to none. `PeopleLayerTable.CAR` is what the renderer indexes, so
-         * it is what an occupant can be; anything else drawn where an occupant should be still fails
-         * here, and a family added to the family cannot fall out of step with this file again.
+         * **Read off the engine's own table, not listed.** A list of some occupants fails silently in the wrong
+         * direction: the test reports *no occupant drawn* and blames the renderer, on any car whose candidate slot
+         * deals an occupant the list left out. A seated occupant is a shape drawn in layers -- fixed art plus one
+         * weight mask per colourable region -- and the tone and the outfit are colours rather than files, so there
+         * are no names to list. `PeopleLayerTable.CAR` is what the renderer indexes, so it is what an occupant can
+         * be; anything else drawn where an occupant should be still fails here, and a member added to the family
+         * cannot fall out of step with this file.
          */
         val OCCUPANT_HEADS: Set<Int> = PeopleLayerTable.CAR
             .flatMap { season -> season.flatMap { shape -> shape.filter { it != 0 } } }

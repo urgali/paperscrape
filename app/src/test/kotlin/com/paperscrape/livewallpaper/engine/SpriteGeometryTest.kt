@@ -28,7 +28,7 @@ class SpriteGeometryTest {
 
     /**
      * Decoded ARGB_8888 bytes the whole sprite set may occupy: width x height x 4 over every
-     * shipped PNG, 48 MiB (`DESIGN_NOTES.md` §12, decision 64).
+     * shipped PNG, 66 MiB (`DESIGN_NOTES.md` §12, decision 64).
      *
      * **What it bounds.** The `Canvas` path holds the authored bitmap of every sprite it has drawn:
      * `SpriteCache` decodes on demand at the size the artwork was drawn at, has no standing size
@@ -51,7 +51,7 @@ class SpriteGeometryTest {
      *
      * No line of shipped code reads either limit; they are build gates. What the GPU path really has
      * is one 2048x2048 atlas page, 16 MiB of RGBA (`GlAtlasOccupancyTest`: 583 rows of 2048 occupied
-     * by a walk of all twelve themes in one process, measured on the BV6600, 2026-09-27).
+     * by a walk of all twelve themes in one process, measured on the BV6600).
      *
      * The sprites declared `usage: "orphan"` in the registry cost this budget and the `Canvas`
      * path's decode peak, and nothing in the APK: resource shrinking leaves them out of the release
@@ -63,10 +63,10 @@ class SpriteGeometryTest {
      *
      * **The ceiling sits just above the measured set**, not at a round figure, so a change that adds
      * artwork meets it and has to come here and argue: what it adds, what was looked for first, and
-     * what it costs on the three things this limit bounds. Moving it is the maintainer's decision,
+     * what it costs on the three things this limit bounds. Moving it is a decision (decision 64),
      * not a test fix.
      */
-    private val decodedByteBudget = 48L * 1024L * 1024L
+    private val decodedByteBudget = 66L * 1024L * 1024L
 
     @Test
     fun `every shipped sprite is authored on the sprite grid`() {

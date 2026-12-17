@@ -30,6 +30,12 @@ class SceneGoldenTest {
     @Test
     fun day() = SceneGolden.assertMatches(SharedGoldenScenes.day())
 
+    /** The day with the crumpled paper over it, as the wallpaper ships (*Paper grain* on), the one golden with it on. */
+    @Test
+    fun dayPaperGrain() = SceneGolden.assertMatches(
+        GoldenScene(name = "day-paper-grain", dayPhase = GoldenScene.day(), paperGrain = true),
+    )
+
     @Test
     fun night() = SceneGolden.assertMatches(
         GoldenScene(name = "night", dayPhase = GoldenScene.night()),
@@ -253,8 +259,8 @@ class SceneGoldenTest {
     /**
      * **Winter as it ships, at night: the snow in the ground's colour** (decision 117). The hills are the theme's own
      * snow, both mountain layers the frame's snow colour (the back one darker), and every snow lying in the scene -- the
-     * roofs', the crowns' caps, the drifts -- the ground's colour a quarter of the way to white, where it stood white
-     * against the dark ground. The falling snow and the snowmen keep their own colours.
+     * roofs', the crowns' caps, the drifts -- the ground's colour a quarter of the way to white, not a white that stands
+     * out against the dark ground. The falling snow and the snowmen keep their own colours.
      */
     @Test
     fun winterNight() = SceneGolden.assertMatches(

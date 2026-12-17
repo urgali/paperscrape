@@ -9,10 +9,9 @@ import org.junit.Test
 import java.io.File
 
 /**
- * **The lake at 0 % height is off, like every other amount at 0** (v5.10E, inventory I-293, the
- * maintainer's *«2 - si»* of 2026-10-04 to the PM's proposal). At 0 % the band was zero pixels tall and
- * *Show Lake* still read on, and the sailboats and dolphins were still laid out on lanes of a band with
- * no height. Now [LakeConfig.drawsWater] is the one rule: the wallpaper draws no lake and nothing on it
+ * **The lake at 0 % height is off, like every other amount at 0** (decision 45): a band zero pixels tall
+ * must not leave *Show Lake* reading on, nor the sailboats and dolphins laid out on lanes of a band with
+ * no height. [LakeConfig.drawsWater] is the one rule: the wallpaper draws no lake and nothing on it
  * (`PaperRenderer.updateLakeBandY`), the gallery card none, the switch says so, and its tap puts the
  * theme's own height back ([SettingsUiModel.amountTap]).
  */
@@ -57,7 +56,7 @@ class LakeAtZeroTest {
 
     /**
      * **No golden draws a lake at 0 %**: every theme ships its lake either off or above 0, so the
-     * wallpaper's frames for the built-in themes are what they were (the 33 goldens stand).
+     * rule changes no frame of the built-in themes' wallpaper (the 33 goldens stand).
      */
     @Test
     fun `no theme ships a lake switched on at zero, so no theme's scene changes`() {

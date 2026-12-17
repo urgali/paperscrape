@@ -1,26 +1,27 @@
 #!/usr/bin/env python3
-"""v4.28 phase-1 concepts: a bird that reads its own direction, an umbrella for the walkers, and
-whitecaps that pass over the water in bad weather. Proposals only -- nothing here is shipped.
+"""Concepts: a bird that reads its own direction, an umbrella for the walkers, and whitecaps that
+pass over the water in bad weather. Proposals only -- nothing here is shipped, and nothing is written
+outside ``concepts/rainbird/``.
 
 Run from ``tools/assets`` with the pinned venv:
 
-    /home/bober/.venvs/paperscrape-assets/bin/python concepts/rainbird/build_rainbird_concepts.py
+    python concepts/rainbird/build_rainbird_concepts.py
 
 Writes ``concepts/rainbird/<family>/<name>.svg`` and ``.png`` and a ``sprites.concept.json`` per
 family, rendered through the project's own rasteriser (``paperscrape_assets.raster``). The cut
-edges reuse the wobble helpers of the v4.26 sky-and-water generator
+edges reuse the wobble helpers of the sky-and-water concepts
 (``concepts/skywater/build_skywater_concepts.py``); nothing is traced or sampled from anywhere.
 
 Three families, three proposals each:
 
 **Birds** -- 51x21 canvas pixels, ``CANVAS_PIXELS``, flap axis at row 15, tintable mask: the
-shipped canvas, origin and call site. The shipped "Dove" raises both wings *forward*, and at
+canvas, origin and call site of the "Dove" they start from. The Dove raises both wings *forward*, and at
 48 px the two humps are the largest shape in the outline and read as a fanned tail, so the eye
 turns the animal round. All three proposals move the largest shape behind the head:
 
     B1 "Swallow"           deep forked tail, sickle wings swept back, small head, short beak
     B2 "Long gull"         long shallow-V wings tilted back, a longer neck and beak, wedge tail
-    B3 "Corrected dove"    the shipped body, wings rotated back, a longer beak, a notched fan
+    B3 "Corrected dove"    the Dove's body, wings rotated back, a longer beak, a notched fan
 
 **Umbrellas** -- ``SCENE_UNITS`` (3 px per unit), tintable mask, one sprite for every walker: it
 is a separate blit drawn in the figure's own transform, so season, tone, family and direction
@@ -118,7 +119,7 @@ def bird_long_gull() -> list[str]:
 
 
 def bird_corrected_dove() -> list[str]:
-    """The shipped Dove's body, head and beak, with the wings rotated to point back."""
+    """The Dove's body, head and beak, with the wings rotated to point back."""
     a = AXIS
     far_wing = [(27, a - 2.8), (24, a - 6.8), (19, a - 10.6), (13.5, a - 12.6), (13, a - 10.6),
                 (17, a - 7.6), (21.5, a - 4.4), (23, a - 2.4)]
@@ -239,9 +240,9 @@ WAVES = {
 }
 
 
-# ------------------------------------------------------------------------------ the waves, round 2
-# Round 1 (W1-W3) failed at 1x: small thin foam marks. Round 2 is few and large, with a BODY --
-# a crest of foam over a dark face -- or a motion. Every sprite is a tintable mask: a *body* mask
+# ------------------------------------------------------------------------------ the waves with a body
+# Small thin foam marks (W1-W3) do not read at 1x. These (families wave2 and wave3) are few and
+# large, with a BODY -- a crest of foam over a dark face -- or a motion. Every sprite is a tintable mask: a *body* mask
 # is tinted with the water carried toward black, a *foam* mask with the water carried toward white.
 def mound(pts_top, x0, x1, base_y, seed):
     """A wave body: the top outline ``pts_top`` from left to right, closed along ``base_y``."""

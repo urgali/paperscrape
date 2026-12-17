@@ -8,23 +8,22 @@ import org.junit.Test
 /**
  * The building windows' occupant rule, pinned at its source.
  *
- * rc2 narrowed this file to buildings. Until then it also asserted that vehicle occupants shared
- * the window rule -- and that equality, elegant as it was, is what made the people in the cars
- * 22% smaller than a child pedestrian at the same depth: a share of the glass and the height
- * table cannot agree by construction. The vehicles are sized off the table now (see
- * [SceneObjectRenderer.CAR_OCCUPANT_SCALE] and OccupantHeadFitTest); the buildings keep the v4.2
+ * The rule is about buildings only. Vehicle occupants cannot share it: a share of the glass and the
+ * height table cannot agree by construction, and a car's people sized by the window rule come out 22%
+ * smaller than a child pedestrian at the same depth. The vehicles are sized off the table (see
+ * [SceneObjectRenderer.CAR_OCCUPANT_SCALE] and OccupantHeadFitTest); the buildings keep the window
  * share, and this file keeps it honest.
  *
  * ### Why this test exists
  *
- * It did not have one rule. `drawWindowOccupant` has sized house, shop and tower occupants by
- * `winW * 0.85 / 60` since v4.2, which puts a **head** at 51.9% of its pane and leaves the rest
- * glass. `drawCar` sized its busts by `glass / content`, which puts the bust at 100% of the pane
- * and the head at 72.6% -- so every head in a vehicle touched the roof line of its own window by
+ * One rule, not two. `drawWindowOccupant` sizes house, shop and tower occupants by
+ * `winW * 0.85 / 60`, which puts a **head** at 51.9% of its pane and leaves the rest
+ * glass. A bust sized by `glass / content` instead fills 100% of the pane and puts the head
+ * at 72.6% -- every head in a vehicle would touch the roof line of its own window by
  * construction, on every vehicle and at every depth. Measured against the vehicle instead of the
- * pane, the same head sprite was 31.3% of a sedan and 14.9% of a fire engine.
+ * pane, the same head sprite would be 31.3% of a sedan and 14.9% of a fire engine.
  *
- * The two numbers had never been compared, because nothing compared them. That is this file.
+ * Two such numbers are never compared unless something compares them. That is this file.
  *
  * ### Why the head and not the bust
  *
@@ -65,12 +64,11 @@ class OneOccupantRuleTest {
 
     @Test
     fun `a building occupant's head takes the window share of its pane`() {
-        // rc2: the share is a rule about buildings only. The vehicles used to inherit it -- and
-        // their people came out 22% smaller than a child pedestrian at the same depth, because a
-        // share of the glass and the height table cannot agree by construction. Vehicle occupant
-        // sizing now lives in [SceneObjectRenderer.CAR_OCCUPANT_SCALE] and is tested against the
-        // artwork and the table in OccupantHeadFitTest; what this test keeps is the building rule
-        // it was always really about.
+        // The share is a rule about buildings only: inherited by the vehicles, their people would
+        // come out 22% smaller than a child pedestrian at the same depth, because a share of the
+        // glass and the height table cannot agree by construction. Vehicle occupant sizing lives in
+        // [SceneObjectRenderer.CAR_OCCUPANT_SCALE] and is tested against the artwork and the table in
+        // OccupantHeadFitTest; what this test keeps is the building rule.
         val share = SceneObjectRenderer.OCCUPANT_HEAD_PANE_SHARE
         val houseScale = HOUSE_PANE_UNITS * 0.85f / SceneObjectRenderer.WINDOW_OCCUPANT_DIVISOR_UNITS
         assertEquals(
@@ -84,11 +82,8 @@ class OneOccupantRuleTest {
     /**
      * The share holds for every pane the scene actually declares, whatever size it is.
      *
-     * **This used to assert that every pane is 22 units square**, read off the five draw
-     * functions' literal call sites, because until v5.0 they were: one pane size for houses, one
-     * for the tower's grid. The pieces of the redrawn neighbourhood declare their own openings and
-     * they differ -- a small house's is 14x13, a tower's bay 12x11 -- so "all panes are the same
-     * size" is no longer true and is no longer what the rule needs.
+     * The pieces of the neighbourhood declare their own openings and they differ -- a small house's
+     * is 14x13, a tower's bay 12x11 -- so the rule cannot need every pane to be the same size.
      *
      * What the rule needs is that the head takes the same share of *whatever* pane it is given,
      * and that falls out of the arithmetic: the occupant is scaled by `winW * 0.85 / DIVISOR` and
@@ -119,26 +114,24 @@ class OneOccupantRuleTest {
     }
 
     /**
-     * **A car never carries the same person twice, and this time over the seeds that exist.**
+     * **A car never carries the same person twice, over the seeds that exist.**
      *
-     * The rc5 defect this pins: the passenger's family came from its own seed channel and only the
-     * *tone* was forced apart when family and tone both collided, so two women -- or two men --
-     * could share a car. In this artwork a family carries its hairstyle and, until v4.20, its
-     * clothing, so two same-family occupants were identical in all three of family, hair and
-     * clothing whatever the tone did.
+     * The defect this pins: a passenger whose family comes from its own seed channel, with only the
+     * *tone* forced apart when family and tone both collide, lets two women -- or two men -- share a
+     * car; in this artwork a family carries its hairstyle, so two same-family occupants look alike
+     * whatever the tone does.
      *
-     * ### Why this test passed for a release while the street had one driver
+     * ### Why over the seeds that exist
      *
-     * It exercised the shipped expression over `seed in 0 until 100_000` and proved the *rule* --
-     * a passenger is never the driver -- which was true. What it could not see is that the app
-     * never produces a hundred thousand seeds. `driverSeed` is
+     * A test over `seed in 0 until 100_000` proves the *rule* -- a passenger is never the driver --
+     * but the app never produces a hundred thousand seeds. `driverSeed` is
      * `abs((laneYFraction * 7919 + startDelaySeconds * 131).toInt())` over two lane constants and
      * five queue slots: **ten values, 6643 to 7033, every one of them odd**, because they step by
-     * 42. So `driverSeed % 2` was 1 in all ten and every car in every theme was driven by a woman,
-     * with no boy ever a passenger. A test over a seed space the program cannot reach proves
+     * 42. So `driverSeed % 2` is 1 in all ten: chosen by it, every car in every theme would be driven
+     * by a woman, with no boy ever a passenger. A test over a seed space the program cannot reach proves
      * something about a function, not about the app.
      *
-     * So it now runs over [SceneObjectCatalog.candidateIndexOf]'s ten, which are all there are, and
+     * So it runs over [SceneObjectCatalog.candidateIndexOf]'s ten, which are all there are, and
      * asserts the population as well as the rule.
      */
     @Test
@@ -176,10 +169,11 @@ class OneOccupantRuleTest {
     @Test
     fun `drawCar deals its occupants instead of hashing them`() {
         val source = drawCarSource()
-        // The cars' and the bus's people are seated by `drawCarOccupants`, handed the vehicle's own candidate.
+        // The cars' and the bus's people are seated by `drawCarOccupants`, handed the vehicle's own candidate and whether
+        // the type its card deals seats two ([VehicleDeck], decision 123).
         assertTrue(
             "drawCar must hand its candidate to drawCarOccupants",
-            source.lines().any { it.trim() == "drawCarOccupants(canvas, c.spec, shell, seasonIdx)" },
+            source.lines().any { it.trim() == "drawCarOccupants(canvas, c.spec, shell, seasonIdx, type.seatsTwo)" },
         )
         val occupants = drawCarOccupantsSource()
         for (call in listOf(
@@ -202,10 +196,10 @@ class OneOccupantRuleTest {
         )
 
         // And the table the indices address really is [kind][season] with the two adult families
-        // first, so "the driver is an adult" means the first two rows. The skin axis left the table
-        // in v4.30 -- a seated figure is dealt a tone from `PeopleColours.SKIN` and the drawing is
-        // fixed art plus masks -- but the family axis is the one this sentence is about, and it is
-        // still an axis of the table.
+        // first, so "the driver is an adult" means the first two rows. The skin axis is not in the
+        // table -- a seated figure is dealt a tone from `PeopleColours.SKIN` and the drawing is
+        // fixed art plus masks -- but the family axis, the one this sentence is about, is an axis
+        // of the table.
         val table = layerTableSource().readText()
             .substringAfter("val CAR = arrayOf(")
             .substringBefore("\n    )")
@@ -221,9 +215,8 @@ class OneOccupantRuleTest {
         /**
          * The pane the share above is *stated* against, kept as a worked example.
          *
-         * It was the size every house pane really was until v5.0; the panes now differ per piece
-         * and the share does not depend on the size, which `the head takes the same share of every
-         * pane the table declares` asserts over the real ones.
+         * The panes differ per piece and the share does not depend on the size, which `the head takes
+         * the same share of every pane the table declares` asserts over the real ones.
          */
         const val HOUSE_PANE_UNITS = 22f
 
@@ -248,7 +241,7 @@ class OneOccupantRuleTest {
             .substringAfter("private fun drawCarOccupants(")
             .substringBefore("\n    private fun ")
 
-        /** `PeopleLayerTable.kt`, which is where the seated family lives since v4.30. */
+        /** `PeopleLayerTable.kt`, which is where the seated family lives. */
         fun layerTableSource(): File =
             sourceFile("src/main/kotlin/com/paperscrape/livewallpaper/engine/PeopleLayerTable.kt")
 

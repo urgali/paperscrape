@@ -95,7 +95,7 @@ class SwitchesOverAStreetThatKeepsNoneTest {
 
     /**
      * Christmas with its trees thinned to an amount that keeps none: *Lights on the trees* and *Christmas firs* read off with
-     * the reason, and -- reading off -- hold the Halloween decorations off neither (decision 40: *«grigi con la frase»*).
+     * the reason, and -- reading off -- hold the Halloween decorations off neither (decision 40: grey, with the line).
      */
     @Test
     fun `lights on trees that keep none read off, and do not hold the Halloween decorations off`() {

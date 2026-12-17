@@ -33,8 +33,14 @@ import android.opengl.GLES20
  * `GL_ONE, GL_ONE_MINUS_SRC_ALPHA` rather than the more familiar `GL_SRC_ALPHA` pair. Mixing the two
  * conventions is the classic cause of dark fringes around every soft sprite edge, so both halves of
  * this pairing have to move together.
+ *
+ * ## The paper
+ *
+ * Built [withPaper], the same program lays the crumpled paper ([PaperGrain]) over what it writes: a second texture,
+ * the tile, on unit 1, read at the pixel's place on the street. [GlSceneTarget] holds one program of each kind and
+ * draws with the one the user's switch asks for, so with the paper off the graphics chip does no sum for it.
  */
-internal class GlSpriteProgram {
+internal class GlSpriteProgram(private val withPaper: Boolean = false) {
 
     var programHandle = 0
         private set
@@ -44,15 +50,19 @@ internal class GlSpriteProgram {
     private var texCoordHandle = 0
     private var colorHandle = 0
     private var textureHandle = 0
+    private var paperTextureHandle = -1
+    private var paperPlaceHandle = -1
+    private var paperMapHandle = -1
+    private var paperStrengthHandle = -1
 
     /** True once [compile] has produced a usable program in the current context. */
     val isReady: Boolean get() = programHandle != 0
 
     fun compile(): Boolean {
         release()
-        val vertex = loadShader(GLES20.GL_VERTEX_SHADER, VERTEX_SOURCE)
+        val vertex = loadShader(GLES20.GL_VERTEX_SHADER, if (withPaper) PAPER_VERTEX_SOURCE else VERTEX_SOURCE)
         if (vertex == 0) return false
-        val fragment = loadShader(GLES20.GL_FRAGMENT_SHADER, FRAGMENT_SOURCE)
+        val fragment = loadShader(GLES20.GL_FRAGMENT_SHADER, if (withPaper) PAPER_FRAGMENT_SOURCE else FRAGMENT_SOURCE)
         if (fragment == 0) {
             GLES20.glDeleteShader(vertex)
             return false
@@ -82,12 +92,24 @@ internal class GlSpriteProgram {
         positionHandle = GLES20.glGetAttribLocation(program, "a_Position")
         texCoordHandle = GLES20.glGetAttribLocation(program, "a_TexCoord")
         colorHandle = GLES20.glGetAttribLocation(program, "a_Color")
+        if (withPaper) {
+            paperTextureHandle = GLES20.glGetUniformLocation(program, "u_PaperTex")
+            paperPlaceHandle = GLES20.glGetUniformLocation(program, "u_PaperPlace")
+            paperMapHandle = GLES20.glGetUniformLocation(program, "u_PaperMap")
+            paperStrengthHandle = GLES20.glGetUniformLocation(program, "u_PaperStrength")
+        }
         return true
     }
 
     fun use() {
         GLES20.glUseProgram(programHandle)
         GLES20.glUniform1i(textureHandle, 0)
+        if (withPaper) {
+            GLES20.glUniform1i(paperTextureHandle, 1)
+            val m = PaperGrain.glMap
+            GLES20.glUniform4f(paperMapHandle, m[0], m[1], m[2], m[3])
+            GLES20.glUniform1f(paperStrengthHandle, PaperGrain.STRENGTH)
+        }
         GLES20.glEnableVertexAttribArray(positionHandle)
         GLES20.glEnableVertexAttribArray(texCoordHandle)
         GLES20.glEnableVertexAttribArray(colorHandle)
@@ -95,6 +117,11 @@ internal class GlSpriteProgram {
 
     fun setMvpMatrix(matrix: FloatArray) {
         GLES20.glUniformMatrix4fv(mvpHandle, 1, false, matrix, 0)
+    }
+
+    /** Built [withPaper]: the street's shift this frame (px), so the paper's tile moves with the houses. */
+    fun setPaperShift(shift: Float) {
+        if (paperPlaceHandle >= 0) GLES20.glUniform2f(paperPlaceHandle, shift, 1f / PaperGrain.TILE_PIXELS)
     }
 
     /**
@@ -182,6 +209,52 @@ internal class GlSpriteProgram {
                 // `GlSceneTarget.drawSprite`, which is why both ends say so.
                 float cover = step(0.0, v_Color.a);
                 gl_FragColor = vec4(tex.rgb * v_Color.rgb, tex.a * cover) * abs(v_Color.a);
+            }
+        """
+
+        /** [VERTEX_SOURCE] plus each corner's place on the paper's tile: (x − the street's shift, y) / 240 px. */
+        private const val PAPER_VERTEX_SOURCE = """
+            uniform mat4 u_MvpMatrix;
+            uniform vec2 u_PaperPlace;
+            attribute vec2 a_Position;
+            attribute vec2 a_TexCoord;
+            attribute vec4 a_Color;
+            varying vec2 v_TexCoord;
+            varying vec4 v_Color;
+            varying highp vec2 v_PaperTile;
+            void main() {
+                v_TexCoord = a_TexCoord;
+                v_Color = a_Color;
+                v_PaperTile = vec2(a_Position.x - u_PaperPlace.x, a_Position.y) * u_PaperPlace.y;
+                gl_Position = u_MvpMatrix * vec4(a_Position, 0.0, 1.0);
+            }
+        """
+
+        /**
+         * [FRAGMENT_SOURCE] with the paper laid as an overlay on what it writes ([PaperGrain]): the colour taken out of
+         * the texture's premultiplied alpha, moved by the tile's value at this pixel, multiplied back. Not on an "add
+         * me" layer (its alpha negative: `cover` is 0 there), which only adds light to what is under it.
+         */
+        private const val PAPER_FRAGMENT_SOURCE = """
+            precision mediump float;
+            uniform sampler2D u_Texture;
+            uniform sampler2D u_PaperTex;
+            uniform vec4 u_PaperMap;
+            uniform float u_PaperStrength;
+            varying vec2 v_TexCoord;
+            varying vec4 v_Color;
+            varying highp vec2 v_PaperTile;
+            void main() {
+                vec4 tex = texture2D(u_Texture, v_TexCoord);
+                float cover = step(0.0, v_Color.a);
+                float a = max(tex.a, 0.0001);
+                vec3 col = tex.rgb * v_Color.rgb / a;
+                float n = (texture2D(u_PaperTex, fract(v_PaperTile) * u_PaperMap.x + u_PaperMap.y).r * u_PaperMap.z
+                    + u_PaperMap.w) * u_PaperStrength * cover;
+                vec3 lo = col * (1.0 + 2.0 * n);
+                vec3 hi = col + 2.0 * n * (1.0 - col);
+                col = mix(lo, hi, step(0.5, col));
+                gl_FragColor = vec4(col * tex.a, tex.a * cover) * abs(v_Color.a);
             }
         """
     }

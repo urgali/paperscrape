@@ -75,7 +75,7 @@ class SeasonalIconController(private val context: Context) {
     }
 
     private fun submit(block: () -> Unit) {
-        runCatching { worker.execute(block) }   // rejected only after stop(), which is the point
+        val _ = runCatching { worker.execute(block) }   // rejected only after stop(), which is the point
     }
 
     /** The whole of the work, and the only thing that touches [PackageManager]. On [worker]. */

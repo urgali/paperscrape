@@ -45,8 +45,8 @@ android {
         // **One release, one step.** A counter bumped twice in the making of one release is how a
         // build installed for a comparison runs into `adb install -r`'s silent refusal of a
         // downgrade.
-        versionCode = 86
-        versionName = "5.23"
+        versionCode = 87
+        versionName = "6.0"
 
         // **No API key is baked into this app, and none may be.** `ShippedApkContractTest` enforces it.
         //
@@ -170,9 +170,8 @@ android {
         // **The build the CPU protocol is measured on, and the reason it is committed.**
         //
         // The CPU protocol needs a build that is what users run: a debug build
-        // is not (R8 off, no shrinking: a CPU cost measured on one -- "+4.5 points of CPU for every
-        // PNG substituted" -- has proved to be a property of the debug build and not of
-        // the artwork), and a real release build cannot be signed on a development machine because
+        // is not (R8 off, no shrinking: a CPU cost measured on one can be a property of the debug
+        // build and not of the artwork), and a real release build cannot be signed on a development machine because
         // the release key only exists on the maintainer's. Written by hand for each measuring
         // session and deleted afterwards, these lines are one forgotten deletion away from the
         // delivery ZIP and a published tag.
@@ -283,7 +282,7 @@ androidComponents {
 // The root `build.gradle.kts` forces the *plugin* classpath. AGP also puts its own tooling on
 // configurations that belong to **this project**, and `androidLintTool` -- the lint tool's
 // classpath -- is one of them. The root block does not touch it, and without this block, with
-// AGP 9.5.1 and the root forces, `./gradlew :app:dependencies` shows three alerted coordinates
+// AGP 9.5.3 and the root forces, `./gradlew :app:dependencies` shows three alerted coordinates
 // alive on exactly that configuration and nowhere else:
 //
 //   org.apache.commons:commons-lang3:3.16.0     CVE-2025-48924   (MODERATE)
@@ -299,14 +298,14 @@ androidComponents {
 // versions in one build is how you end up debugging a `NoSuchMethodError` that only lint sees.
 // Bouncy Castle's three jars move as a set for the same reason.
 //
-// **The three Bouncy Castle jars are at 1.85**, for two Dependabot alerts -- CVE-2026-8763 /
+// **The three Bouncy Castle jars are at 1.87**, for two Dependabot alerts -- CVE-2026-8763 /
 // GHSA-9pwp-9qqc-pr26 (CRITICAL) and CVE-2026-13506 / GHSA-qp49-qgx5-5m26 (HIGH), both on bcprov,
 // both first patched in 1.85. The root block carries the full reasoning; this one moves with it
 // because `androidLintTool` resolves `bcprov-jdk18on` on its own and the root force does not reach
-// here. The two MODERATE alerts listed above are covered too: 1.85 is past the 1.84 that patched
+// here. The two MODERATE alerts listed above are covered too: 1.87 is past the 1.84 that patched
 // them.
 //
-// **Guava is at 33.8.0-jre** on `androidLintTool` too, where lint-gradle 32.5.1 asks for 18.0 and
+// **Guava is at 33.8.0-jre** on `androidLintTool` too, where lint-gradle 32.5.3 asks for 18.0 and
 // 33.4.0-jre: CVE-2026-102554 / GHSA-xxph-c9ww-hj94 (HIGH), first patched in 33.7.2. The root
 // block carries the reasoning. The app's own classpaths hold `listenablefuture:1.0`, a separate
 // artifact with one interface, and no `guava`.
@@ -320,10 +319,10 @@ androidComponents {
 // re-checking that.
 configurations.configureEach {
     resolutionStrategy {
-        force("org.bouncycastle:bcpkix-jdk18on:1.85")
-        force("org.bouncycastle:bcprov-jdk18on:1.85")
-        force("org.bouncycastle:bcutil-jdk18on:1.85")
-        force("org.apache.commons:commons-lang3:3.21.0")
+        force("org.bouncycastle:bcpkix-jdk18on:1.87")
+        force("org.bouncycastle:bcprov-jdk18on:1.87")
+        force("org.bouncycastle:bcutil-jdk18on:1.87")
+        force("org.apache.commons:commons-lang3:3.22.0")
         force("org.apache.httpcomponents:httpclient:4.5.14")
         force("com.google.guava:guava:33.8.0-jre")
     }
@@ -335,7 +334,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.13.0")
 
     // Jetpack Compose (settings UI). No `ui-tooling`: the project has no `@Preview`.
-    implementation(platform("androidx.compose:compose-bom:2026.11.01"))
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.material3:material3")
@@ -351,7 +350,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
 
     // The virtual clock `AwaitOnceTest` measures its timeouts on (`runTest`). A test asserting
-    // real elapsed time fails on a busy machine -- 5 337 ms against a 3 000 ms bound, once --
+    // real elapsed time fails on a busy machine -- a 3 000 ms bound can take 5 337 ms there --
     // which is how a gate teaches people to re-run until green. Test-only:
     // it is never packaged into the APK, and it is the same library and version as the
     // `kotlinx-coroutines-android` above, so it brings no new vendor to watch.
@@ -369,7 +368,7 @@ dependencies {
     // byte-for-byte identical to this reference implementation. For the plain object/array/
     // primitive shapes this project persists they agree, but do not rely on unit tests to prove
     // exotic edge-case parsing behaviour matches the device.
-    testImplementation("org.json:json:20260814")
+    testImplementation("org.json:json:20261213")
 
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test:runner:1.7.0")

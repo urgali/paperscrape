@@ -24,9 +24,9 @@ describe, so it is checked the same way -- and `buildings/budget.md`, which quot
 numbers back in a sentence, is checked against the JSON beside it, because two committed files
 written by one statement can only come apart when somebody edits one of them.
 
-Run from `tools/assets/`:
+Run from `tools/assets/`, with the asset venv active (`tools/assets/README.md`):
 
-    /home/bober/.venvs/paperscrape-assets/bin/python -m unittest discover -s tests
+    python -m unittest discover -s tests
 """
 
 from __future__ import annotations

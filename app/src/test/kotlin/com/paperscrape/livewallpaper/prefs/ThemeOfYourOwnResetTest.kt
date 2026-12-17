@@ -26,11 +26,11 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * **The question's case, on the app's own store** (v5.11, inventory I-419; the maintainer's
- * *«Ripararlo prima di pubblicare»* of 2026-10-07): a theme of the user's own copied from Big City and
+ * **A theme of the user's own reset to its own pairs, on the app's own store** (decision
+ * 53): a theme of the user's own copied from Big City and
  * saved with the slate towers and shops every theme had before 5.11, then "Reset Buildings to default" and
- * "Reset Shops to default" from its Cities page. Until v5.11C they brought the slate back -- the towers
- * 3.8 from Big City's hills by day; now they bring Big City's own pairs. Read back as the wallpaper and
+ * "Reset Shops to default" from its Cities page. They bring Big City's own pairs, not the slate (the towers
+ * 3.8 from Big City's hills by day). Read back as the wallpaper and
  * the gallery read it ([CustomThemeRegistry.resolveActiveCustomization]).
  */
 class ThemeOfYourOwnResetTest {

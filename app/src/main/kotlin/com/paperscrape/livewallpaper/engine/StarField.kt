@@ -78,6 +78,15 @@ class StarSky(val seed: Int, val colours: IntArray) {
     override fun equals(other: Any?): Boolean = other is StarSky && other.seed == seed && other.colours.contentEquals(colours)
     override fun hashCode(): Int = seed * 31 + colours.contentHashCode()
 
+    /**
+     * This sky on the scene's day [day] ([SceneDay]): the same colours, its stars laid out from its seed with the day's
+     * salt -- itself on day 0. A new object: the renderer asks once a day or a theme, not once a frame.
+     */
+    fun onDay(day: Int): StarSky {
+        val salt = SceneDay.skySalt(day)
+        return if (salt == 0) this else StarSky(seed xor salt, colours)
+    }
+
     companion object {
         /** White, cream, a pale blue and a pale gold: the plain sky. */
         val PLAIN_COLOURS = intArrayOf(0xFFFFFFFF.toInt(), 0xFFFBF4E6.toInt(), 0xFFDDE9FF.toInt(), 0xFFFFEFC2.toInt())

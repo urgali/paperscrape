@@ -5,9 +5,9 @@
      in the manifest and full_backup_content.xml say the same.
 
      Why this file exists: from Android 12, allowBackup="false" stops the cloud backup but, on
-     devices from some manufacturers, not the transfer to a new phone, so a phone change copied the
+     devices from some manufacturers, not the transfer to a new phone, so a phone change would copy the
      settings, the saved themes, the weather keys and the last location on some brands and nothing
-     on others. The maintainer's decision of 2026-09-28 (inventory I-99) is the same on every
+     on others. The rule is the same on every
      phone: copy nothing. Moving to a new phone is the app's own backup file (Advanced and about),
      which leaves out the location on purpose.
 

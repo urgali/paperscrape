@@ -4,14 +4,12 @@ import android.graphics.Paint
 import kotlin.math.min
 
 /**
- * How large Santa's sleigh is drawn (v5.15): **in proportion to the people**, so on every phone Santa stands in the
+ * How large Santa's sleigh is drawn: **in proportion to the people**, so on every phone Santa stands in the
  * same relation to an adult walking near the road.
  *
- * The maintainer, 2026-10-19, shown the new group at the size v5.15A photographed it (Santa about twice a pedestrian's height):
- * *«fallo più piccolo, così è gigante rispetto ai pedoni»*; then, from the sizes shown beside the people,
- * [SantaSleighTable.SANTA_TO_PEDESTRIAN]. A pedestrian's height follows the screen's height (`SceneSpace.sceneScale`),
- * so the group does too; until v5.14 it was 297 px on every phone. Never drawn larger than its sprites' own detail,
- * [MAX_PX_PER_UNIT].
+ * Santa is in proportion to the people (decision 73): [SantaSleighTable.SANTA_TO_PEDESTRIAN]. A pedestrian's height
+ * follows the screen's height (`SceneSpace.sceneScale`), so the group does too. Never drawn larger than its sprites'
+ * own detail, [MAX_PX_PER_UNIT].
  */
 internal object SantaSleighScale {
 
@@ -32,23 +30,29 @@ internal object SantaSleighScale {
 }
 
 /**
- * Draws Santa's sleigh group (v5.15) from its pieces: two reindeer galloping in four poses, the cords, the sleigh with
- * Santa and the presents, and Rudolph's red nose. The pieces and where they stand are [SantaSleighTable], written by
- * `tools/assets/sleigh/build_sleigh.py`; the flight, the fade and the gifts are [SantaSleighEffect]'s.
+ * Draws Santa's sleigh group from its pieces: two reindeer galloping in four poses, the cords, the sleigh with Santa and
+ * his sack, Santa's waving arm and his head, and Rudolph's red nose. The pieces and where they stand are [SantaSleighTable], written by
+ * `tools/assets/sleigh/build_sleigh.py`; the flight and the gifts are [SantaSleighEffect]'s (whole in and out, never faded).
  *
  * - **The reindeer gallop**: four poses each, [POSES_PER_SECOND], each on its own beat (the second half a stride
  *   behind), each bobbing with its stride; the sleigh sways a little behind them; the cords follow.
- * - **The cords keep every detail whole** (v5.15C2): the traces behind everything; the reins over the sleigh and behind
+ * - **Santa is merry** ("Allegro"): he waves briskly, his arm turned round the shoulder from its rest
+ *   ([SantaSleighTable.ARM_REST_DEGREES], [SantaSleighTable.ARM_SWING_DEGREES] each way, [ARM_RATE]); his head nods along
+ *   round the neck ([SantaSleighTable.HEAD_SWING_DEGREES]); the sleigh bounces with the gallop, rocking round its front
+ *   where the traces pull ([SantaSleighTable.ROCK_SWING_DEGREES], [ROCK_RATE]), the fist the reins leave rocking with it.
+ * - **The group follows its flight**: turned by the angle of the flight's slope ([SantaSleighEffect], a slow wave),
+ *   round the flight point.
+ * - **The cords keep every detail whole**: the traces behind everything; the reins over the sleigh and behind
  *   the reindeer, from the top of Santa's fist to the front of each collar. The sleigh is drawn before the reindeer for
- *   that -- the two do not overlap. Until v5.15C2 the reins were drawn over everything and cut the glove, the sleigh's
- *   front scroll, Rudolph's bell and the second reindeer's head into pieces under 2 px on the BV6600.
- * - **By night as by day** (the maintainer, 2026-10-19: *«se ora di notte non è scuro, lascialo così»*): no shade on
- *   the group, as the sleigh before it; Rudolph's nose is the same red at every hour.
+ *   that -- the two do not overlap. Reins drawn over everything would cut the glove, the sleigh's front scroll,
+ *   Rudolph's bell and the second reindeer's head into pieces under 2 px on the BV6600.
+ * - **By night as by day** (decision 73): no shade on
+ *   the group; Rudolph's nose is the same red at every hour.
  * - **Rudolph is the second reindeer's drawing with a red nose over it** -- a disc of the atlas, by day and by night
- *   -- so the group has one series of poses (inventory I-940).
+ *   -- so the group has one series of poses.
  *
  * Nothing is allocated while drawing: the paints are built once, the table is read by index, the alpha is set with
- * [setAlphaWithoutAllocating] (`Paint.alpha =` allocates on Android 10, inventory I-942).
+ * [setAlphaWithoutAllocating] (`Paint.alpha =` allocates on Android 10).
  */
 internal class SantaSleighDrawer(private val sprites: SpriteBlitter) {
 
@@ -75,12 +79,23 @@ internal class SantaSleighDrawer(private val sprites: SpriteBlitter) {
 
     /**
      * The group with its middle at ([x], [y]), facing [dir] (+1 to the left, the drawings' own way; -1 mirrored, to
-     * the right), at [alpha] (the edge fade), at [pxPerUnit] ([SantaSleighScale.pxPerUnit]).
+     * the right), at [alpha] (1: the sleigh is never faded), at [pxPerUnit] ([SantaSleighScale.pxPerUnit]).
      */
-    fun draw(canvas: SceneCanvas, x: Float, y: Float, dir: Float, alpha: Float, t: SceneTime, pxPerUnit: Float) {
+    fun draw(canvas: SceneCanvas, x: Float, y: Float, dir: Float, alpha: Float, t: SceneTime, pxPerUnit: Float, pathDegrees: Float = 0f) {
         val sc = pxPerUnit
         val a = (alpha * 255).toInt().coerceIn(0, 255)
         val sleighBob = t.sinAt(SLEIGH_BOB_RATE) * SANTA_SLEIGH_BOB_UNITS
+        // Santa's swings: the sleigh's rock round its front, the arm's wave round the shoulder, the head's nod round the neck.
+        val rock = t.sinAt(ROCK_RATE) * SantaSleighTable.ROCK_SWING_DEGREES
+        val arm = t.sinAt(ARM_RATE) * SantaSleighTable.ARM_SWING_DEGREES + SantaSleighTable.ARM_REST_DEGREES
+        val head = t.sinAt(ROCK_RATE, HEAD_LAG) * SantaSleighTable.HEAD_SWING_DEGREES
+        // The whole group turned with its flight's slope, round the flight point.
+        canvas.save()
+        if (pathDegrees != 0f) {
+            canvas.translate(x, y)
+            canvas.rotate(pathDegrees)
+            canvas.translate(-x, -y)
+        }
         val leadPose = pose(LEAD, t)
         val nearPose = pose(NEAR, t)
         val leadBob = deerBob(LEAD, t)
@@ -98,17 +113,33 @@ internal class SantaSleighDrawer(private val sprites: SpriteBlitter) {
             SantaSleighTable.NEAR_X + SantaSleighTable.GIRTH_X[nearPose], SantaSleighTable.NEAR_Y + SantaSleighTable.GIRTH_Y[nearPose] + nearBob,
             SantaSleighTable.FRONT_X, SantaSleighTable.FRONT_Y + sleighBob,
         )
-        // 2. the sleigh with Santa and the presents
+        // 2. the sleigh with Santa and his sack, rocking round its front; over it his arm, turned round the shoulder, and
+        // his head, turned round the neck
         canvas.save()
         canvas.translate(px(x, 0f, dir, sc), y + sleighBob * sc)
         canvas.scale(dirScale(dir) * sc, sc)
+        turn(canvas, SantaSleighTable.FRONT_X, SantaSleighTable.FRONT_Y, rock)
         sprites.draw(canvas, SantaSleighTable.SLEIGH_RES, SantaSleighTable.SLEIGH_X, SantaSleighTable.SLEIGH_Y, SpriteScale.SCENE_UNITS, a)
+        canvas.save()
+        turn(canvas, SantaSleighTable.SHOULDER_X, SantaSleighTable.SHOULDER_Y, arm)
+        sprites.draw(canvas, SantaSleighTable.ARM_RES, SantaSleighTable.ARM_X, SantaSleighTable.ARM_Y, SpriteScale.SCENE_UNITS, a)
         canvas.restore()
-        // 3. the reins, from the top of Santa's fist to the front of each collar: over the sleigh, behind the reindeer
+        canvas.save()
+        turn(canvas, SantaSleighTable.NECK_X, SantaSleighTable.NECK_Y, head)
+        sprites.draw(canvas, SantaSleighTable.HEAD_RES, SantaSleighTable.HEAD_X, SantaSleighTable.HEAD_Y, SpriteScale.SCENE_UNITS, a)
+        canvas.restore()
+        canvas.restore()
+        // 3. the reins, from the top of Santa's fist (rocking with the sleigh) to the front of each collar: over the
+        // sleigh, behind the reindeer
         rein.strokeWidth = SantaSleighTable.SANTA_REIN_UNITS * sc
         rein.setAlphaWithoutAllocating(a)
-        val hx = SantaSleighTable.HAND_X
-        val hy = SantaSleighTable.HAND_Y + sleighBob
+        val r = Math.toRadians(rock.toDouble())
+        val c = Math.cos(r).toFloat()
+        val s = Math.sin(r).toFloat()
+        val dx = SantaSleighTable.HAND_X - SantaSleighTable.FRONT_X
+        val dy = SantaSleighTable.HAND_Y - SantaSleighTable.FRONT_Y
+        val hx = SantaSleighTable.FRONT_X + dx * c - dy * s
+        val hy = SantaSleighTable.FRONT_Y + dx * s + dy * c + sleighBob
         line(canvas, x, y, dir, sc, rein, hx, hy,
             SantaSleighTable.LEAD_X + SantaSleighTable.REIN_X[leadPose], SantaSleighTable.LEAD_Y + SantaSleighTable.REIN_Y[leadPose] + leadBob)
         line(canvas, x, y, dir, sc, rein, hx, hy,
@@ -123,6 +154,14 @@ internal class SantaSleighDrawer(private val sprites: SpriteBlitter) {
             y + (SantaSleighTable.LEAD_Y + SantaSleighTable.NOSE_Y[leadPose] + leadBob) * sc,
             SantaSleighTable.RUDOLPH_NOSE_RADIUS * sc, SantaSleighTable.RUDOLPH_NOSE_COLOUR, a,
         )
+        canvas.restore()
+    }
+
+    /** Turns what follows [degrees] round ([u], [v]) of the group's frame. */
+    private fun turn(canvas: SceneCanvas, u: Float, v: Float, degrees: Float) {
+        canvas.translate(u, v)
+        canvas.rotate(degrees)
+        canvas.translate(-u, -v)
     }
 
     private fun drawDeer(canvas: SceneCanvas, x: Float, y: Float, dir: Float, sc: Float, a: Int, dx: Float, dy: Float, pose: Int) {
@@ -167,6 +206,13 @@ internal class SantaSleighDrawer(private val sprites: SpriteBlitter) {
         const val DEER_BOB_RATE = 9.424778f
         const val SANTA_DEER_BOB_UNITS = 1.4f
         const val QUARTER_TURN = 1.5707964f
+
+        /** The sleigh's bounce with the gallop, and the head's nod with it a little behind: 4.71 rad/s (0.75 a second). */
+        const val ROCK_RATE = 4.712389f
+        const val HEAD_LAG = -0.6f
+
+        /** Santa's brisk wave: 10.5 rad/s, about 1.7 waves a second. */
+        const val ARM_RATE = 10.5f
 
         /** The sleigh's slow sway behind the team: 2.2 rad/s, one unit. */
         const val SLEIGH_BOB_RATE = 2.2f

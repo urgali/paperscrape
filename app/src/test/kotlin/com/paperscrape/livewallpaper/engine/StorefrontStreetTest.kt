@@ -6,16 +6,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The street ([StorefrontStreet], `DESIGN_NOTES.md` §12, decision 60), five places a tile -- all
- * six buildings on every theme, in any place; dealt at random as the scene scrolls, every copy that comes in
- * from the side a new one, by the theme's seed and the copy, never changing under the eyes; never two alike
- * on the screen at once; all six within a short stretch.
+ * The street's places and the card's deal ([StorefrontStreet], `DESIGN_NOTES.md` §12, decision 60): five places a tile;
+ * the decks of seven the gallery card shows three of, never the same building in four places in a row, all seven within
+ * a short stretch; the seven identities. Which building the wallpaper draws in a place is the dice's
+ * (`BuildingDiceTest`).
  *
- * The rule's arithmetic is asserted over long runs of the street; the scroll over the twelve built-in
- * themes, frame by frame, through the renderer's own copy numbering ([SceneObjectRenderer.anchorXOf],
- * [SceneObjectRenderer.representativeCopy]) and its own cull ([SceneObjectRenderer.firstVisibleTileOffset],
- * [SceneObjectRenderer.isHorizontallyVisible]), against a copy number worked out here from the unwrapped
- * scroll.
+ * The scroll over the twelve built-in themes, frame by frame, through the renderer's own copy numbering
+ * ([SceneObjectRenderer.anchorXOf], [SceneObjectRenderer.representativeCopy]) and its own cull
+ * ([SceneObjectRenderer.firstVisibleTileOffset], [SceneObjectRenderer.isHorizontallyVisible]), against a copy number
+ * worked out here from the unwrapped scroll.
  */
 class StorefrontStreetTest {
 
@@ -24,16 +23,12 @@ class StorefrontStreetTest {
         "beach", "city", "tundra", "easter", "halloween", "spring",
     )
 
-    /**
-     * Every theme's seed, some that are no theme's -- a saved theme's or a random one's is any -- and the extremes.
-     * (A return of the wallpaper deals the street nothing new, its deal being the seed and the place alone: the rules
-     * are held over these seeds.)
-     */
+    /** Every theme's seed, some that are no theme's -- a saved theme's or a random one's is any -- and the extremes. */
     private val seeds = themes.map { it.hashCode() } + listOf(0, 1, -1, 12345, Int.MIN_VALUE, Int.MAX_VALUE) +
         (1..36).map { it * 7_919 + 104_729 * (it % 5) }
 
     @Test
-    fun `every deck of six places holds the six buildings once each`() {
+    fun `every deck of seven places holds the seven buildings once each`() {
         for (seed in seeds) for (deck in -200..200) {
             val got = (0 until StorefrontStreet.DECK).map { StorefrontStreet.storefrontAt(seed, deck * StorefrontStreet.DECK + it) }
             assertEquals("seed $seed, deck $deck: $got", Storefront.ALL.toSet(), got.toSet())
@@ -41,10 +36,8 @@ class StorefrontStreetTest {
     }
 
     /**
-     * **No building twice in four places in a row**, across a deck's seam too: a screen shows at most four
-     * places of a built-in street (the plan refuses five, as `StreetPlanMovesTest` holds in `five places on
-     * one screen are what the plan refuses`; the scroll below counts them), so this is never two alike on
-     * the screen.
+     * **No building twice in four places in a row**, across a deck's seam too: the card's three buildings, and the next
+     * places a card takes when a row has none, are never two alike.
      */
     @Test
     fun `no building twice in four places in a row, across a deck's seam too`() {
@@ -58,33 +51,34 @@ class StorefrontStreetTest {
     }
 
     /**
-     * Any eleven places in a row hold a whole deck, so all six: 2.2 tiles of a built-in street, 4.4 screens.
-     * The shortest run that always holds all six, over every seed tried, is printed beside it.
+     * Any thirteen places in a row hold a whole deck, so all seven: 2.6 tiles of a built-in street, 5.2 screens.
+     * The shortest run that always holds all seven, over every seed tried, is printed beside it.
      */
     @Test
-    fun `any eleven places in a row hold all six`() {
+    fun `any thirteen places in a row hold all seven`() {
+        val all = Storefront.ALL.size
+        val run = 2 * StorefrontStreet.DECK - 1
+        assertEquals(13, run)
         var shortestAlways = 0
         for (seed in seeds) {
             val street = (-1200..1200).map { StorefrontStreet.storefrontAt(seed, it) }
-            for (k in 0..street.size - 11) {
-                assertEquals("seed $seed at place ${k - 1200}", 6, street.subList(k, k + 11).toSet().size)
+            for (k in 0..street.size - run) {
+                assertEquals("seed $seed at place ${k - 1200}", all, street.subList(k, k + run).toSet().size)
             }
-            for (w in 6..11) {
-                if ((0..street.size - w).all { street.subList(it, it + w).toSet().size == 6 }) { shortestAlways = maxOf(shortestAlways, w); break }
+            for (w in all..run) {
+                if ((0..street.size - w).all { street.subList(it, it + w).toSet().size == all }) { shortestAlways = maxOf(shortestAlways, w); break }
             }
         }
-        println("STREET_ALL_SIX every run of $shortestAlways places in a row held all six, over every seed tried")
+        println("STREET_ALL_SEVEN every run of $shortestAlways places in a row held all seven, over every seed tried")
     }
 
     @Test
     fun `the street is the theme's seed and the place, and nothing else`() {
-        val a = IntArray(StorefrontStreet.DECK)
-        val b = IntArray(StorefrontStreet.DECK)
         for (seed in seeds) for (place in -50..50) {
             val first = StorefrontStreet.storefrontAt(seed, place)
-            // Scratch arrays dirtied by another place first: nothing carries over.
-            StorefrontStreet.storefrontAt(seed + 7, place + 13, a, b)
-            assertEquals(first, StorefrontStreet.storefrontAt(seed, place, a, b))
+            // Another place asked in between: nothing carries over.
+            StorefrontStreet.storefrontAt(seed + 7, place + 13)
+            assertEquals(first, StorefrontStreet.storefrontAt(seed, place))
         }
         // And the themes' streets differ: a seed is not a decoration.
         val autumn = (0 until 60).map { StorefrontStreet.storefrontAt("autumn".hashCode(), it) }
@@ -130,13 +124,13 @@ class StorefrontStreetTest {
     }
 
     /**
-     * The scroll, frame by frame, on every built-in theme, the BV6600's screen and two taller ones: five
-     * places a tile at the spots the plan gives them; at every scroll position at most four places on the
-     * screen and the buildings in them all different; a copy keeps one building from the moment it enters to
-     * the moment it leaves, and its number is the physical copy's; and along the scroll all six come by.
+     * The scroll, frame by frame, on every built-in theme, the BV6600's screen and two taller ones: five places a tile at
+     * the spots the plan gives them; at every scroll position at most four places on the screen; and each copy drawn is
+     * numbered as the physical copy, from the moment it enters to the moment it leaves (the dice keeps a copy's building
+     * by that number, `BuildingDiceTest`).
      */
     @Test
-    fun `scrolling the twelve streets - never two alike on screen, no copy changes, all six come by`() {
+    fun `scrolling the twelve streets - at most four places on screen, each copy numbered as the physical copy`() {
         for ((screenW, screenH) in listOf(720f to 1440f, 1080f to 2340f, 1080f to 2592f)) {
             val tileW = screenW * 2f
             var most = 0
@@ -144,9 +138,6 @@ class StorefrontStreetTest {
                 val layout = SceneObjectCatalog.layoutFor(themeId, 0xFF8899AA.toInt())
                 val places = StorefrontStreet.places(layout)
                 assertEquals("$themeId: five places among the houses", 5, places.size)
-                val seed = themeId.hashCode()
-                val seen = HashSet<Storefront>()
-                val held = HashMap<Pair<Int, Int>, Storefront>()
                 val geom = GroundGeometry(0f, tileW, 0)
                 // Eight tiles of drift, a fortieth of a screen a step, the way the scene moves (leftward).
                 var step = 0
@@ -156,7 +147,7 @@ class StorefrontStreetTest {
                     if (wrapped > 0.0) wrapped -= tileW
                     geom.shiftXWrapped = wrapped.toFloat()
                     geom.scrollTileBias = Math.round((unwrapped - wrapped) / tileW).toInt()
-                    val visible = ArrayList<Storefront>()
+                    var visible = 0
                     for ((rank, place) in places.withIndex()) {
                         val scale = SceneObjectRenderer.effectiveScaleFor(place, screenH)
                         val cull = SceneObjectRenderer.MAX_OBJECT_HALF_WIDTH_UNITS * scale
@@ -172,19 +163,13 @@ class StorefrontStreetTest {
                             // unwrapped + (fraction + c) * tile.
                             val physical = Math.round((copyX - unwrapped) / tileW - place.tileFractionX).toInt()
                             assertEquals("$themeId: place $rank's copy at x=$copyX numbered $copy", physical, copy)
-                            val storefront = StorefrontStreet.storefrontAt(seed, StorefrontStreet.placeIndex(copy, rank, places.size))
-                            val before = held.put(rank to copy, storefront)
-                            if (before != null) assertEquals("$themeId: copy $copy of place $rank changed", before, storefront)
-                            seen += storefront
-                            if (copyX + half > 0f && copyX - half < screenW) visible += storefront
+                            if (copyX + half > 0f && copyX - half < screenW) visible++
                         }
                     }
-                    most = maxOf(most, visible.size)
-                    assertTrue("$themeId ${screenW.toInt()}x${screenH.toInt()} at step $step: ${visible.size} places on screen", visible.size <= 4)
-                    assertEquals("$themeId at step $step: $visible on screen at once", visible.size, visible.toSet().size)
+                    most = maxOf(most, visible)
+                    assertTrue("$themeId ${screenW.toInt()}x${screenH.toInt()} at step $step: $visible places on screen", visible <= 4)
                     step++
                 }
-                assertEquals("$themeId: all six came by", Storefront.ALL.toSet(), seen)
             }
             println("STREET_ON_SCREEN ${screenW.toInt()}x${screenH.toInt()}: at most $most places on one screen")
         }
@@ -236,55 +221,13 @@ class StorefrontStreetTest {
     }
 
     /**
-     * **The street read in its order along the scroll is dealt in decks of six**: copy after copy, place after
-     * place across the tile, every six places from the start of the street hold the six once each -- read off
-     * the scroll on every built-in street, from the buildings each copy of each place shows, not from the
-     * rule's own numbering. A street that counted its places without the tile's five (a copy's places
-     * overlapping the next copy's) would still keep two alike off the screen and would fail here.
-     */
-    @Test
-    fun `along the scroll every six places of the street hold the six`() {
-        val screenW = 720f
-        val tileW = screenW * 2f
-        for (themeId in themes) {
-            val places = StorefrontStreet.places(SceneObjectCatalog.layoutFor(themeId, 0xFF8899AA.toInt()))
-            val seed = themeId.hashCode()
-            val geom = GroundGeometry(0f, tileW, 0)
-            val seen = HashMap<Int, Storefront>()
-            for (step in 0 until 8 * 40) {
-                val unwrapped = -step * (screenW / 20.0)
-                var wrapped = unwrapped % tileW
-                if (wrapped > 0.0) wrapped -= tileW
-                geom.shiftXWrapped = wrapped.toFloat()
-                geom.scrollTileBias = Math.round((unwrapped - wrapped) / tileW).toInt()
-                for ((rank, place) in places.withIndex()) for (tileIndex in -1..1) {
-                    val copy = SceneObjectRenderer.copyOf(place.tileFractionX, geom, tileIndex)
-                    // Where the copy stands along the street, counted from the street's start.
-                    val along = Math.round((SceneObjectRenderer.anchorXOf(place.tileFractionX, geom) + tileIndex * tileW - unwrapped) / tileW - place.tileFractionX).toInt()
-                    seen[along * places.size + rank] = StorefrontStreet.storefrontAt(seed, StorefrontStreet.placeIndex(copy, rank, places.size))
-                }
-            }
-            val ordered = seen.keys.sorted()
-            var decks = 0
-            for (start in ordered) {
-                if (Math.floorMod(start, StorefrontStreet.DECK) != 0) continue
-                val six = (start until start + StorefrontStreet.DECK).mapNotNull { seen[it] }
-                if (six.size < StorefrontStreet.DECK) continue
-                decks++
-                assertEquals("$themeId: places $start..${start + 5} along the street: $six", Storefront.ALL.toSet(), six.toSet())
-            }
-            assertTrue("$themeId: no whole deck seen along the scroll", decks >= 5)
-        }
-    }
-
-    /**
      * **Another seed is another shuffle, not the same one with another anchor**: the streets of two seeds agree on
-     * about a sixth of their places, as two independent shuffles of six would; a street dealt from the same
+     * about a seventh of their places, as two independent shuffles of seven would; a street dealt from the same
      * shuffles with only the anchor moved would agree on most of them -- a defect the tests above do not
      * catch.
      */
     @Test
-    fun `two seeds agree on about a sixth of the places, as two shuffles would`() {
+    fun `two seeds agree on about a seventh of the places, as two shuffles would`() {
         var same = 0
         var asked = 0
         for ((seed, other) in seeds.zipWithNext()) for (place in 0 until 120) {
@@ -297,21 +240,20 @@ class StorefrontStreetTest {
     }
 
     /**
-     * **On the random themes too, never two alike on the screen**: a random theme's layout (`RandomSceneGenerator`,
-     * its static objects rebuilt here from the same random sequence, as `StorefrontDetailTest` does) puts its
-     * places where its candidates fell, from none to as many as it has building candidates in the shop band. The
-     * rule of four in a row keeps two alike off any screen that shows four places or fewer; twenty thousand random
-     * themes scrolled across their tile on the BV6600: how many places a tile, the most on one screen, and the
-     * screens with two alike.
+     * **On the random themes too, at most four places on the screen**: a random theme's layout (`RandomSceneGenerator`,
+     * its static objects rebuilt here from the same random sequence, as `StorefrontDetailTest` does) puts its places where
+     * its candidates fell, from none to as many as it has building candidates in the shop band, four at most; twenty
+     * thousand random themes scrolled across their tile on the BV6600: how many places a tile and the most on one screen.
+     * With the near row's two, a screen shows fewer places than the seven buildings the dice deals them from, so it never
+     * has to show two alike.
      */
     @Test
-    fun `on the random themes no screen shows two alike`() {
+    fun `on the random themes no screen shows more than four places`() {
         val screenW = 720f
         val screenH = 1440f
         val tileW = screenW * 2f
         val perTile = IntArray(8)
         var most = 0
-        var alike = 0
         for (k in 0 until 20000) {
             val rnd = kotlin.random.Random(k xor 0x5EED)
             val pool = listOf(
@@ -330,22 +272,19 @@ class StorefrontStreetTest {
             if (places.size < 2) continue
             for (step in 0 until 200) {
                 val left = step * tileW / 200
-                val visible = ArrayList<Storefront>()
-                for ((rank, place) in places.withIndex()) {
+                var visible = 0
+                for (place in places) {
                     val half = halfOnScreen(place, screenH)
                     for (copy in -1..1) {
                         val x = (place.tileFractionX + copy) * tileW
-                        if (x + half > left && x - half < left + screenW) {
-                            visible += StorefrontStreet.storefrontAt(k, StorefrontStreet.placeIndex(copy, rank, places.size))
-                        }
+                        if (x + half > left && x - half < left + screenW) visible++
                     }
                 }
-                most = maxOf(most, visible.size)
-                if (visible.size != visible.toSet().size) alike++
+                most = maxOf(most, visible)
             }
         }
-        println("STREET_RANDOM places a tile over 20000 random themes, 0..7: ${perTile.toList()}; the most on one screen $most; screens with two alike $alike")
-        assertEquals("screens of a random theme with two alike", 0, alike)
+        println("STREET_RANDOM places a tile over 20000 random themes, 0..7: ${perTile.toList()}; the most on one screen $most")
+        assertTrue("a random theme's screen with $most places", most <= StorefrontStreet.RUN)
         // And a random theme never stands five places in a tile, which twenty thousand of them never rolled and
         // about three in a million do: six building candidates in the shop band keep their first four as places,
         // the others go on the skyline.
@@ -418,18 +357,17 @@ class StorefrontStreetTest {
         assertTrue("the near row's copy is its own", text.contains("val copy = copyOf(r.spec.tileFractionX, geom, tileIndex)"))
         assertTrue(calls.toString(), calls.any { it.endsWith("copyOf(r.spec.tileFractionX, geom, tileIndex))") })
         assertTrue(calls.toString(), calls.any { it.endsWith("copyOf(r.spec.tileFractionX, geom, 0))") })
-        assertTrue("the place's copy is dealt from that number", text.contains("StorefrontStreet.placeIndex(copy, r.place, places.size), streetDeckA,"))
+        assertTrue("the place's copy is rolled by that number", text.lines().any { it.trim() == "val storefront = Storefront.ALL[dice.valueFor(diceSlot, BuildingDice.POP_BUILDINGS, copy, 0, Storefront.ALL.size, themeSeed, x, diceInside(x, effectiveScale, r), drawingShows = diceShows(x, effectiveScale, r))]" })
     }
 
     /**
-     * **Coming back into view changes nothing of the street** (`DESIGN_NOTES.md` §12, decision 60):
-     * a building changes only by scrolling. So the deal is
-     * the theme's seed and the place alone (above), and nothing in the engine touches it when the wallpaper becomes
-     * visible -- read in the sources, the engine and the renderer needing a phone: `onVisibilityChanged` hands the
-     * renderer nothing about the street, and no round of the street is counted or handed on anywhere in the app.
-     * The phone shows it: three returns from an app and the screen off and on again, the same buildings
-     * (filmed on the BV6600). And what numbers the copies -- the scroll -- moves only by the frame's time times the scroll
-     * speed, a frame's time capped at half a second, in the one renderer an engine builds.
+     * **Coming back into view changes nothing of the street** (`DESIGN_NOTES.md` §12, decision 60): a building changes
+     * only when it comes in from the edge. The dice rolls a copy when it was not drawn in the frame before
+     * ([BuildingDice]), and a hidden wallpaper draws no frame, so the frame after the return finds every copy drawn in
+     * the last one -- read in the sources, the engine and the renderer needing a phone: `onVisibilityChanged` hands the
+     * renderer nothing about the street, no round of the street is counted anywhere in the app, the dice's frame starts
+     * only in the draw (`BuildingDiceTest`). And what numbers the copies -- the scroll -- moves only by the frame's time
+     * times the scroll speed, a frame's time capped at half a second, in the one renderer an engine builds.
      */
     @Test
     fun `coming back into view deals the street nothing new`() {
@@ -445,7 +383,7 @@ class StorefrontStreetTest {
             val text = file.readText()
             assertTrue("${file.name} counts a round of the street", !text.contains("streetRound") && !text.contains("nextStreetRound"))
         }
-        assertTrue(source("SceneObjectRenderer.kt").contains("StorefrontStreet.placeIndex(copy, r.place, places.size), streetDeckA, streetDeckB"))
+        assertEquals("one dice a renderer", 1, Regex("""BuildingDice\(""").findAll(source("SceneObjectRenderer.kt")).count())
         // Nothing renumbers the copies but the scroll itself: the accumulator a copy is counted from is set once,
         // to 0, and only ever grows by a frame's time times the scroll speed -- at *Scroll speed* 0 % it never moves -- and
         // a frame's time is capped at half a second on both paths, so a wallpaper that comes back after an hour moves on by
@@ -465,8 +403,8 @@ class StorefrontStreetTest {
 
     /**
      * On a built-in street every building keeps the identity recorded for it, whatever the plan does with the
-     * places (the plan moves them all): its people, its colour and its figure stay. Six identities, all
-     * different; and on a layout that is not a built-in street's own, the restaurant, the school and the bar
+     * places (the plan moves them all): its people, its colour and its figure stay. Seven identities, all
+     * different (the hospital's worked out, the six others recorded); and on a layout that is not a built-in street's own, the restaurant, the school and the bar
      * take the first place of their row as it stands. That they are the recorded ones is
      * `WindowPeopleCountTest`'s, which counts their people and colour against its recorded tables.
      */
@@ -475,7 +413,7 @@ class StorefrontStreetTest {
         for (themeId in themes) {
             val places = StorefrontStreet.places(SceneObjectCatalog.layoutFor(themeId, 0xFF8899AA.toInt()))
             val ids = StorefrontStreet.identities(places, themeId)!!
-            assertEquals("$themeId: six identities, all different", 6, ids.map { SceneObjectRenderer.buildingSeedOf(it) }.toSet().size)
+            assertEquals("$themeId: seven identities, all different", Storefront.ALL.size, ids.map { SceneObjectRenderer.buildingSeedOf(it) }.toSet().size)
             for ((k, storefront) in Storefront.ALL.withIndex()) {
                 assertEquals("$themeId: the $storefront's identity is in its home's row", storefront.home, SceneObjectRenderer.variantFor(ids[k]))
             }
@@ -489,15 +427,59 @@ class StorefrontStreetTest {
     }
 
     /**
-     * On a random theme too, with places wherever its towers fell: no two of the six share an identity's
+     * **The buildings' identity is the day's** (decision 139): on day 0 each building
+     * keeps the identity recorded for it; on each of the other 29 days of every built-in street its identity is moved, so its colour coin,
+     * its pieces and its people's seed are that day's, the same at every call of the day; its depth and figure stay (it is
+     * as tall every day), the seven stay seven, and over the thirty days every building wears both colours of its pair.
+     * The renderer takes the street's and the near row's identities through it, with its own day.
+     */
+    @Test
+    fun `each building's identity is the day's - the 5,23's on day 0, another on every other day`() {
+        for (themeId in themes) {
+            val ids = StorefrontStreet.identities(StorefrontStreet.places(SceneObjectCatalog.layoutFor(themeId, 0xFF8899AA.toInt())), themeId)!!
+            assertTrue("$themeId: day 0 keeps the 5.23's identities", StorefrontStreet.ofDay(ids, 0) === ids)
+            val coins = Array(Storefront.ALL.size) { HashSet<Int>() }
+            for (k in ids.indices) coins[k] += colourCoinOf(ids[k])
+            for (day in 1 until SceneDay.STREETS) {
+                val dayIds = StorefrontStreet.ofDay(ids, day)
+                assertTrue("$themeId day $day: the same all day", dayIds.contentEquals(StorefrontStreet.ofDay(ids, day)))
+                assertEquals("$themeId day $day: seven identities, all different", Storefront.ALL.size, dayIds.map { SceneObjectRenderer.buildingSeedOf(it) }.toSet().size)
+                for (k in ids.indices) {
+                    assertNotEquals("$themeId day $day: ${Storefront.ALL[k]} wears another identity", SceneObjectRenderer.buildingSeedOf(ids[k]), SceneObjectRenderer.buildingSeedOf(dayIds[k]))
+                    assertEquals("$themeId day $day: ${Storefront.ALL[k]}'s depth stays", ids[k].depthFraction, dayIds[k].depthFraction, 0f)
+                    assertEquals("$themeId day $day: ${Storefront.ALL[k]}'s figure stays", ids[k].silhouette, dayIds[k].silhouette)
+                    assertEquals("$themeId day $day: ${Storefront.ALL[k]} stays in its row", SceneObjectRenderer.variantFor(ids[k]), SceneObjectRenderer.variantFor(dayIds[k]))
+                    coins[k] += colourCoinOf(dayIds[k])
+                }
+            }
+            for (k in ids.indices) assertEquals("$themeId: ${Storefront.ALL[k]} wears both colours over the thirty days", 2, coins[k].size)
+        }
+        // A made-up street whose second identity the day moves onto the first's: still two of their own.
+        for (day in 1 until SceneDay.STREETS) {
+            val probe = Array(Storefront.ALL.size) { StaticSceneObject(SceneObjectType.SKYSCRAPER, 0.55f, 0f) }
+            val share = StorefrontStreet.ofDay(probe, day).map { it.tileFractionX }
+            val twins = arrayOf(
+                StaticSceneObject(SceneObjectType.SKYSCRAPER, 0.55f, 0.3f),
+                StaticSceneObject(SceneObjectType.SKYSCRAPER, 0.55f, (0.3f + share[0] - share[1]).mod(1f)),
+            )
+            val moved = StorefrontStreet.ofDay(twins, day)
+            assertNotEquals("day $day: two identities the day would make twins stay two", SceneObjectRenderer.buildingSeedOf(moved[0]), SceneObjectRenderer.buildingSeedOf(moved[1]))
+        }
+        val renderer = source("SceneObjectRenderer.kt").lines().map { it.trim() }
+        assertEquals("the street's and the near row's identities are the day's", 2,
+            renderer.count { it == ")?.let { StorefrontStreet.ofDay(it, day) }?.let { identities ->" })
+    }
+
+    /**
+     * On a random theme too, with places wherever its towers fell: no two of the seven share an identity's
      * seed -- the case this guards: one place, in the school's band, making the
      * restaurant (moved half a tile from it) the fire station's twin (moved half a tile from its home).
      */
     @Test
-    fun `on any layout the six identities are six - one place in a station's home included`() {
+    fun `on any layout the seven identities are seven - one place in a station's home included`() {
         for (depth in listOf(0.40f, 0.55f, 0.70f)) {
             val ids = StorefrontStreet.identities(listOf(StaticSceneObject(SceneObjectType.SKYSCRAPER, depth, 0.25f)))!!
-            assertEquals("one place at depth $depth", 6, ids.map { SceneObjectRenderer.buildingSeedOf(it) }.toSet().size)
+            assertEquals("one place at depth $depth", Storefront.ALL.size, ids.map { SceneObjectRenderer.buildingSeedOf(it) }.toSet().size)
         }
         val rnd = kotlin.random.Random(613)
         repeat(2000) {
@@ -505,7 +487,7 @@ class StorefrontStreetTest {
                 StaticSceneObject(SceneObjectType.SKYSCRAPER, 0.30f + rnd.nextFloat() * 0.7f, rnd.nextFloat())
             }.sortedBy { it.tileFractionX }
             val ids = StorefrontStreet.identities(places)!!
-            assertEquals("places $places", 6, ids.map { SceneObjectRenderer.buildingSeedOf(it) }.toSet().size)
+            assertEquals("places $places", Storefront.ALL.size, ids.map { SceneObjectRenderer.buildingSeedOf(it) }.toSet().size)
         }
     }
 

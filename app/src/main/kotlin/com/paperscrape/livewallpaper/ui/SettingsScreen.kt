@@ -39,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -330,6 +331,9 @@ fun SettingsScreen(
     if (!waitedTooLong && (storedSettings == null || savedThemes.value == null)) return
 
     ProvideSettingsBottomInset {
+    // The cards draw the scene's day and month ([LocalSceneDay]) from the settings this drawing waited for, never from a
+    // read of their own: one of their own answers after the wait, and the cards' first frame would draw street 0.
+    CompositionLocalProvider(LocalSceneDay provides settings.sceneDay, LocalSceneMonth provides settings.sceneMonth) {
     Scaffold(
         topBar = { TopAppBar(title = { Text("PaperScrape") }) },
     ) { padding ->
@@ -488,6 +492,7 @@ fun SettingsScreen(
             },
             onApplyWallpaper = onApplyWallpaper,
             onBack = { destination = SettingsDestination.HOME },
+            rainToSnowNote = SettingsUiModel.liveWeatherRainToSnowNote(customization),
         )
         SettingsDestination.CALENDAR -> HolidayCalendarScreen(
             calendar = settings.seasonalCalendar,
@@ -627,6 +632,7 @@ fun SettingsScreen(
                 },
             )
         }
+    }
     }
     }
 }

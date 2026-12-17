@@ -3,7 +3,7 @@
 
 Run from the repo root with the pinned venv, after ``tools/generate_people_layers.py``:
 
-    /home/bober/.venvs/paperscrape-assets/bin/python tools/update_people_registry.py
+    python tools/update_people_registry.py
 
 The registry is one entry per shipped PNG, and every person shape ships as a fixed layer plus up to
 four masks (``DESIGN_NOTES.md`` §12, decision 27). Those entries are too many to keep in step by

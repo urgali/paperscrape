@@ -3,7 +3,7 @@ package com.paperscrape.livewallpaper.engine
 import com.paperscrape.livewallpaper.R
 
 /**
- * What each of the nine building families is made of. **Generated** by
+ * What each of the ten building families is made of. **Generated** by
  * `tools/assets/buildings/build_neighbourhood.py`; edit that script, not this file.
  *
  * A family is a list of SLOTS, bottom-up. A slot holds the alternative PIECES the composer may
@@ -67,7 +67,7 @@ internal class BuildingPiece(
     /**
      * How many of its building's people this piece brings, as a count of windows: its own window
      * count, except for the storeys, the school and the bars, which have more windows than people, and
-     * the shop and the two stations, which bring fewer at the shops' rate (`civic.py`). The number of
+     * the shop, the two stations and the hospital, which bring fewer at the shops' rate (`civic.py`). The number of
      * people at a building's windows does not change with its windows (`DESIGN_NOTES.md` §12, decision 54):
      * people are dealt over this ([NeighbourhoodComposer.Deal.peopleWindows]), the windows they stand at
      * over all of them.
@@ -610,6 +610,26 @@ internal object NeighbourhoodTable {
         topX = -0.17f, topY = -71.00f,
     )
 
+    private val HOSPITAL = BuildingPiece(
+        68.00f,
+        listOf(
+        BuildingPart(R.drawable.hospital_fx, -53.00f, -79.00f, PartRole.FIXED),
+        BuildingPart(R.drawable.hospital_mw, -53.00f, -63.00f, PartRole.WALL_MASK),
+        BuildingPart(R.drawable.hospital_mg, -49.00f, -54.00f, PartRole.GLASS_MASK),
+        BuildingPart(0, 0f, 0f, PartRole.OCCUPANTS),
+        BuildingPart(R.drawable.hospital_snow_fx, -54.00f, -65.00f, PartRole.SNOW),
+        BuildingPart(0, -17.00f, -20.00f, PartRole.LAMP),
+        ),
+        listOf(BuildingWindow(-48.00f, -24.00f, 11.00f, 13.00f), BuildingWindow(-32.00f, -24.00f, 11.00f, 13.00f), BuildingWindow(21.00f, -24.00f, 11.00f, 13.00f), BuildingWindow(37.00f, -24.00f, 11.00f, 13.00f), BuildingWindow(-48.00f, -53.00f, 11.00f, 11.00f), BuildingWindow(-32.00f, -53.00f, 11.00f, 11.00f), BuildingWindow(21.00f, -53.00f, 11.00f, 11.00f), BuildingWindow(37.00f, -53.00f, 11.00f, 11.00f)),
+        listOf(BuildingWindow(-48.00f, -9.50f, 11.00f, 0f), BuildingWindow(-32.00f, -9.50f, 11.00f, 0f), BuildingWindow(21.00f, -9.50f, 11.00f, 0f), BuildingWindow(37.00f, -9.50f, 11.00f, 0f)),
+        0.00f, 0.00f, 0.00f, 0.00f,
+        people = 3,
+        door = BuildingDoor(-11.00f, -22.00f, 22.00f, 20.50f, floatArrayOf(-11.00f, 11.00f, 11.00f, -11.00f), floatArrayOf(-22.00f, -22.00f, -1.50f, -1.50f), 0.00f, 0.00f),
+        roofX = floatArrayOf(-53.00f, -47.03f, -40.92f, -34.82f, -28.71f, -22.60f, -16.49f, -14.58f, -14.45f, -13.75f, -7.68f, -1.57f, 4.54f, 10.65f, 14.97f, 15.47f, 15.63f, 20.15f, 26.26f, 32.37f, 38.48f, 44.58f, 50.69f, 54.67f),
+        roofY = floatArrayOf(-62.33f, -62.67f, -62.67f, -62.67f, -62.67f, -62.67f, -62.67f, -66.95f, -73.05f, -78.92f, -79.00f, -79.00f, -79.00f, -79.00f, -76.33f, -70.39f, -64.29f, -62.67f, -62.67f, -62.67f, -62.67f, -62.67f, -62.67f, -59.00f),
+        topX = -0.50f, topY = -79.00f,
+    )
+
     private val HOUSE_SMALL_FAMILY = BuildingFamily(
         67.434f, 30.0f, WindowBuildingKind.HOUSE,
         listOf(
@@ -668,11 +688,11 @@ internal object NeighbourhoodTable {
         ),
     )
 
-    // **The shop and the two stations.** No place of their own in the street: each of the six
-    // buildings among the houses stands in whichever of the places [StorefrontStreet] deals
-    // it, drawn at that place's metre, so these three have no [SceneSpace.SceneVariant] row and
-    // their `unitsTall` is their own drawing's height. The two stations are their own
-    // `WindowBuildingKind`: street glass, adults only.
+    // **The shop, the two stations and the hospital.** No place of their own in the street: each of
+    // the seven buildings among the houses stands in whichever of the places [StorefrontStreet]
+    // deals it, drawn at that place's metre, so these four have no [SceneSpace.SceneVariant] row
+    // and their `unitsTall` is their own drawing's height (the hospital's the police station's).
+    // The stations and the hospital are `WindowBuildingKind.STATION`: street glass, adults only.
     private val SHOP_FAMILY = BuildingFamily(
         56.0f, 32.0f, WindowBuildingKind.COMMERCIAL,
         listOf(
@@ -694,6 +714,13 @@ internal object NeighbourhoodTable {
         ),
     )
 
+    private val HOSPITAL_FAMILY = BuildingFamily(
+        70.0f, 48.0f, WindowBuildingKind.STATION,
+        listOf(
+            BuildingSlot(listOf(HOSPITAL), 1, 1),
+        ),
+    )
+
     /** The families that have a row of their own in the size table, by that row. */
     val FAMILIES: Map<SceneSpace.SceneVariant, BuildingFamily> = mapOf(
         SceneSpace.SceneVariant.HOUSE_SMALL to HOUSE_SMALL_FAMILY,
@@ -705,9 +732,9 @@ internal object NeighbourhoodTable {
     )
 
     /**
-     * The six buildings that stand among the houses, by what they are: the restaurant, the
-     * school and the bar are their size-table rows' families above, the shop and the two stations have
-     * none -- each of the six is drawn in whichever of the places [StorefrontStreet] deals it.
+     * The seven buildings that stand among the houses, by what they are: the restaurant, the
+     * school and the bar are their size-table rows' families above, the shop, the two stations and the
+     * hospital have none -- each of the seven is drawn in whichever of the places [StorefrontStreet] deals it.
      */
     val STOREFRONTS: Map<Storefront, BuildingFamily> = mapOf(
         Storefront.RESTAURANT to RESTAURANT_FAMILY,
@@ -716,5 +743,6 @@ internal object NeighbourhoodTable {
         Storefront.SHOP to SHOP_FAMILY,
         Storefront.FIRE_STATION to FIRE_STATION_FAMILY,
         Storefront.POLICE_STATION to POLICE_STATION_FAMILY,
+        Storefront.HOSPITAL to HOSPITAL_FAMILY,
     )
 }

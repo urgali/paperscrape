@@ -3,7 +3,7 @@
 
 Run from ``tools/assets`` with the pinned venv:
 
-    /home/bober/.venvs/paperscrape-assets/bin/python concepts/people/build_carry_sprites.py
+    python concepts/people/build_carry_sprites.py
 
 This is the production half of ``build_carry_concepts.py``, which draws three candidate poses. The
 pose that ships is P1 -- the forearm raised, the hand at cheek height ahead of the face, **fixed on

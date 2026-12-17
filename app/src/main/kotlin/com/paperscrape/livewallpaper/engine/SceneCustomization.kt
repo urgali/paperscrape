@@ -65,8 +65,8 @@ data class DistantHousesConfig(
         const val STARTING_DENSITY = 0.5f
 
         /**
-         * The village's own colours as every theme ships them (decision 135), the colours of the photos the maintainer
-         * chose: the houses' walls as the phone showed them -- by day #C7BDAD and #BFB1A6, at night #584E43 and #4B3D39,
+         * The village's own colours as every theme ships them (decision 135), the colours of the photos chosen
+         * there: the houses' walls as the phone showed them -- by day #C7BDAD and #BFB1A6, at night #584E43 and #4B3D39,
          * within three levels a channel of the houses' factory pairs a shade darker (`DistantVillage.HOUSE_SHADE`) --
          * both pairs set by hand (no automatic mode).
          */
@@ -264,7 +264,7 @@ data class SceneCustomization(
      */
     val shops: ObjectVariantConfig,
     /**
-     * The colours of the public buildings -- the school, the fire station and the police station
+     * The colours of the public buildings -- the school, the fire station, the police station and the hospital
      * (`DESIGN_NOTES.md` decision 62): a pair of each built-in theme's own ([builtInPublicColours]), apart from the
      * ground and from the other groups'. **Colours only**, like [shops]. Data without the field, whose school wore the
      * shops' colours, gives shop colours changed by hand to the publics too and otherwise the theme's pair
@@ -301,7 +301,7 @@ data class SceneCustomization(
      * among the houses ([offWhereBornWithout]); data written before it existed reads [placeSwitchAsDrawnBefore].
      */
     val shopsVisible: Boolean = true,
-    /** *Show Public buildings*: the school, the fire station and the police station, as [shopsVisible] the shops. */
+    /** *Show Public buildings*: the school, the fire station, the police station and the hospital, as [shopsVisible] the shops. */
     val publicsVisible: Boolean = true,
     /**
      * *Keep the road* (`DESIGN_NOTES.md` decision 104): whether the road stays when no car drives at any hour -- *Show
@@ -340,8 +340,8 @@ data class SceneCustomization(
     /** When the towers close, by [shopOpenHour]'s rules. */
     val towerCloseHour: Float = DEFAULT_BUSINESS_CLOSE_HOUR,
     /**
-     * Whether the public buildings keep opening hours, which are the school's: the fire station and the police station
-     * never close ([Storefront.keepsHours]; `DESIGN_NOTES.md` decision 62). Data without it reads the shops' setting
+     * Whether the public buildings keep opening hours, which are the school's: the fire station, the police station and
+     * the hospital never close ([Storefront.keepsHours]; `DESIGN_NOTES.md` decision 62). Data without it reads the shops' setting
      * and hours, the ones its school kept (`WallpaperPrefs`, `sceneCustomizationFromJson`).
      */
     val publicHoursEnabled: Boolean = false,
@@ -457,6 +457,13 @@ data class SceneCustomization(
      * stored and come back with the switch off. Snow stays snow.
      */
     val bloodRainEnabled: Boolean = false,
+    /**
+     * *Turn rain to snow* (`DESIGN_NOTES.md` decision 140), a switch of the Winter decorations: while it is on, the rain that
+     * falls -- the theme's or the forecast's -- falls as snow, in the theme's snow colours and at the rain's amount, and its
+     * thunderstorm's lightning goes ([RainToSnow]). Off in every theme. Never on together with [bloodRainEnabled]
+     * ([RainToSnow.resolved]: the first turned on stays).
+     */
+    val rainToSnowEnabled: Boolean = false,
     /**
      * *Headless Horseman* (`DESIGN_NOTES.md` decisions 79 and 84): he gallops across the upper sky about once a minute,
      * throwing pumpkins on fire from his hand (`HeadlessHorsemanEffect`). A per-theme switch, as [santaEnabled] is.
@@ -800,7 +807,7 @@ object DecorationExclusion {
         housesStand(c, layout) || shopsStand(c, layout)
 
     /**
-     * Whether the places among the houses stand, where the six buildings take turns: *Show Shops* or *Show Public
+     * Whether the places among the houses stand, where the dice rolls the seven buildings: *Show Shops* or *Show Public
      * buildings* on ([SceneCustomization.placesVisible]) -- whatever *Show Towers* and the towers' amount say -- on a
      * street that has one ([StorefrontStreet.isPlace]).
      */
@@ -1064,10 +1071,10 @@ fun SceneObjectLayout.keepsOnlyFirsUnderPalms(c: SceneCustomization): Boolean {
 /** Whether this candidate slot renders under the current config. Types with no category (CAR, whose membership is a
  * count: [keptCars], [CarSelection]) are always kept.
  *
- * The places among the houses are exempt from density thinning and from *Show Towers*: five a tile where the six
- * buildings take turns (`SceneObjectCatalog.buildingCandidates`), they anchor the street, and a coin over them can remove
+ * The places among the houses are exempt from density thinning and from *Show Towers*: five a tile where the dice rolls
+ * the seven buildings (`SceneObjectCatalog.buildingCandidates`), they anchor the street, and a coin over them can remove
  * the whole commercial street at the default. A place stands while *Show Shops* or *Show Public buildings* is on
- * ([SceneCustomization.placesVisible]), and draws empty in a turn of a group switched off
+ * ([SceneCustomization.placesVisible]), and draws empty when it rolls a building of a group switched off
  * (`SceneObjectRenderer.drawStaticObject`). The buildings' switch and density govern the towers (decision 109). */
 fun SceneCustomization.keepCandidate(spec: StaticSceneObject, scheme: Int = DENSITY_SCHEME_FRACTION): Boolean {
     val config = configFor(spec.type) ?: return true
@@ -1195,7 +1202,7 @@ fun SceneCustomization.opennessFor(variant: SceneSpace.SceneVariant, hour24: Flo
 
 /**
  * Whether a building among the houses is open at [hour24]: the shops by the shops' hours, the school by the public
- * buildings'; **the fire station and the police station are always open**
+ * buildings'; **the fire station, the police station and the hospital are always open**
  * ([Storefront.keepsHours], `DESIGN_NOTES.md` decision 62).
  */
 fun SceneCustomization.opennessFor(storefront: Storefront, hour24: Float): Float = when {
@@ -1412,7 +1419,9 @@ internal fun defaultCustomizationFor(themeId: String, theme: SceneTheme): SceneC
             parasols = base.parasols.copy(visible = false),
             lake = base.lake.copy(visible = true),
         )
+        // The parasols stand on the lake's shore, and Beach alone ships them on (decision 137): off in every other theme.
         "easter" -> base.copy(
+            parasols = base.parasols.copy(visible = false),
             bunnies = base.bunnies.copy(visible = true, density = 0.3f),
             easterEggs = base.easterEggs.copy(visible = true, density = 0.5f),
         )
@@ -1438,11 +1447,13 @@ internal fun defaultCustomizationFor(themeId: String, theme: SceneTheme): SceneC
             mountainsBack = base.mountainsBack.copy(visible = false),
         )
         "desert" -> base.copy(
+            parasols = base.parasols.copy(visible = false),
             lake = base.lake.copy(visible = false),
             mountainsFront = base.mountainsFront.copy(colorDay = 0xFFC98B4A.toInt(), colorNight = 0xFF6E4A2E.toInt()),
             mountainsBack = base.mountainsBack.copy(colorDay = 0xFFD9A868.toInt(), colorNight = 0xFF8A6440.toInt()),
         )
         "city" -> base.copy(
+            parasols = base.parasols.copy(visible = false),
             mountainsFront = base.mountainsFront.copy(visible = false),
             mountainsBack = base.mountainsBack.copy(visible = false),
             birds = base.birds.copy(density = 0.2f),
@@ -1450,6 +1461,7 @@ internal fun defaultCustomizationFor(themeId: String, theme: SceneTheme): SceneC
             buildings = base.buildings.copy(density = 1f),
             houses = base.houses.copy(density = 0.3f),
         )
+        "sunset" -> base.copy(parasols = base.parasols.copy(visible = false))
         // Any other id (the user's own, random, imported): its groups start from colours chosen against its ground; a
         // random theme with what its street was born without off.
         else -> {
@@ -1637,22 +1649,22 @@ private val BEACH_SHOP_COLOURS =
     intArrayOf(0xFFF2EBE0.toInt(), 0xFF524440.toInt(), 0xFFF5E0D6.toInt(), 0xFF4E403B.toInt())
 
 /**
- * The three groups' starting colours on a theme that is **not built in**, by the twelve's rule, so its towers do not
- * vanish into its hills (`DESIGN_NOTES.md` decision 53). **A copy of a built-in**
- * (the source's [SceneTheme] under a new id), recognised by its sky and hills, starts from that theme's pairs; **any
- * other theme** takes the first candidate that clears [BuildingGroundContrast]'s gates against its own hills and, for a
- * tower, mountains ([clearestPair] over [TOWER_CANDIDATES], [SHOP_CANDIDATES], [PUBLIC_CANDIDATES]). **Only the start**,
- * what its *Reset ... to default* bring back; only the colours, not the switch or the amount.
+ * The three groups' starting colours on a theme that is **not built in** (`DESIGN_NOTES.md` decision 53). **A copy of a
+ * built-in** (the source's [SceneTheme] under a new id), recognised by its sky and hills, starts from that theme's pairs;
+ * **any other theme** -- random, saved from a random one, imported --
+ * from the die ([BuildingColourDice]), thrown again while a wall does not stand out from its own hills and, for a tower,
+ * mountains, by night or by day. **Only the start**, what its *Reset ... to default* bring back; only the colours, not the
+ * switch or the amount.
  */
 internal fun SceneCustomization.withStartingBuildingColours(theme: SceneTheme): SceneCustomization {
     val copied = ThemeCatalog.ALL.firstOrNull { it.sharesPaletteWith(theme) }
     val towerPair = copied?.let { BUILT_IN_TOWER_COLOURS.getValue(it.id) }
-        ?: clearestPair(TOWER_CANDIDATES, this, SceneSpace.SceneVariant.TOWER)
+        ?: BuildingColourDice.pair(theme.id, BuildingColourDice.TOWERS, this)
     val shopPair = copied?.let { builtInShopColours(it.id) }
         ?.let { intArrayOf(it.colorDay1, it.colorNight1, it.colorDay2, it.colorNight2) }
-        ?: clearestPair(SHOP_CANDIDATES, this, SceneSpace.SceneVariant.RESTAURANT)
+        ?: BuildingColourDice.pair(theme.id, BuildingColourDice.SHOPS, this)
     val publicPair = copied?.let { BUILT_IN_PUBLIC_COLOURS.getValue(it.id) }
-        ?: clearestPair(PUBLIC_CANDIDATES, this, SceneSpace.SceneVariant.SCHOOL)
+        ?: BuildingColourDice.pair(theme.id, BuildingColourDice.PUBLICS, this)
     return copy(
         buildings = buildings.withPair(towerPair),
         shops = shops.withPair(shopPair),
@@ -1660,50 +1672,21 @@ internal fun SceneCustomization.withStartingBuildingColours(theme: SceneTheme): 
     )
 }
 
+/**
+ * Whether [theme] starts its three groups from the die ([withStartingBuildingColours]): not built in and not a copy of a
+ * built-in. The theme whose ground changing rolls the die again ([BuildingColourDice.rerolledOver]).
+ */
+internal fun rollsBuildingColours(theme: SceneTheme): Boolean =
+    theme.id !in BUILT_IN_TOWER_COLOURS && ThemeCatalog.ALL.none { it.sharesPaletteWith(theme) }
+
 /** Whether [other]'s sky and hills are this theme's: a saved copy carries them unchanged ([SceneTheme.equals] compares ids). */
 private fun SceneTheme.sharesPaletteWith(other: SceneTheme): Boolean =
     skyDay.contentEquals(other.skyDay) && skyNight.contentEquals(other.skyNight) &&
         hillColorsDay.contentEquals(other.hillColorsDay) && hillColorsNight.contentEquals(other.hillColorsNight)
 
-/**
- * The first of [candidates] (day 1, night 1, day 2, night 2) that clears both of
- * [BuildingGroundContrast]'s gates against [ground] for a building drawn as [variant]; if none does, the
- * one that comes closest ([BuildingGroundContrast.margin]).
- */
-internal fun clearestPair(candidates: List<IntArray>, ground: SceneCustomization, variant: SceneSpace.SceneVariant): IntArray {
-    var best = candidates.first()
-    var bestMargin = Float.NEGATIVE_INFINITY
-    for (pair in candidates) {
-        val margin = BuildingGroundContrast.margin(ground, variant, pair)
-        if (margin >= 1f) return pair
-        if (margin > bestMargin) { best = pair; bestMargin = margin }
-    }
-    return best
-}
-
 private fun ObjectVariantConfig.withPair(pair: IntArray) =
     copy(colorDay1 = pair[0], colorNight1 = pair[1], colorDay2 = pair[2], colorNight2 = pair[3])
 
-/** The towers' candidates for a theme that is not built in: the twelve built-in pairs, Big City's first. */
-private val TOWER_CANDIDATES: List<IntArray> =
-    listOf(BUILT_IN_TOWER_COLOURS.getValue("city")) + BUILT_IN_TOWER_COLOURS.filterKeys { it != "city" }.values
-
-/** The public buildings' candidates for a theme that is not built in: the twelve's public pairs, Autumn's first, then the shops'. */
-private val PUBLIC_CANDIDATES: List<IntArray> by lazy {
-    listOf(BUILT_IN_PUBLIC_COLOURS.getValue("autumn")) +
-        BUILT_IN_PUBLIC_COLOURS.values.distinctBy { it.toList() }.filterNot { it.contentEquals(BUILT_IN_PUBLIC_COLOURS.getValue("autumn")) } +
-        SHOP_CANDIDATES
-}
-
-/** The shops' candidates for a theme that is not built in: the three pairs the twelve's shops start from, then the towers'. */
-private val SHOP_CANDIDATES: List<IntArray> = run {
-    val houses = SceneCustomization.DEFAULT.houses
-    listOf(
-        intArrayOf(houses.colorDay1, houses.colorNight1, houses.colorDay2, houses.colorNight2),
-        SNOW_THEME_SHOP_COLOURS,
-        BEACH_SHOP_COLOURS,
-    ) + TOWER_CANDIDATES
-}
 
 // --- Structural vs cosmetic change detection -------------------------------------------------
 

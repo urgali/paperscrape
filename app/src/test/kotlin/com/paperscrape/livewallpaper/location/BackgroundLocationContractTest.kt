@@ -30,7 +30,7 @@ import org.junit.Test
  * records the access as `[bg-s]` under `FINE_LOCATION (allow)`. The active-wallpaper binding is
  * what pays for it, and the app already has everything it needs.
  *
- * So the fix for P4 is that there is nothing to fix -- and the risk is that a later release adds
+ * So there is nothing to add -- and the risk is that a change adds
  * one of the two anyway, for a capability the system already grants, costing the user a prompt or
  * a notification for nothing. That is what this class exists to prevent. Its instrumented half,
  * `BackgroundLocationManifestTest`, asserts the manifest; this half asserts the behaviour around
@@ -41,8 +41,8 @@ import org.junit.Test
  * runtime proof covers GPS only. [DeviceLocationProvider] asks both kinds through the same code; they
  * differ in the provider asked and in the permission that allows it -- Network needs only the
  * approximate one, GPS the precise one (below) -- and the Network branch on the approximate permission
- * alone is the one the GPS proof does not reach. That it works is an inference, and it stays one on
- * the maintainer's decision of 2026-09-29.
+ * alone is the one the GPS proof does not reach. That it works is an inference, and it is
+ * left one.
  */
 class BackgroundLocationContractTest {
 
@@ -115,16 +115,15 @@ class BackgroundLocationContractTest {
      * A background app that polls its position is a battery complaint waiting to happen, and the
      * reason this design needs no special permission is the same reason it needs no special
      * budget: it makes **one real request an hour at most while the phone answers**
-     * ([LocationRequestThrottle], v5.10D) -- and since v5.10E, after a search that finds nothing, tries
-     * 5, 15 and 30 minutes later before the hour again (the maintainer's decision of 2026-10-04): at most
+     * ([LocationRequestThrottle]) -- and, after a search that finds nothing, tries
+     * 5, 15 and 30 minutes later before the hour again (decision 41): at most
      * four in any hour, 54 in a day with a GPS that never answers -- and it takes the system's own cached
      * answer whenever that answer is younger than a quarter of an hour. The two-minute tick is a check
      * of the clock, not a request.
      *
-     * **These constants were all this test held until v5.10D, and the hour was not true**: the loop
-     * asked on every weather retry and, with no position ever received, on every two-minute tick
-     * (inventory I-207). The number is held here; the rhythm is `LocationRequestRhythmTest`, on a
-     * clock it moves.
+     * **The constants alone do not make the hour true**: a loop that asked on every weather retry and,
+     * with no position ever received, on every two-minute tick would keep them all. The number is held
+     * here; the rhythm is `LocationRequestRhythmTest`, on a clock it moves.
      */
     @Test
     fun `a position is asked for once an hour while the phone answers, and the tries after a miss are 5, 15 and 30 minutes`() {

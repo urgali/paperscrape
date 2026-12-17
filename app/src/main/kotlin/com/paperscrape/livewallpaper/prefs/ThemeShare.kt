@@ -1,17 +1,22 @@
 package com.paperscrape.livewallpaper.prefs
 
 import com.paperscrape.livewallpaper.engine.CustomThemeEntry
+import com.paperscrape.livewallpaper.engine.CustomThemeRegistry
 import com.paperscrape.livewallpaper.engine.addMissingSchool
 import com.paperscrape.livewallpaper.engine.asSaved
+import com.paperscrape.livewallpaper.engine.BuildingColourDice
+import com.paperscrape.livewallpaper.engine.ObjectVariantConfig
 import com.paperscrape.livewallpaper.engine.SceneCustomization
 import com.paperscrape.livewallpaper.engine.SceneObjectCatalog
 import com.paperscrape.livewallpaper.engine.SceneObjectLayout
 import com.paperscrape.livewallpaper.engine.SceneTheme
 import com.paperscrape.livewallpaper.engine.ThemeCatalog
 import com.paperscrape.livewallpaper.engine.sceneCustomizationFromJson
+import com.paperscrape.livewallpaper.engine.randomSourceIdFromJson
 import com.paperscrape.livewallpaper.engine.sceneObjectLayoutFromJson
 import com.paperscrape.livewallpaper.engine.sceneThemeFromJson
 import com.paperscrape.livewallpaper.engine.toJson
+import com.paperscrape.livewallpaper.engine.withStartingBuildingColours
 import org.json.JSONObject
 
 /**
@@ -42,6 +47,17 @@ import org.json.JSONObject
  * [sourceThemeId] is recorded for provenance only: it is displayed, never resolved against. That
  * is the difference between "a copy of Beach as it looked when I shared it" and "whatever Beach
  * happens to be on your phone", and only the first is shareable.
+ *
+ * **One id is used**: [randomSourceId], the random theme the look's street follows the month of, which the imported
+ * theme follows too (decision 139). A random theme's street is made from its id
+ * alone, so it is the same on every phone.
+ *
+ * ### A file without the buildings' colours
+ *
+ * A file keeps the colours it carries for the towers, the shops and the public buildings; a group the file gives no colours
+ * to -- [colourlessGroups] -- starts, once imported, from the colours a theme that is not built in starts from: the die,
+ * or a built-in's own where the file's sky and hills are that built-in's (`DESIGN_NOTES.md` §12, decision
+ * 53).
  */
 data class ThemeShare(
     val schemaVersion: Int,
@@ -54,6 +70,13 @@ data class ThemeShare(
     val theme: SceneTheme,
     val layout: SceneObjectLayout,
     val customization: SceneCustomization,
+    /** The random theme whose month the street follows ([CustomThemeEntry.randomSourceId]), or null. */
+    val randomSourceId: String? = null,
+    /**
+     * The groups the file gives no colours to, a bit each ([BuildingColourDice.TOWERS], [BuildingColourDice.SHOPS],
+     * [BuildingColourDice.PUBLICS]; [colourlessGroupsOf]): 0 for every file the app writes. Not written into a file.
+     */
+    val colourlessGroups: Int = 0,
 ) {
     companion object {
         /** This format's own version, unrelated to the backup's and to the store's. */
@@ -95,6 +118,7 @@ data class ThemeShare(
                 // Without the scarecrows, which the importer's catalogue lays again on the snowmen the file carries ([asSaved]).
                 layout = SceneObjectCatalog.layoutFor(sourceThemeId, theme.accentColor).asSaved(),
                 customization = customization,
+                randomSourceId = CustomThemeRegistry.randomSourceFor(sourceThemeId),
             )
         }
     }
@@ -106,20 +130,57 @@ data class ThemeShare(
      * importing the same file twice gives two themes rather than silently replacing one, and the
      * entry carries the packaged theme and layout rather than a pointer to a built-in. The format
      * records [sourceThemeId] as where the theme came from, and an import never uses it to replace
-     * that theme: a replacement would have to be a thing the user asks for.
+     * that theme: a replacement would have to be a thing the user asks for. [randomSourceId] goes with
+     * it, so the new theme's street follows that random theme's month.
      */
-    fun asNewCustomTheme(id: String, displayName: String = name): CustomThemeEntry = CustomThemeEntry(
-        id = id,
-        name = displayName,
-        theme = theme.copy(id = id, displayName = displayName),
-        layout = layout,
-        customization = customization,
-    )
+    fun asNewCustomTheme(id: String, displayName: String = name): CustomThemeEntry {
+        val newTheme = theme.copy(id = id, displayName = displayName)
+        return CustomThemeEntry(
+            id = id,
+            name = displayName,
+            theme = newTheme,
+            layout = layout,
+            customization = withStartingColoursWhereNone(customization, newTheme, colourlessGroups),
+            randomSourceId = randomSourceId,
+        )
+    }
 
     /** A short line for the import confirmation: what this file is, without touching the app. */
     fun summary(): String =
         "\"$name\" — ${layout.staticObjects.size} objects, ${layout.cars.size} vehicles" +
             if (sourceThemeId.isNotBlank()) " (from $sourceThemeId)" else ""
+}
+
+/**
+ * The groups of [customization] -- a theme file's `customization` block -- that the file gives no colours to: a group's own
+ * block missing and every block it is read from missing too, as [sceneCustomizationFromJson] reads them (the shops from the
+ * towers', the public buildings from the shops'). A file of a release before the shops' or the public buildings' block
+ * drew them in the colours it carries, and keeps them.
+ */
+internal fun colourlessGroupsOf(customization: JSONObject?): Int {
+    val towers = customization?.has("buildings") != true
+    val shops = towers && customization?.has("shops") != true
+    val publics = shops && customization?.has("publics") != true
+    return (if (towers) 1 shl BuildingColourDice.TOWERS else 0) or
+        (if (shops) 1 shl BuildingColourDice.SHOPS else 0) or
+        (if (publics) 1 shl BuildingColourDice.PUBLICS else 0)
+}
+
+/**
+ * [customization] with each group of [groups] ([colourlessGroupsOf]) in the colours [theme] starts from
+ * ([withStartingBuildingColours]); its switch and amount, and every other group, as they are.
+ */
+internal fun withStartingColoursWhereNone(customization: SceneCustomization, theme: SceneTheme, groups: Int): SceneCustomization {
+    if (groups == 0) return customization
+    val start = customization.withStartingBuildingColours(theme)
+    fun ObjectVariantConfig.coloursOf(from: ObjectVariantConfig) =
+        copy(colorDay1 = from.colorDay1, colorNight1 = from.colorNight1, colorDay2 = from.colorDay2, colorNight2 = from.colorNight2)
+    fun wants(group: Int) = groups and (1 shl group) != 0
+    return customization.copy(
+        buildings = if (wants(BuildingColourDice.TOWERS)) customization.buildings.coloursOf(start.buildings) else customization.buildings,
+        shops = if (wants(BuildingColourDice.SHOPS)) customization.shops.coloursOf(start.shops) else customization.shops,
+        publics = if (wants(BuildingColourDice.PUBLICS)) customization.publics.coloursOf(start.publics) else customization.publics,
+    )
 }
 
 /** Why a theme file was refused. */
@@ -147,6 +208,7 @@ fun ThemeShare.toJsonString(): String = JSONObject().apply {
     put("theme", theme.toJson())
     put("layout", layout.toJson())
     put("customization", customization.toJson())
+    randomSourceId?.let { put("randomSourceId", it) }
 }.toString(2)
 
 /**
@@ -180,7 +242,7 @@ fun parseThemeShare(raw: String?): ThemeParseResult {
     // A street exported with no school gets the one the store gives a theme saved without it
     // (`addMissingSchool`). Guarded like the store's step: a street that cannot
     // be read whole is left as it came, and the line below decides whether it imports.
-    runCatching { addMissingSchool(layoutJson.optJSONArray("staticObjects")) }
+    val _ = runCatching { addMissingSchool(layoutJson.optJSONArray("staticObjects")) }
     val layout = runCatching { sceneObjectLayoutFromJson(layoutJson) }.getOrNull()
         ?: return ThemeParseResult.Failed(ThemeImportError.Malformed("layout"))
     val name = root.optString("name").takeIf { it.isNotBlank() }?.let(::cutToName)
@@ -202,6 +264,8 @@ fun parseThemeShare(raw: String?): ThemeParseResult {
             theme = theme,
             layout = layout,
             customization = customization,
+            randomSourceId = randomSourceIdFromJson(root),
+            colourlessGroups = colourlessGroupsOf(root.optJSONObject("customization")),
         ),
     )
 }

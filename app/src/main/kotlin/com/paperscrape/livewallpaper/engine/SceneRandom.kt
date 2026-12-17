@@ -10,4 +10,13 @@ import kotlin.random.Random
 internal object SceneRandom {
     @JvmField
     var source: Random = Random.Default
+
+    /**
+     * The seed of every fleet's deck ([VehicleDeck]) a renderer built from now on deals, or null for a new one each renderer
+     * (the app). A test that compares frames or counts them fixes it, so the same vehicles come in the same order: a
+     * seed, not a tolerance, because which vehicle is on the road decides what is drawn and allocated
+     * (`FrameAllocationTest`). It is apart from [source] so a fixed deck moves none of the visitors' draws.
+     */
+    @JvmField
+    var deckSeed: Int? = null
 }

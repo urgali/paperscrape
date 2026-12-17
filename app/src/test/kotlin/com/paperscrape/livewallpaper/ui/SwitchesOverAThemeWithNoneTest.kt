@@ -3,12 +3,14 @@ package com.paperscrape.livewallpaper.ui
 import com.paperscrape.livewallpaper.engine.CustomThemeData
 import com.paperscrape.livewallpaper.engine.CustomThemeRegistry
 import com.paperscrape.livewallpaper.engine.DecorationExclusion
+import com.paperscrape.livewallpaper.engine.LakeParasols
 import com.paperscrape.livewallpaper.engine.RandomSceneGenerator
 import com.paperscrape.livewallpaper.engine.SceneCustomization
 import com.paperscrape.livewallpaper.engine.SceneObjectCatalog
 import com.paperscrape.livewallpaper.engine.SceneObjectLayout
 import com.paperscrape.livewallpaper.engine.SceneObjectRenderer
 import com.paperscrape.livewallpaper.engine.SceneObjectType
+import com.paperscrape.livewallpaper.engine.SceneSpace
 import com.paperscrape.livewallpaper.engine.StorefrontGroup
 import com.paperscrape.livewallpaper.engine.StorefrontStreet
 import com.paperscrape.livewallpaper.engine.ThemeCatalog
@@ -18,6 +20,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -188,16 +191,44 @@ class SwitchesOverAThemeWithNoneTest {
     }
 
     @Test
-    fun `on a random theme with no parasol, Show Parasols reads off and locked`() {
-        val (id, street) = firstRandom("without a parasol") { !it.hasAny(setOf(SceneObjectType.PARASOL)) }
-        val c = SceneCustomization.DEFAULT.copy(parasols = SceneCustomization.DEFAULT.parasols.copy(visible = true, density = 1f))
-        val standing = SettingsUiModel.standing(street, c)
-        assertFalse(id, standing.themeHasParasols)
-        val shown = SettingsUiModel.amountSwitch(true, 1f, standing.parasols, standing.themeHasParasols)
-        assertFalse(id, shown.shownOn)
-        assertTrue(id, shown.noneOnThisTheme)
-        assertEquals(AmountTap.NoneOnThisTheme, SettingsUiModel.amountTap(true, 1f, 0.65f, standing.parasols, standing.themeHasParasols))
-        assertEquals("This theme has no parasols.", SettingsUiModel.noneOnThisThemeLine("parasols"))
+    fun `with no shore on the lake, Show Parasols says why, on every theme as its lake makes it`() {
+        assertEquals("They stand on the lake's shore: turn on Show Lake.", SettingsUiModel.parasolsShoreLine(LakeParasols.Shore.NO_LAKE))
+        assertEquals("The lake is too low to have a shore: raise its height.", SettingsUiModel.parasolsShoreLine(LakeParasols.Shore.TOO_LOW))
+        assertNull(SettingsUiModel.parasolsShoreLine(LakeParasols.Shore.SHORE))
+        for (theme in ThemeCatalog.ALL) {
+            val c = defaultCustomizationFor(theme.id)
+            val street = SceneObjectCatalog.layoutFor(theme.id, 0)
+            val crest = SceneSpace.hillCrestShape(SceneSpace.hillCrestPhase(theme.id))
+            assertEquals(theme.id, LakeParasols.shore(c.lake, c.hillsVariation, crest), LakeParasols.shoreOf(c.lake, c.hillsVariation, theme.id))
+            // The lake off: the switch's reason, whatever the amount.
+            assertEquals(theme.id, LakeParasols.Shore.NO_LAKE, LakeParasols.shoreOf(c.lake.copy(visible = false), c.hillsVariation, theme.id))
+            // The amount: none under 10 %, which the switch says as for every amount that keeps none.
+            assertFalse(theme.id, SettingsUiModel.standing(street, c.copy(parasols = c.parasols.copy(density = 0.05f))).parasols)
+            assertTrue(theme.id, SettingsUiModel.standing(street, c.copy(parasols = c.parasols.copy(density = 0.1f))).parasols)
+        }
+    }
+
+    @Test
+    fun `with no shore Show Parasols reads off and greyed, its density with it, and the stored choice comes back with the shore`() {
+        // Off and grey (decision 137).
+        for (shore in LakeParasols.Shore.entries) for (stored in listOf(true, false)) {
+            val what = "$shore, stored ${if (stored) "on" else "off"}"
+            val hasShore = shore == LakeParasols.Shore.SHORE
+            assertEquals(what, stored && hasShore, SettingsUiModel.parasolsShownOn(stored, shore))
+            assertEquals(what, stored && hasShore, SettingsUiModel.parasolsDensityEnabled(stored, shore))
+        }
+        // The lake switched off and back on: nothing written in between, the switch reads as stored again.
+        assertFalse(SettingsUiModel.parasolsShownOn(true, LakeParasols.Shore.NO_LAKE))
+        assertTrue(SettingsUiModel.parasolsShownOn(true, LakeParasols.Shore.SHORE))
+        // The page: the locked switch reads the rule, its tap goes to the Lake page, the density is locked with it.
+        val world = lines("ui/WorldSceneScreen.kt")
+        for (line in listOf(
+            "checked = SettingsUiModel.parasolsShownOn(customization.parasols.visible, shore),",
+            "onCheckedChange = {}, enabled = false,",
+            "Box(Modifier.fillMaxWidth().clickable(onClick = onGoToLake)) {",
+            "densityLocked = !SettingsUiModel.parasolsDensityEnabled(customization.parasols.visible, shore),",
+        )) assertTrue("WorldSceneScreen.kt has no line: $line", line in world)
+        assertTrue(lines("ui/SceneCategorySections.kt").contains("val densityLive = SettingsUiModel.amountSliderEnabled(config.visible) && !densityLocked"))
     }
 
     @Test
@@ -346,7 +377,7 @@ class SwitchesOverAThemeWithNoneTest {
                 val s = SettingsUiModel.standing(street, c)
                 val what = "${theme.id}, ${if (visible) "on" else "off"} at $amount, towers ${if (buildingsOn) "on" else "off"}, groups ${if (groupOn) "on" else "off"}"
                 assertTrue("$what: a category the street lacks",
-                    s.themeHasHouses && s.themeHasTowers && s.themeHasTrees && s.themeHasParasols && s.themeHasPlaces)
+                    s.themeHasHouses && s.themeHasTowers && s.themeHasTrees && s.themeHasPlaces)
                 assertFalse("$what: every tree a fir", s.onlyFirsEvenAtFull)
                 // The buildings' rows and lines, as without the street.
                 assertFalse(what, SettingsUiModel.amountSwitch(c.buildings.visible, amount, s.towers, s.themeHasTowers).noneOnThisTheme)
@@ -357,7 +388,7 @@ class SwitchesOverAThemeWithNoneTest {
                 }
                 assertEquals(what, SettingsUiModel.shopHours(stored, true, groupOn), SettingsUiModel.shopHours(stored, s.themeHasPlaces, groupOn))
                 assertEquals(what, SettingsUiModel.publicHours(stored, true, groupOn), SettingsUiModel.publicHours(stored, s.themeHasPlaces, groupOn))
-                for ((cfg, pair) in listOf(c.houses to (s.houses to s.themeHasHouses), c.trees to (s.trees to s.themeHasTrees), c.parasols to (s.parasols to s.themeHasParasols))) {
+                for ((cfg, pair) in listOf(c.houses to (s.houses to s.themeHasHouses), c.trees to (s.trees to s.themeHasTrees))) {
                     val (stands, onTheme) = pair
                     assertEquals(what, SettingsUiModel.amountSwitch(cfg.visible, cfg.density, stands), SettingsUiModel.amountSwitch(cfg.visible, cfg.density, stands, onTheme))
                     for (wanted in listOf(true, false)) {
@@ -447,7 +478,8 @@ class SwitchesOverAThemeWithNoneTest {
         for (line in listOf(
             "supporting = streetSummary(\"houses\", customization.houses.visible, customization.houses.density, standing.houses, standing.themeHasHouses),",
             "supporting = streetSummary(\"trees\", customization.trees.visible, customization.trees.density, standing.trees, standing.themeHasTrees),",
-            "supporting = streetSummary(\"parasols\", customization.parasols.visible, customization.parasols.density, standing.parasols, standing.themeHasParasols),",
+            "supporting = SettingsUiModel.parasolsShoreLine(parasolsShore)?.removeSuffix(\".\")",
+            "LakeParasols.shoreOf(customization.lake, customization.hillsVariation, forThemeId)",
             "towersOnTheme = standing.themeHasTowers,",
             "placesOnTheme = standing.themeHasPlaces, groupVisible = customization.shopsVisible,",
             "placesOnTheme = standing.themeHasPlaces, groupVisible = customization.publicsVisible,",
@@ -464,7 +496,8 @@ class SwitchesOverAThemeWithNoneTest {
             "SettingsUiModel.noneOnThisThemeLine(SettingsUiModel.groupThings(group))",
             "} else if (!palms.interactive && palmsOnlyFirs && onlyFirsEvenAtFull) {",
             "SettingsUiModel.PALMS_ONLY_FIRS_ON_THIS_THEME_LINE",
-            "\"parasols\" -> ParasolsSubScreen(customization, standing.parasols, standing.themeHasParasols, forThemeId, prefs, scope) { activeSection = null }",
+            "\"parasols\" -> ParasolsSubScreen(customization, standing.parasols, parasolsShore, forThemeId, prefs, scope, onGoToLake = { activeSection = \"lake\" }) { activeSection = null }",
+            "val noShore = SettingsUiModel.parasolsShoreLine(shore)",
             "lockedLine = if (!towersOnTheme) {",
             "SettingsUiModel.noneOnThisThemeLine(\"towers\")",
             "subtitle = if (!palms.interactive && !treesOnTheme) {",
@@ -475,10 +508,10 @@ class SwitchesOverAThemeWithNoneTest {
             "forThemeId = forThemeId, prefs = prefs, scope = scope, noneAtZero = true, stands = housesStand, onTheme = housesOnTheme, showTitle = false,",
             "forThemeId = forThemeId, prefs = prefs, scope = scope, showTitle = false, noneAtZero = true, stands = towersStand,",
             "forThemeId = forThemeId, prefs = prefs, scope = scope, showTitle = false, noneAtZero = true, stands = treesStand, onTheme = treesOnTheme,",
-            "forThemeId = forThemeId, prefs = prefs, scope = scope, showTitle = false, noneAtZero = true, stands = parasolsStand, onTheme = parasolsOnTheme,",
+            "forThemeId = forThemeId, prefs = prefs, scope = scope, showTitle = false, noneAtZero = true, stands = parasolsStand, onTheme = true,",
             "placesOnTheme = placesOnTheme,",
         )) assertTrue("WorldSceneScreen.kt has no line: $line", line in world)
-        for (onTheme in listOf("onTheme = housesOnTheme,", "onTheme = treesOnTheme,", "onTheme = parasolsOnTheme,")) {
+        for (onTheme in listOf("onTheme = housesOnTheme,", "onTheme = treesOnTheme,")) {
             assertEquals("one section passes $onTheme", 1, world.count { it.contains(onTheme) })
         }
         assertEquals("the Towers & offices row passes no places: it is the towers'", 0, world.count { it == "placesOnTheme = standing.themeHasPlaces," })

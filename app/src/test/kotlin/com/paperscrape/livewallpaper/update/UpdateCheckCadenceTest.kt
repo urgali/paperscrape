@@ -7,16 +7,16 @@ import org.junit.Test
 import java.io.File
 
 /**
- * **The update check every three hours, with the screen off and whatever the wallpaper** (v5.15, the maintainer's
- * *«S sì»* of 2026-10-19; every three hours since his decision of 2026-09-30, *«3 - voglio B»*): a job of the phone's
- * own scheduler ([UpdateCheckJobService]), with the rules in [UpdateCheckSchedule]. Until v5.15 the check rode the
+ * **The update check every three hours, with the screen off and whatever the wallpaper** (decision
+ * 72): a job of the phone's
+ * own scheduler ([UpdateCheckJobService]), with the rules in [UpdateCheckSchedule]; not the
  * wallpaper engine's loop, which parks while the wallpaper is not on screen.
  *
  * What the phone does with the job inside its period is the phone's; what is the app's is held here: the period and its
  * window, the network, the job kept across a restart, the back-off of a check that found nothing out, the one run after
  * GitHub's limit, when the job is scheduled, kept, left and cancelled, the check at once, what a run reads before it asks
- * -- and, on the sources, that the job is built and run with them, that each fact asks GitHub once (inventory I-956,
- * I-967) and that the engine's loop no longer checks.
+ * -- and, on the sources, that the job is built and run with them, that each fact asks GitHub once and that the
+ * engine's loop does not check.
  */
 class UpdateCheckCadenceTest {
 
@@ -42,7 +42,7 @@ class UpdateCheckCadenceTest {
         assertEquals(15 * minute, UpdateCheckSchedule.FLEX_MILLIS)
         // Android raises a window under 5 % of the period or five minutes: this one is kept as it is.
         assertTrue(UpdateCheckSchedule.FLEX_MILLIS >= maxOf(UpdateCheckSchedule.PERIOD_MILLIS * 5 / 100, 5 * minute))
-        // `setPeriodic(interval)` alone is a window of the whole period, open the moment the job is scheduled (I-956):
+        // `setPeriodic(interval)` alone is a window of the whole period, open the moment the job is scheduled:
         // the first run is due at the period less the window, hours away.
         assertTrue(UpdateCheckSchedule.PERIOD_MILLIS - UpdateCheckSchedule.FLEX_MILLIS >= 2 * hour)
     }
@@ -61,7 +61,7 @@ class UpdateCheckCadenceTest {
         )
         assertEquals(UpdateCheckSchedule.Reconcile.CANCEL, UpdateCheckSchedule.reconcile(wanted = false, pendingPeriodMillis = p, pendingFlexMillis = f))
         assertEquals(UpdateCheckSchedule.Reconcile.NOTHING, UpdateCheckSchedule.reconcile(wanted = false, pendingPeriodMillis = null, pendingFlexMillis = null))
-        // The switches not read (a passing read error, I-968): the job as it is, pending or not, whatever it is.
+        // The switches not read (a passing read error): the job as it is, pending or not, whatever it is.
         for (period in listOf(null, p, p / 2)) {
             assertEquals("unread, pending $period", UpdateCheckSchedule.Reconcile.LEAVE, UpdateCheckSchedule.reconcile(null, period, f))
         }
@@ -152,7 +152,7 @@ class UpdateCheckCadenceTest {
         assertTrue(once.contains("UpdateCheckSchedule.ONE_RUN_JOB_ID"))
         assertTrue(once.contains(".setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)"))
         assertTrue(once.contains(".setMinimumLatency(delayMillis)"))
-        // One run at a time (inventory I-945): the second finds the first checking and ends.
+        // One run at a time: the second finds the first checking and ends.
         assertTrue(job.contains("if (!checking.tryLock()) return UpdateCheckSchedule.Next.DONE"))
     }
 
@@ -183,17 +183,23 @@ class UpdateCheckCadenceTest {
         assertTrue("unread: again on the back-off (I-968)", run.contains("UpdateCheckSchedule.Before.UNREAD -> return UpdateCheckSchedule.Next.RETRY"))
         assertTrue(run.contains("UpdateCheckSchedule.Before.CANNOT_SHOW -> return UpdateCheckSchedule.Next.DONE"))
         assertTrue(job.contains("UpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME, updatePrefs, takeRecentAnswer = true)"))
-        // The switches read as they are: a read error is null, never a fresh install's both off (I-968).
+        // The switches read as they are: a read error is null, never a fresh install's both off.
         val prefs = source("prefs/WallpaperPrefs.kt")
         val read = prefs.substring(prefs.indexOf("suspend fun readUpdateSwitches(): UpdateSwitches? {")).substringBefore("\n    }\n")
         assertFalse(read.contains("recoveringFromReadErrors"))
         assertTrue(read.contains("} catch (_: IOException) {\n            return null"))
     }
 
+    /**
+     * The job, what keeps it across a restart, and what lets it ask for a network: without `ACCESS_NETWORK_STATE` a job with
+     * `setRequiredNetworkType` is refused from Android 14 (`SecurityException`, which [UpdateCheckJobService.reconcile]'s
+     * `runCatching` would swallow: no check would ever run).
+     */
     @Test
     fun `the manifest declares the job and what keeps it across a restart`() {
         val manifest = repoFile("app/src/main/AndroidManifest.xml").readText()
         assertTrue(manifest.contains("<uses-permission android:name=\"android.permission.RECEIVE_BOOT_COMPLETED\" />"))
+        assertTrue(manifest.lines().any { it.trim() == "<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\" />" })
         val service = manifest.substring(manifest.indexOf("android:name=\".update.UpdateCheckJobService\"")).substringBefore("/>")
         assertTrue(service.contains("android:exported=\"false\""))
         assertTrue(service.contains("android:permission=\"android.permission.BIND_JOB_SERVICE\""))
@@ -214,7 +220,7 @@ class UpdateCheckCadenceTest {
         // The screen checks as it opens, so the job it puts back does not check at once too; the wallpaper's service,
         // which does not check, asks for the check at once (the default).
         assertTrue(onCreate.contains("UpdateCheckJobs.reconcile(applicationContext)\n"))
-        // And a tapped notification's check does not run twice when the stored settings arrive (two requests until v5.15).
+        // And a tapped notification's check does not run twice when the stored settings arrive: one request, not two.
         assertTrue(settings.contains("LaunchedEffect(settings.automaticUpdateCheckEnabled.takeIf { openUpdateForTag == null }, openUpdateForTag) {"))
         // The screen's check takes an answer of the same moment unless a tapped notification asked.
         assertTrue(settings.contains("honourLimit = !askedByNotification,\n            takeRecentAnswer = !askedByNotification,"))
@@ -224,7 +230,7 @@ class UpdateCheckCadenceTest {
     fun `each switch turned on is one check - the screen's for the first, the job's for Notify me`() {
         val advanced = source("ui/AdvancedScreen.kt")
         // The screen's keyed check runs when *Check for updates when I open PaperScrape* comes on, so that switch asks the job
-        // for no run of its own: two requests in one instant with *Notify me* already on until v5.15C2 (I-967).
+        // for no run of its own: else, with *Notify me* already on, two requests in one instant.
         val first = advanced.substring(advanced.indexOf("prefs.setAutomaticUpdateCheckEnabled(on)")).substringBefore("}")
         assertTrue(first.contains("UpdateCheckJobs.reconcile(context, checkAtOnce = false)"))
         assertFalse(first.contains("userTurnedOn"))

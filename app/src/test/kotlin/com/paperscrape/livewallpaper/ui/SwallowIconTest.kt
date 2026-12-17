@@ -1,30 +1,28 @@
 package com.paperscrape.livewallpaper.ui
 
 import com.paperscrape.livewallpaper.ui.icons.SWALLOW_SPAN
-import com.paperscrape.livewallpaper.ui.icons.SWALLOW_TURN_DEGREES
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
 /**
- * ***Birds*' icon is the scene's own swallow** (`DESIGN_NOTES.md` §9, "Icons", and §12, decision 107, the maintainer's
- * «Sì a tutte (consigliata)» of 2026-11-15): the points of `ui/icons/Swallow.kt` are those of
- * `tools/assets/sources/svg/bird_body.svg`, its four papers in their order, turned [SWALLOW_TURN_DEGREES] nose up, fitted
- * [SWALLOW_SPAN] wide from x = 1 and centred on y = 12 -- worked out again here, so a redraw of the bird that leaves the icon
- * behind fails. And it stands inside the 24 x 24 of the Material icons beside it.
+ * ***Birds*' icon is the scene's own swallow** (`DESIGN_NOTES.md` §9, "Icons", and §12, decision 107:
+ * the swallow, wings half raised, level): the points of `ui/icons/Swallow.kt` are those of
+ * `tools/assets/sources/svg/bird_swallow_1.svg`, its four papers in their order, fitted [SWALLOW_SPAN] wide from x = 1 and
+ * centred on y = 12 -- worked out again here, so a redraw of the bird that leaves the icon behind fails. And it stands inside
+ * the 24 x 24 of the Material icons beside it.
  */
 class SwallowIconTest {
 
     @Test
-    fun `the icon is the scene's swallow, turned and fitted, to three decimals`() {
-        val svg = repoFile("tools/assets/sources/svg/bird_body.svg").readText()
+    fun `the icon is the scene's swallow, fitted, to three decimals`() {
+        val svg = repoFile("tools/assets/sources/svg/bird_swallow_1.svg").readText()
         val papers = Regex("""points="([^"]+)"""").findAll(svg).map { m ->
             m.groupValues[1].trim().split(Regex("\\s+")).map { p -> p.split(",").let { it[0].toDouble() to it[1].toDouble() } }
         }.toList()
         assertEquals("the swallow's four papers", 4, papers.size)
-        val a = Math.toRadians(-SWALLOW_TURN_DEGREES.toDouble())
-        val turned = papers.map { paper -> paper.map { (x, y) -> (x * Math.cos(a) - y * Math.sin(a)) to (x * Math.sin(a) + y * Math.cos(a)) } }
+        val turned = papers // level, as drawn
         val xs = turned.flatten().map { it.first }
         val ys = turned.flatten().map { it.second }
         val k = SWALLOW_SPAN / (xs.max() - xs.min())

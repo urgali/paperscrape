@@ -21,10 +21,13 @@ import kotlin.math.min
  * reaches the screen -- its quad, cut to its box where it is cut -- so the **area of people in sight**
  * is read off the frame itself. A person who pops costs a whole bust in one frame; a walker, a sliver.
  * Across a roster's walk (Autumn at night, started where somebody walks) and across a closing (the
- * hour moved on a minute at a time as the real clock moves it, if many times faster), the area may change
- * by no more than half the smallest bust seen, frame to frame -- several walkers at once included, as at a
- * closing every shop and tower of a street keeps the same hours; and a walk is seen to happen (cut blits
- * counted). **Row by row**: the shops of the near row below the road (decisions 96 and 119) keep the same hours
+ * hour moved on a minute at a time as the real clock moves it, if many times faster), **each person's** area may
+ * change by no more than half the smallest bust seen, frame to frame -- a person's blits, one a pane, added up, and the
+ * person followed from one frame to the next by the centre of the quad within a few pixels, one that comes or goes
+ * counted whole -- however many walk at once:
+ * at an opening every shop and tower of a street lets its people in at once (decision 68), so the street's summed
+ * area grows with how many buildings stand on the screen, not with how fast one person comes; and a walk is seen to
+ * happen (cut blits counted). **Row by row**: the shops of the near row below the road (decisions 96 and 119) keep the same hours
  * and walk their own people, at the near row's sizes (each building at the size of its line of feet, 0.55 to 0.74 for
  * what has windows), so the street's busts and the near row's are each held to half their own
  * row's smallest bust, a bust told by where it ends: above the object band's bottom, the street's. A closing and an
@@ -47,8 +50,13 @@ class WindowWalkRenderTest {
         val area = DoubleArray(2)
         val smallestBust = doubleArrayOf(Double.MAX_VALUE, Double.MAX_VALUE)
         var cut = 0
+        /**
+         * Each bust in sight this frame, row by row: the centre of its whole quad on the screen and the area of it in sight.
+         * One person in a room is one blit a window, each cut to its pane (or uncut, inside one), all about one centre.
+         */
+        val busts = arrayOf(ArrayList<DoubleArray>(), ArrayList<DoubleArray>())
 
-        fun reset() { area.fill(0.0); cut = 0; stack.clear(); m = floatArrayOf(1f, 0f, 0f, 1f, 0f, 0f) }
+        fun reset() { area.fill(0.0); cut = 0; busts.forEach { it.clear() }; stack.clear(); m = floatArrayOf(1f, 0f, 0f, 1f, 0f, 0f) }
 
         override fun save() { stack += m.copyOf() }
         override fun restore() { m = stack.removeAt(stack.size - 1) }
@@ -78,6 +86,8 @@ class WindowWalkRenderTest {
             val a = abs(x1 - x0).toDouble() * abs(y1 - y0)
             val row = if (max(y0, y1) > SceneSpace.OBJECT_BAND_BOTTOM_Y_FRACTION * HEIGHT) 1 else 0
             area[row] += a
+            val cx = x(left + w / 2f, top + h / 2f).toDouble(); val cy = y(left + w / 2f, top + h / 2f).toDouble()
+            busts[row] += doubleArrayOf(cx, cy, a)
             if (box == null) smallestBust[row] = min(smallestBust[row], a)
         }
 
@@ -112,25 +122,78 @@ class WindowWalkRenderTest {
     /** Whether the last [watch] saw a whole bust in the near row, its houses or its shops: a closing or an opening has to show one. */
     private var nearRowSeen = false
 
-    /** Draws [frames] frames from [start], [phaseAt] the day phase of each, and checks the area in sight frame to frame. */
+    /**
+     * The people of one frame: the blits about one centre (within [SAME_PERSON_PX]) are one person, their areas in sight added
+     * up, whatever panes they are cut to.
+     */
+    private fun people(busts: List<DoubleArray>): List<DoubleArray> {
+        val out = ArrayList<DoubleArray>()
+        for (b in busts) {
+            val p = out.firstOrNull { abs(it[0] - b[0]) <= SAME_PERSON_PX && abs(it[1] - b[1]) <= SAME_PERSON_PX }
+            if (p == null) out += doubleArrayOf(b[0], b[1], b[2]) else p[2] += b[2]
+        }
+        return out
+    }
+
+    /**
+     * The most one person's area in sight changed between two frames: each person of [now] taken with the unclaimed person of
+     * [before] whose centre is nearest within [FOLLOW_PX] (a walker moves about a pixel a frame; one who turns is drawn
+     * mirrored, or in another drawing, about the same centre); one with none came, one left over went, each counted whole.
+     */
+    private fun worstPerPerson(beforeBusts: List<DoubleArray>, nowBusts: List<DoubleArray>, where: StringBuilder): Double {
+        val before = people(beforeBusts)
+        val now = people(nowBusts)
+        val claimed = BooleanArray(before.size)
+        var worst = 0.0
+        fun note(change: Double, text: String) {
+            if (change > worst) { worst = change; where.setLength(0); where.append(text) }
+        }
+        for (b in now) {
+            var best = -1
+            var bestDistance = Double.MAX_VALUE
+            for ((k, p) in before.withIndex()) {
+                if (claimed[k]) continue
+                val dx = abs(p[0] - b[0]); val dy = abs(p[1] - b[1])
+                if (dx > FOLLOW_PX || dy > FOLLOW_PX) continue
+                if (dx + dy < bestDistance) { bestDistance = dx + dy; best = k }
+            }
+            if (best < 0) note(b[2], "a person came at %.1f,%.1f, %.1f px2".format(b[0], b[1], b[2]))
+            else note(abs(b[2] - before[best][2]), "a person at %.1f,%.1f went from %.1f to %.1f px2".format(b[0], b[1], before[best][2], b[2]))
+            if (best >= 0) claimed[best] = true
+        }
+        for ((k, p) in before.withIndex()) if (!claimed[k]) note(p[2], "a person went from %.1f,%.1f, %.1f px2".format(p[0], p[1], p[2]))
+        return worst
+    }
+
+    /** Draws [frames] frames from [start], [phaseAt] the day phase of each, and checks each person's area in sight frame to frame. */
     private fun watch(label: String, r: PaperRenderer, start: Double, frames: Int, phaseAt: (Int) -> SunPositionCalculator.DayPhase): Int {
         val rec = AreaRecorder()
         var time = SceneTime(start)
         val previous = doubleArrayOf(-1.0, -1.0)
+        val previousBusts = arrayOf(ArrayList<DoubleArray>(), ArrayList<DoubleArray>())
         var cutFrames = 0
         val worst = DoubleArray(2)
+        val worstSum = DoubleArray(2)
+        val worstWhere = arrayOf("", "")
+        val where = StringBuilder()
         for (i in 0 until frames) {
             time += FRAME
             rec.reset()
             r.draw(rec, phaseAt(i), time, FRAME)
             if (rec.cut > 0) cutFrames++
             for (row in 0..1) {
-                if (previous[row] >= 0) worst[row] = max(worst[row], abs(rec.area[row] - previous[row]))
+                if (previous[row] >= 0) {
+                    worstSum[row] = max(worstSum[row], abs(rec.area[row] - previous[row]))
+                    val w = worstPerPerson(previousBusts[row], rec.busts[row], where)
+                    if (w > worst[row]) { worst[row] = w; worstWhere[row] = "frame $i: $where" }
+                }
                 previous[row] = rec.area[row]
+                previousBusts[row].clear(); previousBusts[row].addAll(rec.busts[row])
             }
         }
         val seen = (0..1).joinToString("; ") { row ->
-            "${ROWS[row]}: worst change ${"%.1f".format(worst[row])} px2 a frame, smallest bust ${"%.1f".format(rec.smallestBust[row])} px2"
+            "${ROWS[row]}: worst change of one person ${"%.1f".format(worst[row])} px2 a frame (of all together " +
+                "${"%.1f".format(worstSum[row])}; ${worstWhere[row]}), smallest bust ${"%.1f".format(rec.smallestBust[row])} px2"
         }
         println("WindowWalkRenderTest $label: $seen, $cutFrames frames with a cut bust")
         GlGolden.outputDir().resolve("window_walk_$label.txt").writeText("$seen, $cutFrames frames with a cut bust\n")
@@ -139,7 +202,7 @@ class WindowWalkRenderTest {
             // A row with no bust in sight has nothing to change.
             if (rec.smallestBust[row] == Double.MAX_VALUE) continue
             assertTrue(
-                "$label, ${ROWS[row]}: the people in sight changed by ${worst[row]} px2 in one frame, a bust is ${rec.smallestBust[row]}",
+                "$label, ${ROWS[row]}: a person in sight changed by ${worst[row]} px2 in one frame, a bust is ${rec.smallestBust[row]}",
                 worst[row] <= rec.smallestBust[row] / 2,
             )
         }
@@ -194,6 +257,10 @@ class WindowWalkRenderTest {
         const val WIDTH = 720
         const val HEIGHT = 1440
         const val FRAME = 1f / 30f
+        /** How far a bust may move between two frames and still be the same person: a walker moves about a pixel. */
+        const val FOLLOW_PX = 4.0
+        /** How close two blits' centres are when they are one person seen through two panes: they share it. */
+        const val SAME_PERSON_PX = 0.5
         val ROWS = arrayOf("the street", "the near row")
     }
 }

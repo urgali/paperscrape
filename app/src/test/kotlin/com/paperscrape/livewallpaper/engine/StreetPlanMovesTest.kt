@@ -5,10 +5,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * **What the plan of the five places moves, and what it may not** (v5.13B2): the places along the whole tile,
- * and where a place needed it a tree or a parasol out of its way, never their number -- the instruction the
- * round was given. Every built-in street as the table lays it out against the street as generated, object by
- * object.
+ * **What the plan of the five places moves, and what it may not**: the places along the whole tile,
+ * and where a place needed it a tree or a parasol out of its way, never their number. Every built-in street
+ * as the table lays it out against the street as generated, object by object.
  *
  * A moved tree is the tree it was: the same kind, depth, size and silhouette, standing at its theme's density
  * as it did (and within a fiftieth of its density draw, so at any other density as it did unless the slider
@@ -90,8 +89,8 @@ class StreetPlanMovesTest {
      * **The towers left are the towers that stood**: every tower candidate of today's twelve streets is one of
      * v5.13B's, field for field -- where it stands, how deep, its size and the crown it was dealt -- read from
      * the streets the 5.13B wrote with its own code (`themes/streets-saved-by-v5.13B.json`). Two candidates of
-     * each street are places now; the crowns of the others were dealt over the seven tower slots of before
-     * (`SceneObjectCatalog.buildingCandidates`), so no tower that stays changes its crown.
+     * each street are places; the crowns of the others are dealt over the seven tower slots of the three-place
+     * street (`SceneObjectCatalog.buildingCandidates`), so no tower that stays changes its crown.
      */
     @Test
     fun `the towers left are v5_13B's towers, crowns included`() {
@@ -109,9 +108,10 @@ class StreetPlanMovesTest {
     }
 
     /**
-     * **A place's fronts are the six buildings', each as tall as its family declares and as tall as it
-     * draws** ([SceneObjectCatalog.frontRects]): twelve rectangles, each of the six widths twice, the heights
-     * the families' and the inks' ([Storefront.inkTallUnits]). On the built-in streets the declared front is
+     * **A place's fronts are the six planned buildings', each as tall as its family declares and as tall as it
+     * draws** ([SceneObjectCatalog.frontRects], [Storefront.PLANNED]): twelve rectangles, each of the six widths twice,
+     * the heights the families' and the inks' ([Storefront.inkTallUnits]). The hospital is not planned with: its front
+     * is held inside the rules in every place by `StorefrontFrontVisibilityTest`. On the built-in streets the declared front is
      * the binding one (the plan gives the same table without the ink's), so this pins the ink's directly.
      */
     @Test
@@ -122,7 +122,8 @@ class StreetPlanMovesTest {
         val v = SceneObjectRenderer.variantFor(place)
         val metre = v.spriteUnitsTall / NeighbourhoodTable.FAMILIES.getValue(v).unitsTall
         val s = SceneObjectRenderer.effectiveScaleFor(place, 2340f)
-        for (b in Storefront.ALL) {
+        assertEquals(Storefront.ALL.toList() - Storefront.HOSPITAL, Storefront.PLANNED.toList())
+        for (b in Storefront.PLANNED) {
             for (tall in listOf(b.family.unitsTall, b.inkTallUnits)) {
                 val h = tall * metre * s
                 assertTrue("$b at $tall units", fronts.any { kotlin.math.abs((it[3] - it[1]) - h) < 1e-3f && kotlin.math.abs((it[2] - it[0]) - 2 * b.halfWidthUnits * metre * s) < 1e-3f })

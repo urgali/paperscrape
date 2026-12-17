@@ -1,0 +1,74 @@
+package com.paperscrape.livewallpaper.weather
+
+import android.content.Context
+import androidx.core.content.edit
+
+/**
+ * The last answer of a weather provider, kept in a small file of the app's own ([FILE], schema [SCHEMA]): the provider, the
+ * mark of the key it was asked with ([HeldWeather.keyMark], a hash, never the key), the place as it goes on the wire (two
+ * decimals) and the observation. A file of another schema is not read: the next request asks. Every real answer is kept ([keep]: the hidden hour's job's
+ * and the showing's), so between them the two ask at most about once an hour ([HiddenWeather]). Not in the backup: it is a
+ * cache, and a theme's weather never reads it. Its context is the application's, set by the wallpaper's service and by a run
+ * of the job ([attach]); without one nothing is read or kept.
+ */
+object HeldWeatherStore {
+    const val FILE = "weather_held"
+    const val SCHEMA = 2
+
+    @Volatile private var appContext: Context? = null
+
+    fun attach(context: Context) {
+        appContext = context.applicationContext
+    }
+
+    /** The answer held, or null (none, another schema, no context). */
+    fun read(): HeldWeather? {
+        val p = appContext?.getSharedPreferences(FILE, Context.MODE_PRIVATE) ?: return null
+        if (p.getInt("schema", 0) != SCHEMA) return null
+        val provider = WeatherProviderId.entries.firstOrNull { it.name == p.getString("provider", null) } ?: return null
+        if (!p.contains("key")) return null
+        fun d(key: String): Double? = if (p.contains(key)) java.lang.Double.longBitsToDouble(p.getLong(key, 0L)) else null
+        val observation = WeatherObservation(
+            temperatureCelsius = d("temp"),
+            cloudCoverPercent = if (p.contains("cloud")) p.getInt("cloud", 0) else null,
+            precipitationMm = d("precip"),
+            rainMm = d("rain"),
+            showersMm = d("showers"),
+            snowfallCm = d("snow"),
+            condition = WeatherCondition.entries.firstOrNull { it.name == p.getString("condition", null) } ?: WeatherCondition.UNKNOWN,
+            observedAtMillis = p.getLong("at", 0L),
+            source = provider,
+        )
+        return HeldWeather(provider, p.getInt("key", 0), d("lat") ?: return null, d("lon") ?: return null, observation)
+    }
+
+    /** A real answer of [provider], asked with [apiKey], for ([latitude], [longitude]), kept: a success only. */
+    fun keep(provider: WeatherProviderId, apiKey: String, latitude: Double, longitude: Double, result: WeatherFetchResult) {
+        if (result !is WeatherFetchResult.Success) return
+        val p = appContext?.getSharedPreferences(FILE, Context.MODE_PRIVATE) ?: return
+        val o = result.observation
+        p.edit {
+            clear()
+            fun d(key: String, v: Double?) {
+                if (v != null) putLong(key, java.lang.Double.doubleToRawLongBits(v))
+            }
+            putInt("schema", SCHEMA)
+            putString("provider", provider.name)
+            putInt("key", HeldWeather.keyMark(apiKey))
+            d("lat", WeatherRequest.coarse(latitude))
+            d("lon", WeatherRequest.coarse(longitude))
+            d("temp", o.temperatureCelsius)
+            o.cloudCoverPercent?.let { putInt("cloud", it) }
+            d("precip", o.precipitationMm)
+            d("rain", o.rainMm)
+            d("showers", o.showersMm)
+            d("snow", o.snowfallCm)
+            putString("condition", o.condition.name)
+            putLong("at", o.observedAtMillis)
+        }
+    }
+
+    /** The answer held, taken as the showing's at [nowMillis] ([HiddenWeather.takenFor]), or null. */
+    fun takenFor(provider: WeatherProviderId, apiKey: String, latitude: Double, longitude: Double, nowMillis: Long): WeatherFetchResult.Success? =
+        HiddenWeather.takenFor(read(), provider, apiKey, latitude, longitude, nowMillis)
+}

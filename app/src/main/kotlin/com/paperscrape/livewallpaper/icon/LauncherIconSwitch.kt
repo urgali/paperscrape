@@ -59,7 +59,7 @@ object LauncherIconSwitch {
     fun apply(context: Context, target: SeasonalIcon): Boolean {
         val pm = context.packageManager
         var wrote = false
-        runCatching {
+        val _ = runCatching {
             if (!isEnabled(context, target)) {
                 pm.setComponentEnabledSetting(
                     componentFor(context, target),
@@ -89,8 +89,8 @@ object LauncherIconSwitch {
      * calendar that is not this device's, and for no other reason: every caller in the app passes
      * the device's date; `SettingsActivity` passes the user's stored calendar, and
      * [SeasonalIconController] the one the engine last reported -- and it applies nothing before
-     * the first report, so a moved window no longer flips the icon to the factory answer and back
-     * at each service start (v5.8C).
+     * the first report, so a moved window does not flip the icon to the factory answer and back
+     * at each service start.
      */
     fun applyForDate(
         context: Context,

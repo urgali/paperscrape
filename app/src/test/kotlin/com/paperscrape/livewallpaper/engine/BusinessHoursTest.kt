@@ -8,9 +8,9 @@ import org.junit.Test
 /**
  * The opening hours, at the minute, as pure arithmetic.
  *
- * The claims pinned here are the maintainer's decisions, each in its own test: off means constantly open (and
+ * The claims pinned here are decisions, each in its own test: off means constantly open (and
  * therefore bitwise the scene without opening hours), `open == close` means always open, the span wraps midnight; and
- * (`DESIGN_NOTES.md` §12, decision 68, 2026-10-14: *«verificare orari negozi - ho l'impressione che non vengano rispettati»*)
+ * (`DESIGN_NOTES.md` §12, decision 68)
  * **a building is open from its opening minute and shut at its closing
  * minute, and its people are out in the minute before** -- open 09:00-20:00: open at 09:00 with everybody in,
  * nobody in from 19:59, shut at 20:00. Everything runs on the hour the scene computed, which callers take from

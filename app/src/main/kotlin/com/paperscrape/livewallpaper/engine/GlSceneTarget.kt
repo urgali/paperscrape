@@ -38,6 +38,25 @@ import kotlin.math.sin
 internal class GlSceneTarget : SceneCanvas {
 
     private val program = GlSpriteProgram()
+
+    /**
+     * The same program with the crumpled paper laid over what it writes ([PaperGrain]), used while [paperGrain] is on;
+     * its tile is the texture [paperTexture], on unit 1, made the first time a frame asks for the paper.
+     */
+    private val paperProgram = GlSpriteProgram(withPaper = true)
+    private var paperTexture = 0
+
+    /** The program the batch of this frame was last drawn with, or null at [beginFrame]. */
+    private var activeProgram: GlSpriteProgram? = null
+
+    /**
+     * The user's *Paper grain*, set by the renderer every frame before it draws: on, every draw of the frame goes
+     * through [paperProgram]; off, through the plain one, and nothing of the paper is computed.
+     */
+    var paperGrain = false
+
+    /** The street's shift this frame, px ([PaperRenderer]): the paper moves with the houses. */
+    var paperShift = 0f
     private val textures = GlTextureCache()
 
     /** What the texture cache holds, for the measurements; never read by the draw path. */
@@ -98,6 +117,9 @@ internal class GlSceneTarget : SceneCanvas {
         textures.invalidate()
         isUsable = program.compile()
         if (!isUsable) return false
+        paperTexture = 0
+        // The paper's program may fail where the plain one builds: the scene is then drawn without the paper.
+        paperProgram.compile()
         if (!registerWhitePixel()) {
             isUsable = false
             return false
@@ -122,6 +144,9 @@ internal class GlSceneTarget : SceneCanvas {
     fun onContextLost() {
         whitePixelOwed = false
         program.invalidate()
+        paperProgram.invalidate()
+        paperTexture = 0
+        activeProgram = null
         textures.invalidate()
         whiteIndex = -1
         whiteTexture = 0
@@ -137,6 +162,10 @@ internal class GlSceneTarget : SceneCanvas {
         whitePixelOwed = false
         textures.clear()
         program.release()
+        paperProgram.release()
+        if (paperTexture != 0) GLES20.glDeleteTextures(1, intArrayOf(paperTexture), 0)
+        paperTexture = 0
+        activeProgram = null
         whiteIndex = -1
         whiteTexture = 0
         boundTexture = 0
@@ -216,8 +245,50 @@ internal class GlSceneTarget : SceneCanvas {
         transform.reset()
         GLES20.glClearColor(0f, 0f, 0f, 1f)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
-        program.use()
-        program.setMvpMatrix(projectionMatrix)
+        activeProgram = null
+    }
+
+    /**
+     * The program this draw goes through: the paper's while [paperGrain] is on and it built, else the plain one; made
+     * current, with the projection, when it changes (at most once a frame: the switch is read before the first draw).
+     */
+    private fun useProgram(): GlSpriteProgram {
+        val wanted = if (paperGrain && paperProgram.isReady && ensurePaperTexture()) paperProgram else program
+        if (wanted !== activeProgram) {
+            wanted.use()
+            wanted.setMvpMatrix(projectionMatrix)
+            activeProgram = wanted
+        }
+        if (wanted === paperProgram) wanted.setPaperShift(paperShift)
+        return wanted
+    }
+
+    /**
+     * The paper's tile on unit 1, made once per context: [PaperGrain.GL_SIDE] squared bytes of luminance (14 KiB),
+     * smoothed, the wrap drawn inside it ([PaperGrain.glTile]). Bound for the rest of the context's life: no other
+     * draw uses unit 1. False if the driver gives no texture: the frame goes without the paper.
+     */
+    private fun ensurePaperTexture(): Boolean {
+        if (paperTexture != 0) return true
+        val ids = IntArray(1)
+        GLES20.glGenTextures(1, ids, 0)
+        if (ids[0] == 0) return false
+        val bytes = PaperGrain.glTile()
+        val buffer = ByteBuffer.allocateDirect(bytes.size).put(bytes)
+        buffer.position(0)
+        val side = PaperGrain.GL_SIDE
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, ids[0])
+        GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 1)
+        GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_LUMINANCE, side, side, 0, GLES20.GL_LUMINANCE, GLES20.GL_UNSIGNED_BYTE, buffer)
+        GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 4)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+        paperTexture = ids[0]
+        return true
     }
 
     fun endFrame() {
@@ -251,7 +322,7 @@ internal class GlSceneTarget : SceneCanvas {
         vertexBuffer.clear()
         vertexBuffer.put(vertexData, 0, writeIndex)
         vertexBuffer.position(0)
-        program.bindVertexData(vertexBuffer)
+        useProgram().bindVertexData(vertexBuffer)
         indexBuffer.clear()
         indexBuffer.put(indexData, 0, indexCount)
         indexBuffer.position(0)

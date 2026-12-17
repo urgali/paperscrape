@@ -1,7 +1,8 @@
 """Tests for the manifest checks: the declaration, and its comparison to the code.
 
 A check that cannot fail asserts nothing, and these checks exist precisely
-because defect D-1 shipped without anything failing. So every case here is a
+because an anchor recorded in the wrong scale convention ships with nothing
+else failing. So every case here is a
 near miss -- a bounding box off by one pixel, an anchor off by one unit, a scale
 convention swapped, a tint class swapped -- because those are the mistakes a
 permissive check would wave through. The obviously-wrong cases are not
@@ -37,14 +38,13 @@ REGISTRY_PATH = TOOL_ROOT / "sources/sprites.json"
 
 #: Sprites excused from the anchor-to-origin comparison. Empty, and meant to stay so.
 #:
-#: It held `bunny_body`, `penguin_body` and `snowman_body`, each blitted one local unit
-#: above the ground line its content bottom implied -- defect D-9. Two different causes
-#: hid behind one symptom. The snowman and the bunny genuinely floated, and their call
-#: sites were corrected, whole drawing at a time so the parts kept their registration.
-#: The penguin did not: it stands on `penguin_feet`, blitted separately at the ground,
-#: so its body is *supposed* to sit above it, and the fault was declaring the body
-#: `CONTENT_BOTTOM_CENTRE` when it is a part. The bunny's body is a part too, for the
-#: same reason plus a deliberate horizontal offset that puts its ears over its head.
+#: A sprite blitted one local unit above the ground line its content bottom implies has
+#: one of two causes behind one symptom. Either it floats, and its call site is what to
+#: correct, a whole drawing at a time so the parts keep their registration; or it is a
+#: part that is *supposed* to sit above the ground -- `penguin_body` stands on
+#: `penguin_feet`, blitted separately at the ground, and `bunny_body` too, with a
+#: deliberate horizontal offset that puts its ears over its head -- and the fault is
+#: declaring it `CONTENT_BOTTOM_CENTRE` when it is a part.
 KNOWN_ONE_UNIT_SINKS: tuple[str, ...] = ()
 
 
@@ -53,25 +53,22 @@ def _reached_only_by_lookup(name: str) -> bool:
 
     The person set is chosen from `PeopleLayerTable`'s tables (`WALK`, `CARRY`, `WINDOW`,
     `CAR`) by kind, season and frame; the moons by phase; the sleigh and its reindeer by
-    `SantaSleighTable` (v5.15: the sleigh's resource and the four poses' are the table's, which
-    `build_sleigh.py` writes); the scarecrow by `ScarecrowTable` (v5.16, which
+    `SantaSleighTable` (the sleigh's, the arm's, the head's and the four poses' resources are the
+    table's, which `build_sleigh.py` writes); the scarecrow by `ScarecrowTable` (which
     `scarecrow/build_scarecrow.py` writes: its `X`/`Y` are its anchor, the pole's foot, and
     `tests/test_scarecrow.py` holds that they are). None of them is ever named literally at a blit,
     so there is nothing to attribute -- which is why they are excused here rather than counted as
-    agreeing. `star_sparkle` is the gallery card's baubles alone since the wallpaper's stars became drawn shapes
+    agreeing. `star_sparkle` is the gallery card's baubles alone, the wallpaper's stars being drawn shapes
     (decision 120): the card places it by its ink's centre on the fir's and the palm's points
     (`ThemePreviewScenes.SPARKLE_INK_X/Y`), from its lists of parts, and the wallpaper never blits it.
 
-    The three `road_*` sprites used to be a different case with the same symptom:
-    nothing blitted them at all. **v4.20 deleted them**, along with `house_window`,
-    rather than leaving them excused here -- an orphan excused by a predicate is an
-    orphan nobody is going to wire up. `SpriteReachabilityTest` now fails on any new
-    one, so this predicate no longer has to carry them.
+    A sprite nothing blits at all is not excused here: an orphan excused by a predicate
+    is an orphan nobody is going to wire up. `SpriteReachabilityTest` fails on any.
     """
     return (
         name.startswith("person_")
         or name.startswith("moon_")
-        or name == "santa_sleigh"
+        or name in ("santa_sleigh_body", "santa_arm", "santa_head")
         or name.startswith("santa_reindeer_")
         or name == "scarecrow"
         or name == "star_sparkle"
@@ -92,8 +89,8 @@ def entry(**overrides) -> dict:
         "anchorRule": "CONTENT_BOTTOM_CENTRE",
         # In the sprite's own pixels, which is the unit the registry declares an
         # anchor in: 210x210 with full-bleed content puts the bottom centre at
-        # (105, 210). It used to be [35, 70] -- the same point in local units --
-        # which agreed with a comparison that was itself converting the wrong way.
+        # (105, 210), not [35, 70] -- the same point in local units, which a comparison
+        # converting the wrong way would agree with.
         "anchor": [105.0, 210.0],
         "source": {"kind": "none", "reason": "test fixture"},
         "notes": "",
@@ -141,12 +138,12 @@ class AnchorDerivationTest(unittest.TestCase):
         self.assertEqual(canvas, (105.0, 210.0))
 
     def test_sprite_centre_is_the_bitmap_centre_whatever_the_content_does(self):
-        # It used to return None unless the content was centred in the bitmap too,
-        # which conflated two statements. SPRITE_CENTRE says the sprite is placed by
+        # Not None when the content is off the bitmap's centre: that would conflate
+        # two statements. SPRITE_CENTRE says the sprite is placed by
         # its bitmap centre; it says nothing about where the ink sits inside it. A
         # crescent moon's content is off-centre by construction and is still placed
-        # by the bitmap centre, and the old condition called four such declarations
-        # broken.
+        # by the bitmap centre, and a condition on the ink would call four such
+        # declarations broken.
         self.assertEqual(
             registry.derive_anchor("SPRITE_CENTRE", (6, 6, 186, 187), (192, 192)),
             (96.0, 96.0),
@@ -159,9 +156,8 @@ class AnchorDerivationTest(unittest.TestCase):
     def test_an_anchor_is_derived_in_pixels_not_local_units(self):
         # Content boxes and anchors are both measured off the PNG, so the derivation
         # has to answer in the same unit the registry declares. Converting to local
-        # units here and comparing against a pixel declaration made every 3x
-        # oversampled sprite disagree with itself by a factor of three -- invisible
-        # until defect D-4 let the comparison reach them.
+        # units here and comparing against a pixel declaration would make every 3x
+        # oversampled sprite disagree with itself by a factor of three.
         self.assertEqual(
             registry.derive_anchor("CONTENT_BOTTOM_CENTRE", (12, 12, 78, 252), (90, 252)),
             (45.0, 252.0),
@@ -229,9 +225,9 @@ class RuntimeComparisonTest(unittest.TestCase):
         self.assertTrue(any("anchor" in p for p in problems), problems)
 
     def test_an_anchor_left_at_the_other_scale_convention_fails(self):
-        # The whole of defect D-1 in one case: the artwork is unchanged and the
-        # anchor is a real point on it, but recorded in the wrong convention. The
-        # fixture now declares pixels, so the wrong convention is local units.
+        # The artwork is unchanged and the anchor is a real point on it, but recorded
+        # in the wrong convention: the fixture declares pixels, so the wrong
+        # convention is local units.
         problems = self.check(
             [entry(anchor=[35.0, 70.0])],
             {"test_sprite": (210, 210)},
@@ -378,7 +374,7 @@ class ResolverTest(unittest.TestCase):
         sites, _ = self.resolve(
             """
             fun body(canvas: Canvas) {
-                sprites.drawTinted(canvas, R.drawable.santa_sleigh, -340f, -140f,
+                sprites.drawTinted(canvas, R.drawable.santa_sleigh_body, -340f, -140f,
                     SpriteScale.CANVAS_PIXELS, 0xFFFFFFFF.toInt(), alpha)
             }
             """
@@ -423,14 +419,10 @@ class ShippedSourcesTest(unittest.TestCase):
         # literally -- a lookup table index, a phase, a conditional. There is nothing
         # for a static resolver to attribute, and a sprite reached only this way is
         # reported as unresolved rather than counted as checked.
-        #
-        # This list grew when defect D-4 was fixed: `SceneObjectRenderer`'s sixty
-        # call sites had never resolved at all, so its runtime lookups had never been
-        # reached either.
         for site in self.unattributed:
             self.assertTrue(
-                # v4.30 retired `occupantRes`. `drawSeatedOccupant` is still one blit serving both
-                # of a car's seats, but a seated bust is no longer one drawable: it is a row of
+                # `drawSeatedOccupant` is one blit serving both
+                # of a car's seats, and a seated bust is not one drawable: it is a row of
                 # `PeopleLayerTable.CAR` -- fixed art plus a mask per colourable region -- and the
                 # blit that reaches here names `slots[PeopleLayerTable.FIXED]`, chosen at the two
                 # call sites in `drawCar`. Same shape as every other lookup on this list: the
@@ -445,24 +437,24 @@ class ShippedSourcesTest(unittest.TestCase):
                 # `R.drawable.leaf_pile` literally and the loop is written once rather
                 # than twice. Same shape as the lookups above -- the sprite is named at
                 # the call site, not at the blit.
-                # v4.19: a car's body and its glass are chosen from `CarShell`, which the
+                # A car's body and its glass are chosen from `CarShell`, which the
                 # runtime resolves once per vehicle from the vehicle's own identity. Same shape
                 # as the lookups above -- the sprite is named in the enum, not at the blit.
                 or site.expression == "shell.bodyRes"
                 or site.expression == "shell.glassRes"
                 or site.expression == "shell.framesRes"
-                # v5.0: a building is a stack of pieces dealt from `NeighbourhoodTable`, and the
+                # A building is a stack of pieces dealt from `NeighbourhoodTable`, and the
                 # composer blits `part.res` -- the sprite named by the table, for whichever piece
                 # this instance was dealt. The same shape as every lookup above: named by a table
                 # rather than at the blit, so a static resolver cannot attribute it and is not
                 # meant to. The table itself is what states where each sprite goes, and
                 # `PreviewRendererAgreementTest` checks the two things that read it agree.
                 or site.expression == "part.res"
-                # v5.15: Santa's sleigh is drawn from `SantaSleighTable`, which `build_sleigh.py` writes beside
-                # its drawings: the sleigh's resource is the table's constant and each reindeer's pose its
-                # array's entry (`DEER_RES[pose]`, caught by the "[" below). Named by a table, as above.
-                or site.expression == "SantaSleighTable.SLEIGH_RES"
-                # v5.16: the Headless Horseman, the scarecrow and the Halloween decorations are drawn from the tables their
+                # Santa's sleigh is drawn from `SantaSleighTable`, which `build_sleigh.py` writes beside its
+                # drawings: the sleigh's, Santa's arm's and his head's resources are the table's constants and each
+                # reindeer's pose its array's entry (`DEER_RES[pose]`, caught by the "[" below). Named by a table, as above.
+                or site.expression in ("SantaSleighTable.SLEIGH_RES", "SantaSleighTable.ARM_RES", "SantaSleighTable.HEAD_RES")
+                # The Headless Horseman, the scarecrow and the Halloween decorations are drawn from the tables their
                 # generators write beside their drawings (`HorsemanTable`, `ScarecrowTable`, `HalloweenDecorationTable`):
                 # each resource is the table's constant, and `HeadlessHorsemanDrawer.piece` blits whichever of the table's
                 # resources its caller passes it (`res`: the pose's legs and horse, the rider). Named by a table, as above.
@@ -478,12 +470,11 @@ class ShippedSourcesTest(unittest.TestCase):
         # Only the sprites whose anchor predicts an origin. A PART_LOCAL sprite sits
         # wherever the drawing that contains it puts it, and a DECLARED_ATTACHMENT is
         # positioned by the joint it attaches to; comparing either against its own
-        # anchor was comparing unrelated numbers, and it went unnoticed because the
-        # file that blits nearly all of them did not resolve until D-4 was fixed.
+        # anchor would compare unrelated numbers.
         #
         # A sprite known to disagree by exactly one local unit would be excused in
-        # `KNOWN_ONE_UNIT_SINKS` rather than silently tolerated; since D-9 was fixed
-        # that list is empty, so every such sprite is held to its anchor.
+        # `KNOWN_ONE_UNIT_SINKS` rather than silently tolerated; that list is empty,
+        # so every such sprite is held to its anchor.
         for spec in self.specs:
             if not spec.predicts_origin:
                 continue
@@ -523,11 +514,10 @@ class ShippedSourcesTest(unittest.TestCase):
         self.assertEqual((), KNOWN_ONE_UNIT_SINKS)
 
     def test_the_one_unit_sinks_are_still_exactly_that(self):
-        # Empty since D-9 was repaired (see `KNOWN_ONE_UNIT_SINKS`), so today this checks
-        # nothing, and it stays as the guard for an excuse added later: an excused sprite
-        # must sink by exactly one unit, the shape D-9 had -- three sprites each blitted one
-        # local unit above the ground line its own content bottom put it on -- and
-        # anything else fails here rather than being waved through.
+        # `KNOWN_ONE_UNIT_SINKS` is empty, so today this checks nothing, and it stays as
+        # the guard for an excuse added later: an excused sprite must sink by exactly one
+        # unit -- blitted one local unit above the ground line its own content bottom puts
+        # it on -- and anything else fails here rather than being waved through.
         problems, _ = registry.validate_against_callsites(self.specs, self.sites)
         sinking = [p for p in problems if any(n in p for n in KNOWN_ONE_UNIT_SINKS)]
         self.assertEqual(len(KNOWN_ONE_UNIT_SINKS), len(sinking), sinking)

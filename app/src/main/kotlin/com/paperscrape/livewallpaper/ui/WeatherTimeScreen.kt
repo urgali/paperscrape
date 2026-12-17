@@ -96,6 +96,8 @@ internal fun WeatherTimeScreen(
     /** The system's preview, where PaperScrape is set as the wallpaper: Live Weather's tap when it is not. */
     onApplyWallpaper: () -> Unit,
     onBack: () -> Unit,
+    /** What Live Weather's banner adds while *Turn rain to snow* is on ([SettingsUiModel.liveWeatherRainToSnowNote]), or null. */
+    rainToSnowNote: String? = null,
 ) {
     var showApiKey by remember { mutableStateOf(false) }
     var showWeatherApiComKey by remember { mutableStateOf(false) }
@@ -155,7 +157,7 @@ internal fun WeatherTimeScreen(
         }
     }
     fun openPhonePage(intent: Intent) {
-        runCatching { context.startActivity(intent) }
+        val _ = runCatching { context.startActivity(intent) }
     }
     // Asks for exactly what [kind] needs and acts on the answer: the choice stored when granted, kept
     // when refused, and PaperScrape's page opened when the system will not ask again.
@@ -554,7 +556,9 @@ internal fun WeatherTimeScreen(
                 )
                 LiveWeatherStatus.OK -> SettingsBanner(
                     "Real conditions are driving this scene's clouds and precipitation, so their " +
-                        "screens leave them to the forecast. Their colours stay editable.",
+                        "screens leave them to the forecast. Their colours stay editable." +
+                        // *Turn rain to snow* (decision 140): the forecast's rain falls as snow.
+                        (rainToSnowNote?.let { " $it" } ?: ""),
                 )
                 // OFF while the switch is on: no wallpaper engine has reported yet (the preview never
                 // publishes, the home-screen engine only once visible again), or the provider or a key

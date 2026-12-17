@@ -7,17 +7,15 @@ import org.junit.Test
 import java.io.File
 
 /**
- * **The `Canvas` loop runs only on an engine that has fallen back to `Canvas` and holds a surface** (v5.15, inventory
- * I-913 to I-916; the maintainer's *«E sì»* of 2026-10-19).
+ * **The `Canvas` loop runs only on an engine that has fallen back to `Canvas` and holds a surface.**
  *
- * The error of 2026-10-17: the picker's preview of a stopped package, left spinning in the picker's task, was bound
- * once the package could start again, to a window nobody shows -- an engine with no surface, ever, and no GL thread,
- * since that thread is born with the first surface. Visible, it started the `Canvas` loop on `drawing` alone, and the
- * loop called `lockCanvas` on nothing ten times a second while the screen was on, each call held by Android up to 100 ms
- * on the main thread: about 4 % of a core, and every message of the main thread late by about 50 ms (measured on the
- * BV6600, round v5.15A). The rules are [GlLifecyclePolicy]'s, pure; that the engine asks them where it starts and
- * where it draws a `Canvas` frame is held on its source, because the engine is a `WallpaperService.Engine` and cannot be
- * built on the JVM.
+ * The case it prevents: the picker's preview of a stopped package, left spinning in the picker's task, is bound once
+ * the package can start again, to a window nobody shows -- an engine with no surface, ever, and no GL thread, since
+ * that thread is born with the first surface. Visible, a `Canvas` loop started on `drawing` alone calls `lockCanvas`
+ * on nothing ten times a second while the screen is on, each call held by Android up to 100 ms on the main thread:
+ * about 4 % of a core, and every message of the main thread late by about 50 ms (measured on the BV6600). The rules
+ * are [GlLifecyclePolicy]'s, pure; that the engine asks them where it starts and where it draws a `Canvas` frame is
+ * held on its source, because the engine is a `WallpaperService.Engine` and cannot be built on the JVM.
  */
 class CanvasLoopSurfaceTest {
 
@@ -37,7 +35,7 @@ class CanvasLoopSurfaceTest {
     @Test
     fun `the engine of 2026-10-17 - visible, no surface, no GL thread - runs no loop`() {
         assertFalse(GlLifecyclePolicy.canvasLoopMayRun(canvasFallback = false, hasSurface = false, hasGlThread = false, destroyed = false))
-        // And it is not counted on screen, nor does its weather loop run (inventory I-918).
+        // And it is not counted on screen, nor does its weather loop run.
         assertFalse(GlLifecyclePolicy.countsAsVisible(visible = true, hasSurface = false))
         assertTrue(GlLifecyclePolicy.countsAsVisible(visible = true, hasSurface = true))
         assertFalse(GlLifecyclePolicy.countsAsVisible(visible = false, hasSurface = true))

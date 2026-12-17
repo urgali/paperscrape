@@ -65,8 +65,8 @@ object SceneSpace {
     const val HILL_LAYER_HEIGHT_FRACTION = 0.40f
 
     /**
-     * How far down its own band the hill is solid paper at every x. The crest runs over
-     * `0.13 +/- 0.09` of the layer ([hillCrestFraction]), so 0.22 is the lowest it reaches and 0.26
+     * How far down its own band the hill is solid paper at every x. The crest runs within
+     * `0.13 +/- 0.09` of the layer ([hillCrestFraction]), so 0.22 is the lowest it can reach and 0.26
      * keeps a margin: anything placed above this line can stand in open sky. Mountains, the lake's lower edge
      * and the rainbow's base anchor here too, so they meet the hills at every x. Re-derive it if the
      * crest's amplitude changes.
@@ -87,21 +87,88 @@ object SceneSpace {
 
     /**
      * How far down the hill layer its crest stands at [f] across the hill's tile (0..1, two screen
-     * widths), at [hillsVariation] and the theme's [phase]: a sine, two whole waves per tile,
-     * `0.13 +/- 0.09 x variation`. **The one statement of the crest**: `PaperRenderer.buildBaseHillPath`
-     * draws the hills with it and [towerDrawnDepth] plants the towers by it, so the two cannot drift.
+     * widths), at [hillsVariation] and the theme's [phase]: three sines of 2, 3 and 5 waves a tile, weighted
+     * 0.55, 0.30 and 0.15, so the humps along the tile differ in height and width and the line comes round
+     * whole at the tile's end. The weights sum to 1, so the crest stays within `0.13 +/- 0.09 x variation`;
+     * its highest hump, over every phase [hillCrestPhase] can give, reaches 0.84 to 0.90 of that swing
+     * (decision 139). **The one statement of the crest**: `PaperRenderer.buildBaseHillPath` draws the hills
+     * with it and [towerDrawnDepth] plants the towers by it, so the two cannot drift.
      */
     fun hillCrestFraction(f: Float, hillsVariation: Float, phase: Float): Float {
         val amp = HILL_CREST_MAX_AMPLITUDE_FRACTION * hillsVariation.coerceIn(0f, 1f)
-        return HILL_CREST_CENTRE_FRACTION + amp * kotlin.math.sin(f * 4f * kotlin.math.PI.toFloat() + phase)
+        return HILL_CREST_CENTRE_FRACTION + amp * hillCrestWave(f, phase)
+    }
+
+    /** The crest's wave at [f] across the tile for [phase], within -1..1: [hillCrestFraction] before its amplitude. */
+    fun hillCrestWave(f: Float, phase: Float): Float {
+        val w = f * 2f * kotlin.math.PI.toFloat()
+        return 0.55f * kotlin.math.sin(2f * w + phase) +
+            0.30f * kotlin.math.sin(3f * w + phase * 1.618f + 2.0f) +
+            0.15f * kotlin.math.sin(5f * w + phase * 2.414f + 4.0f)
+    }
+
+    /** How many points across the tile [hillCrestShape] reads the crest at. */
+    const val HILL_SHAPE_SAMPLES = 2048
+
+    /**
+     * What the crest of one [phase] is like, for whoever stands on it (decision 139): [valleyWave], the wave at its lowest
+     * point; [highTileX0] and [highTileX1], its two highest humps -- every built-in theme's crest has two big humps a tile
+     * and one or two small ones -- the left one first; and [humpTileX], every hump of the tile, the big and the small, left to
+     * right (the lake's parasols stand a group on each, decision 137). All as a ground object's tile fraction
+     * ([hillCrestYFraction]'s); a big hump's value in [humpTileX] is the same float as [highTileX0] or [highTileX1].
+     */
+    class HillCrestShape(
+        val phase: Float, val valleyWave: Float, val highTileX0: Float, val highTileX1: Float, val humpTileX: FloatArray,
+    )
+
+    /**
+     * [HillCrestShape] of the crest at [phase], read at [HILL_SHAPE_SAMPLES] points: new objects each call, so its caller
+     * keeps it while the phase stays (the renderer, once a theme).
+     */
+    fun hillCrestShape(phase: Float): HillCrestShape {
+        val n = HILL_SHAPE_SAMPLES
+        var valley = -2f
+        var best0 = 2f
+        var at0 = 0
+        var best1 = 2f
+        var at1 = 0
+        val humps = ArrayList<Float>(6)
+        var prev = hillCrestWave((n - 1) / n.toFloat(), phase)
+        var cur = hillCrestWave(0f, phase)
+        for (i in 0 until n) {
+            val next = hillCrestWave(((i + 1) % n) / n.toFloat(), phase)
+            if (cur > valley) valley = cur
+            // A hump: the crest stands highest, its wave lowest, between its two neighbours.
+            if (cur < prev && cur <= next) {
+                humps.add(tileXOfCrest(i / n.toFloat()))
+                if (cur < best0) {
+                    best1 = best0; at1 = at0; best0 = cur; at0 = i
+                } else if (cur < best1) {
+                    best1 = cur; at1 = i
+                }
+            }
+            prev = cur
+            cur = next
+        }
+        val x0 = tileXOfCrest(at0 / n.toFloat())
+        val x1 = tileXOfCrest(at1 / n.toFloat())
+        return HillCrestShape(phase, valley, minOf(x0, x1), maxOf(x0, x1), humps.sorted().toFloatArray())
+    }
+
+    /** The ground object's tile fraction standing under the crest's point [f] ([hillCrestYFraction]'s `+ 0.25` undone). */
+    private fun tileXOfCrest(f: Float): Float {
+        val x = f - 0.25f
+        return x - kotlin.math.floor(x)
     }
 
     /**
-     * A theme's crest phase: the hills' own per-theme shift, from the theme's seed -- for hill layer
-     * [layer], of which the scene draws one. Integer arithmetic on the id's hash, which the Java
-     * language specifies exactly, so every device draws the same crest.
+     * A theme's crest phase: the hills' own shift, from the theme's seed alone, for hill layer [layer], of which the
+     * scene draws one. The same every day (decision 139): the hills change only as the screen scrolls along their
+     * tile, and the towers are planted by the same crest. Integer arithmetic on the id's hash, which the Java language
+     * specifies exactly, so every device draws the same crest.
      */
-    fun hillCrestPhase(themeId: String, layer: Int = 0): Float = ((themeId.hashCode().toLong() * 31 + layer) % 628L) / 100f
+    fun hillCrestPhase(themeId: String, layer: Int = 0): Float =
+        ((themeId.hashCode().toLong() * 31 + layer) % 628L) / 100f
 
     /**
      * The crest's height on screen above a ground object at [tileFractionX], as a fraction of screen
@@ -224,7 +291,7 @@ object SceneSpace {
 
     /**
      * Where the distant houses stop shrinking: as small as a house standing 0.5922 down the screen,
-     * 25 px under the horizon, where a small house is 14.0 px tall on the BV6600 (the maintainer's
+     * 25 px under the horizon, where a small house is 14.0 px tall on the BV6600 (the distant house's
      * 14 px minimum; 0.592 gives 13.84). The projection is zero at and above the horizon, where the
      * mountains are, so a house sized by it alone would vanish, and its details (a window, the
      * chalet's attic, the snow's lip) would fall under the 2 px every drawn detail is held to.
@@ -638,9 +705,8 @@ object SceneSpace {
     /**
      * An adult pedestrian: 1.75 m across the 80 local units of content the walk sprites carry
      * inside their 84-unit canvas. The children are drawn 52 units tall in the same canvas, 0.65 of
-     * an adult (1.14 m) with a child's share of leg, so one scale serves both; 0.65 is the
-     * maintainer's choice from photographs on the phone (0.70 read as a short adult, 0.60 as a dot
-     * at night).
+     * an adult (1.14 m) with a child's share of leg, so one scale serves both; 0.65 is decision 34,
+     * chosen from photographs on the phone (0.70 reads as a short adult, 0.60 as a dot at night).
      *
      * **The children's height is written in five places**, moved together: the drawing,
      * `VehiclePedestrianScaleTest.CHILD_SPRITE_UNITS_TALL`, `PrecipitationScaleTest.childMetres`

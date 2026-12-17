@@ -5,9 +5,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * **Half the windows of a house lit at night, and the lights and the people changing one at a time**
- * (`DESIGN_NOTES.md` §12, decision 55; [WindowRoster]). Asked of every
- * house of the twelve built-in streets and of the six buildings among the houses of each, as the renderer
+ * **Half the windows of a house lit at night, and the lights and the people changing one at a time**, the people
+ * coming and going (`DESIGN_NOTES.md` §12, decisions 54 and 55; [WindowRoster]). Asked of every
+ * house of the twelve built-in streets and of the seven buildings among the houses of each, as the renderer
  * builds their rosters.
  */
 class WindowRosterTest {
@@ -18,7 +18,7 @@ class WindowRosterTest {
 
     /**
      * Every house of the twelve streets with its roster, as `SceneObjectRenderer.giveRoster` makes one, and the
-     * six buildings among the houses of every street with theirs, as the renderer makes them
+     * seven buildings among the houses of every street with theirs, as the renderer makes them
      * (`SceneObjectRenderer.storefronts`: each from its identity, dealt by `dealStorefront`); a place itself
      * has no roster.
      */
@@ -28,7 +28,9 @@ class WindowRosterTest {
             val seed = theme.id.hashCode()
             fun add(spec: StaticSceneObject, family: BuildingFamily, deal: NeighbourhoodComposer.Deal) {
                 val buildingSeed = SceneObjectRenderer.buildingSeedOf(spec)
-                val people = WindowOccupants.occupantCount(seed, buildingSeed, deal.peopleWindows, family.kind)
+                val people = WindowRoster.neverEmpty(
+                    WindowOccupants.occupantCount(seed, buildingSeed, deal.peopleWindows, family.kind), deal.peopleWindows, family.kind,
+                )
                 val plan = WindowRoster.plan(seed, buildingSeed, deal.windowCount, deal.paneCount, people, family.kind == WindowBuildingKind.HOUSE)
                 out += Building(theme.id, spec, family, deal, plan)
             }
@@ -58,10 +60,10 @@ class WindowRosterTest {
     @Test
     fun `the twelve streets give enough houses and shops to test, each within a state's 32 windows`() {
         assertTrue("houses: ${houses().size}", houses().size > 60)
-        assertEquals("the six buildings among the houses of every street", 6 * ThemeCatalog.ALL.size, shops().size)
+        assertEquals("the seven buildings among the houses of every street", Storefront.ALL.size * ThemeCatalog.ALL.size, shops().size)
         assertEquals(
-            "the shop and the two stations among them",
-            3 * ThemeCatalog.ALL.size,
+            "the shop, the two stations and the hospital among them",
+            4 * ThemeCatalog.ALL.size,
             shops().count { it.family === NeighbourhoodTable.STOREFRONTS.getValue(Storefront.SHOP) || it.family.kind == WindowBuildingKind.STATION },
         )
         // Every building fits a state's two halves.
@@ -81,12 +83,79 @@ class WindowRosterTest {
                 val lit = WindowRoster.litMask(state)
                 val people = WindowRoster.peopleMask(state)
                 assertEquals("${b.theme}: the same number lit in every state", p.lit, Integer.bitCount(lit))
-                assertEquals("${b.theme}: the same number of people in every state", p.people, Integer.bitCount(people))
+                // The people come and go (decision 55): one person at most is in the room, away from the glass.
+                assertTrue("${b.theme}: everybody at the windows, or all but one", Integer.bitCount(people) in (p.people - 1).coerceAtLeast(0)..p.people)
                 assertEquals("${b.theme}: nobody at dark glass", people, people and lit)
                 assertEquals("${b.theme}: people only at windows", 0, people ushr p.windows)
                 assertEquals("${b.theme}: only its own panes lit", 0, if (p.panes >= 32) 0 else lit ushr p.panes)
             }
         }
+    }
+
+    /**
+     * **The people come and go** (decision 55) and **the floors' revision 2** (decision 54): in a house one person at a
+     * time walks into the room and comes back, and its people go first to the windows nobody has stood at, so every
+     * window of a house with somebody in it has somebody at it within the walk -- every storey now and then. And nobody
+     * is dealt to no window: a house, a station or a hospital dealt nobody has one person.
+     */
+    @Test
+    fun `a house's people come and go, and every window has somebody at it now and then`() {
+        var housesWithRoom = 0
+        var lit = 0
+        for (b in houses()) {
+            val p = b.plan
+            if (p.people == 0) continue
+            var inside = false
+            for (s in 0..WindowRoster.STEPS) {
+                val away = (0 until p.people).count { p.seat(s, it) == WindowRoster.INSIDE }
+                assertTrue("${b.theme}: one person in the room at most", away <= 1)
+                if (away == 1) inside = true
+                assertEquals("${b.theme}: the seats are the occupied windows",
+                    WindowRoster.peopleMask(p.states[s]), (0 until p.people).map { p.seat(s, it) }.filter { it >= 0 }.fold(0) { m, w -> m or (1 shl w) })
+            }
+            if (inside) housesWithRoom++
+            var seen = 0
+            for (state in p.states) seen = seen or WindowRoster.peopleMask(state)
+            assertEquals("${b.theme}: every window of the house reached in the walk", (1 shl p.windows) - 1, seen)
+            lit++
+        }
+        assertTrue("houses whose people walk into the room: $housesWithRoom of $lit", housesWithRoom * 10 >= lit * 9)
+        // The round: a person who changes window goes to one nobody has stood at since the round began, while there is one;
+        // once every window has had somebody, the round starts again from where they stand.
+        var tourMoves = 0
+        for (b in houses()) {
+            val p = b.plan
+            if (p.people == 0) continue
+            val all = (1 shl p.windows) - 1
+            var visited = WindowRoster.peopleMask(p.states[0])
+            for (s in 1..WindowRoster.STEPS) {
+                val before = WindowRoster.peopleMask(p.states[s - 1])
+                val after = WindowRoster.peopleMask(p.states[s])
+                val came = after and before.inv()
+                if (came == 0) continue
+                val mover = WindowRoster.moverBetween(p, s - 1, s)
+                val fromWindow = mover >= 0 && p.seat(s - 1, mover) >= 0
+                if (fromWindow) {
+                    val unseen = all and before.inv() and visited.inv()
+                    if (unseen != 0) {
+                        assertTrue("${b.theme} step $s: to a window nobody has stood at in the round", came and unseen != 0)
+                        tourMoves++
+                    }
+                }
+                visited = visited or came
+                if (fromWindow && visited and all == all) visited = after
+            }
+        }
+        assertTrue("moves to a window not yet reached in the round: $tourMoves", tourMoves > 500)
+        assertEquals(1, WindowRoster.neverEmpty(0, 4, WindowBuildingKind.HOUSE))
+        assertEquals(1, WindowRoster.neverEmpty(0, 4, WindowBuildingKind.STATION))
+        assertEquals(0, WindowRoster.neverEmpty(0, 0, WindowBuildingKind.HOUSE))
+        assertEquals(0, WindowRoster.neverEmpty(0, 4, WindowBuildingKind.COMMERCIAL))
+        assertEquals(0, WindowRoster.neverEmpty(0, 4, WindowBuildingKind.SKYSCRAPER))
+        assertEquals(3, WindowRoster.neverEmpty(3, 4, WindowBuildingKind.HOUSE))
+        assertTrue("no house of the streets with windows and nobody", houses().none { it.plan.windows > 0 && it.plan.people == 0 })
+        assertTrue("no station or hospital with windows and nobody",
+            shops().filter { it.family.kind == WindowBuildingKind.STATION }.none { it.plan.windows > 0 && it.plan.people == 0 })
     }
 
     @Test
@@ -126,7 +195,9 @@ class WindowRosterTest {
                 val carried = off == 1 && on == 1 && left == 1 && came == 1 &&
                     WindowRoster.litMask(before) and WindowRoster.litMask(after).inv() == WindowRoster.peopleMask(before) and WindowRoster.peopleMask(after).inv()
                 val nothing = off == 0 && on == 0 && left == 0 && came == 0
-                assertTrue("${b.theme} at tick $tick: off $off on $on left $left came $came", lightOnly || personOnly || carried || nothing)
+                // In a house: a person who walks into the room, or comes back from it, the lights as they were.
+                val room = b.family.kind == WindowBuildingKind.HOUSE && off == 0 && on == 0 && left + came == 1
+                assertTrue("${b.theme} at tick $tick: off $off on $on left $left came $came", lightOnly || personOnly || carried || nothing || room)
             }
         }
     }
@@ -166,8 +237,11 @@ class WindowRosterTest {
             val theme = b.theme.hashCode()
             val seed = SceneObjectRenderer.buildingSeedOf(b.spec)
             val people = WindowRoster.peopleMask(b.plan.states[0])
+            val dealt = WindowOccupants.occupantCount(theme, seed, b.deal.peopleWindows, b.family.kind)
             for (w in 0 until b.plan.windows) {
-                val before = WindowOccupants.isOccupied(theme, seed, w, b.deal.windowCount, b.family.kind, 1f, b.deal.peopleWindows)
+                // Dealt nobody, the one person ([WindowRoster.neverEmpty]) stands at the window ranked first.
+                val before = if (dealt == 0) WindowOccupants.rankOf(theme, seed, w, b.plan.windows) == 0
+                else WindowOccupants.isOccupied(theme, seed, w, b.deal.windowCount, b.family.kind, 1f, b.deal.peopleWindows)
                 assertEquals("${b.theme} window $w", before, people and (1 shl w) != 0)
             }
         }
@@ -187,27 +261,28 @@ class WindowRosterTest {
     }
 
     @Test
-    fun `calm, a change every couple of minutes and a light's fade of two seconds`() {
+    fun `a change every half minute to a minute, and a light's fade of two seconds`() {
         for (b in buildings) {
             assertTrue(b.plan.period >= WindowRoster.TICK_MIN_SECONDS && b.plan.period <= WindowRoster.TICK_MAX_SECONDS)
             assertTrue(b.plan.phase >= 0.0 && b.plan.phase < b.plan.period)
-            // The rhythm itself, not the constants: no building changes more often than once a
-            // minute, none waits more than five: nothing in the scene moves quickly.
-            assertTrue("${b.theme}: a change every ${b.plan.period} s", b.plan.period in 60.0..300.0)
+            // The rhythm itself, not the constants (every 30 to 60 s somebody changes window, decision 55): nobody
+            // stands at one window for minutes, and no building changes more often than every half minute.
+            assertTrue("${b.theme}: a change every ${b.plan.period} s", b.plan.period in 30.0..60.0)
         }
         assertTrue(WindowRoster.FADE_SECONDS < WindowRoster.TICK_MIN_SECONDS)
         // Two buildings of a street do not change in step.
         val periods = houses().filter { it.theme == "autumn" }.map { it.plan.period }.toSet()
         assertTrue("autumn's houses keep clocks of their own: $periods", periods.size > 3)
         // A light fades, it does not blink: across a change it goes through the values in between. A
-        // light alone, the first change of a house that swaps one (a light a walker takes along waits
+        // light alone, the first change of a house that swaps one -- one step in three (a light a walker takes along waits
         // for them to be out: `WindowWalkTest`).
-        val b = houses().first {
-            WindowRoster.litMask(it.plan.states[0]) != WindowRoster.litMask(it.plan.states[1]) && WindowRoster.moverBetween(it.plan, 0, 1) < 0
+        val b = houses().first { h ->
+            (1..WindowRoster.STEPS).any { WindowRoster.litMask(h.plan.states[it - 1]) != WindowRoster.litMask(h.plan.states[it]) && WindowRoster.moverBetween(h.plan, it - 1, it) < 0 }
         }
         val p = b.plan
-        val change = (p.period - p.phase) // the first tick
-        val off = WindowRoster.litMask(p.states[0]) and WindowRoster.litMask(p.states[1]).inv()
+        val step = (1..WindowRoster.STEPS).first { WindowRoster.litMask(p.states[it - 1]) != WindowRoster.litMask(p.states[it]) && WindowRoster.moverBetween(p, it - 1, it) < 0 }
+        val change = WindowRoster.tickTime(p, step.toLong())
+        val off = WindowRoster.litMask(p.states[step - 1]) and WindowRoster.litMask(p.states[step]).inv()
         val pane = Integer.numberOfTrailingZeros(off)
         val amounts = (0..20).map { i -> WindowWalk.litAmount(p, b.layout, SceneTime(change + i * 0.1), pane) }
         assertEquals("lit just before the change", 1f, WindowWalk.litAmount(p, b.layout, SceneTime(change - 0.01), pane), 0f)

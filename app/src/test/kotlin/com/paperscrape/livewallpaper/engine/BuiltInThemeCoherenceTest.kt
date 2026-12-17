@@ -9,10 +9,10 @@ import org.junit.Test
 /**
  * Every built-in theme has to present a scene that is internally consistent.
  *
- * These are not style opinions. Each assertion below names a combination that was actually
- * shipping and that nobody would defend if asked: beach umbrellas standing in snow, dolphins in
- * the Arctic, an Autumn theme with midsummer foliage, a winter village whose roofs are bare and
- * whose people are in shorts because the seasonal presentation flag defaulted to off.
+ * These are not style opinions. Each assertion below names a combination nobody would defend if
+ * asked: beach umbrellas standing in snow, dolphins in the Arctic, an Autumn theme with midsummer
+ * foliage, a winter village whose roofs are bare and whose people are in shorts because the seasonal
+ * presentation flag is off.
  *
  * The point of pinning them is that every one is a *default*, and a default is invisible until
  * someone installs the app fresh — there is no test a running build fails.
@@ -47,8 +47,8 @@ class BuiltInThemeCoherenceTest {
     @Test
     fun `winter is the season and christmas is the decoration`() {
         // The whole point of the split. `winter` says snow settled and people dressed for it;
-        // `christmas` says lights went up. They were one flag, which made a plain snowy January
-        // impossible -- every winter tree came with fairy lights -- and made Christmas cost a
+        // `christmas` says lights went up. One flag would make a plain snowy January impossible
+        // -- every winter tree would come with fairy lights -- and would make Christmas cost a
         // full winter presentation whether you wanted one or not.
         val winter = defaults("winter")
         assertTrue("Winter must present as winter", winter.winterColorsEnabled)
@@ -131,8 +131,8 @@ class BuiltInThemeCoherenceTest {
             assertFalse("$id shows beach umbrellas", defaults(id).parasols.visible)
         }
         assertFalse("new_year is a night scene", defaults("new_year").parasols.visible)
-        // And they are still there where they belong, so this has not been fixed by deleting
-        // the category everywhere.
+        // And they are there where they belong, so the rule is not met by deleting the
+        // category everywhere.
         assertTrue("beach must keep its umbrellas", defaults("beach").parasols.visible)
     }
 
@@ -142,7 +142,7 @@ class BuiltInThemeCoherenceTest {
         assertTrue("tundra should have its meltwater", lake.visible)
         assertFalse("a sailboat in the Arctic", lake.sailboatsVisible)
         assertFalse("dolphins in the Arctic", lake.dolphinsVisible)
-        // Beach is the theme these belong to, and still has them.
+        // Beach is the theme these belong to, and has them.
         val beach = defaults("beach").lake
         assertTrue(beach.sailboatsVisible)
         assertTrue(beach.dolphinsVisible)
@@ -173,9 +173,9 @@ class BuiltInThemeCoherenceTest {
 
     @Test
     fun `pumpkins stay in the two themes that are about pumpkins`() {
-        // Halloween joined Autumn here rather than being excused from the rule. A pumpkin is the
+        // Halloween stands with Autumn here rather than being excused from the rule. A pumpkin is the
         // one object that says Halloween, and a theme that needs it switched on by hand in a menu
-        // before it reads as Halloween is a theme that does not work. Every other theme still has
+        // before it reads as Halloween is a theme that does not work. Every other theme has
         // to leave them off.
         val pumpkinThemes = setOf("autumn", "halloween")
         ThemeCatalog.ALL.filter { it.id !in pumpkinThemes }.forEach { theme ->
@@ -187,9 +187,8 @@ class BuiltInThemeCoherenceTest {
     }
 
     /**
-     * **Where the snowmen stand as each theme ships, on all twelve** (v5.16, inventory I-1028: the test below names the warm
-     * themes and the three that snow, and left Halloween, Autumn, Spring and New Year unpinned) -- and the scarecrows that
-     * share their places: on Halloween alone, at the snowmen's 50 % (*«il resto, si a tutte»*, 2026-10-21).
+     * **Where the snowmen stand as each theme ships, on all twelve**, Halloween, Autumn, Spring and New Year included --
+     * and the scarecrows that share their places: on Halloween alone, at the snowmen's 50 % (decision 80).
      */
     @Test
     fun `the snowmen and the scarecrows stand where each theme ships them, on every theme`() {
@@ -205,9 +204,9 @@ class BuiltInThemeCoherenceTest {
     }
 
     /**
-     * **Everything v5.16 added to Halloween is on as the Halloween theme ships and off on every other** (*«il resto, si a
-     * tutte»* and, for the night by day, *«deve diventare il nuovo default del tema halloween»*, 2026-10-21); and the
-     * Christmas decorations, three switches since v5.16, ship together on Christmas alone, so no theme ships both sides.
+     * **Every Halloween switch is on as the Halloween theme ships and off on every other** (decision 75
+     * and, for the night by day, decision 82); and the
+     * Christmas decorations, three switches, ship together on Christmas alone, so no theme ships both sides.
      */
     @Test
     fun `the Halloween theme ships every new switch on, no other theme any, and none ships both decorations`() {
@@ -216,7 +215,7 @@ class BuiltInThemeCoherenceTest {
             val halloween = theme.id == "halloween"
             assertEquals(theme.id, halloween, c.laughingMoonEnabled)
             assertEquals(theme.id, halloween, c.nightSkyByDayEnabled)
-            // v5.17's still moon, the same way (*«Sì a tutte»* to the table of v5.17A, its row 14, 2026-10-24).
+            // The still moon, the same way (decision 86).
             assertEquals(theme.id, halloween, c.stillMoonEnabled)
             assertEquals(theme.id, halloween, c.halloweenDecorationsEnabled)
             assertEquals(theme.id, halloween, c.bloodRainEnabled)
@@ -249,9 +248,8 @@ class BuiltInThemeCoherenceTest {
 
     @Test
     fun `the beach stands on sand, not on the sea`() {
-        // The ground took `hillColorsDay[0]`, which for Beach is the water colour: the shore
-        // rendered teal. Only entry 0 of that array is read since the scene dropped to one hill
-        // layer, so the sand tones behind it were never reachable.
+        // The ground takes `hillColorsDay[0]`, the only entry of that array the scene's one hill
+        // layer reads: for Beach it has to be sand, or the shore renders in the water's teal.
         assertEquals(0xFFEFD9A3.toInt(), defaults("beach").hillsColorDay)
     }
 

@@ -2,8 +2,7 @@ package com.paperscrape.livewallpaper.engine
 
 /**
  * How a person at a window walks out of it, and into another: **nobody at a window appears or
- * disappears from one frame to the next** (the maintainer, 2026-10-09: *«le persone devono "camminare"
- * e uscire dalla visuale finestre, non sparire»*, closing included).
+ * disappears from one frame to the next** (decision 59, closing included).
  *
  * - **A person who changes window** ([WindowRoster]: in a house, and in a business while it is open)
  *   walks sideways out of their window, hidden by the wall beside it, and into the other from its side.
@@ -612,9 +611,10 @@ internal object WindowWalk {
         out.stateNow = now
         out.stateBefore = before
         out.since = since
-        // Whoever the last change moved has arrived once the building's longest move is over: from then
-        // until the next change -- most of the 100 to 160 seconds between two -- nobody is asked about.
-        val mover = if (since < layout.longestMove) WindowRoster.moverBetween(plan, before, now) else -1
+        // Whoever the last change moved has arrived once the building's longest move is over, or the walk into or out of
+        // the room ([ROOM_WALK_MARGIN_SECONDS] more): from then until the next change -- most of the 30 to 60 seconds
+        // between two -- nobody is asked about.
+        val mover = if (since < layout.longestMove + ROOM_WALK_MARGIN_SECONDS) WindowRoster.moverBetween(plan, before, now) else -1
         val shown = if (doorway == null || doorway.shown < 0) plan.people else doorway.shown
         val walker = doorway?.walker ?: -1
         for (person in 0 until plan.people) {
@@ -626,14 +626,33 @@ internal object WindowWalk {
             val seat = plan.seat(now, person)
             if (person == mover) {
                 val from = plan.seat(before, person)
-                if (since < moveTime(layout, from, seat)) {
+                if (from == WindowRoster.INSIDE && seat >= 0) {
+                    // In from the room: from the side of the building's middle.
+                    val way = -layout.outward(seat)
+                    val entry = entryTime(layout, seat, way)
+                    if (since < entry) {
+                        out.add(person, seat, layout.centre(seat) - way * setOff(entry - since), way, -1, seat, -1)
+                        continue
+                    }
+                } else if (from >= 0 && seat == WindowRoster.INSIDE) {
+                    // Away into the room, toward the building's middle; then out of sight.
+                    val way = -layout.outward(from)
+                    if (since < exitTime(layout, from, way)) {
+                        out.add(person, from, layout.centre(from) + way * setOff(since), way, -1, from, -1)
+                    }
+                    continue
+                } else if (from >= 0 && seat >= 0 && since < moveTime(layout, from, seat)) {
                     addMover(layout, person, from, seat, since, out)
                     continue
                 }
             }
+            if (seat == WindowRoster.INSIDE) continue
             out.add(person, seat, layout.centre(seat), 1, seat, -1, -1)
         }
     }
+
+    /** How much longer than a building's longest move the walk into or out of a house's room may last. */
+    const val ROOM_WALK_MARGIN_SECONDS = 4.0
 
     private fun addDoorwayWalker(layout: Layout, doorway: Doorway, t: Double, out: Figures) {
         val window = doorway.window

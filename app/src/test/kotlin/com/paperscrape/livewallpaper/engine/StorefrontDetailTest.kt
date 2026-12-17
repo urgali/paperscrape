@@ -5,13 +5,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * **No part that says what a building is falls under two pixels, in any of the places** (v5.13; five a
- * built-in street since v5.13B2).
+ * **No part that says what a building is falls under two pixels, in any of the places.**
  *
- * Each of the six buildings among the houses can stand in each place of the street since v5.13
+ * Each of the six buildings among the houses can stand in each place of the street
  * ([StorefrontStreet]), drawn at the place's metre -- one metre a unit for every piece -- and its depth:
- * the far place is the smallest, since v5.13B2 the one at 0.356, a ninth farther than the far place of
- * before (2.14 px for 2.4 units at the smallest, Spring's, against 2.36 at New Year's in v5.13B). The generator draws every identity detail of the shop and the two
+ * the far place, at 0.356, is the smallest (2.14 px for 2.4 units at the smallest, Spring's). The generator
+ * draws every identity detail of the shop and the two
  * stations at 2.4 units or more (`tools/assets/buildings/civic.py`, `DETAIL`; the bag's handle and the gap
  * inside it, the doors' panel lines and the bars between their panes, the engine's lamps, bumper and light
  * bar, the light bar's base, the star's arms), and the school's eraser and the bar's red bar at 2.4 too.
@@ -25,10 +24,8 @@ import org.junit.Test
  *
  * What it does not cover, said here: the shared vocabulary every building of the street draws at every
  * depth -- window frames (1.5 units), door handles (1.8), the lantern's bracket (1.6), the school's flag
- * pole (1.2) and clock hands (1.0) -- which are lines, were under two pixels in the places their buildings
- * stood in before v5.13, and stay as they are by the maintainer's decision of 2026-10-12: he accepted the
- * recommendation that they are the drawing of every house in the town, which thickening them would change
- * (inventory I-633).
+ * pole (1.2) and clock hands (1.0) -- which are lines, fall under two pixels in the places, and stay as
+ * they are: they are the drawing of every house in the town, which thickening them would change.
  */
 class StorefrontDetailTest {
 

@@ -9,10 +9,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * **The police car's two beacons light as the taxi's sign does: they rise with the dusk, to 80 %.**
+ * **The police car's two beacons light as the taxi's sign does: lit by day, and with the dusk the other lamps' ramp over
+ * them, to 80 %.**
  *
- * Every lamp of the vehicles comes up on one ramp -- dark until the night's glow reaches 0.35, 80 % of full at 0.80 --
- * and the beacons are among them. A colour set after the alpha carries its own alpha, full, over it: beacons drawn that
+ * By day the beacons and the sign are drawn lit, whole (decision 121). Every lamp of
+ * the vehicles comes up on one ramp -- nothing until the night's glow reaches 0.35, 80 % of full at 0.80 -- drawn over
+ * that, and the beacons are among them. A colour set after the alpha carries its own alpha, full, over it: beacons drawn that
  * way would come on at once and whole in the frame the ramp first lights, and stay at full where every other lamp
  * stands at 80 %. The taxi's sign, drawn colour first, is the yardstick: the two cars are drawn in the same lane at the
  * same hour and their lamps read off the call the backend gets.
@@ -32,7 +34,8 @@ class PoliceBeaconRampTest {
             val red = police[SceneObjectRenderer.POLICE_LAMP_RED_LEFT_X]
             val blue = police[SceneObjectRenderer.POLICE_LAMP_BLUE_LEFT_X]
             if (dayBlend == 1f) {
-                assertTrue("by day nothing is lit: sign $sign, beacons $red and $blue", sign == null && red == null && blue == null)
+                // Lit by day, whole, and nothing of the night's ramp over them (decision 121).
+                assertTrue("by day the sign and the beacons are lit whole: sign $sign, beacons $red and $blue", sign == 255 && red == 255 && blue == 255)
                 continue
             }
             assertTrue("the taxi's sign is not lit at dayBlend $dayBlend", sign != null)
@@ -63,7 +66,7 @@ class PoliceBeaconRampTest {
                 ),
             ),
         )
-        val renderer = SceneObjectRenderer(layout, customization, context, "sunset")
+        val renderer = OneCarDeck.around(layout) { SceneObjectRenderer(layout, customization, context, "sunset") }
         val recorder = RectRecorder()
         renderer.draw(
             recorder, GroundGeometry(0f, 1080f), dayBlend = dayBlend,

@@ -37,8 +37,11 @@ import com.paperscrape.livewallpaper.engine.MoonConfig
 import com.paperscrape.livewallpaper.engine.CloudsConfig
 import com.paperscrape.livewallpaper.engine.PrecipitationConfig
 import com.paperscrape.livewallpaper.engine.PrecipitationType
+import com.paperscrape.livewallpaper.engine.RainToSnow
 import com.paperscrape.livewallpaper.engine.RainbowConfig
 import com.paperscrape.livewallpaper.engine.SceneCustomization
+import com.paperscrape.livewallpaper.engine.BuildingColourDice
+import com.paperscrape.livewallpaper.engine.rollsBuildingColours
 import com.paperscrape.livewallpaper.engine.defaultCustomizationFor
 import com.paperscrape.livewallpaper.engine.publicsCarriedOver
 import com.paperscrape.livewallpaper.engine.SceneObjectCatalog
@@ -174,6 +177,17 @@ data class WallpaperSettings(
     // The scroll settings are global, not per theme: how the wallpaper moves, not how a theme looks.
     val scrollBackground: Boolean = false, // whether sun/moon/sky scroll with the parallax hills
     val swipeScroll: Boolean = true, // whether swiping between home screens scrolls the wallpaper at all
+    // *Paper grain*, for the whole app: the crumpled paper over the scene (engine/PaperGrain.kt). Absent = on, also for
+    // whoever updates from a version without it.
+    val paperGrain: Boolean = true,
+    /**
+     * The scene's day (`engine/SceneDay.kt`): a count the wallpaper turns at the first showing of a new local date, and
+     * the date (days since 1970-01-01) it was last turned on, null until the first showing. Runtime state of this phone,
+     * like [swipeReported]: a backup does not carry it and a restore leaves it. Absent = day 0.
+     */
+    val sceneDay: Int = 0,
+    val sceneDayDate: Long? = null,
+    val sceneMonth: Int = 0,
     /**
      * Whether this phone's home screen has ever moved the wallpaper with a swipe: written once, by the
      * wallpaper, the first time an engine that is not a preview sees the offset move (`SwipeReport`).
@@ -244,7 +258,7 @@ enum class ObjectCategory {
     // `resetCategory(SHOPS)` puts back); whether they stand is BUILDINGS' switch. A store without these
     // keys is read as `WallpaperPrefs.readFlatCustomization` says.
     SHOPS,
-    // The public buildings (the school, the fire station, the police station): colours and opening hours
+    // The public buildings (the school, the fire station, the police station, the hospital): colours and opening hours
     // (`PUBLIC_HOURS_ENABLED` and its two hours), as SHOPS.
     PUBLICS,
     // Visibility and density only: the people's artwork is finished, and a tint over it is what
@@ -352,7 +366,7 @@ class WallpaperPrefs internal constructor(
         val TOWER_CLOSE_HOUR = floatPreferencesKey("tower_close_hour")
 
         /**
-         * The public buildings' opening hours (the school, the fire station and the police station). A
+         * The public buildings' opening hours (the school, the fire station, the police station and the hospital). A
          * store without them kept the school on the shops' hours: each reads the shops' in its place
          * until the first edit writes them ([carryPublicsOver], [Keys.SCRATCH_KNOWS_PUBLICS]).
          */
@@ -441,7 +455,11 @@ class WallpaperPrefs internal constructor(
         val HILLS_AUTO_MODE = stringPreferencesKey("hills_auto_mode")
         val SCROLL_BACKGROUND = booleanPreferencesKey("scroll_background")
         val SWIPE_SCROLL = booleanPreferencesKey("swipe_scroll")
+        val PAPER_GRAIN = booleanPreferencesKey("paper_grain")
         val SWIPE_REPORTED = booleanPreferencesKey("swipe_reported")
+        val SCENE_DAY = intPreferencesKey("scene_day")
+        val SCENE_DAY_DATE = longPreferencesKey("scene_day_date")
+        val SCENE_MONTH = intPreferencesKey("scene_month")
         val SCROLL_SPEED = floatPreferencesKey("scroll_speed")
         fun mountainVisible(front: Boolean) = booleanPreferencesKey("mountain_${if (front) "front" else "back"}_visible")
         fun mountainDensity(front: Boolean) = floatPreferencesKey("mountain_${if (front) "front" else "back"}_density")
@@ -541,6 +559,9 @@ class WallpaperPrefs internal constructor(
         val NIGHT_SKY_BY_DAY_ENABLED = booleanPreferencesKey("night_sky_by_day_enabled")
         val HALLOWEEN_DECORATIONS_ENABLED = booleanPreferencesKey("halloween_decorations_enabled")
         val BLOOD_RAIN_ENABLED = booleanPreferencesKey("blood_rain_enabled")
+
+        /** *Turn rain to snow* (decision 140), a Winter decoration's switch: absent, off, as in every theme. */
+        val RAIN_TO_SNOW_ENABLED = booleanPreferencesKey("rain_to_snow_enabled")
         val HEADLESS_HORSEMAN_ENABLED = booleanPreferencesKey("headless_horseman_enabled")
 
         /** *Moon stays in place*. Absent, it reads as the theme's own, as the switches above. */
@@ -654,7 +675,11 @@ class WallpaperPrefs internal constructor(
             parallaxStrength = prefs[Keys.PARALLAX_STRENGTH] ?: 1f,
             scrollBackground = prefs[Keys.SCROLL_BACKGROUND] ?: false,
             swipeScroll = prefs[Keys.SWIPE_SCROLL] ?: true,
+            paperGrain = prefs[Keys.PAPER_GRAIN] ?: true,
             swipeReported = prefs[Keys.SWIPE_REPORTED] ?: false,
+            sceneDay = prefs[Keys.SCENE_DAY] ?: 0,
+            sceneDayDate = prefs[Keys.SCENE_DAY_DATE],
+            sceneMonth = prefs[Keys.SCENE_MONTH] ?: 0,
             scrollSpeed = prefs[Keys.SCROLL_SPEED] ?: 0.15f,
             autoThemeByDate = prefs[Keys.AUTO_THEME_BY_DATE] ?: false,
             seasonalCalendar = seasonalCalendarFromJsonString(prefs[Keys.SEASONAL_CALENDAR]),
@@ -856,10 +881,11 @@ class WallpaperPrefs internal constructor(
             stillMoonEnabled = prefs[Keys.STILL_MOON_ENABLED] ?: defaults.stillMoonEnabled,
             halloweenDecorationsEnabled = halloweenDecorations,
             bloodRainEnabled = prefs[Keys.BLOOD_RAIN_ENABLED] ?: defaults.bloodRainEnabled,
+            rainToSnowEnabled = prefs[Keys.RAIN_TO_SNOW_ENABLED] ?: defaults.rainToSnowEnabled,
             headlessHorsemanEnabled = prefs[Keys.HEADLESS_HORSEMAN_ENABLED] ?: defaults.headlessHorsemanEnabled,
             santaEnabled = prefs[Keys.SANTA_ENABLED] ?: defaults.santaEnabled,
             fireworksEnabled = prefs[Keys.FIREWORKS_ENABLED] ?: defaults.fireworksEnabled,
-        ).let { DecorationExclusion.resolvedOn(it, defaults, themeId) }.let { read ->
+        ).let { DecorationExclusion.resolvedOn(it, defaults, themeId) }.let { RainToSnow.resolved(it, defaults) }.let { read ->
             // A store without *Keep the road* was written before it existed: read as the scene it drew (decisions 102
             // and 104), until the first edit writes what it reads ([pinKeepRoad]).
             if (prefs[Keys.KEEP_ROAD] != null) read else read.readAsDrawnBefore(SceneObjectCatalog.streetDrawnBefore(themeId))
@@ -940,10 +966,9 @@ class WallpaperPrefs internal constructor(
     /**
      * Writes [c] into the flat scratch keys -- the inverse of [readFlatCustomization], key for key,
      * the automatic day/night modes included: a field left out comes back at its default when the
-     * theme is restored from its archive, and the next edit writes that loss to disk.
-     * `ThemeCustomizationPersistenceTest.everyCustomizationFieldSurvivesTheArchiveRoundTrip` sets every
-     * field to a non-default and round-trips it, so a field added to [SceneCustomization] and
-     * forgotten here fails there -- provided the test sets it too.
+     * theme is restored from its archive, and the next edit writes that loss to disk. Nothing holds
+     * every field to it at once: each switch's store test takes its own through the archive and back
+     * (`ShootingStarsPreferenceStoreTest`, `PalmsPreferenceStoreTest`, `RainToSnowTest` among them).
      */
     private fun MutablePreferences.writeFlatCustomization(c: SceneCustomization) {
         fun variant(category: ObjectCategory, config: ObjectVariantConfig) {
@@ -1079,6 +1104,7 @@ class WallpaperPrefs internal constructor(
         this[Keys.STILL_MOON_ENABLED] = c.stillMoonEnabled
         this[Keys.HALLOWEEN_DECORATIONS_ENABLED] = c.halloweenDecorationsEnabled
         this[Keys.BLOOD_RAIN_ENABLED] = c.bloodRainEnabled
+        this[Keys.RAIN_TO_SNOW_ENABLED] = c.rainToSnowEnabled
         this[Keys.HEADLESS_HORSEMAN_ENABLED] = c.headlessHorsemanEnabled
         this[Keys.SANTA_ENABLED] = c.santaEnabled
         this[Keys.FIREWORKS_ENABLED] = c.fireworksEnabled
@@ -1144,6 +1170,7 @@ class WallpaperPrefs internal constructor(
         prefs[Keys.PARALLAX_STRENGTH] = settings.parallaxStrength
         prefs[Keys.SCROLL_BACKGROUND] = settings.scrollBackground
         prefs[Keys.SWIPE_SCROLL] = settings.swipeScroll
+        prefs[Keys.PAPER_GRAIN] = settings.paperGrain
         prefs[Keys.SCROLL_SPEED] = settings.scrollSpeed
         prefs[Keys.AUTO_THEME_BY_DATE] = settings.autoThemeByDate
         prefs.writeClothesCalendar(settings.clothesCalendar)
@@ -1316,6 +1343,9 @@ class WallpaperPrefs internal constructor(
     suspend fun setScrollBackground(enabled: Boolean) =
         store.editDurably { it[Keys.SCROLL_BACKGROUND] = enabled }
 
+    suspend fun setPaperGrain(enabled: Boolean) =
+        store.editDurably { it[Keys.PAPER_GRAIN] = enabled }
+
     suspend fun setSwipeScroll(enabled: Boolean) =
         store.editDurably { it[Keys.SWIPE_SCROLL] = enabled }
 
@@ -1325,6 +1355,14 @@ class WallpaperPrefs internal constructor(
      */
     suspend fun setSwipeReported() =
         store.editDurably { it[Keys.SWIPE_REPORTED] = true }
+
+    /** The scene's day turned ([com.paperscrape.livewallpaper.engine.SceneDay.turn]): its count, its date and the month count. */
+    suspend fun setSceneDay(day: Int, date: Long, month: Int) =
+        store.editDurably {
+            it[Keys.SCENE_DAY] = day
+            it[Keys.SCENE_DAY_DATE] = date
+            it[Keys.SCENE_MONTH] = month
+        }
 
     suspend fun setScrollSpeed(speed: Float) =
         store.editDurably { it[Keys.SCROLL_SPEED] = speed }
@@ -1507,13 +1545,13 @@ class WallpaperPrefs internal constructor(
 
     suspend fun setHillsColorDay(color: Int, forThemeId: String) =
         store.editDurably { it.ensureFreshPendingTheme(forThemeId)
-            it[Keys.HILLS_COLOR_DAY] = color
+            it.editingGround(forThemeId) { this[Keys.HILLS_COLOR_DAY] = color }
             it[Keys.PENDING_CUSTOMIZATION_THEME_ID] = forThemeId
         }
 
     suspend fun setHillsColorNight(color: Int, forThemeId: String) =
         store.editDurably { it.ensureFreshPendingTheme(forThemeId)
-            it[Keys.HILLS_COLOR_NIGHT] = color
+            it.editingGround(forThemeId) { this[Keys.HILLS_COLOR_NIGHT] = color }
             it[Keys.PENDING_CUSTOMIZATION_THEME_ID] = forThemeId
         }
 
@@ -1555,7 +1593,7 @@ class WallpaperPrefs internal constructor(
 
     suspend fun setMountainVisible(front: Boolean, visible: Boolean, forThemeId: String) =
         store.editDurably { it.ensureFreshPendingTheme(forThemeId)
-            it[Keys.mountainVisible(front)] = visible
+            it.editingGround(forThemeId) { this[Keys.mountainVisible(front)] = visible }
             it[Keys.PENDING_CUSTOMIZATION_THEME_ID] = forThemeId
         }
 
@@ -1567,13 +1605,13 @@ class WallpaperPrefs internal constructor(
 
     suspend fun setMountainColorDay(front: Boolean, color: Int, forThemeId: String) =
         store.editDurably { it.ensureFreshPendingTheme(forThemeId)
-            it[Keys.mountainColorDay(front)] = color
+            it.editingGround(forThemeId) { this[Keys.mountainColorDay(front)] = color }
             it[Keys.PENDING_CUSTOMIZATION_THEME_ID] = forThemeId
         }
 
     suspend fun setMountainColorNight(front: Boolean, color: Int, forThemeId: String) =
         store.editDurably { it.ensureFreshPendingTheme(forThemeId)
-            it[Keys.mountainColorNight(front)] = color
+            it.editingGround(forThemeId) { this[Keys.mountainColorNight(front)] = color }
             it[Keys.PENDING_CUSTOMIZATION_THEME_ID] = forThemeId
         }
 
@@ -1882,9 +1920,24 @@ class WallpaperPrefs internal constructor(
     suspend fun setStillMoonEnabled(enabled: Boolean, forThemeId: String) =
         setFlag(Keys.STILL_MOON_ENABLED, enabled, forThemeId)
 
-    /** *Blood rain*. */
+    /**
+     * *Blood rain*. Refused while *Turn rain to snow* is on ([RainToSnow.bloodRainAllowed], decision 140: the first on stays):
+     * a refused tap changes no switch, and the scratch space is stamped as the theme's before it returns.
+     */
     suspend fun setBloodRainEnabled(enabled: Boolean, forThemeId: String) =
-        setFlag(Keys.BLOOD_RAIN_ENABLED, enabled, forThemeId)
+        store.editDurably { it.ensureFreshPendingTheme(forThemeId)
+            it[Keys.PENDING_CUSTOMIZATION_THEME_ID] = forThemeId
+            if (enabled && !RainToSnow.bloodRainAllowed(readFlatCustomization(it, forThemeId))) return@editDurably
+            it[Keys.BLOOD_RAIN_ENABLED] = enabled
+        }
+
+    /** *Turn rain to snow* (decision 140). Refused while *Blood rain* is on ([RainToSnow.allowed]), as [setBloodRainEnabled]. */
+    suspend fun setRainToSnowEnabled(enabled: Boolean, forThemeId: String) =
+        store.editDurably { it.ensureFreshPendingTheme(forThemeId)
+            it[Keys.PENDING_CUSTOMIZATION_THEME_ID] = forThemeId
+            if (enabled && !RainToSnow.allowed(readFlatCustomization(it, forThemeId))) return@editDurably
+            it[Keys.RAIN_TO_SNOW_ENABLED] = enabled
+        }
 
     /** *Headless Horseman*, a plain per-theme switch as [setSantaEnabled]. */
     suspend fun setHeadlessHorsemanEnabled(enabled: Boolean, forThemeId: String) =
@@ -1985,6 +2038,7 @@ class WallpaperPrefs internal constructor(
         prefs.remove(Keys.STILL_MOON_ENABLED)
         prefs.remove(Keys.HALLOWEEN_DECORATIONS_ENABLED)
         prefs.remove(Keys.BLOOD_RAIN_ENABLED)
+        prefs.remove(Keys.RAIN_TO_SNOW_ENABLED)
         prefs.remove(Keys.HEADLESS_HORSEMAN_ENABLED)
         prefs[Keys.PENDING_CUSTOMIZATION_THEME_ID] = forThemeId
     }
@@ -2041,7 +2095,30 @@ class WallpaperPrefs internal constructor(
             prefs.remove(Keys.PALMS_ENABLED)
             prefs.remove(Keys.PALMS_INSTEAD_OF_TREES)
         }
+        prefs.rolledOnTheGroundNow(category, forThemeId)
         prefs[Keys.PENDING_CUSTOMIZATION_THEME_ID] = forThemeId
+    }
+
+    /**
+     * *Reset Towers*, *Reset Shops* and *Reset Public buildings* of a theme whose colours come from the die (decision 53):
+     * the group's colours rolled on the ground the user has now, the hills and the mountains as they are set, not on the
+     * theme's starting ground (decision 53). Any other category, or a theme whose colours
+     * are its own, keeps what removing its keys gave back.
+     */
+    private fun MutablePreferences.rolledOnTheGroundNow(category: ObjectCategory, forThemeId: String) {
+        val group = when (category) {
+            ObjectCategory.BUILDINGS -> BuildingColourDice.TOWERS
+            ObjectCategory.SHOPS -> BuildingColourDice.SHOPS
+            ObjectCategory.PUBLICS -> BuildingColourDice.PUBLICS
+            else -> return
+        }
+        val theme = themeKnownAs(forThemeId) ?: return
+        if (!rollsBuildingColours(theme)) return
+        val rolled = BuildingColourDice.pair(forThemeId, group, readFlatCustomization(this, forThemeId))
+        this[Keys.colorDay1(category)] = rolled[0]
+        this[Keys.colorNight1(category)] = rolled[1]
+        this[Keys.colorDay2(category)] = rolled[2]
+        this[Keys.colorNight2(category)] = rolled[3]
     }
 
     /** One category's own keys: the switch, the density, the two colour pairs and their two modes. */
@@ -2190,9 +2267,41 @@ class WallpaperPrefs internal constructor(
         remove(Keys.STILL_MOON_ENABLED)
         remove(Keys.HALLOWEEN_DECORATIONS_ENABLED)
         remove(Keys.BLOOD_RAIN_ENABLED)
+        remove(Keys.RAIN_TO_SNOW_ENABLED)
         remove(Keys.HEADLESS_HORSEMAN_ENABLED)
         remove(Keys.SANTA_ENABLED)
         remove(Keys.FIREWORKS_ENABLED)
+    }
+
+    /**
+     * [edit], a change of [forThemeId]'s ground -- its hills' colours, its mountains' colours or whether they show -- and,
+     * on a theme whose three groups start from the die ([rollsBuildingColours]), the die thrown again for each group
+     * whose colours are still the die's on the ground before ([BuildingColourDice.rerolledOver],
+     * decision 53): their four colours written in their keys. A colour the user
+     * chose stays as it is.
+     */
+    private fun MutablePreferences.editingGround(forThemeId: String, edit: MutablePreferences.() -> Unit) {
+        val theme = themeKnownAs(forThemeId)
+        if (theme == null || !rollsBuildingColours(theme)) {
+            edit()
+            return
+        }
+        val before = readFlatCustomization(this, forThemeId)
+        edit()
+        val after = readFlatCustomization(this, forThemeId)
+        val rolled = BuildingColourDice.rerolledOver(before, after, forThemeId)
+        for ((category, config) in listOf(
+            ObjectCategory.BUILDINGS to (after.buildings to rolled.buildings),
+            ObjectCategory.SHOPS to (after.shops to rolled.shops),
+            ObjectCategory.PUBLICS to (after.publics to rolled.publics),
+        )) {
+            val (worn, now) = config
+            if (worn == now) continue
+            this[Keys.colorDay1(category)] = now.colorDay1
+            this[Keys.colorNight1(category)] = now.colorNight1
+            this[Keys.colorDay2(category)] = now.colorDay2
+            this[Keys.colorNight2(category)] = now.colorNight2
+        }
     }
 
     /**
@@ -2248,7 +2357,7 @@ class WallpaperPrefs internal constructor(
     /**
      * A store written before *Winter clothes* (decision 130) reads the clothes as its palette's; at the first edit of the
      * theme ([ensureFreshPendingTheme]) and before the palette is changed, the clothes it reads are written under their own
-     * key, so changing or resetting the palette no longer changes them.
+     * key, so changing or resetting the palette does not change them.
      */
     private fun MutablePreferences.pinWinterClothes(themeId: String) {
         if (this[Keys.WINTER_CLOTHES] != null) return

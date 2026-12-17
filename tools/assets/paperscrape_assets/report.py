@@ -41,10 +41,10 @@ SHEET_LABEL_HEIGHT = 16
 #: cannot be imported from inside this package without a `sys.path` edit at call time.
 #: `tests/test_budget.py` asserts the two selections agree on the real tree, so the duplicate
 #: is a checked one rather than a remembered one.
-BUDGET_PERIMETER_PREFIXES = ("house", "tower", "restaurant", "bar", "school", "shop", "fire_station", "police_station")
+BUDGET_PERIMETER_PREFIXES = ("house", "tower", "restaurant", "bar", "school", "shop", "fire_station", "police_station", "hospital")
 BUDGET_PERIMETER_EXCLUDES = "_q"
 
-#: `Shipped perimeter (<n> PNG, the nine building families): <decoded> B decoded, <uploaded> B uploaded ...`
+#: `Shipped perimeter (<n> PNG, the ten building families): <decoded> B decoded, <uploaded> B uploaded ...`
 _BUDGET_MD_PERIMETER = re.compile(
     r"Shipped perimeter \((\d+) PNG[^)]*\): (\d+) B decoded, (\d+) B uploaded"
 )
@@ -88,9 +88,8 @@ def stale_reports(
 
     **A committed report goes stale without saying so.** `reports/runtime-inventory.json` and
     `reports/fidelity.json` are the output of a command that has to be re-run after a redraw; left
-    behind, they describe the drawing that was replaced -- a palm at 120x120 px with a 120x111
-    content box where the shipped crown is 168x144, content 157x119 -- and anyone answering a
-    question about the sprite from them gets the old geometry. Advice to re-measure rather than
+    behind, they describe the drawing the redraw replaced, canvas and content box, and anyone
+    answering a question about the sprite from them gets geometry that no longer ships. Advice to re-measure rather than
     trust them is advice a reader has to already suspect something to follow.
 
     A report going stale is not the defect; a report going stale **in silence** is. So this is run

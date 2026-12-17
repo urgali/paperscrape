@@ -122,7 +122,7 @@ class SpriteCacheTrimTest {
         /** Eight shipped sprites of different sizes, from a bird to a car's body. */
         val SPRITES = listOf(
             "car_body_saloon" to R.drawable.car_body_saloon,
-            "bird_body" to R.drawable.bird_body,
+            "bird_swallow_2" to R.drawable.bird_swallow_2,
             "car_body_estate" to R.drawable.car_body_estate,
             "cloud_body" to R.drawable.cloud_body,
             "firetruck_body" to R.drawable.firetruck_body,

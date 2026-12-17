@@ -19,8 +19,8 @@ import kotlin.math.abs
  *
  * This is deliberately *not* a fake clock injected into the app. A fake clock would only catch a
  * regression that went through the fake, and the defect this exists for --
- * `PaperRenderer.drawMoonWithPhase` calling `SunPositionCalculator.moonPhase()` while painting,
- * v5.4G -- would have gone straight past one. Moving the real clock catches any clock read on the
+ * `PaperRenderer.drawMoonWithPhase` calling `SunPositionCalculator.moonPhase()` while painting --
+ * would go straight past one. Moving the real clock catches any clock read on the
  * render path, whatever route it takes to the hardware.
  *
  * ### What it needs, and what happens when it cannot have it
@@ -28,15 +28,15 @@ import kotlin.math.abs
  * `cmd alarm set-time` run through `UiAutomation.executeShellCommand`, which executes as `shell`
  * (uid 2000) -- the same user, and the same command, that works over adb. **`date` does not**:
  * this toybox has no `-s`, and the positional form (`date 091719022026.00`) answers
- * `date: cannot set date: Operation not permitted` for `shell`. Measured on the BV6600 on
- * 2026-09-18; why the two differ was not established, only that they do.
+ * `date: cannot set date: Operation not permitted` for `shell`. Measured on the BV6600; why the
+ * two differ is not known, only that they do.
  *
  * Automatic time is switched off for the duration, or the network resets the clock underneath the
  * second render, and switched back to whatever it was on the way out.
  *
  * **If the clock will not move, this throws.** It does not skip, and it does not quietly render
- * the same instant twice: a check that can only say "fine" is the shape of check this project has
- * already shipped three of. See `SceneGolden.assertReproducesOverTime`.
+ * the same instant twice: a check that can only say "fine" catches nothing. See
+ * `SceneGolden.assertReproducesOverTime`.
  *
  * ### If a run dies in the middle of one
  *
@@ -106,7 +106,7 @@ object DeviceClock {
         val result = try {
             body()
         } catch (failed: Throwable) {
-            runCatching { restore(autoTime, moved = true, deltaMillis = deltaMillis) }
+            val _ = runCatching { restore(autoTime, moved = true, deltaMillis = deltaMillis) }
             throw failed
         }
         restore(autoTime, moved = true, deltaMillis = deltaMillis)

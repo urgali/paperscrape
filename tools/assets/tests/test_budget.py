@@ -18,9 +18,9 @@ every PNG a second time. That is a duplicated selection rule, and a duplicated r
 checked is how a committed report goes stale. The last case runs both and
 requires them to agree.
 
-Run from `tools/assets/`:
+Run from `tools/assets/`, with the asset venv active (`tools/assets/README.md`):
 
-    /home/bober/.venvs/paperscrape-assets/bin/python -m unittest discover -s tests
+    python -m unittest discover -s tests
 """
 
 from __future__ import annotations
@@ -125,17 +125,17 @@ class BudgetReportTest(unittest.TestCase):
         self.assertIn("SpriteGeometryTest.decodedByteBudget", md)
         self.assertIn(f"{rep['concepts']['mix']['decoded']} B decoded", md)
 
-    def test_the_shipped_perimeter_counts_the_nine_families_and_not_the_concept_pngs(self):
+    def test_the_shipped_perimeter_counts_the_ten_families_and_not_the_concept_pngs(self):
         # The number is pinned rather than derived because the point is that the perimeter is read
         # from the shipped drawable set and not from whatever the concept run happened to draw. It
         # holds every layer of the houses, the towers (`tower_*`, all three heights
         # and the door bays: a `skyscraper` prefix would match no file and leave them out), the
-        # restaurant, the bar, the school, the shop and the two stations (the fire station's tower
-        # is a canvas of its own) -- and not the police car's stripe and light bar, which a prefix
+        # restaurant, the bar, the school, the shop, the two stations (the fire station's tower
+        # is a canvas of its own) and the hospital (its four layers) -- and not the police car's stripe and light bar, which a prefix
         # of `police` would count: a prefix runs to an underscore.
         rep, _, md = self._run({"house_a": (24, 24)})
         perimeter = rep["shipped_perimeter"]
-        self.assertEqual(103, perimeter["files"])
+        self.assertEqual(107, perimeter["files"])
         self.assertFalse(core.in_perimeter("police_stripe.png"), "the police car is not a building")
         self.assertFalse(core.in_perimeter("police_lightbar.png"))
         self.assertTrue(core.in_perimeter("police_station_fx.png"))

@@ -294,8 +294,8 @@ class LinesSayWhatTheyDoTest {
     // ---------------------------------------------------------------- the dry thunderstorm
 
     /**
-     * **Meant, and the comments say so** (`DESIGN_NOTES.md` §12, decision 44: *«nel mondo vero può esistere
-     * un temporale senza pioggia, quindi va bene»*, 2026-10-04). The theme's storm flashes with Rain chosen
+     * **Meant, and the comments say so** (`DESIGN_NOTES.md` §12, decision 44: in the real world a
+     * thunderstorm can come without rain). The theme's storm flashes with Rain chosen
      * whatever the intensity -- `stormActive` takes none -- and the comments of `LiveWeatherSceneRules` and
      * `WeatherSnapshotMapper` say so, not that it needs rain falling.
      */

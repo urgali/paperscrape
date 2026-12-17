@@ -37,7 +37,8 @@ DARK = "#2B2A33"               # the scene's dark ink (people, shadows) [M]
 RELIEF_T = 0.34                # shadow paper: mix(card, DARK, 0.34) [M] people
 M_PER_UNIT = 8.2 / 96.0        # common scale: the restaurant's (0.08542 m/u)
 
-FAMILIES = ("HOUSE_SMALL", "HOUSE_LARGE", "TOWER", "RESTAURANT", "BAR", "SCHOOL", "SHOP", "FIRE_STATION", "POLICE_STATION")
+FAMILIES = ("HOUSE_SMALL", "HOUSE_LARGE", "TOWER", "RESTAURANT", "BAR", "SCHOOL", "SHOP", "FIRE_STATION", "POLICE_STATION",
+            "HOSPITAL")
 #: The family reference height, in piece units, that `SceneVariant.spriteUnitsTall` is divided by.
 #: RESTAURANT and BAR carry what the pavilion and the corner bar draw, 56 and 73 piece units
 #: (`BuildingHeightDeclarationTest`). This table is what the generator writes into `NeighbourhoodTable.kt`,
@@ -47,13 +48,16 @@ UNITS_TALL = {"HOUSE_SMALL": 5.76 / M_PER_UNIT, "HOUSE_LARGE": 7.6 / M_PER_UNIT,
               # The shop's and the two stations' own heights at the common metre, crown to foot (`civic.py`);
               # the fire station's tower peaks at 86 and its lamp reaches 91 on the grid, the school's kind of
               # margin over a declaration (`BuildingHeightDeclarationTest`).
-              "SHOP": 56.0, "FIRE_STATION": 88.0, "POLICE_STATION": 70.0}
+              "SHOP": 56.0, "FIRE_STATION": 88.0, "POLICE_STATION": 70.0,
+              # The hospital at the police station's 70 (decision 62), so a unit of it is drawn as large as one of the
+              # station's: its block is 62 tall at the cornice and its roof sign reaches 79.
+              "HOSPITAL": 70.0}
 #: The school is its own `WindowBuildingKind`: it is commercial glass on the street,
 #: but a school shows children and a restaurant and a bar show adults.
-#: The two stations are their own kind too: street glass like the shops, adults only.
+#: The two stations and the hospital are their own kind too (STATION): street glass like the shops, adults only.
 KIND = {"HOUSE_SMALL": "HOUSE", "HOUSE_LARGE": "HOUSE", "TOWER": "SKYSCRAPER", "RESTAURANT": "COMMERCIAL",
         "BAR": "COMMERCIAL", "SCHOOL": "SCHOOL", "SHOP": "COMMERCIAL", "FIRE_STATION": "STATION",
-        "POLICE_STATION": "STATION"}
+        "POLICE_STATION": "STATION", "HOSPITAL": "STATION"}
 #: There are no per-family drawing tables here (pixels per unit, paper-shadow offset, vertex wobble,
 #: chamfer), and there should not be: each drawing module sets its own sizes, and a table here would
 #: look like the place a new family is registered while nothing reads it.
@@ -79,7 +83,7 @@ WALL_DAY = {"HOUSE": "#F3E6D0", "COMMERCIAL": "#5C6A78", "SKYSCRAPER": "#5C6A78"
             "STATION": "#5C6A78"}
 WALL_NIGHT = {"HOUSE": "#6B5F52", "COMMERCIAL": "#303842", "SKYSCRAPER": "#303842", "SCHOOL": "#303842",
               "STATION": "#303842"}
-#: The shipped perimeter this accounting covers: every PNG of the nine families. Duplicated in
+#: The shipped perimeter this accounting covers: every PNG of the ten families (the hospital the tenth). Duplicated in
 #: `paperscrape_assets.report.BUDGET_PERIMETER_PREFIXES`, which cannot import this module;
 #: `tests/test_budget.py` asserts the two selections agree on the real tree.
 #:
@@ -89,7 +93,7 @@ WALL_NIGHT = {"HOUSE": "#6B5F52", "COMMERCIAL": "#303842", "SKYSCRAPER": "#30384
 #:
 #: **A prefix is the start of a name up to an underscore**: `fire_station` and `police_station`,
 #: not `fire` and `police`, whose first word also names the police car's stripe and light bar.
-PERIMETER_PREFIXES = ("house", "tower", "restaurant", "bar", "school", "shop", "fire_station", "police_station")
+PERIMETER_PREFIXES = ("house", "tower", "restaurant", "bar", "school", "shop", "fire_station", "police_station", "hospital")
 
 
 def in_perimeter(name: str) -> bool:
@@ -657,7 +661,7 @@ def budget(concepts, files_by: dict, out: Path):
     rep = {"shipped_perimeter": {"files": len(shipped), "decoded": sum(v[0] for v in shipped.values()),
                                  "uploaded_level0": sum(v[1] for v in shipped.values())}, "concepts": {}}
     lines = ["# The neighbourhood's sprite bytes (written by build_neighbourhood.py --budget)", "",
-             f"Shipped perimeter ({len(shipped)} PNG, the nine building families): {rep['shipped_perimeter']['decoded']} B decoded, "
+             f"Shipped perimeter ({len(shipped)} PNG, the ten building families): {rep['shipped_perimeter']['decoded']} B decoded, "
              f"{rep['shipped_perimeter']['uploaded_level0']} B uploaded (level 0, crop + 1 texel).", "",
              "No ceiling here: the one that counts is `SpriteGeometryTest.decodedByteBudget`, over the whole "
              "sprite set, which prints its margin -- and this perimeter's share of it -- on every build.", ""]

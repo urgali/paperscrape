@@ -35,12 +35,12 @@ import java.io.File
 
 /**
  * ***Show Shops* and *Show Public buildings*, a switch each, and *Show Towers*** (`DESIGN_NOTES.md` §12, decision 109):
- * the maintainer's *«Due, uno per pagina (consigliata)»* (2026-11-15). Each group's switch holds its own turns among the
+ * two switches, one on each page. Each group's switch holds its own turns among the
  * houses, below the road too, whatever *Show Towers* says; a group switched off leaves its turns empty, on the wallpaper
  * and on the gallery card; *Show Towers* holds the towers alone. **Who updates sees the scene the 5.19 drew**: a store, a
  * saved or archived theme, a theme file or a backup without the two switches reads each as the one switch of before and
  * *Show Buildings* both on ([SceneCustomization.placeSwitchAsDrawnBefore]), and the first edit writes that down. The
- * resets: each group's page puts back its own switch, the towers' page no longer touches them.
+ * resets: each group's page puts back its own switch, the towers' page does not touch them.
  */
 class PlaceSwitchesTest {
 
@@ -214,13 +214,21 @@ class PlaceSwitchesTest {
         }
         val body = text!!.substringAfter("    private fun drawStaticObject(").substringBefore("        // Dispatched on the same variant")
         val lines = body.lines().map { it.trim() }
-        val near = lines.indexOf("val shop = SceneObjectCatalog.nearBuilding(themeSeed, nearPlan, copy, r.place, streetDeal, nearShopDeck)")
+        val near = lines.indexOf("val shop = Storefront.ALL[dice.valueFor(diceSlot, BuildingDice.POP_BUILDINGS, copy, 0, Storefront.ALL.size, themeSeed, x, diceInside(x, effectiveScale, r), drawingShows = diceShows(x, effectiveScale, r))]")
         assertEquals("if (customization.groupStands(shop.group)) {", lines[near + 1])
-        assertTrue(lines[near + 2].startsWith("drawNeighbourhoodBuilding(canvas, nearBuildings[shop.ordinal]"))
+        // Inside the group's test: the building, and the bar's tables after it (decision 136), its seed before.
+        fun block(from: Int): List<String> = lines.subList(from + 1, (from + 1 until lines.size).first { lines[it] == "}" })
+        val nearBlock = block(near + 1)
+        assertTrue(nearBlock.toString(), nearBlock.any { it.startsWith("drawNeighbourhoodBuilding(canvas, building, ") })
+        assertTrue(nearBlock.toString(), "val building = nearBuildings[shop.ordinal]" in nearBlock)
+        assertTrue(nearBlock.toString(), nearBlock.any { it.startsWith("if (shop == Storefront.BAR) drawBarTables(") })
         val street = lines.indexOf("if (customization.groupStands(storefront.group)) {")
         assertTrue(street > near)
-        assertTrue(lines[street + 1].startsWith("drawNeighbourhoodBuilding(canvas, buildings[storefront.ordinal]"))
-        assertEquals("two places draw buildings, both by their group", 2, lines.count { it.startsWith("drawNeighbourhoodBuilding(canvas, ") && ("shop" in it || "storefront" in it) })
+        val streetBlock = block(street)
+        assertTrue(streetBlock.toString(), streetBlock.any { it.startsWith("drawNeighbourhoodBuilding(canvas, building, ") })
+        assertTrue(streetBlock.toString(), "val building = buildings[storefront.ordinal]" in streetBlock)
+        assertTrue(streetBlock.toString(), streetBlock.any { it.startsWith("if (storefront == Storefront.BAR) drawBarTables(") })
+        assertEquals("two places draw buildings, both by their group", 2, lines.count { it.startsWith("drawNeighbourhoodBuilding(canvas, building, ") && ("shop" in it || "storefront" in it) })
     }
 
     /**

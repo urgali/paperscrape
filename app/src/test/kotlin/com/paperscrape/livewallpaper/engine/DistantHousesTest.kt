@@ -349,10 +349,11 @@ class DistantHousesTest {
         assertTrue("mountainWidth[i] = baseWidth * CandidateNoise.range(seed, i, CandidateNoise.CH_WIDTH, 0.75f, 1.25f)" in lines)
         assertTrue("mountainSeed[i] = DistantHouses.seedFor(seed, i)" in lines)
         assertTrue("drawDistantVillage(canvas, x, baseY, width, mountainHeight[i], mountainSeed[i], dayPhase.dayBlend)" in lines)
-        assertTrue(renderer.contains("theme.id.hashCode() xor (effectOrdinal * -0x61c88647)"))
+        assertTrue(renderer.lines().map { it.trim() }.contains("theme.id.hashCode() xor (effectOrdinal * -0x61c88647) xor SceneDay.skySalt(day)"))
         assertTrue(renderer.contains("peakHeightFraction = 0.15f, widthOfHeightFraction = 0.25f"))
         assertTrue(renderer.contains("baseYFraction = effectiveBaseYFraction + 0.015f, peakHeightFraction = 0.105f, widthOfHeightFraction = 0.175f"))
-        assertTrue(renderer.contains("val bandHeight = screenHeight * 0.16f * lake.height.coerceIn(0f, 1f)"))
+        assertTrue(renderer.contains("val bandHeight = screenHeight * LakeParasols.LAKE_BAND_MAX_HEIGHT_FRACTION * lake.height.coerceIn(0f, 1f)"))
+        assertEquals(0.16f, LakeParasols.LAKE_BAND_MAX_HEIGHT_FRACTION)
     }
 
     /**

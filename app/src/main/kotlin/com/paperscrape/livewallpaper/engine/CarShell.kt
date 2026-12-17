@@ -173,7 +173,7 @@ internal enum class CarShell(
          *
          * Because the liveried types do not rotate. A taxi is always a [COMPACT] and a police car
          * always a [SALOON], so on a road that carries one of each the compact and the saloon
-         * arrive with a body already spoken for; the slot the bus takes was the estate's fourth,
+         * arrive with a body already spoken for; the slot the bus takes would be the estate's fourth,
          * so the three cars stay roughly equal *on the road*. A special vehicle dealt to that slot
          * keeps its own body, and that street has no bus.
          *
@@ -191,6 +191,8 @@ internal enum class CarShell(
             // The fire engine has its own body and never reads this; SALOON is returned only so
             // the function is total.
             CarType.FIRE_TRUCK -> SALOON
+            // The ambulance is drawn from shapes and never reads a body either (it comes only from the deck).
+            CarType.AMBULANCE -> ESTATE
             CarType.PLAIN -> DEAL[SceneObjectCatalog.candidateIndexOf(spec)]
         }
 

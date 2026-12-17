@@ -107,6 +107,11 @@ class GoldenScene(
      * same visitor each time. The source stays seeded after the render: a test that sets this puts it back itself.
      */
     val randomSeed: Int? = null,
+    /**
+     * Whether the crumpled paper is laid over the frame ([PaperRenderer.paperGrain]). Off in every golden but the one that is
+     * about it: the paper moves every pixel of a frame, so a golden with it on cannot show what else changed.
+     */
+    val paperGrain: Boolean = false,
 ) {
 
     /**
@@ -179,6 +184,7 @@ class GoldenScene(
         renderer.parallaxStrength = 1f
         // Only ever false here, and only for a scene that asked: see [pinLightning].
         renderer.lightningStrikesEnabled = !pinLightning
+        renderer.paperGrain = paperGrain
         // Before the warm-up's first frame: the fireworks and the sleigh read the source at every update; the Horseman takes
         // it when the renderer is built, before this ([randomSeed]).
         randomSeed?.let { SceneRandom.source = kotlin.random.Random(it) }

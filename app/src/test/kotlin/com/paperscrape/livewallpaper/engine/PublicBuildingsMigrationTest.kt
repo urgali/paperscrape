@@ -16,8 +16,8 @@ import org.junit.Test
 /**
  * **The public buildings' colours of a payload written before v5.13** -- a saved theme, a theme file, a
  * backup's theme or archive: whoever had changed the shops' colours by hand finds them on the school and
- * the two stations too, and whoever had not gets the new pair of the theme the payload belongs to (the
- * maintainer's *«il resto accetto i consigliati»* of 2026-10-11, inventory I-615). The rule is
+ * the two stations too, and whoever had not gets the new pair of the theme the payload belongs to (decision
+ * 62). The rule is
  * [publicsCarriedOver]; the theme is the one the payload carries, or the catalogue's for its id. The
  * live edit and the archives in the preference store are `PublicBuildingsPreferenceStoreTest`'s.
  */

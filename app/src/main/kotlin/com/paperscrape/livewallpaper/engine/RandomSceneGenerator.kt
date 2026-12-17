@@ -78,8 +78,7 @@ object RandomSceneGenerator {
     }
 
     private val OBJECT_POOL = listOf(
-        // Dogs have been fully removed from the codebase (not just excluded here) -- they'll be
-        // reimplemented from scratch later.
+        // No dogs: the codebase draws none, so there is none to pick (not one excluded here).
         SceneObjectType.HOUSE, SceneObjectType.TREE,
         SceneObjectType.SNOWMAN, SceneObjectType.GIFT, SceneObjectType.PALM_TREE, SceneObjectType.PARASOL,
         SceneObjectType.SKYSCRAPER, SceneObjectType.PENGUIN,
@@ -113,12 +112,15 @@ object RandomSceneGenerator {
      */
     internal class Born(val staticObjects: List<StaticSceneObject>, val carCount: Int, internal val rnd: Random)
 
-    /** The street [themeId] is born with ([Born]); the random sequence is [generateLayout]'s, which goes on from it. */
-    internal fun born(themeId: String): Born {
+    /**
+     * The street [themeId] is born with ([Born]), or with the month's [salt] ([SceneDay.monthSalt]) the street it is made
+     * again with that month; the random sequence is [generateLayout]'s, which goes on from it.
+     */
+    internal fun born(themeId: String, salt: Int = 0): Born {
         // XOR a constant so the layout's random sequence diverges from the theme's, even though
         // both start from the same seed — avoids the two generators "rhyming" (e.g. always
         // picking the first object when the theme also picked its first hue option).
-        val rnd = Random(seedOf(themeId) xor 0x5EED)
+        val rnd = Random(seedOf(themeId) xor 0x5EED xor salt)
 
         val objectCount = rnd.nextInt(3, 7)
         val staticObjects = (0 until objectCount).map {
@@ -138,14 +140,18 @@ object RandomSceneGenerator {
         return Born(atMostFourPlaces(staticObjects), carCount, rnd)
     }
 
-    fun generateLayout(themeId: String, accentColor: Int): SceneObjectLayout {
+    /**
+     * [themeId]'s street: with the month's [salt] ([SceneDay.monthSalt]) its static objects are the month's ([born]); its
+     * cars are always those it was born with, rolled on from the sequence of salt 0.
+     */
+    fun generateLayout(themeId: String, accentColor: Int, salt: Int = 0): SceneObjectLayout {
         val born = born(themeId)
         val rnd = born.rnd
-        val placed = born.staticObjects
+        val placed = if (salt == 0) born.staticObjects else born(themeId, salt).staticObjects
         val rolled = (0 until born.carCount).map { index ->
             // Lane, speed and direction are the canonical ones, not rolls of their own. A random
-            // lane y put chaos-theme cars on a band of their own that the road was then stretched
-            // to cover, and a random speed inside a lane is what makes a queue collapse into a
+            // lane y would put chaos-theme cars on a band of their own that the road would then be
+            // stretched to cover, and a random speed inside a lane is what makes a queue collapse into a
             // pack. What stays random here is what the chaos themes are actually for: how many
             // cars there are, what colour they are and what type.
             val nearLane = index % 2 == 0
@@ -161,8 +167,8 @@ object RandomSceneGenerator {
         }
 
         // The per-type cap is applied *after* the roll rather than in place of it, so the random
-        // sequence this generator consumes is untouched and a chaos theme keeps the colours it
-        // always had. Two fire engines in a two-car theme is the same defect the catalogue's own
+        // sequence this generator consumes is the same as without it and a chaos theme keeps its
+        // colours. Two fire engines in a two-car theme is the same defect the catalogue's own
         // cap closes, and a chaos theme is where it would read worst.
         // See `SceneObjectCatalog.capSpecialsToOnePerType`.
         val capped = SceneObjectCatalog.capSpecialsToOnePerType(rolled.map { it.type })

@@ -372,7 +372,7 @@ internal fun AdvancedScreen(
             fun openPhonePage(intent: Intent) {
                 // The per-app page, or, on a phone that has none, the app's details, which link to it.
                 runCatching { context.startActivity(intent) }.onFailure {
-                    runCatching { context.startActivity(UpdateNotifier.appDetailsIntent(context)) }
+                    val _ = runCatching { context.startActivity(UpdateNotifier.appDetailsIntent(context)) }
                 }
             }
             SettingsSwitchRow(

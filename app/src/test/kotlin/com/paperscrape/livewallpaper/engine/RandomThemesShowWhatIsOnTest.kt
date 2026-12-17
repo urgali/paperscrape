@@ -4,12 +4,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * **On a random theme a switch on shows its thing as the theme ships** (`DESIGN_NOTES.md` §12, decisions 97 and 102): the
- * maintainer's *«12 - pochi alberi non può significare zero; correggiamo i numeri»* (2026-11-07) for the trees, and for the
- * houses and the parasols *«D2 no: correggiamo i numeri come per gli alberi»* (2026-11-08). On every random theme the JVM
- * builds, at its starting amounts, with *Show Houses*, *Show Parasols* or *Show Trees* on -- as it ships, or turned on where
- * the theme was born without them and starts them off -- at least one of them stands on a tile of the street, after the
- * rules that keep a place's front clear ([SceneObjectCatalog.withEveryCategory]).
+ * **On a random theme a switch on shows its thing as the theme ships** (`DESIGN_NOTES.md` §12, decisions 97 and 102): a
+ * few trees cannot mean none, and the numbers are corrected so, for the houses and the parasols as for the trees. On
+ * every random theme the JVM builds, at its starting amounts, with *Show Houses*, *Show Parasols* or *Show Trees* on --
+ * as it ships, or turned on where the theme was born without them and starts them off -- at least one of them stands on
+ * a tile of the street, after the rules that keep a place's front clear ([SceneObjectCatalog.withEveryCategory]).
  *
  * Counted as the wallpaper keeps them ([SceneCustomization.keepCandidate] over the laid street), not as candidates: a
  * category above 0 % can keep none of its candidates.

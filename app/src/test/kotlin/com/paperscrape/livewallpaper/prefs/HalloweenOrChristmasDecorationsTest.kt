@@ -35,8 +35,7 @@ import java.io.File
 
 /**
  * **The Halloween decorations and the Christmas ones are never on together in a theme, and the first turned on wins**
- * (decision 77, 2026-10-21: *«addobbi visibili: solo halloween o natale; vince il primo scelto e il secondo deve
- * avere il toggle non attivabile con errore "è già acceso natale" o "è già acceso halloween"»*).
+ * (decision 77: the second cannot be turned on, and its line says which is already on).
  *
  * In every order and on every way in: Christmas first, Halloween first, per theme, after a change of theme, from a theme
  * file, a backup and a saved theme that hold both -- which the app never writes, and a file written by hand can --, on
@@ -125,7 +124,7 @@ class HalloweenOrChristmasDecorationsTest {
         prefs.setHalloweenDecorationsEnabled(true, "autumn")
         assertTrue("nothing of Christmas on: they go on", of("autumn").halloweenDecorationsEnabled)
         for (set in listOf(prefs::setChristmasBuildingLightsEnabled, prefs::setChristmasTreeLightsEnabled, prefs::setChristmasFirsEnabled)) {
-            set(true, "autumn")
+            val _ = set(true, "autumn")
         }
         assertEquals("each refused: Halloween's were first now", listOf(false, false, false), christmas(of("autumn")))
         // Turning one off is never refused.
@@ -156,7 +155,7 @@ class HalloweenOrChristmasDecorationsTest {
                     if (written515) { p[theme] = themeId; p[pending] = themeId; p[lights] = start }
                 }
                 assertEquals("$themeId before", listOf(start, start, start), christmas(of(themeId)))
-                setters[i](!start, themeId)
+                val _ = setters[i](!start, themeId)
                 val want = MutableList(3) { start }.also { it[i] = !start }
                 assertEquals("$themeId${if (written515) ", a store of 5.15" else ""}: switch $i turned ${!start}", want, christmas(of(themeId)))
                 assertEquals("$themeId: the Halloween decorations untouched", defaultCustomizationFor(themeId).halloweenDecorationsEnabled, of(themeId).halloweenDecorationsEnabled)
@@ -169,7 +168,7 @@ class HalloweenOrChristmasDecorationsTest {
         store.edit { p -> p.clear(); p[theme] = "halloween"; p[pending] = "halloween"; p[lights] = true }
         assertEquals("the 5.15 store's lights on Halloween", listOf(true, true, true), christmas(of("halloween")))
         assertFalse("and its decorations off", of("halloween").halloweenDecorationsEnabled)
-        for (i in setters.indices) setters[i](false, "halloween")
+        for (i in setters.indices) { val _ = setters[i](false, "halloween") }
         assertEquals(listOf(false, false, false), christmas(of("halloween")))
         assertFalse("the Halloween decorations stay off until turned on", of("halloween").halloweenDecorationsEnabled)
     }

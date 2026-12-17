@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Three buildings: the shop, the fire station and the police station.
+"""Four buildings: the shop, the fire station, the police station and the hospital.
 
 They complete three groups of buildings (`DESIGN_NOTES.md` §12, decision 62) -- the towers, the
 shops (the restaurant, the bar and the **shop**) and the public buildings (the school, the **fire
-station** and the **police station**) -- in the style of the buildings the street already has. Each is
+station**, the **police station** and the **hospital**) -- in the style of the buildings the street already has. Each is
 one cut-out figure in the language of `k2_profile.py` and `school.py`: the wall in its group's
 colour (a weight on the wall mask), the glass on the glass mask, and the fixed art carrying what
 says *what* the building is -- the awning's stripes and the shopping bag, the fire station's red
@@ -11,23 +11,23 @@ doors and its engine, the police station's chequered band, light bar and shield 
 from the vehicles already in the scene (`firetruck_*`, the police car's livery and light bar). No
 text anywhere: a source holds no `<text>` element, since a font renders differently from machine to machine.
 
-The three drawings are decision 61's: the shop «B» (a rounded false front with the bag on a round
-plaque, a green-and-white striped awning, two crates of fruit), the fire station «C (consigliata)»
+The first three drawings are decision 61's (the hospital's is decision 62's, at `hospital`): the shop "B" (a rounded false front with the bag on a round
+plaque, a green-and-white striped awning, two crates of fruit), the fire station "C"
 (one red door open on the fire engine, one shut, the hose tower with its red lamp) and the police
-station «B (consigliata)» (the chequered band under the cornice, the light bar on the roof, the
+station "B" (the chequered band under the cornice, the light bar on the roof, the
 shield, a garage).
 
 **Every part that says what a building is measures 2.4 units or more** -- the bag's handle and the
 gap inside it, the doors' panel lines and the bars between their panes, the engine's lamps, bumper
-and light bar, the light bar's base, the star's arms -- **and so does every gap that keeps two of them
-apart**: the two crates, the engine's lamps from its windscreen and its bumper, the light bar's two
-lamps, a garage door's panes from its panel lines. Each of the six buildings among the houses can
-stand in any of the five places, and the farthest place draws a unit at 0.89 px or more on the
-BV6600 (its depth, the size table's one metre, the size roll of +-8 %): 2.4 units is 2.14 px there
-at the least, over the two pixels below which a detail stops reading
-(`StorefrontDetailTest` holds the numbers). The window frames, the sills, the steps and the door
-handles are the vocabulary every building in the street shares at every depth (`vocab.py`) and are
-not counted among them.
+and light bar, the light bar's base, the star's arms -- **and so does every gap that keeps two of
+them apart**: the two crates, the engine's lamps from its windscreen and its bumper, the light bar's
+two lamps, a garage door's panes from its panel lines, the hospital's two red crosses from the edges
+of their white plates. Each of the seven buildings among the houses can stand in any of the five
+places, and the farthest place draws a unit at 0.89 px or more on the BV6600 (its depth, the size
+table's one metre, the size roll of +-8 %): 2.4 units is 2.14 px there at the least, over the two
+pixels below which a detail stops reading (`StorefrontDetailTest` holds the numbers). The window
+frames, the sills, the steps and the door handles are the vocabulary every building in the street
+shares at every depth (`vocab.py`) and are not counted among them.
 
 The group names are the wobble seeds of their cards (`core.Group.add`), so renaming one redraws it;
 they are English, and `names.py` maps each to itself.
@@ -39,7 +39,7 @@ import math
 from core import (Group, Piece, WALL, DARK, CREAM, RED, WOOD, WOOD_U, YELLOW, GREEN,
                   rect, chamfered, disc, half_disc, scallops)
 import vocab
-from vocab import bay_window, door, steps, snow_cap
+from vocab import bay_window, door, glass_door, steps, snow_cap
 
 # ---- colours taken from the scene's own vehicles (measured off the shipped PNGs) ----------------
 FIRE_RED, FIRE_RED_U = "#D6362E", "#B82A24"          # firetruck_body
@@ -120,8 +120,8 @@ def garage_door(g, host, x0, y_top, w, h, relief, amp, panels=3, colour=FIRE_RED
     """A garage door: a card in `colour` with its cream frame, [DETAIL]-high panel lines and a row of
     small panes of the engine's windscreen glass, [DETAIL] of door between two of them -- fixed art,
     the identity of the building. **The panes stand where the first panel line would**, so the door
-    between them and the next line is [DETAIL] or more: in the row above the first line it was under
-    one unit, and pane and line read as one."""
+    between them and the next line is [DETAIL] or more: in the row above the first line it would be
+    under one unit, and pane and line would read as one."""
     g.add(chamfered(x0 - 1.5, y_top - 1.5, x0 + w + 1.5, 0, 0.8, top_only=True), CREAM, relief=relief, amp=amp * 0.6,
           host=host, margin=0.8, label="garage frame", rests=True)
     g.add(rect(x0, y_top, x0 + w, 0), colour, amp=amp * 0.4)
@@ -250,7 +250,7 @@ def fire_station():
 
     **The tower is a group of its own**: drawn into one canvas with the block it would make the canvas
     as tall as the tower over the block's whole width, half of it air -- 299 KB decoded for nothing.
-    Two canvases, the tower's first so the block's cornice laps over its edge, as in the approved
+    Two canvases, the tower's first so the block's cornice laps over its edge, as in decision 61's
     drawing."""
     tower = Group("fire_station_tower")
     tower.face("tower", rect(30, -78, 46, 0))
@@ -284,6 +284,67 @@ def fire_station():
     p.place(g)
     p.place(snow_cap("fire_station_tower_snow", [[(28.5, -78), (38, -86), (47.5, -78)]], S["amp"], body=3.5, cover=0.9))
     p.place(snow_cap("fire_station_snow", [[(-51, -60.5), (28, -60.5)]], S["amp"], body=3.5))
+    return p
+
+
+# ------------------------------------------------------------------ the hospital
+HOSPITAL_RED = "#D6362E"         # the fire engine's red, the scene's own
+HOSPITAL_PLATE = "#F7F2E6"       # the white of the plates the cross stands on
+
+
+def red_cross(g, cx, cy, arm, w, colour=HOSPITAL_RED):
+    """A red cross: two bars [w] across (DETAIL or more), [arm] from the centre to an end. The white between an arm's end
+    and the edge of its plate is DETAIL as drawn, and as cut no less than a twentieth of a unit under it, where the
+    scissors' wobble moves the edge in (2.37 at the least, on the roof sign): under two pixels of white at the farthest
+    place the cross runs into the plate's edge."""
+    g.add(rect(cx - w / 2, cy - arm, cx + w / 2, cy + arm), colour)
+    g.add(rect(cx - arm, cy - w / 2, cx + arm, cy + w / 2), colour)
+
+
+def plate_with_cross(g, host, cx, cy, half, relief, amp):
+    """A white plate [half] each side of its centre with the red cross on it, its arms DETAIL across or more and 0.585 of
+    [half] long: DETAIL of white or more to the plate's edge as it is cut, its wobble included (2.43 units at the least at
+    [half] = 6.5, where the cut edge leans in)."""
+    g.add(chamfered(cx - half, cy - half, cx + half, cy + half, 0.8), HOSPITAL_PLATE, relief=relief, amp=amp * 0.5,
+          host=host, margin=0.8, label="cross plate")
+    red_cross(g, cx, cy, half * 0.585, max(DETAIL, half * 0.42))
+
+
+def hospital():
+    """The hospital, the "Classico" drawing (decision 62): a block of two storeys 104 units
+    wide, eight windows, the glass doors of the entrance under a canopy, a white plate with the red cross over the
+    entrance and a white sign with the cross on two legs on the roof. Always open (`WindowBuildingKind.STATION`, adults
+    only, as the stations). 79 units tall at the sign."""
+    g = Group("hospital")
+    p = Piece("hospital", 68)
+    g.face("wall", rect(-52, -60, 52, 0))
+    g.add(rect(-52, -60, 52, 0), WALL, relief=S["relief"], amp=S["amp"])
+    g.add(chamfered(-53, -62.5, 53, -59.5, 0.6), vocab.TRIM, relief=S["relief"], amp=S["amp"] * 0.6)
+    g.add(rect(-52, -30, 52, 0), vocab.BASE_LIGHT, amp=S["amp"] * 0.5)
+    # The roof sign: a white board 13 units tall on two legs, the cross's arms 4.1 from its centre: DETAIL of white
+    # above and below them.
+    g.add(rect(-11, -66.5, -8.6, -62.5), DARK)
+    g.add(rect(8.6, -66.5, 11, -62.5), DARK)
+    g.add(chamfered(-14, -79, 14, -66, 0.8), HOSPITAL_PLATE, relief=S["relief"], amp=0.3)
+    red_cross(g, 0, -72.5, 6.5 - DETAIL, 3.2)
+    # The entrance: the glass doors under a canopy, the plate with the cross above.
+    steps(g, "wall", -14, 14, 0, 1, 1.8, S["relief"], S["amp"])
+    glass_door(g, "wall", -11, -22, 22, 20.5, S["relief"], S["amp"])
+    g.add(chamfered(-16, -27.5, 16, -23.5, 0.6), vocab.TRIM, relief=S["relief"], amp=S["amp"] * 0.5, host="wall",
+          label="canopy", rests=True)
+    plate_with_cross(g, "wall", 0, -38, 6.5, S["relief"], S["amp"])
+    for x in (-48, -32, 21, 37):
+        win, sill = bay_window(g, "wall", x, -24, 11, 13, S["relief"], S["amp"], frame=1.5, sill=True)
+        p.windows.append(win)
+        p.lights.append(sill)
+    for x in (-48, -32, 21, 37):
+        win, _ = bay_window(g, "wall", x, -53, 11, 11, S["relief"], S["amp"], frame=1.5, sill=False)
+        p.windows.append(win)
+    # Adults only (`WindowBuildingKind.STATION`), three windows' worth at the shops' rate, as the police station.
+    p.people = 3
+    p.lamps.append((-17, -20))
+    p.place(g)
+    p.place(snow_cap("hospital_snow", [[(-53, -62.5), (53, -62.5)]], S["amp"], body=3.5))
     return p
 
 

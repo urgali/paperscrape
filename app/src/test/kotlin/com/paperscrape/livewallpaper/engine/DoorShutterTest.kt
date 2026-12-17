@@ -5,10 +5,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * **The shutter of a shut building covers its front door exactly** (v5.14, [DoorShutter]): the maintainer chose the
- * blinds with a shutter on the door, *«B ma con saracinesca su porta»* (2026-10-14), and on the prototype's
- * photographs -- a rectangle round the door's box, its box above the door, a little left of it and higher --
- * *«va centrata bene sulla porta»* (2026-10-15). On every door the neighbourhood draws: fully down the shutter is the
+ * **The shutter of a shut building covers its front door exactly** ([DoorShutter], decision 69): the blinds come with a
+ * shutter on the door, centred on it -- not a rectangle round the door's box, its box above the door, a little left of
+ * it and higher. On every door the neighbourhood draws: fully down the shutter is the
  * door's own card -- the same left and right edges, the same foot, the same top -- over a shadow paper that is the
  * door's own; its box is the top of that card; its slats are inside it; and it rolls down from its box to the foot.
  * Since a band of the card can only be the card or less, nothing of the shutter stands outside the door. The wreath

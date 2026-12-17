@@ -1,6 +1,8 @@
 package com.paperscrape.livewallpaper.engine
 
 import android.graphics.Paint
+import kotlin.math.atan
+import kotlin.math.cos
 import kotlin.math.sin
 
 /**
@@ -19,12 +21,11 @@ import kotlin.math.sin
 class SantaSleighEffect {
 
     /**
-     * Blits the sleigh: its centre, its facing (+1/-1) and its fade alpha. A `fun interface` with
-     * `Float` parameters rather than a function type, which would box all four floats on every
-     * call.
+     * Blits the sleigh: its centre, its facing (+1/-1), its alpha and the turn of its flight's slope in degrees ([pathDegrees]).
+     * A `fun interface` with `Float` parameters rather than a function type, which would box the floats on every call.
      */
     fun interface SleighBlit {
-        fun blit(x: Float, y: Float, dir: Float, alpha: Float)
+        fun blit(x: Float, y: Float, dir: Float, alpha: Float, pathDegrees: Float)
     }
 
     private data class FallingGift(
@@ -64,6 +65,9 @@ class SantaSleighEffect {
     private var reverse = false
     private var timeUntilNextFlight = 8f
     private var giftDropTimer = 0f
+
+    /** How high the flight's slow wave goes, in px: [WAVE_HEIGHT] of the screen's height. */
+    private var waveAmpPx = 0f
     private val fallingGifts = mutableListOf<FallingGift>()
 
     /** How many gifts are falling now (`PaperRenderer.santaGiftsFallingForTest`). */
@@ -76,11 +80,14 @@ class SantaSleighEffect {
      */
     internal val secondsToFlight: Float get() = if (flying) 0f else maxOf(0f, timeUntilNextFlight)
 
+    /** Whether a flight is in the sky, one flying on out after the switch went off included. */
+    internal val inSky: Boolean get() = flying
+
     /**
-     * The group's geometry on this screen, in px ([setGroupGeometry]): where a gift leaves the presents behind
-     * Santa from the flight point (for a group flying left), the gifts' half side, and how far off each edge of the
-     * screen a flight starts and ends -- the group's half width or [MIN_MARGIN_PX], whichever is more, so a larger
-     * group on a larger screen still sets off and lands out of sight.
+     * The group's geometry on this screen, in px ([setGroupGeometry]): where a gift leaves the sack behind Santa from
+     * the flight point (for a group flying left), the gifts' half side, and how far off each edge of the screen a
+     * flight starts and ends -- past the group's whole half width, its bob and its turns included, or [MIN_MARGIN_PX],
+     * whichever is more, so the group comes in and goes out whole, with nothing faded and nothing cut short.
      */
     private var sackDxPx = 0f
     private var sackDyPx = 10f
@@ -95,22 +102,21 @@ class SantaSleighEffect {
     internal var heldProgress = -1f
 
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-    private val giftBowShape = SceneShape(8)
 
-    private val giftBoxColors = intArrayOf(0xFFC1443B.toInt(), 0xFF3D5A9E.toInt(), 0xFF3F7A5C.toInt())
-    private val giftRibbonColor = 0xFFF2C230.toInt()
+    /** The falling gifts' bow, scratch of [FallingGiftDrawer.draw]: this effect's own. */
+    private val giftBow = SceneShape(4)
 
     /**
      * The group's size on this screen, from the renderer whenever the screen's size changes: where a gift
-     * leaves the presents ([sackDx], [sackDy] px from the flight point, for a group flying left), its half side
+     * leaves the sack ([sackDx], [sackDy] px from the flight point, for a group flying left), its half side
      * ([giftHalf] px), and the group's half width ([groupHalfWidth] px), which keeps a flight starting and ending out
-     * of sight.
+     * of sight: [EDGE_SPARE] of it and [EDGE_SPARE_PX] more, for the group's bob and its turns.
      */
     fun setGroupGeometry(sackDx: Float, sackDy: Float, giftHalf: Float, groupHalfWidth: Float) {
         sackDxPx = sackDx
         sackDyPx = sackDy
         giftHalfPx = giftHalf
-        marginPx = maxOf(MIN_MARGIN_PX, groupHalfWidth)
+        marginPx = maxOf(MIN_MARGIN_PX, groupHalfWidth * EDGE_SPARE + EDGE_SPARE_PX)
     }
 
     fun update(deltaSeconds: Float, enabled: Boolean, screenWidth: Float, screenHeight: Float) {
@@ -120,10 +126,13 @@ class SantaSleighEffect {
         for (i in fallingGifts.size - 1 downTo 0) {
             val g = fallingGifts[i]
             g.age += deltaSeconds
-            if (g.age >= g.fallDuration) fallingGifts.removeAt(i)
+            // Landed, it rests on the pavement before it goes ([FallingGiftDrawer.REST_SECONDS]).
+            if (g.age >= g.fallDuration + FallingGiftDrawer.REST_SECONDS) fallingGifts.removeAt(i)
         }
 
-        if (!enabled) {
+        // Switched off (or the theme changed), a flight under way flies on out of the screen, throwing nothing more; no
+        // new one starts.
+        if (!enabled && (!flying || heldProgress >= 0f)) {
             flying = false
             return
         }
@@ -135,7 +144,7 @@ class SantaSleighEffect {
         if (flying) {
             flightProgress += deltaSeconds / flightDuration
             giftDropTimer -= deltaSeconds
-            if (giftDropTimer <= 0f && flightProgress in 0.1f..0.9f) {
+            if (enabled && giftDropTimer <= 0f && flightProgress in 0.1f..0.9f) {
                 spawnFallingGift(screenWidth, screenHeight)
                 giftDropTimer = 0.9f + SceneRandom.source.nextFloat() * 0.6f
             }
@@ -160,7 +169,11 @@ class SantaSleighEffect {
         flightY = screenHeight * (0.10f + SceneRandom.source.nextFloat() * 0.16f)
         reverse = SceneRandom.source.nextBoolean()
         giftDropTimer = 1.2f
+        waveAmpPx = screenHeight * WAVE_HEIGHT
     }
+
+    /** How far the slow wave lifts the flight at [progress] of its crossing, in px (positive up). */
+    private fun waveLift(progress: Float): Float = sin(progress * WAVE_RADIANS) * waveAmpPx
 
     private fun spawnFallingGift(screenWidth: Float, screenHeight: Float) {
         val x = currentX(screenWidth)
@@ -180,12 +193,14 @@ class SantaSleighEffect {
         fallingGifts.add(
             FallingGift(
                 x = giftStartX(x, sackDxPx, reverse),
-                startY = flightY + sackDyPx,
+                startY = flightY + sackDyPx - waveLift(flightProgress),
                 vx = speed * GIFT_KEEPS_SPEED,
                 half = giftHalfPx,
                 targetY = targetY,
                 fallDuration = 1.6f + SceneRandom.source.nextFloat() * 0.5f,
-                colorIndex = SceneRandom.source.nextInt(giftBoxColors.size),
+                // A draw of three, whatever the gifts look like, so the random stream after it, and every flight it
+                // decides, stays the same: what it picks is the gift's look with its fall's length ([FallingGiftDrawer]).
+                colorIndex = SceneRandom.source.nextInt(GIFT_COLOUR_DRAWS),
             ),
         )
     }
@@ -196,53 +211,21 @@ class SantaSleighEffect {
         return if (reverse) screenWidth - raw else raw
     }
 
-    /** Fades in over the first ~8% of the flight and back out over the last ~8%, so the group
-     * does not just vanish the instant it crosses off-canvas. */
-    private fun edgeFadeAlpha(progress: Float): Float {
-        val fadeZone = 0.08f
-        return when {
-            progress < fadeZone -> (progress / fadeZone).coerceIn(0f, 1f)
-            progress > 1f - fadeZone -> ((1f - progress) / fadeZone).coerceIn(0f, 1f)
-            else -> 1f
-        }
-    }
-
-    /** Combines a base ARGB color with an extra alpha multiplier, for the falling gifts' fade.
-     * Used instead of `Canvas.saveLayer`, which allocates an offscreen buffer on every call and
-     * is expensive enough to cause visible stutter when done every frame. Multiplying each
-     * paint's own alpha is essentially free by comparison. The sleigh's own edge fade reaches
-     * the caller as the blit alpha. */
-    private fun fadeColor(color: Int, alpha: Float): Int {
-        val baseAlpha = (color ushr 24) and 0xFF
-        val newAlpha = (baseAlpha * alpha).toInt().coerceIn(0, 255)
-        return (newAlpha shl 24) or (color and 0x00FFFFFF)
-    }
-
     /**
      * The group itself is drawn from sprites -- its pieces, by [SantaSleighDrawer] -- and this class has
      * no [android.content.Context]/[SpriteCache] access of its own, so the drawing is delegated back to the caller
-     * (which already has it) via [spriteDraw]. Falling gifts stay vector here -- they're cheap (one rect + a ribbon
-     * cross + two small triangles, only while any are actually falling) and their per-gift fade/rotation state lives
-     * entirely in this class.
+     * (which already has it) via [spriteDraw]. The falling gifts are flat shapes ([FallingGiftDrawer]), drawn only
+     * while any are falling or resting on the pavement; their state lives in this class.
      *
-     * [spriteDraw] receives the sleigh's current center (x, y), its facing direction (+1/-1,
-     * already accounting for [reverse]), and its current fade alpha (0..1) -- called once per
-     * frame only while actually flying and not fully faded out.
+     * [spriteDraw] receives the sleigh's current center (x, y), on its slow wave, its facing direction (+1/-1, already
+     * accounting for [reverse]), its alpha (1: the group comes in and goes out whole, past the edges, never faded) and
+     * the turn of the wave's slope -- called once per frame while it flies.
      */
     fun draw(canvas: SceneCanvas, elapsedSeconds: SceneTime, screenWidth: Float, spriteDraw: SleighBlit) {
         // By index: a `for (g in fallingGifts)` builds an iterator every frame.
         for (i in fallingGifts.indices) {
             val g = fallingGifts[i]
-            val progress = (g.age / g.fallDuration).coerceIn(0f, 1f)
-            // Fades in quickly right after being thrown, stays solid through the flight, then
-            // fades out over the last bit of the fall so it reads as "arriving" near the house
-            // rather than blinking out.
-            val fade = when {
-                progress < 0.08f -> progress / 0.08f
-                progress > 0.85f -> ((1f - progress) / 0.15f).coerceIn(0f, 1f)
-                else -> 1f
-            }
-            drawFallingGift(canvas, g, fade)
+            FallingGiftDrawer.draw(canvas, fillPaint, giftBow, g.xNow, g.y, g.half, g.age, g.fallDuration, g.colorIndex, g.vx)
         }
 
         if (!flying) return
@@ -252,39 +235,26 @@ class SantaSleighEffect {
         // flight runs from the right edge to the left).
         val dir = -motion(reverse)
         val bob = elapsedSeconds.sinAt(3f) * 4f
-        val fadeAlpha = edgeFadeAlpha(flightProgress)
-        if (fadeAlpha <= 0.01f) return // fully faded out, nothing to draw
-        spriteDraw.blit(x, flightY + bob, dir, fadeAlpha)
-    }
-
-    /**
-     * A gift at its half side [FallingGift.half] (the group's scale), the
-     * ribbon and the bow in proportion to it -- the ribbon never narrower than [MIN_RIBBON_PX].
-     */
-    private fun drawFallingGift(canvas: SceneCanvas, g: FallingGift, fade: Float) {
-        val h = g.half
-        val r = maxOf(h * RIBBON_OF_HALF, MIN_RIBBON_PX * 0.5f)
-        val bow = h * BOW_OF_HALF
-        canvas.save()
-        canvas.translate(g.xNow, g.y)
-        canvas.rotate(g.age * GIFT_TURN_DEGREES_PER_SECOND)
-        fillPaint.color = fadeColor(giftBoxColors[g.colorIndex], fade)
-        canvas.drawRect(-h, -h, h, h, fillPaint)
-        // Ribbon cross + a small bow on top, matching the static gift-under-the-tree look --
-        // a flat, unadorned square reads as a bomb/mine rather than a wrapped present.
-        fillPaint.color = fadeColor(giftRibbonColor, fade)
-        canvas.drawRect(-r, -h, r, h, fillPaint)
-        canvas.drawRect(-h, -r, h, r, fillPaint)
-        giftBowShape.moveTo(0f, -h); giftBowShape.lineTo(-bow, -h - bow * 1.2f); giftBowShape.lineTo(-r * 0.5f, -h); giftBowShape.close()
-        canvas.drawShape(giftBowShape, fillPaint)
-        giftBowShape.moveTo(0f, -h); giftBowShape.lineTo(bow, -h - bow * 1.2f); giftBowShape.lineTo(r * 0.5f, -h); giftBowShape.close()
-        canvas.drawShape(giftBowShape, fillPaint)
-        canvas.restore()
+        // The group's nose follows the wave's slope: dy/dx on the screen, y down and x the way it flies.
+        val slope = cos(flightProgress * WAVE_RADIANS) * WAVE_RADIANS * waveAmpPx / (screenWidth + marginPx * 2f)
+        val pathDegrees = Math.toDegrees(atan((-slope * motion(reverse)).toDouble())).toFloat()
+        spriteDraw.blit(x, flightY + bob - waveLift(flightProgress), dir, 1f, pathDegrees)
     }
 
     companion object {
         /** The least distance off each edge of the screen a flight starts and ends at, in px. */
         const val MIN_MARGIN_PX = 160f
+
+        /** How far past the group's half width a flight starts and ends: its bob and its turns, so it leaves whole. */
+        const val EDGE_SPARE = 1.08f
+        const val EDGE_SPARE_PX = 8f
+
+        /**
+         * The flight's slow wave ("Lenta"): [WAVE_HEIGHT] of the screen's height (about 14 px on the BV6600), one wave
+         * across the crossing.
+         */
+        const val WAVE_HEIGHT = 0.010f
+        const val WAVE_RADIANS = 6.2831855f
 
         /** Which way a flight crosses the screen: -1 to the left ([reverse], the drawings' own way), +1 to the right. */
         internal fun motion(reverse: Boolean): Float = if (reverse) -1f else 1f
@@ -296,18 +266,12 @@ class SantaSleighEffect {
          */
         internal fun giftStartX(x: Float, sackDxPx: Float, reverse: Boolean): Float = x - sackDxPx * motion(reverse)
 
+        /** How many values a gift's colour draw takes from [SceneRandom.source]: three. */
+        const val GIFT_COLOUR_DRAWS = 3
+
         /** How much of the sleigh's speed across a gift leaves with. */
         const val GIFT_KEEPS_SPEED = 0.5f
 
-        /** How fast a gift turns as it falls, in degrees a second. */
-        const val GIFT_TURN_DEGREES_PER_SECOND = 60f
-
-        /** The ribbon's half width and the bow's size, as fractions of the gift's half side. */
-        const val RIBBON_OF_HALF = 2f / 11f
-        const val BOW_OF_HALF = 5f / 11f
-
-        /** The ribbon's width is never under 2 px, the smallest detail the scene draws anywhere. */
-        const val MIN_RIBBON_PX = 2f
     }
 
 }

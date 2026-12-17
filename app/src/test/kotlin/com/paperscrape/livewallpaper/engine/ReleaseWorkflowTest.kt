@@ -63,6 +63,18 @@ class ReleaseWorkflowTest {
     }
 
     /**
+     * **The build's `versionCode` is above the published 5.23's 86**: Android refuses an update to a lower code, and a code
+     * equal to the installed one is not a newer build: the 6.0 is a code of its own, above the 86 of the release it updates.
+     */
+    @Test
+    fun `the version code is above the published 5 dot 23's`() {
+        val code = Regex("""(?m)^\s*versionCode = (\d+)""")
+            .find(File(repoRoot(), "app/build.gradle.kts").readText())?.groupValues?.get(1)?.toInt()
+        assertTrue("no versionCode in app/build.gradle.kts", code != null)
+        assertTrue("versionCode $code is not above the 5.23's 86", code!! > 86)
+    }
+
+    /**
      * The app compiles against a minor release of the platform (decision 134), which a runner's image may not carry: each
      * job installs the platform `app/build.gradle.kts` names, and stops plainly if it is missing, before any Gradle step.
      */

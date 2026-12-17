@@ -23,15 +23,15 @@ import org.junit.Test
 import java.io.File
 
 /**
- * **Who updates from the 5.16** (v5.17): the files a 5.16 user has, written by the 5.16's own code -- a backup, the
- * saved-theme store, a shared theme (`resources/update/`, written on 2026-10-25 by a probe run in the published 5.16's tree,
+ * **Who updates from the 5.16**: the files a 5.16 user has, written by the 5.16's own code -- a backup, the
+ * saved-theme store, a shared theme (`resources/update/`, written by a probe run in the published 5.16's tree,
  * `ScrittiDalla516Probe`, kept outside the repository) -- and a preference store as the 5.16 left it, read by this release.
  *
- * What the 5.17 changes for them: the switch *Moon stays in place* (`stillMoonEnabled`), which none of them holds, reads
+ * What they read: the switch *Moon stays in place* (`stillMoonEnabled`), which none of them holds, reads
  * as its theme ships it -- **on in the Halloween theme, the edited Halloween and its saved version included, off in every
  * other** -- and a copy of the Halloween theme saved under a name of its own is a theme of its own, which starts with it
- * off, as v5.16's switches did (inventory I-1057). The maintainer, to the v5.17A table's row 14: *«Sì a tutte»*
- * (2026-10-24). Nothing else they hold moves: the 5.16's switches these files set away from their themes' own -- the night by
+ * off, as it starts with the other Halloween switches (decision 86).
+ * Nothing else they hold moves: the 5.16's switches these files set away from their themes' own -- the night by
  * day turned off and the pumpkins at 70 % in Halloween, Halloween and the laughing moon on in Autumn, the seven of a copy
  * saved under its own name, the two update switches -- read back as they were written.
  */
@@ -106,7 +106,7 @@ class UpdateFromV516Test {
     }
 
     /**
-     * **The preference store as the 5.16 left it**: Autumn chosen and edited live (the maintainer's way -- a pending edit in
+     * **The preference store as the 5.16 left it**: Autumn chosen and edited live (a pending edit in
      * the flat keys with *Halloween* on), the Halloween theme's archived edit with the 5.16's keys and no `still_moon_enabled`.
      * Read by this release's own reader: Halloween's still moon on, Autumn's off; and a store where the user had already
      * turned it off (a store of this release) keeps it off.

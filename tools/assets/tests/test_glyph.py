@@ -1,6 +1,6 @@
-"""The update notification's small icon (v5.15): `notification/build_glyph.py` draws it.
+"""The update notification's small icon: `notification/build_glyph.py` draws it.
 
-The maintainer chose the notification «A», the icon at the top (2026-10-19). These hold that the committed
+The notification is decision 71's, the icon at the top. These hold that the committed
 `res/drawable/ic_stat_update.xml` is the generator's output today, that every gap and band of the glyph is 2 px or
 more at the 17 dp Android 10 draws a status-bar icon at on the BV6600 (and at the 24 dp of the shade), measured on
 its geometry, and that a rendering at 17 dp keeps the arrow a hole of its own.

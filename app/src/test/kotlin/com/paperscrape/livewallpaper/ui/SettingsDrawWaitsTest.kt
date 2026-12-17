@@ -51,6 +51,39 @@ class SettingsDrawWaitsTest {
         assertEquals("the wallpaper's own wait", 2_000L, FirstFrameGate.WAIT_LIMIT_MS)
     }
 
+    /**
+     * **The cards draw the scene's day and month from the settings the drawing waited for.** Read by a collector of their
+     * own, which starts at day 0 and answers after the screen's wait, the gallery's and the home screen's cards could draw
+     * street 0 for a frame and then the wallpaper's street. So the one place that provides [LocalSceneDay] and
+     * [LocalSceneMonth] is the first line of the waited drawing, from its `settings`.
+     */
+    @Test
+    fun `the cards draw the scene's day from the settings the drawing waited for, and from no read of their own`() {
+        val lines = codeLines(screen)
+        val drawing = lines.indexOf("ProvideSettingsBottomInset {")
+        assertTrue("the screen's drawing is gone", drawing >= 0)
+        val provider = "CompositionLocalProvider(LocalSceneDay provides settings.sceneDay, LocalSceneMonth provides settings.sceneMonth) {"
+        assertEquals("the cards' day is not provided first thing in the waited drawing", provider, lines[drawing + 1])
+        val providing = mainSources().flatMap { (name, text) ->
+            codeLines(text).filter { "LocalSceneDay provides" in it || "LocalSceneMonth provides" in it }.map { "$name: $it" }
+        }
+        assertEquals("the cards' day is provided somewhere else too", listOf("SettingsScreen.kt: $provider"), providing)
+    }
+
+    /** Every Kotlin file of the app's main source set, by its name. */
+    private fun mainSources(): List<Pair<String, String>> {
+        var dir: File? = File(".").absoluteFile
+        while (dir != null) {
+            for (prefix in listOf("", "app/")) {
+                val main = File(dir, "${prefix}src/main/kotlin")
+                if (main.isDirectory) return main.walkTopDown().filter { it.isFile && it.name.endsWith(".kt") }
+                    .map { it.name to it.readText() }.toList()
+            }
+            dir = dir.parentFile
+        }
+        error("source set not found")
+    }
+
     /** [text]'s lines, trimmed, without comments: a line comment cut off, a KDoc or block comment line dropped. */
     private fun codeLines(text: String): List<String> =
         text.lines().map { it.trim() }

@@ -21,7 +21,8 @@ import android.graphics.Paint
  *   outline is set lower until it does not.
  * - **Far to near**: the houses are laid out first and drawn by their feet, higher first, so a house lower down the slope
  *   always covers those above it, the church included.
- * - **At night** the walls the pairs' night colours, the roofs darker, warm windows in four houses in five; **under the
+ * - **At night** the walls the pairs' night colours, the roofs darker, warm windows in every house (the church's in four
+ *   churches in five, as its seed says); **under the
  *   winter palette** snow on the top [SNOW_CAP] of every roof (and of the spire, [SPIRE_SNOW_CAP]) in the frame's snow
  *   colour, the rest of the roof its own (decision 135); **at Christmas** three still bulbs on every roof, at the eaves,
  *   the ridge and the other eaves, [PaperRenderer.DISTANT_BULB_PX] across (decision 52).
@@ -266,11 +267,11 @@ class DistantVillage {
         }
         tri(canvas, l - dp, t, r + dp, t, x[k], t - roofH[k], roof)
         snowCap(canvas, l - dp, r + dp, t, x[k], t - roofH[k], SNOW_CAP)
-        // Windows: glass by day, warm at night in four houses in five; a door on the front row.
+        // Windows: glass by day, warm at night in every house (decision 52); a door on the front row.
         val ws = maxOf(2f * px, unit * 0.15f)
         val wy = t + h[k] * 0.28f
         val two = w[k] > unit * 0.78f
-        val lit = night > 0.3f && hash(seed, k, 7) < 0.8f
+        val lit = night > 0.3f
         val glass = glassColour
         for (i in 0 until if (two) 2 else 1) {
             val wx = if (two) x[k] + (if (i == 0) -0.22f else 0.22f) * w[k] else x[k] - 0.18f * w[k]
@@ -346,9 +347,18 @@ class DistantVillage {
         sprites.drawDisc(canvas, eaveR, eaveY, radius, colours[(k * 3 + 2) % colours.size])
     }
 
+    /**
+     * A rectangle of [colour]. On the GPU drawn as a rectangle: the same four corners and the same two triangles (0, 1, 2) and
+     * (0, 2, 3) as the shape's fan, without building the shape. The Canvas keeps the path:
+     * its anti-aliasing of a rectangle and of a path differ by up to 19 levels at the edges.
+     */
     private fun rect(canvas: SceneCanvas, l: Float, t: Float, r: Float, b: Float, colour: Int, alpha: Int = 255) {
-        shape.reset(); shape.moveTo(l, t); shape.lineTo(r, t); shape.lineTo(r, b); shape.lineTo(l, b); shape.close()
         paint.setColourWithAlpha(colour, alpha)
+        if (canvas is GlSceneTarget) {
+            canvas.drawRect(l, t, r, b, paint)
+            return
+        }
+        shape.reset(); shape.moveTo(l, t); shape.lineTo(r, t); shape.lineTo(r, b); shape.lineTo(l, b); shape.close()
         canvas.drawShape(shape, paint)
     }
 

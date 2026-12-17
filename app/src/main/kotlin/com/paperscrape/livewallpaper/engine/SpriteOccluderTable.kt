@@ -20,8 +20,7 @@ package com.paperscrape.livewallpaper.engine
  * it is the half of the independence worth keeping.
  *
  * `SpriteOccluderTableFreshnessTest` re-measures every sprite figure below straight from the PNG,
- * in Kotlin, without the generator, and checks the parasol fan against its own geometry -- so
- * this table cannot fall behind a redraw in silence.
+ * in Kotlin, without the generator -- so this table cannot fall behind a redraw in silence.
  *
  * ### The units
  *
@@ -117,24 +116,6 @@ internal object SpriteOccluderTable {
         InkBox(
             -9.000000f, -117.000000f, 8.000000f, -103.666667f,
             rowMax = 0.921569f, columnMax = 0.950000f,
-        ),
-    )
-
-    /**
-     * The parasol's fan. **Not a sprite**: `drawParasol` sweeps five 36-degree wedges of
-     * radius 34 from 180 degrees, so it is a filled half-disc with no PNG and no
-     * transparent pixel inside it. Measured the same way all the same -- rasterised from
-     * that declared geometry and put through the identical profile code -- so the table
-     * holds one rule and not two. The generator refuses to write this line unless the
-     * rasterised figure agrees with the exact pi/4 a half-disc's area gives, which is the
-     * check that the profile code itself is measuring what it claims to.
-     */
-    val PARASOL_FAN: List<InkBox> = listOf(
-        // the wedge fan
-        // coverage 0.7853 of the box, for the record; the model reads the two below
-        InkBox(
-            -34.000000f, -84.000000f, 34.000000f, -50.000000f,
-            rowMax = 1.000000f, columnMax = 1.000000f,
         ),
     )
 }

@@ -14,9 +14,7 @@ import java.net.InetSocketAddress
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * **Every release between the installed one and the newest, whole** -- the maintainer's words of
- * 2026-09-30 on row 16: *«deve scaricare tutto il changelog di diff tra la versione installata e
- * l'ultima disponibile come fix, non solo l'ultima»* (inventory I-290).
+ * **Every release between the installed one and the newest, whole** (decision 131).
  *
  * Nothing cuts the combined notes (`release-notes/v5.8.md` alone is 7 186 characters), and every page
  * of the release list is read -- GitHub gives 30 releases a page -- so a user many releases behind
@@ -100,7 +98,7 @@ class UpdateNotesWholeTest {
 
     @Test
     fun `a user many releases behind gets every release's note, across pages`() {
-        // 69 releases, newest first, thirty a page, as GitHub listed them on 2026-10-03.
+        // 69 releases, v5.9 down to v3.0, newest first, thirty a page, as GitHub lists them.
         val tags = (9 downTo 0).map { "v5.$it" } + (31 downTo 0).map { "v4.$it" } + (26 downTo 0).map { "v3.$it" }
         assertEquals(69, tags.size)
         val releases = tags.map { release(it, "what changed in $it, " + "x".repeat(400)) }

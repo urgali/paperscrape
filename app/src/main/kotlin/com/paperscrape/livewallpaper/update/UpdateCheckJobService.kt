@@ -117,7 +117,7 @@ object UpdateCheckJobs {
      */
     fun reconcile(context: Context, userTurnedOn: Boolean = false, checkAtOnce: Boolean = true) {
         val app = context.applicationContext
-        CoroutineScope(Dispatchers.IO).launch { runCatching { reconcileNow(app, userTurnedOn, checkAtOnce) } }
+        CoroutineScope(Dispatchers.IO).launch { val _ = runCatching { reconcileNow(app, userTurnedOn, checkAtOnce) } }
     }
 
     internal suspend fun reconcileNow(context: Context, userTurnedOn: Boolean, checkAtOnce: Boolean = true): UpdateCheckSchedule.Reconcile {
@@ -223,7 +223,7 @@ object UpdateCheckJobs {
             // dropped would silence that release for the one user who never saw it. A failed write
             // costs at most a second notification for the same release on a later run.
             if (post && UpdateNotifier.post(context, info.tagName, BuildConfig.VERSION_NAME)) {
-                runCatching { updatePrefs.setNotifiedTag(info.tagName) }
+                val _ = runCatching { updatePrefs.setNotifiedTag(info.tagName) }
             }
             return UpdateCheckSchedule.Next.DONE
         } finally {

@@ -19,10 +19,10 @@ class SpriteMeasurementClaimTest {
     @Test
     fun `the sprites are the sizes the comments now say`() {
         val expected = mapOf(
-            // The flap mirrors the bird's canvas about its origin, BIRD_SPRITE_ORIGIN_X/Y_PX at
-            // (-25, -15): the origin *is* the flap's axis, canvas row 15, so a canvas that changes
-            // height without it moves the bird.
-            "bird_body" to (51 to 21),
+            // A swallow is blitted about its canvas's middle, BIRD_SPRITE_ORIGIN_X/Y_PX at (-28.5, -27), the
+            // point it leans about and is mirrored about: a canvas that changes size without them moves the bird.
+            "bird_swallow_0" to (57 to 54), "bird_swallow_1" to (57 to 54), "bird_swallow_2" to (57 to 54),
+            "bird_swallow_3" to (57 to 54), "bird_swallow_4" to (57 to 54), "bird_swallow_5" to (57 to 54),
             // DOLPHIN_ORIGIN_X/Y_UNITS centre the ink measured in this canvas, so a crop or a
             // padding of the canvas moves the dolphin unless they move with it.
             "dolphin_body" to (342 to 171),
@@ -228,7 +228,7 @@ class SpriteMeasurementClaimTest {
         "32x62 units" to "tree_trunk",
         "20x6 units" to "police_lightbar",
         "36x7 units" to "*_pile",
-        "51x21 px" to "bird_body",
+        "57x54 px" to "bird_swallow_*",
         "266x132 units" to "cloud_body",
     )
 

@@ -14,11 +14,9 @@ import org.junit.Test
  * The table is written by `tools/assets/build_occluder_table.py`, and Gradle never runs that
  * tooling -- by design (`tools/assets/README.md`). So the table is a generated file that nothing
  * regenerates: exactly the shape of thing that goes stale the first time somebody redraws a
- * sprite and does not know it exists. That is not a hypothetical failure mode, it is the one this
- * project has already had twice. `reports/runtime-inventory.json` described a palm crown at
- * 120x120 px for the whole of v5.1 and into v5.2 while the shipped drawing was 168x144, and
- * `reports/fidelity.json` said the same thing; both were found by an audit that went looking,
- * not by anything failing.
+ * sprite and does not know it exists. A generated description of the artwork -- a report giving
+ * a palm crown one size while the shipped drawing is another -- stays wrong until somebody goes
+ * looking, because nothing fails.
  *
  * **A generated number that nothing checks is a number that is eventually wrong**, and the
  * occluder table is worse than a report in that respect, because the layout pass acts on it.
@@ -33,8 +31,7 @@ import org.junit.Test
  * written separately so that agreeing means something.
  *
  * The origins are read from [PalmSpriteLayout] and [TreeSpriteLayout] here, not copied from the
- * table, so a crown whose blit origin moves without the table being regenerated fails here too --
- * which is the v5.1 palm redraw, replayed.
+ * table, so a crown whose blit origin moves without the table being regenerated fails here too.
  *
  * ### The decode
  *
@@ -81,26 +78,6 @@ class SpriteOccluderTableFreshnessTest {
     }
 
     /**
-     * The parasol's fan is not a PNG, so its entry is checked against the shape's own arithmetic.
-     *
-     * A filled half-disc touches its circumscribed rectangle along the full diameter and along the
-     * full radius, so **both factors are exactly 1** and this model leaves it alone -- which is
-     * the property that separates it from the two models it was chosen over, and is worth a test
-     * of its own rather than a sentence. The box is `drawParasol`'s own: radius 34 about the pole,
-     * from `g-84` to `g-50`.
-     */
-    @Test
-    fun `the parasol fan declares the rectangle its own geometry circumscribes`() {
-        val fan = SpriteOccluderTable.PARASOL_FAN.single()
-        assertEquals("the fan's left edge", -34f, fan.contentLeft, 1e-4f)
-        assertEquals("the fan's right edge", 34f, fan.contentRight, 1e-4f)
-        assertEquals("the fan's top edge", -84f, fan.contentTop, 1e-4f)
-        assertEquals("the fan's bottom edge", -50f, fan.contentBottom, 1e-4f)
-        assertEquals("a filled half-disc has one full row", 1f, fan.rowMax, 1e-3f)
-        assertEquals("a filled half-disc has one full column", 1f, fan.columnMax, 1e-3f)
-    }
-
-    /**
      * The model's own contract, stated where it can fail: a declared factor is a fraction of a
      * box, so it is in `(0, 1]`, and a factor of 1 means the drawing reaches that extreme.
      *
@@ -110,8 +87,7 @@ class SpriteOccluderTableFreshnessTest {
     @Test
     fun `every declared factor is a fraction of its box`() {
         val all = SpriteOccluderTable.PALM_CROWN +
-            SpriteOccluderTable.TREE_CROWN +
-            SpriteOccluderTable.PARASOL_FAN
+            SpriteOccluderTable.TREE_CROWN
         for (ink in all) {
             assertTrue("a content box with no width: ${ink.contentLeft}..${ink.contentRight}",
                 ink.contentRight > ink.contentLeft)

@@ -72,26 +72,29 @@ class DistantHousesAndShopsRowsTest {
         val shops = SettingsUiModel.storefrontGroupLine(StorefrontGroup.SHOPS, placesOnTheme = true, groupVisible = true)
         assertTrue(shops.startsWith("The restaurant, the bar and the shop."))
         val publics = SettingsUiModel.storefrontGroupLine(StorefrontGroup.PUBLIC, placesOnTheme = true, groupVisible = true)
-        assertTrue(publics.startsWith("The school, the fire station and the police station."))
-        // The street's six buildings take turns in the places, which is what each page has to say -- with no
-        // number: a built-in street has five, a street saved by an older version three, a random one its own.
-        for (line in listOf(shops, publics)) assertTrue(line.contains("take turns in its places as the scenery scrolls"))
+        assertTrue(publics.startsWith("The school, the fire station, the police station and the hospital."))
+        // The dice chooses one of the seven for each place that comes on the screen, which is what each page has to say --
+        // with no number of places: a built-in street has five, a street saved by an older version three, a random one its own.
+        for (line in listOf(shops, publics)) {
+            assertTrue(line.contains("Each time a place among the houses comes on the screen, one of the seven buildings is chosen at random for it, never one already on the screen."))
+        }
         for (group in StorefrontGroup.values()) {
             val off = SettingsUiModel.storefrontGroupLine(group, placesOnTheme = true, groupVisible = false)
             assertEquals("Off - turn the switch above on; your choices below are kept.", off)
             assertEquals("Off", SettingsUiModel.storefrontRowSummary(group, false, 9f, 20f, placesOnTheme = true, groupVisible = false))
         }
-        // The switch on each page, and its line: what it shows, and that its turns stay empty while it is off.
+        // The switch on each page, and its line: what it shows, and that a place that gets one of its buildings stays empty while it is off.
         assertEquals("Show Shops", SettingsUiModel.groupSwitchTitle(StorefrontGroup.SHOPS))
         assertEquals("Show Public buildings", SettingsUiModel.groupSwitchTitle(StorefrontGroup.PUBLIC))
         assertEquals(
-            "The restaurant, the bar and the shop take turns with the public buildings among the houses, below the road too. " +
-                "Off, their turns stay empty.",
+            "The restaurant, the bar and the shop stand among the houses with the public buildings, below the road too, " +
+                "chosen at random as each place comes on the screen. Bars put tables outside; people sit there while the bar " +
+                "is open, unless it rains or snows. Off, a place that gets one of them stays empty.",
             SettingsUiModel.groupSwitchLine(StorefrontGroup.SHOPS),
         )
         assertEquals(
-            "The school, the fire station and the police station take turns with the shops among the houses, below the road " +
-                "too. Off, their turns stay empty.",
+            "The school, the fire station, the police station and the hospital stand among the houses with the shops, below " +
+                "the road too, chosen at random as each place comes on the screen. Off, a place that gets one of them stays empty.",
             SettingsUiModel.groupSwitchLine(StorefrontGroup.PUBLIC),
         )
     }

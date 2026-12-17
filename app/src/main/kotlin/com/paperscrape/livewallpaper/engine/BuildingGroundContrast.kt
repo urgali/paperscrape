@@ -1,11 +1,11 @@
 package com.paperscrape.livewallpaper.engine
 
 /**
- * How far a building's wall stands from the ground behind it, and how far it has to (v5.11).
+ * How far a building's wall stands from the ground behind it, and how far it has to.
  *
- * The maintainer chose theme colours for the towers and a colour of their own for the shops on
- * 2026-10-06 (and for the public buildings on 2026-10-11, v5.13), with one condition: *«che i colori non siano troppo uguali al terreno altrimenti non si
- * capisce niente»*. This is that condition as a number, so it is checked rather than looked at.
+ * The towers take the theme's colours, and the shops and the public buildings colours of their own (decisions 46, 48
+ * and 62), on one condition: the colours must not be so close to the ground's that nothing can be made out. This is that
+ * condition as a number, so it is checked rather than looked at.
  *
  * ### The measure
  *
@@ -18,20 +18,17 @@ package com.paperscrape.livewallpaper.engine
  *
  * ### The gates, and the cases they come from
  *
- * - **By day, 20.** Big City as it was until v5.11 shows the two ends: its second slate, `#5C6A78` on
- *   hills of `#5B6270`, is 3.8 and vanished; its first, `#454B57`, is 9.7 and read only through its
- *   window grid (inventory I-410, photographed in v5.11A). The slate is still
- *   [SceneCustomization.DEFAULT]'s, what a payload without a Buildings block reads; a theme that is not built in starts
- *   since v5.11 from colours chosen against its own ground (`withStartingBuildingColours`). Among the colours the maintainer chose from the
- *   photographs, Autumn's first brick `#B9714A` on the orange hill (12.9) melted into it, and Big
- *   City's steel `#8A96AA` (20.6) stood clear. The gate is that last one: the weakest pair the
- *   photographs showed reading by itself.
+ * - **By day, 20.** The slate pair of [SceneCustomization.DEFAULT], what a payload without a Buildings block reads, shows
+ *   the two ends on Big City's hills of `#5B6270`: its second slate, `#5C6A78`, is 3.8 and vanishes; its first,
+ *   `#454B57`, is 9.7 and reads only through its window grid. A theme that is not built in starts from colours chosen
+ *   against its own ground (`withStartingBuildingColours`). Among the colours photographed on the scene, a brick
+ *   `#B9714A` on Autumn's orange hill (12.9) melts into it, and Big City's steel `#8A96AA` (20.6) stands clear. The gate
+ *   is that last one: the weakest pair the photographs show reading by itself.
  * - **By night, 10.** At night an open tower's or shop's windows are all lit -- every one, with its
  *   group's opening hours off, as every theme ships -- and the lit panes draw the building's outline
- *   whatever the wall does (photographed at midnight in v5.11A); shut, its glass has been dark since
- *   v5.12, like a house's unlit window. What the wall still has to do is stay a paper of its own. Big City's first slate at night, `#262A31` on
- *   `#1B1D26`, is 6.3 and its body was gone between the lit rows; its second, `#303842`, is 12.5 and
- *   its edge was there. The gate sits between them.
+ *   whatever the wall does; shut, its glass is dark, like a house's unlit window. What the wall still has to do is stay
+ *   a paper of its own. The slate pair at night, on hills of `#1B1D26`: its first, `#262A31`, is 6.3 and its body is
+ *   gone between the lit rows; its second, `#303842`, is 12.5 and its edge is there. The gate sits between them.
  *
  * Measured at the two ends of the day blend, where the pairs are; between them both sides of the
  * comparison move together along their own pairs.
@@ -52,8 +49,8 @@ internal object BuildingGroundContrast {
      * The ground a building of [variant] stands against in [c], at one end of the day: the hills,
      * and for a tower every mountain layer that is shown. A building among the houses stands below the
      * hill's solid line with its roof below the crest, so only the hills are behind it -- in each of the
-     * places alike (five on a built-in street since v5.13B2), which is what lets any of the six stand in any of
-     * them (v5.13).
+     * places alike (five on a built-in street), which is what lets any of the six stand in any of
+     * them.
      */
     fun groundBehind(c: SceneCustomization, variant: SceneSpace.SceneVariant, day: Boolean): IntArray {
         val hills = if (day) c.hillsColorDay else c.hillsColorNight
@@ -68,7 +65,7 @@ internal object BuildingGroundContrast {
     /**
      * The smallest dE between either of the two colours a building drawn as [variant] wears in [c] and the
      * ground behind it, at one end of the day -- the number the gate is compared with. **A place among the
-     * houses is the worse of its two groups** (v5.13): any of the six buildings can stand in it, so the
+     * houses is the worse of its two groups**: any of the six buildings can stand in it, so the
      * shops' colours and the public buildings' both stand against its ground.
      */
     fun worstDeltaE(c: SceneCustomization, variant: SceneSpace.SceneVariant, day: Boolean): Float {
@@ -82,7 +79,7 @@ internal object BuildingGroundContrast {
     }
 
     /**
-     * The same for a group of the buildings among the houses (v5.13) standing in the place drawn as
+     * The same for a group of the buildings among the houses standing in the place drawn as
      * [variant] -- the restaurant's, the school's or the bar's row of the size table.
      */
     fun worstDeltaE(c: SceneCustomization, group: StorefrontGroup, variant: SceneSpace.SceneVariant, day: Boolean): Float {
@@ -110,7 +107,7 @@ internal object BuildingGroundContrast {
     fun passes(c: SceneCustomization, variant: SceneSpace.SceneVariant): Boolean =
         worstDeltaE(c, variant, day = true) >= DAY_GATE && worstDeltaE(c, variant, day = false) >= NIGHT_GATE
 
-    /** Whether [group]'s two colours in [c] clear both gates in the place drawn as [variant] (v5.13). */
+    /** Whether [group]'s two colours in [c] clear both gates in the place drawn as [variant]. */
     fun passes(c: SceneCustomization, group: StorefrontGroup, variant: SceneSpace.SceneVariant): Boolean =
         worstDeltaE(c, group, variant, day = true) >= DAY_GATE && worstDeltaE(c, group, variant, day = false) >= NIGHT_GATE
 }

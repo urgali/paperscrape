@@ -11,8 +11,8 @@ import org.junit.Test
 import java.io.File
 
 /**
- * The weather pages under Live Weather (`DESIGN_NOTES.md` §12, decision 108, the maintainer's *«A (consigliata)»* of
- * 2026-11-15): **as soon as the *Live Weather* switch reads on**, the Clouds and the Rain and snow pages leave out the
+ * The weather pages under Live Weather (`DESIGN_NOTES.md` §12, decision 108):
+ * **as soon as the *Live Weather* switch reads on**, the Clouds and the Rain and snow pages leave out the
  * theme's controls -- *Show Clouds* and *Show Rain/Snow* never say "off" under the forecast's clouds or rain -- and say
  * what the scene draws at that moment: the forecast, or the theme's own weather while the first forecast is awaited or none
  * is in effect; with the switch reading off (off, or a blocker) the controls are back; the colours always stay. And
@@ -83,9 +83,9 @@ class ForecastWeatherControlsTest {
 
     @Test
     fun `the theme's switch has no vote under a forecast, which is why it may not be drawn there`() {
-        // The defect, as numbers: Show Clouds stored off, the forecast says 70 % cover -- the scene
-        // draws the forecast's clouds (`LiveWeatherSceneRules.cloudDensity`), and the greyed switch
-        // said off.
+        // What a greyed switch drawn there would get wrong, as numbers: Show Clouds stored off, the
+        // forecast says 70 % cover -- the scene draws the forecast's clouds
+        // (`LiveWeatherSceneRules.cloudDensity`), and the switch would say off.
         assertEquals(0.7f, LiveWeatherSceneRules.cloudDensity(liveCloudCover = 0.7f, themeCloudsVisible = false, themeCloudDensity = 0.3f))
         // And Show Rain/Snow off under a live storm: the lightning comes from the forecast.
         assertTrue(LiveWeatherSceneRules.stormActive(liveIsThunderstorm = true, themePrecipitationVisible = false, themePrecipitationIsRain = false, themeThunderstorm = false))
@@ -112,7 +112,11 @@ class ForecastWeatherControlsTest {
         }
         assertTrue("Thunderstorm only without a forecast", rain.contains("if (weatherPages == null) {\n            SectionTitle(\"Storms\")"))
         assertFalse(rain.contains("enabled = weatherPages"))
-        assertTrue("the line in place of the controls", rain.contains("weatherPages.rainLine,"))
+        // The line in place of the controls, with *Turn rain to snow*'s note after it while that is on (decision 140).
+        assertTrue(
+            "the line in place of the controls",
+            rain.contains("weatherPages.rainLine + (SettingsUiModel.liveWeatherRainToSnowNote(customization)?.let { \" \$it\" } ?: \"\"),"),
+        )
         // The colours stay, forecast or not.
         assertTrue(rain.contains("SectionTitle(\"Rain Colors\")") && clouds.contains("DayNightColorPair("))
     }

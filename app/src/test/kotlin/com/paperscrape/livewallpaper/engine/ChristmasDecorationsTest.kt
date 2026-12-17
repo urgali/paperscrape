@@ -6,21 +6,21 @@ import org.junit.Test
 import java.io.File
 
 /**
- * The Christmas decorations of the buildings (v5.14, the set the maintainer chose on 2026-10-14, *«C ma con aggiunta
- * di ghirlanda»*): a string of bulbs along every building's roof, a wreath on every front door, a star on every
- * tower, three bulbs on every roof of the villages beside the sill strings, and the fir A's ten lights.
+ * The Christmas decorations of the buildings (decision 67, the set C with a wreath): a string of bulbs along every
+ * building's roof, a wreath on every front door, a star on every tower, three bulbs on every roof of the villages
+ * beside the sill strings, and the fir A's ten lights.
  *
  * **Every part 2 px or more where it stands farthest on the BV6600** (the rule every drawn detail of the scene is
  * held to): what a piece unit is worth -- the projection at the depth the building is drawn at, its size roll, the
  * place's metre -- at the farthest house, place and tower of the twelve built-in streets, and at the farthest tree
  * for the fir's lights, times what each decoration measures in units (a tower's half as large again,
  * `SceneObjectRenderer.TOWER_DECORATION_SCALE`). The blinds' rail and the shutter's box and slats of a shut building
- * (v5.14) are held to it too. The smallest of each is printed (`DECORATION_2PX`). The sill strings' cord is not:
- * it was 1.1 units before and is left as it was (inventory I-718).
+ * are held to it too. The smallest of each is printed (`DECORATION_2PX`). The sill strings' cord is not held to it:
+ * it is 1.1 units.
  *
- * And the table carries what the line under *Lights on the buildings* promises (*Christmas lights*' until v5.16): a roofline on every building's top piece
- * and on every distant house, a front door on every building. And the wreath's drawing (`deco_wreath`, a blit since
- * the batch ran out of room for it drawn as shapes) is the geometry the renderer's constants say, which the two
+ * And the table carries what the line under *Lights on the buildings* promises: a roofline on every building's top piece
+ * and on every distant house, a front door on every building. And the wreath's drawing (`deco_wreath`, a blit: drawn
+ * as shapes it does not fit in the batch) is the geometry the renderer's constants say, which the two
  * rules above and `DoorShutterTest`'s *the wreath hangs inside the door* are measured on.
  */
 class ChristmasDecorationsTest {

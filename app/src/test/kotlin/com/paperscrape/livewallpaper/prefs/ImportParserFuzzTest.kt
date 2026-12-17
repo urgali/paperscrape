@@ -133,7 +133,7 @@ class ImportParserFuzzTest {
             repeat(1 + rnd.nextInt(4)) { mutate(root, rnd) }
             val doc = root.toString()
             try {
-                parse(doc)
+                val _ = parse(doc)
             } catch (t: Throwable) {
                 crashes++
                 val sig = "${t::class.java.name}: ${t.message}"
@@ -153,7 +153,7 @@ class ImportParserFuzzTest {
                     val cut = rnd.nextInt(chars.size)
                     val doc = String(chars, 0, cut)
                     try {
-                        parse(doc)
+                        val _ = parse(doc)
                     } catch (t: Throwable) {
                         crashes++
                         val sig = "TRUNC ${t::class.java.name}: ${t.message}"
@@ -164,7 +164,7 @@ class ImportParserFuzzTest {
                     val i = rnd.nextInt(chars.size)
                     chars[i] = rnd.nextInt(0x110000).toChar()
                     try {
-                        parse(String(chars))
+                        val _ = parse(String(chars))
                     } catch (t: Throwable) {
                         crashes++
                         val sig = "FLIP ${t::class.java.name}: ${t.message}"
@@ -174,7 +174,7 @@ class ImportParserFuzzTest {
                 else -> { // splice in deep nesting
                     val doc = valid.dropLast(1) + ",\"deep\":" + "[".repeat(200) + "]".repeat(200) + "}"
                     try {
-                        parse(doc)
+                        val _ = parse(doc)
                     } catch (t: Throwable) {
                         crashes++
                         val sig = "DEEP ${t::class.java.name}: ${t.message}"
@@ -198,7 +198,7 @@ class ImportParserFuzzTest {
                 replaceAt(root, path, hostile)
                 val doc = root.toString()
                 try {
-                    parse(doc)
+                    val _ = parse(doc)
                 } catch (t: Throwable) {
                     crashes++
                     val sig = "NUMBER ${t::class.java.name}: ${t.message}"
@@ -257,6 +257,7 @@ class ImportParserFuzzTest {
                 parallaxStrength = 0.5f,
                 scrollBackground = true,
                 swipeScroll = true,
+                paperGrain = true,
                 scrollSpeed = 1f,
                 autoThemeByDate = false,
                 seasonalCalendarJson = "",

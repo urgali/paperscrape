@@ -7,12 +7,12 @@ import org.junit.Test
 import java.io.File
 
 /**
- * **The Live Weather status is written by the wallpaper last on screen** (`DESIGN_NOTES.md` §12, decision 108, the
- * maintainer's «Sì a tutte» of 2026-11-15 to the row that proposed it): with two engines at once -- the home and the lock
- * screen apart on Android 14 and later, or a second screen -- each with its own answer, the one key the settings screen
- * reads holds the answer of the engine the user last saw. Not provable on the BV6600 (Android 10, one engine): every order of
- * two engines' showings, answers and endings is played here against [WeatherStatusWriter], with the engine's own rule (write
- * an answer that changed if it may; write its answer when it becomes the writer), and the engine is read to hold that rule.
+ * **The Live Weather status is written by the wallpaper last on screen** (`DESIGN_NOTES.md` §12, decision 108): with
+ * two engines at once -- the home and the lock screen apart on Android 14 and later, or a second screen -- each with
+ * its own answer, the one key the settings screen reads holds the answer of the engine the user last saw. Not provable
+ * on the BV6600 (Android 10, one engine): every order of two engines' showings, answers and endings is played here
+ * against [WeatherStatusWriter], with the engine's own rule (write an answer that changed if it may; write its answer
+ * when it becomes the writer), and the engine is read to hold that rule.
  */
 class WeatherStatusWriterTest {
 

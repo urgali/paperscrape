@@ -29,6 +29,14 @@ data class CustomThemeEntry(
      * save time. Kept per-entry rather than global so saving one theme's look never affects any
      * other theme's appearance. */
     val customization: SceneCustomization = SceneCustomization.DEFAULT,
+    /**
+     * The random theme this one was saved from (a `random:` id), or null: then its street is the saved one. With it, the
+     * street follows the scene's month as that random theme's does ([SceneObjectCatalog.layoutFor];
+     * decision 139); its colours, switches and amounts stay the saved ones. Written by a save from a random
+     * theme or from a theme that carries it, by the store, the backup and a theme's file; a theme
+     * saved before the field existed has none and keeps its saved street.
+     */
+    val randomSourceId: String? = null,
 )
 
 /** Everything persisted by [com.paperscrape.livewallpaper.prefs.CustomThemeStore]. */
@@ -453,6 +461,7 @@ fun SceneCustomization.toJson(): JSONObject = JSONObject().apply {
     put("stillMoonEnabled", stillMoonEnabled)
     put("halloweenDecorationsEnabled", halloweenDecorationsEnabled)
     put("bloodRainEnabled", bloodRainEnabled)
+    put("rainToSnowEnabled", rainToSnowEnabled)
     put("headlessHorsemanEnabled", headlessHorsemanEnabled)
     put("santaEnabled", santaEnabled)
     put("fireworksEnabled", fireworksEnabled)
@@ -723,6 +732,8 @@ fun sceneCustomizationFromJson(json: JSONObject?, theme: SceneTheme? = null, lay
         stillMoonEnabled = json.optBoolean("stillMoonEnabled", asItStarts.stillMoonEnabled),
         halloweenDecorationsEnabled = halloweenDecorations,
         bloodRainEnabled = json.optBoolean("bloodRainEnabled", asItStarts.bloodRainEnabled),
+        // Absent (written before the switch existed): off, as in every theme.
+        rainToSnowEnabled = json.optBoolean("rainToSnowEnabled", asItStarts.rainToSnowEnabled),
         headlessHorsemanEnabled = json.optBoolean("headlessHorsemanEnabled", asItStarts.headlessHorsemanEnabled),
         santaEnabled = json.optBoolean("santaEnabled", defaults.santaEnabled),
         // A payload without it (written before the switch existed) reads the theme's own: fireworks where the theme had them.
@@ -736,7 +747,7 @@ fun sceneCustomizationFromJson(json: JSONObject?, theme: SceneTheme? = null, lay
             null
         }
         DecorationExclusion.resolved(read, asItStarts, street)
-    }.let { read ->
+    }.let { RainToSnow.resolved(it, asItStarts) }.let { read ->
         // Written before *Keep the road* existed: read as the scene it drew (decisions 102 and 104).
         if (json.has("keepRoad")) read else read.readAsDrawnBefore(SceneObjectCatalog.streetDrawnBefore(theme?.id, layout))
     }
@@ -748,7 +759,12 @@ fun CustomThemeEntry.toJson(): JSONObject = JSONObject().apply {
     put("theme", theme.toJson())
     put("layout", layout.toJson())
     put("customization", customization.toJson())
+    randomSourceId?.let { put("randomSourceId", it) }
 }
+
+/** The `randomSourceId` of a saved theme's JSON: a random theme's id, or null for none or anything else. */
+internal fun randomSourceIdFromJson(json: JSONObject): String? =
+    json.optString("randomSourceId", "").takeIf { RandomSceneGenerator.isRandomThemeId(it) }
 
 fun customThemeEntryFromJson(json: JSONObject): CustomThemeEntry {
     val name = json.getString("name")
@@ -761,6 +777,7 @@ fun customThemeEntryFromJson(json: JSONObject): CustomThemeEntry {
         theme = sceneThemeFromJson(json.getJSONObject("theme")).copy(displayName = name),
         layout = layout,
         customization = sceneCustomizationFromJson(json.optJSONObject("customization"), sceneThemeFromJson(json.getJSONObject("theme")), layout),
+        randomSourceId = randomSourceIdFromJson(json),
     )
 }
 
@@ -859,7 +876,7 @@ private fun migrateCustomThemeJson(root: JSONObject, fromVersion: Int): Int {
     // `runCatching`, and anything unexpected leaves that one entry as it was found.
     if (fromVersion < 4) {
         forEachEntry(root) { entry ->
-            runCatching {
+            val _ = runCatching {
                 val layout = entry.optJSONObject("layout") ?: return@runCatching
                 migrateDuplicateStorefronts(layout.optJSONArray("staticObjects"))
                 migrateDuplicateSpecialVehicles(layout.optJSONArray("cars"))
@@ -876,7 +893,7 @@ private fun migrateCustomThemeJson(root: JSONObject, fromVersion: Int): Int {
     // third of a very old payload, and then there is nothing to add. Guarded as 3 -> 4 is.
     if (fromVersion < 5) {
         forEachEntry(root) { entry ->
-            runCatching {
+            val _ = runCatching {
                 val layout = entry.optJSONObject("layout") ?: return@runCatching
                 addMissingSchool(layout.optJSONArray("staticObjects"))
             }

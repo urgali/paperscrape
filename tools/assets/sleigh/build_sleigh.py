@@ -5,14 +5,17 @@ The drawing is `DESIGN_NOTES.md` §12, decision 73, in the paper cut-out style, 
 sleigh, its side raised so he reads as seated, not standing. **Santa faces us**, as the library's people do -- a round face with two dot eyes, rosy cheeks
 and a round nose, a white beard that fills his chest, a red hat flopping to one side with its pompom, a round red coat
 with its white fur and a black belt with a gold buckle -- one hand waving, the other holding the reins; he sits in a
-red sleigh with gold scrolls, a gold band and gold runners, whose side rises to just under his belt, with presents
-piled behind him; two chubby reindeer with red collars and gold bells gallop in front, Rudolph leading with his red
+red sleigh with gold scrolls, a gold band and gold runners, whose side rises to just under his belt, with his sack
+behind him (a big paper sack, open, three presents peeping out); two chubby reindeer with red collars and gold bells gallop in front, Rudolph leading with his red
 nose. At night it is drawn as by day (no shade); the size is [SANTA_TO_PEDESTRIAN], in proportion to the people
 (decision 73).
 
 The pieces, all fixed art and `SCENE_UNITS` (3 px a unit), each trimmed to its content on the 3x grid:
 
-* ``santa_sleigh`` -- the sleigh with Santa and the presents, one sprite;
+* ``santa_sleigh_body`` -- the sleigh with Santa less his waving arm and his head, and his sack behind him;
+* ``santa_arm`` -- the waving arm (sleeve, cuff, mitten, thumb), which the renderer turns round the shoulder ([SHOULDER]);
+* ``santa_head`` -- his head (face, beard, cheeks, moustache, nose, eyes, brows, hat and pompom), which the renderer turns
+  round the neck ([NECK]) and draws over the arm;
 * ``santa_reindeer_0`` .. ``_3`` -- a reindeer in the four poses of a flying gallop, facing left, its body's middle
   at (0, 0). **One series for both reindeer**: Rudolph's red nose is a disc the renderer draws over his, by day as by
   night (it covers the brown nose under it), so no second series with the red nose drawn in is needed;
@@ -31,11 +34,16 @@ it (a buckle on the rim keeps 1.66 px of that bar); and why the reins pass behin
 (drawn over everything, from the fist's middle to the collars' middles, they cut the glove, the front scroll, Rudolph's
 bell and the second reindeer's head into pieces under 2 px).
 
-It writes, from one run (and, with ``--res``, the five PNGs rendered from the SVGs):
+**Santa moves** (``SantaSleighDrawer``): the sleigh rocks round its front, where the traces pull, he waves with his arm
+turned round the shoulder and nods with his head turned round the neck. A turned paper keeps the 2 px rule as a disc
+2 px across, which ``tests/test_sleigh.py`` measures with the arm turned every 2 degrees through its wave, the head and the
+sleigh at rest and at the ends of their swings ([ARM_SWING], [HEAD_SWING], [ROCK_SWING]).
 
-* ``sources/svg/santa_sleigh.svg`` and ``santa_reindeer_0..3.svg``;
-* ``app/.../engine/SantaSleighTable.kt`` -- where each piece blits, the cords' ends, the sack's mouth the gifts leave
-  from, Rudolph's nose, the group's extent, Santa's height and the size chosen, and the cords' widths.
+It writes, from one run (and, with ``--res``, the seven PNGs rendered from the SVGs):
+
+* ``sources/svg/santa_sleigh_body.svg``, ``santa_arm.svg``, ``santa_head.svg`` and ``santa_reindeer_0..3.svg``;
+* ``app/.../engine/SantaSleighTable.kt`` -- where each piece blits and turns, the cords' ends, the sack's mouth the gifts
+  leave from, Rudolph's nose, the group's extent, Santa's height and the size chosen, the swings and the cords' widths.
 
 ``--check`` writes nothing and fails unless every committed output is what this draws (``tests/test_sleigh.py``
 makes the same comparison). ``--preview-size R DIR`` draws the group as it would be at another size -- Santa R times a
@@ -253,10 +261,27 @@ def reindeer(pose: int):
 
 
 # ------------------------------------------------------------------ Santa, facing us
-def santa(s: Sheet, x: float, y: float):
-    """Santa sitting, facing us, his middle at (x, y) on the sleigh's floor (its side hides him from the belt down).
-    One hand waving; the other holding the reins out towards the reindeer (to the left). Returns where the reins leave
-    that fist ([REIN_GRIP]) and his hat's top."""
+#: The shoulder of the waving arm and the neck, in Santa's own frame (his middle on the sleigh's floor): the points the
+#: renderer turns the arm and the head round.
+SHOULDER = (9.4, -14.4)
+NECK = (0.0, -18.0)
+
+#: Santa's middle in the sleigh's frame.
+SANTA_AT = (32.0, 12.0)
+
+#: How far the renderer turns the pieces, in degrees (`SantaSleighDrawer`, "Allegro"): the arm waves from its rest turned
+#: [ARM_REST] by [ARM_SWING] each way, the head nods [HEAD_SWING] each way, the sleigh rocks [ROCK_SWING] each way round
+#: its front. The 2 px rule is measured through each swing.
+ARM_REST = 3.0
+ARM_SWING = 17.0
+HEAD_SWING = 5.0
+ROCK_SWING = 3.5
+
+
+def santa_body(s: Sheet, x: float, y: float):
+    """Santa sitting, facing us, his middle at (x, y) on the sleigh's floor (its side hides him from the belt down), less
+    his waving arm and his head, which are pieces of their own ([santa_arm], [santa_head]). The other hand holds the
+    reins out towards the reindeer (to the left). Returns where the reins leave that fist ([REIN_GRIP])."""
     def P(pts):
         return [(x + px, y + py) for px, py in pts]
     coat = cut([(-12.0, 2.0), (-12.6, -8.0), (-10.4, -15.0), (-5.0, -18.6), (5.0, -18.6), (10.4, -15.0), (12.6, -8.0), (12.0, 2.0)], "s-coat", 0.25)
@@ -265,7 +290,6 @@ def santa(s: Sheet, x: float, y: float):
     # than left as a sliver of shadow.
     s.add(move(P(coat), max(thick(1.0), 2.0), thick(1.3)), darker(SANTA_RED, 0.74))
     s.add(P(cut(capsule(-9.6, -14.0, -15.6, -9.4, 5.2, 4.8), "s-arm", 0.12)), darker(SANTA_RED, 0.9))
-    s.add(P(cut(capsule(9.4, -14.4, 14.6, -24.0, 5.2, 4.6), "s-arm2", 0.12)), darker(SANTA_RED, 0.9))
     s.add(P(coat), SANTA_RED)
     s.add(P(cut([(-2.4, -18.4), (2.4, -18.4), (2.8, 2.0), (-2.8, 2.0)], "s-fur", 0.15)), WHITE)
     # The belt and its buckle go down behind the sleigh's rim (RIM_Y, 4.2 units above Santa's middle), which is added after
@@ -283,9 +307,27 @@ def santa(s: Sheet, x: float, y: float):
              (-hole / 2 - 0.2, by + hole / 2)]), BELT)
     s.add(P(cut(capsule(-14.6, -10.2, -16.0, -9.2, 5.0, 5.0, n=3), "s-cuff", 0.08)), WHITE)
     s.add(P(cut(ellipse(*hand, 2.9, 2.6, 12), "s-mitten", 0.08)), MITTEN)
-    s.add(P(cut(capsule(14.0, -22.6, 14.4, -24.4, 5.0, 5.0, n=3), "s-cuff2", 0.08)), WHITE)
+    grip = (hand[0] + REIN_GRIP[0], hand[1] + REIN_GRIP[1])
+    return (x + grip[0], y + grip[1])
+
+
+def santa_arm(s: Sheet, x: float, y: float):
+    """The waving arm, Santa's middle at (x, y): sleeve, cuff, mitten and thumb, the sleeve's root on the shoulder."""
+    def P(pts):
+        return [(x + px, y + py) for px, py in pts]
+    s.add(P(cut(capsule(9.4, -14.4, 14.6, -24.0, 5.2, 4.6), "s-arm2", 0.12)), darker(SANTA_RED, 0.9))
+    # The cuff starts this far down the sleeve so that, with the arm turned towards the head and the head nodding towards
+    # it, the sleeve between the cuff and the beard is never a sliver under 2 px on the BV6600.
+    s.add(P(cut(capsule(13.6, -21.6, 14.4, -24.4, 5.0, 5.0, n=3), "s-cuff2", 0.08)), WHITE)
     s.add(P(cut(ellipse(15.2, -27.6, 2.9, 3.4, 12, 10), "s-mitten2", 0.08)), MITTEN)
     s.add(P(cut(ellipse(12.8, -26.4, 1.4, 2.2, 8, -30), "s-thumb", 0.06)), MITTEN)
+
+
+def santa_head(s: Sheet, x: float, y: float):
+    """The head, Santa's middle at (x, y): face, beard, cheeks, moustache, nose, eyes, brows, hat and pompom. Returns
+    his hat's top."""
+    def P(pts):
+        return [(x + px, y + py) for px, py in pts]
     s.add(P(cut(ellipse(0.0, -26.0, 8.4, 8.0, 16), "s-face", 0.15)), SKIN)
     # The beard's lowest four points stand high enough that the white of the coat's fur between the beard and the buckle
     # keeps a square of 2 px on the BV6600 at its middle (the rule `tests/test_sleigh.py` holds); towards its ends it
@@ -306,8 +348,7 @@ def santa(s: Sheet, x: float, y: float):
     s.relief(P(cut(hat, "s-hat", 0.15)), SANTA_RED, drop=drop(0.6, 0.8))
     s.add(P(cut([(-10.0, -34.6), (10.0, -34.6), (10.4, -30.6), (-10.4, -30.6)], "s-band", 0.12)), WHITE)
     s.add(P(cut(ellipse(15.0, -34.2, 3.6, 3.6, 12), "s-pompom", 0.1)), WHITE)
-    grip = (hand[0] + REIN_GRIP[0], hand[1] + REIN_GRIP[1])
-    return (x + grip[0], y + grip[1]), y - 43.4
+    return y - 43.4
 
 
 def present(s: Sheet, x, y, w, h, box, ribbon, seed, rot=0.0, bow=True):
@@ -334,26 +375,48 @@ BUCKLE_LOWER_BAR_SHOWS = 2.25
 #: pieces under 2 px).
 REIN_GRIP = (-1.8, -1.6)
 
-#: The presents piled behind Santa, back to front: (x, y, w, h, box, ribbon, seed, turn, bow). Each stands clear enough
-#: of the others and of the sleigh's rising back that what shows of it is a present, not a sliver (the 2 px rule), and
-#: only the two on top of the pile carry a bow -- the others' would be under the presents over them.
-PRESENTS = (
-    (45.6, -8.0, 8.4, 8.0, "#2F6B45", GOLD, "b-g1", -6, False),
-    (61.2, -11.0, 7.8, 7.6, "#3D5A9E", GOLD, "b-g3", 8, True),
-    (51.4, -16.6, 8.8, 8.4, "#F1E4C8", "#C8372D", "b-g2", 4, True),
-    (53.2, -7.4, 9.2, 8.6, "#E9B949", "#C8372D", "b-g4", -3, False),
-)
+SACK_BROWN = "#B07A45"
+
+
+def sack(s: Sheet):
+    """Santa's sack behind him, in the sleigh's frame: a big paper sack, open at the top, three presents peeping out.
+
+    The sack of decision 73, set [dx] units further back, its
+    green present [p3y] higher, its belly down to [bottom] under the sleigh's rim and its relief [sdrop] deep, so that with
+    Santa's arm and the sleigh turned through their swings no paper of it is under 2 px on the BV6600
+    (`tests/test_sleigh.py`): drawn without those, the green present would show as slivers over the mouth's rim, the relief
+    as a strip about 1.3 px wide down the sack's right side and over the rim, and the raised arm would cut the mouth's left
+    end."""
+    dx, p3y, bottom, sdrop = 2.0, -19.4, 10.0, (3.0, 2.0)
+    def S(pts):
+        return [(x + dx, y) for x, y in pts]
+    # three presents in the mouth, behind the sack's front
+    present(s, 49.0 + dx, -21.0, 8.0, 8.0, "#3D5A9E", GOLD, "k-p1", -10, True)
+    present(s, 57.4 + dx, -23.6, 7.6, 9.0, "#C8372D", GOLD, "k-p2", 6, True)
+    present(s, 53.6 + dx, p3y, 7.0, 6.4, "#2F6B45", "#F1E4C8", "k-p3", 2, False)
+    # the sack: a round belly of brown paper, its mouth gathered open, a relief under it
+    body = [(44.0, bottom), (42.6, 0.0), (43.4, -7.0), (46.4, -12.6), (50.0, -14.6), (56.0, -15.0), (62.0, -14.2),
+            (66.4, -11.0), (69.0, -5.0), (70.2, 1.6), (69.6, bottom)]
+    s.relief(cut(S(body), "k-sack", 0.25), SACK_BROWN, drop=drop(*sdrop))
+    # the open mouth's rim, a band of a darker paper, and a fold across the belly
+    s.add(cut(polyline_band(S([(46.0, -12.8), (52.0, -14.8), (58.0, -15.0), (64.0, -13.6), (67.0, -11.0)]), thick(2.2)), "k-rim", 0.08), darker(SACK_BROWN, 0.82))
+    s.add(cut(polyline_band(S([(50.0, -6.0), (55.0, -3.4), (60.0, -2.6)]), thick(2.0)), "k-fold", 0.06), darker(SACK_BROWN, 0.88))
+    # a patch, the one detail that says "Santa's sack"
+    s.add(cut(S([(59.0, 0.4), (64.6, -0.6), (65.4, 4.8), (59.6, 5.6)]), "k-patch", 0.1), "#C8372D")
+
+
+#: Where a gift leaves the sack, in the sleigh's frame: inside its open mouth.
+SACK_MOUTH = (58.0, -13.0)
 
 
 def sleigh():
-    """The red sleigh with gold scrolls, Santa in it and the presents piled behind him."""
+    """The red sleigh with gold scrolls, Santa in it (less his waving arm and his head) and his sack behind him."""
     s = Sheet()
     red = "#BE2F29"
     # Santa reads as sitting, not standing (`DESIGN_NOTES.md` §12, decision 73): the side rises to just under his belt, so
-    # the rim hides his lap; the presents behind him stand high enough to stay in sight.
-    for g in PRESENTS:
-        present(s, *g)
-    hand, hat_top = santa(s, 32.0, 12.0)
+    # the rim hides his lap; the sack behind him stands high enough to stay in sight.
+    sack(s)
+    hand = santa_body(s, *SANTA_AT)
     side = [(3.4, 4.0), (7.6, 2.0), (11.6, 4.6), (13.0, RIM_Y), (26.0, RIM_Y), (44.0, RIM_Y), (58.0, 7.2), (64.0, 2.4), (67.0, -2.0),
             (72.0, -3.0), (75.0, -0.4), (73.6, 6.0), (71.0, 19.0), (66.0, 27.4), (14.0, 28.0), (8.4, 24.6), (5.2, 17.6), (3.6, 8.0)]
     # The side's under-paper shows below the side and at its back, not behind Santa and the presents above the rim,
@@ -370,7 +433,7 @@ def sleigh():
         s.add(cut([(x, 27.4), (x + 2.6, 27.4), (x + 2.6, 33.6), (x, 33.6)], f"b-strut{i}", 0.1), darker(GOLD, 0.82))
     runner = [(75.0, 32.4), (70.0, 35.2), (40.0, 35.8), (12.0, 35.8), (3.6, 34.6), (-0.6, 30.6), (0.0, 26.2), (3.2, 25.0), (5.2, 27.2), (3.2, 29.0)]
     s.add(cut(polyline_band(runner, thick(3.0)), "b-runner", 0.1), darker(GOLD, 0.82))
-    return s, dict(hand=hand, front=(6.0, 20.0), sack=(56.0, -2.0), hat_top=hat_top)
+    return s, dict(hand=hand, front=(6.0, 20.0), sack=SACK_MOUTH)
 
 
 #: Where the pieces stand in the group, in its units (the flight line at y 0; the drawer puts the group's middle on the
@@ -380,25 +443,37 @@ LEAD_DEER = (-74.0, 4.0)
 NEAR_DEER = (-32.0, 4.0)
 SLEIGH_AT = (-8.0, -18.0)
 
-NAMES = ["santa_sleigh"] + [f"santa_reindeer_{p}" for p in range(4)]
+NAMES = ["santa_sleigh_body", "santa_arm", "santa_head"] + [f"santa_reindeer_{p}" for p in range(4)]
 
 
 def build():
     """Everything this writes, as {path: bytes}, and the table's numbers."""
     out, table = {}, {}
     sheet, pts = sleigh()
-    body = sheet.body()
-    box = content_box(body, (-12, -50, 100, 92), PX)
-    svg = svg_document(body, box, PX, "Santa's sleigh with its side raised (DESIGN_NOTES.md §12, decision 73): the "
-                       "sleigh, Santa facing us and the presents, fixed art. Generated by tools/assets/sleigh/build_sleigh.py: "
-                       "edit that, not this.")
-    out[SVG_DIR / "santa_sleigh.svg"] = svg.encode()
-    out[RES / "santa_sleigh.png"] = render_body(body, box, PX)
-    table["sleigh"] = dict(ox=box[0] + SLEIGH_AT[0], oy=box[1] + SLEIGH_AT[1], w=box[2], h=box[3])
+    arm, head = Sheet(), Sheet()
+    santa_arm(arm, *SANTA_AT)
+    hat_top = santa_head(head, *SANTA_AT)
+    pieces = (
+        ("sleigh", "santa_sleigh_body", sheet, (-12, -50, 100, 92),
+         "Santa's sleigh with its side raised (DESIGN_NOTES.md §12, decision 73): the sleigh, Santa facing us less his "
+         "waving arm and his head, and his sack."),
+        ("arm", "santa_arm", arm, (34, -24, 22, 30), "Santa's waving arm, which the renderer turns round his shoulder."),
+        ("head", "santa_head", head, (16, -36, 40, 40), "Santa's head, which the renderer turns round his neck."),
+    )
+    for key, name, piece, frame, what in pieces:
+        body = piece.body()
+        box = content_box(body, frame, PX)
+        svg = svg_document(body, box, PX, f"{what} Fixed art. Generated by tools/assets/sleigh/build_sleigh.py: edit that, not this.")
+        out[SVG_DIR / f"{name}.svg"] = svg.encode()
+        out[RES / f"{name}.png"] = render_body(body, box, PX)
+        table[key] = dict(ox=box[0] + SLEIGH_AT[0], oy=box[1] + SLEIGH_AT[1], w=box[2], h=box[3])
+    box = (table["sleigh"]["ox"] - SLEIGH_AT[0], table["sleigh"]["oy"] - SLEIGH_AT[1], table["sleigh"]["w"], table["sleigh"]["h"])
+    table["shoulder"] = (SANTA_AT[0] + SHOULDER[0] + SLEIGH_AT[0], SANTA_AT[1] + SHOULDER[1] + SLEIGH_AT[1])
+    table["neck"] = (SANTA_AT[0] + NECK[0] + SLEIGH_AT[0], SANTA_AT[1] + NECK[1] + SLEIGH_AT[1])
     table["hand"] = (pts["hand"][0] + SLEIGH_AT[0], pts["hand"][1] + SLEIGH_AT[1])
     table["front"] = (pts["front"][0] + SLEIGH_AT[0], pts["front"][1] + SLEIGH_AT[1])
     table["sack"] = (pts["sack"][0] + SLEIGH_AT[0], pts["sack"][1] + SLEIGH_AT[1])
-    table["santa_top"] = pts["hat_top"] + SLEIGH_AT[1]
+    table["santa_top"] = hat_top + SLEIGH_AT[1]
     table["santa_bottom"] = RIM_Y + SLEIGH_AT[1]
     table["right"] = box[0] + SLEIGH_AT[0] + box[2]
     poses = []
@@ -439,10 +514,33 @@ import com.paperscrape.livewallpaper.R
  * by `tools/assets/sleigh/build_sleigh.py` from the geometry it draws the SVGs with; edit that script, not this file.
  */
 internal object SantaSleighTable {{
-    /** The sleigh with Santa and the presents, and where it blits. */
-    val SLEIGH_RES = R.drawable.santa_sleigh
+    /** The sleigh with Santa less his waving arm and his head, and his sack, and where it blits. */
+    val SLEIGH_RES = R.drawable.santa_sleigh_body
     const val SLEIGH_X = {f(t["sleigh"]["ox"])}
     const val SLEIGH_Y = {f(t["sleigh"]["oy"])}
+
+    /** Santa's waving arm, where it blits, and the shoulder it turns round. */
+    val ARM_RES = R.drawable.santa_arm
+    const val ARM_X = {f(t["arm"]["ox"])}
+    const val ARM_Y = {f(t["arm"]["oy"])}
+    const val SHOULDER_X = {f(t["shoulder"][0])}
+    const val SHOULDER_Y = {f(t["shoulder"][1])}
+
+    /** Santa's head, where it blits, and the neck it turns round. */
+    val HEAD_RES = R.drawable.santa_head
+    const val HEAD_X = {f(t["head"]["ox"])}
+    const val HEAD_Y = {f(t["head"]["oy"])}
+    const val NECK_X = {f(t["neck"][0])}
+    const val NECK_Y = {f(t["neck"][1])}
+
+    /**
+     * How far the renderer turns them, in degrees: the arm from its rest by its swing each way, the head and the sleigh
+     * (round its front, [FRONT_X], [FRONT_Y]) by theirs. The drawing keeps 2 px through every swing.
+     */
+    const val ARM_REST_DEGREES = {f(ARM_REST)}
+    const val ARM_SWING_DEGREES = {f(ARM_SWING)}
+    const val HEAD_SWING_DEGREES = {f(HEAD_SWING)}
+    const val ROCK_SWING_DEGREES = {f(ROCK_SWING)}
 
     /** The reindeer's four poses, the same series for both; where each blits from the reindeer's middle. */
     val DEER_RES = intArrayOf(R.drawable.santa_reindeer_0, R.drawable.santa_reindeer_1, R.drawable.santa_reindeer_2, R.drawable.santa_reindeer_3)
@@ -469,13 +567,16 @@ internal object SantaSleighTable {{
     const val RUDOLPH_NOSE_RADIUS = {f(RUDOLPH_NOSE_RADIUS)}
     const val RUDOLPH_NOSE_COLOUR = 0xFF{RUDOLPH_NOSE[1:]}.toInt()
 
-    /** Where the reins leave Santa's fist, and the front of the sleigh where the second reindeer's trace ends. */
+    /**
+     * Where the reins leave Santa's fist (on the sleigh's piece, rocking with it), and the front of the sleigh where the
+     * second reindeer's trace ends and the sleigh rocks round.
+     */
     const val HAND_X = {f(t["hand"][0])}
     const val HAND_Y = {f(t["hand"][1])}
     const val FRONT_X = {f(t["front"][0])}
     const val FRONT_Y = {f(t["front"][1])}
 
-    /** Where a gift leaves the pile behind Santa. */
+    /** Where a gift leaves the sack behind Santa: inside its open mouth. */
     const val SACK_X = {f(t["sack"][0])}
     const val SACK_Y = {f(t["sack"][1])}
 

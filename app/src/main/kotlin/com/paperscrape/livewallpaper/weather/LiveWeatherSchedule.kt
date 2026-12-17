@@ -69,8 +69,8 @@ object LiveWeatherSchedule {
     const val RETRY_BASE_MILLIS = 2 * 60 * 1000L
 
     /**
-     * **The maintainer's rule** (`DESIGN_NOTES.md` §12, decision 99, 2026-11-04): *«se passa più di un'ora deve
-     * aggiornare il meteo nel momento in cui riaccendo lo schermo, non semplicemente fallire e aspettare l'ora dopo»*.
+     * **The rule** (`DESIGN_NOTES.md` §12, decision 99): after more than an hour the weather is asked again the moment
+     * the screen comes back on, not left to fail and wait for the next hour.
      * Whether the wallpaper coming on screen ([newlyShown]: the screen turned on over it, on the lock screen or the
      * home screen, or an app over it closed) asks for the weather at once: when the last **successful** request is an
      * interval ([intervalMillis]) or more ago ([sinceLastSuccessMillis], on the monotonic clock), whatever failed in

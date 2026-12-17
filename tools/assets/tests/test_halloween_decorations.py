@@ -193,9 +193,9 @@ class HalloweenDecorationsTest(unittest.TestCase):
         upright square of 2 px even when it is wider, so the rule above sees only where the threads meet: their width is held
         here, and measured on the drawing -- rendered without antialiasing at eight times the 3x of the others, each straight
         thread between its first two rings, and each ring at its points between the threads, across the band (along its
-        normal): every one WEB_THREAD wide, to within a pixel of the render. **WEB_THREAD is an exception to the 2 px rule, the
-        maintainer's** (decision 128, 2026-11-28): 1.6 px at the farthest house, where at 2 px the rings close up and the web
-        reads as a white blot. Held here so that it is never thinner than he saw, nor quietly widened back."""
+        normal): every one WEB_THREAD wide, to within a pixel of the render. **WEB_THREAD is an exception to the 2 px
+        rule** (decision 128): 1.6 px at the farthest house, where at 2 px the rings close up and the web
+        reads as a white blot. Held here so that it is never thinner than decided, nor quietly widened to 2 px."""
         self.assertEqual(deco.WEB_THREAD, 2.0)
         self.assertAlmostEqual(deco.WEB_THREAD * self.px_per_unit, 1.62, delta=0.01)
         k = 8
@@ -299,7 +299,7 @@ class HalloweenDecorationsTest(unittest.TestCase):
     def test_the_narrowest_band_is_the_drawings(self):
         """DECORATION_BAND_UNITS, which the gallery card sizes its copies on, is the band the jack-o'-lantern's pieces are drawn
         at, and the drawing's: its narrowest piece, by day and at night, holds a square within a pixel and a half of
-        DECORATION_BAND_UNITS x 3. The cobweb's threads are the maintainer's exception (decision 128), narrower: the thread along
+        DECORATION_BAND_UNITS x 3. The cobweb's threads are decision 128's exception, narrower: the thread along
         the eave, halfway between the first ring and the second's sag, is WEB_THREAD x 3 pixels tall within a pixel and a half,
         so on the card, sized on the pumpkin's band, the threads are WEB_THREAD / DECORATION_BAND_UNITS of its 2 px."""
         band = self.t["DECORATION_BAND_UNITS"]

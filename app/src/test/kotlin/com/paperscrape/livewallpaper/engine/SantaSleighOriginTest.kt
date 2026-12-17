@@ -10,12 +10,12 @@ import javax.imageio.ImageIO
 /**
  * Pins where Santa's sleigh group (`DESIGN_NOTES.md` §12, decision 73) lands and how large it is drawn, against what actually ships.
  *
- * The group is five sprites placed by [SantaSleighTable] -- the sleigh with Santa and the presents, and the reindeer in
- * four poses -- which `tools/assets/sleigh/build_sleigh.py` writes from the geometry it draws the SVGs with
+ * The group is seven sprites placed by [SantaSleighTable] -- the sleigh with Santa and his sack, Santa's waving arm and
+ * his head, and the reindeer in four poses -- which `tools/assets/sleigh/build_sleigh.py` writes from the geometry it draws the SVGs with
  * (`tests/test_sleigh.py` holds that the table is the generator's output). What is asserted here is what the renderer
  * relies on, read from the PNGs' own pixels:
  *
- *  - **the sleigh's top is Santa's hat**: the content's first row, through [SantaSleighTable.SLEIGH_Y], is
+ *  - **the head's top is Santa's hat**: the head's first row, through [SantaSleighTable.HEAD_Y], is
  *    [SantaSleighTable.SANTA_TOP], the height the size is measured from;
  *  - **the group's extent is its pieces'**: [SantaSleighTable.LEFT] is the leftmost content of the leading reindeer in
  *    any pose, [SantaSleighTable.RIGHT] the sleigh's right edge -- what the effect's margins keep a flight out of sight
@@ -82,9 +82,9 @@ class SantaSleighOriginTest {
     }
 
     @Test
-    fun `the sleigh's first row is Santa's hat, the height the size is measured from`() {
-        val top = SantaSleighTable.SLEIGH_Y + contentBox("santa_sleigh").top / SpriteBlitter.SPRITE_PIXELS_PER_UNIT
-        assertEquals("the sleigh's content starts where SANTA_TOP says", SantaSleighTable.SANTA_TOP, top, 0.7f)
+    fun `the head's first row is Santa's hat, the height the size is measured from`() {
+        val top = SantaSleighTable.HEAD_Y + contentBox("santa_head").top / SpriteBlitter.SPRITE_PIXELS_PER_UNIT
+        assertEquals("the head's content starts where SANTA_TOP says", SantaSleighTable.SANTA_TOP, top, 0.7f)
         assertTrue("Santa stands above the rim", SantaSleighTable.SANTA_BOTTOM - SantaSleighTable.SANTA_TOP > 30f)
     }
 
@@ -95,7 +95,7 @@ class SantaSleighOriginTest {
             SantaSleighTable.LEAD_X + SantaSleighTable.DEER_X[p] + contentBox(POSES[p]).left / unit
         }
         assertEquals("LEFT is the leading reindeer's leftmost paper", leftmost, SantaSleighTable.LEFT, 1f)
-        val right = SantaSleighTable.SLEIGH_X + contentBox("santa_sleigh").right / unit
+        val right = SantaSleighTable.SLEIGH_X + contentBox("santa_sleigh_body").right / unit
         assertEquals("RIGHT is the sleigh's right edge", right, SantaSleighTable.RIGHT, 1f)
     }
 
@@ -156,11 +156,11 @@ class SantaSleighOriginTest {
         assertTrue(geometry.contains("giftHalf = SANTA_GIFT_HALF_UNITS * sc"))
         assertTrue(geometry.contains("groupHalfWidth = santaSleighDrawer.halfWidthPx(sc)"))
         assertTrue("the geometry is brought up to date before the effect moves", renderer.contains("updateSleighGeometry()\n        santaSleighEffect.update("))
-        assertTrue(renderer.contains("santaSleighDrawer.draw(canvas, x, y, dir, alpha, effectElapsed, sleighPxPerUnit)"))
+        assertTrue(renderer.contains("santaSleighDrawer.draw(canvas, x, y, dir, alpha, effectElapsed, sleighPxPerUnit, pathDegrees)"))
     }
 
     @Test
-    fun `a gift leaves from the presents behind Santa and goes the way the sleigh flies, both ways`() {
+    fun `a gift leaves from the sack behind Santa and goes the way the sleigh flies, both ways`() {
         val sc = SantaSleighScale.pxPerUnit(1440f)
         val sackDx = (SantaSleighTable.SACK_X - SantaSleighDrawer.MIDDLE) * sc
         val x = 400f
@@ -170,11 +170,11 @@ class SantaSleighOriginTest {
             // The direction the effect hands the drawer: +1 keeps the drawings (flying left), -1 mirrors them.
             val dir = -SantaSleighEffect.motion(reverse)
             val sack = SantaSleighDrawer.screenX(x, SantaSleighTable.SACK_X, dir, sc)
-            assertEquals("reverse=$reverse: the gift leaves where the drawer puts the presents", sack, SantaSleighEffect.giftStartX(x, sackDx, reverse), 0.01f)
+            assertEquals("reverse=$reverse: the gift leaves where the drawer puts the sack", sack, SantaSleighEffect.giftStartX(x, sackDx, reverse), 0.01f)
             val santa = SantaSleighDrawer.screenX(x, SantaSleighTable.HAND_X, dir, sc)
             val rudolph = SantaSleighDrawer.screenX(x, SantaSleighTable.LEAD_X, dir, sc)
             val motion = SantaSleighEffect.motion(reverse)
-            assertTrue("reverse=$reverse: the presents trail Santa", (sack - santa) * motion < 0f)
+            assertTrue("reverse=$reverse: the sack trails Santa", (sack - santa) * motion < 0f)
             assertTrue("reverse=$reverse: Rudolph leads", (rudolph - santa) * motion > 0f)
         }
         // And the effect throws them so, and hands the drawer the same direction it moves the flight point in.
@@ -192,10 +192,12 @@ class SantaSleighOriginTest {
         assertTrue("the drawing's narrowest band: ${SantaSleighTable.SANTA_MIN_BAND_UNITS * sc} px", SantaSleighTable.SANTA_MIN_BAND_UNITS * sc >= 2f)
         assertTrue("the reins: ${SantaSleighTable.SANTA_REIN_UNITS * sc} px", SantaSleighTable.SANTA_REIN_UNITS * sc >= 2f)
         assertTrue("the traces: ${SantaSleighTable.SANTA_TRACE_UNITS * sc} px", SantaSleighTable.SANTA_TRACE_UNITS * sc >= 2f)
-        // A gift's ribbon: drawn never narrower than MIN_RIBBON_PX, which is 2 px -- the draw holds the floor, so the
-        // test reads it there (a `max(x, 2) >= 2` would hold whatever was drawn).
-        assertTrue(SantaSleighEffect.MIN_RIBBON_PX >= 2f)
-        val effect = File(drawableDir.parentFile!!.parentFile, "kotlin/com/paperscrape/livewallpaper/engine/SantaSleighEffect.kt").readText()
-        assertTrue("the gift's ribbon is drawn with its floor", effect.contains("val r = maxOf(h * RIBBON_OF_HALF, MIN_RIBBON_PX * 0.5f)"))
+        // A falling gift's ribbon and stripes (decision 73): drawn never narrower than MIN_DETAIL_PX, which is
+        // 2 px -- the draw holds the floor, so the test reads it there (a `max(x, 2) >= 2` would hold whatever was drawn).
+        assertTrue(FallingGiftDrawer.MIN_DETAIL_PX >= 2f)
+        val gift = File(drawableDir.parentFile!!.parentFile, "kotlin/com/paperscrape/livewallpaper/engine/FallingGiftDrawer.kt")
+            .readLines().map { it.trim() }
+        assertTrue("the gift's ribbon is drawn with its floor", "val r = maxOf(w * 0.2f, MIN_DETAIL_PX / 2f)" in gift)
+        assertTrue("and its stripes", "val sw = maxOf(MIN_DETAIL_PX, w * 0.18f)" in gift)
     }
 }

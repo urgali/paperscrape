@@ -7,16 +7,16 @@ package com.paperscrape.livewallpaper.engine
  *
  * Two places draw a building: `SceneObjectRenderer`, which draws the wallpaper, and
  * `ThemePreviewScene`, which builds the flat picture the gallery and the settings screen show.
- * Before v5.0 those two carried the buildings' geometry **twice, copied by hand**, and
- * `PreviewRendererAgreementTest` exists because one of the two copies had drifted: a snow cap
- * three units right and two down of where the wallpaper put it.
+ * Carried **twice, copied by hand**, the buildings' geometry drifts between the two: a snow cap
+ * three units right and two down of where the wallpaper puts it is the kind of drift
+ * `PreviewRendererAgreementTest` catches.
  *
  * A stack of pieces chosen per instance is a much larger thing to copy by hand than a snow cap,
  * so it is not copied. The table is one source, the stacking arithmetic is this file, and the two
  * callers differ only in what they *are*: the wallpaper deals the silhouette the generator recorded
  * on the object (its position only when nobody dealt it), the preview from the position it
  * declares for a picture. Give the position overload the same identity from both sides and they
- * deal the same silhouette, which is what the agreement test now asserts.
+ * deal the same silhouette, which is what the agreement test asserts.
  *
  * ### The deal
  *
@@ -31,7 +31,7 @@ internal object NeighbourhoodComposer {
     /** One piece of a dealt building: the piece, the height its foot stands at, the index its
      *  first window takes in the building's own window numbering (which is what decides who is
      *  standing at it -- see `WindowOccupants`), and the index its first pane takes in the building's
-     *  own pane numbering (a house's night, v5.12 -- see `WindowRoster`). */
+     *  own pane numbering (a house's night -- see `WindowRoster`). */
     class Placed {
         var piece: BuildingPiece = EMPTY
         var baseY: Float = 0f
@@ -64,9 +64,10 @@ internal object NeighbourhoodComposer {
 
         /**
          * How many people the building brings, as a count of windows: the sum of its pieces'
-         * [BuildingPiece.people], which is what the number of window busts is dealt over (v5.12).
-         * Equal to [windowCount] for every building whose pieces gained no window in v5.12; for the
-         * others it is the count they had, so a building shows the people it always showed.
+         * [BuildingPiece.people], which is what the number of window busts is dealt over. Equal to
+         * [windowCount] where every piece brings a person a window; smaller where a piece has more
+         * windows than people, so the number of people at a building does not change with its windows
+         * (decision 54).
          */
         var peopleWindows: Int = 0
             internal set
@@ -94,11 +95,10 @@ internal object NeighbourhoodComposer {
      * The hash every per-instance choice in this engine is made from.
      *
      * Identical to `SceneCustomization`'s own `stableFraction(StaticSceneObject, Float)` -- the
-     * function that decides which objects a density keeps. (Until v5.7F it also decided which of a
-     * category's two colours an object wears; that is its own coin now, see
-     * `SceneCustomization.variantIndexFor`.) Stated here as well, against the two fields rather
-     * than the object, so the preview can ask the same question about a position that is not a
-     * scene object at all.
+     * function that decides which objects a density keeps. (Which of a category's two colours an object
+     * wears is a coin of its own, `SceneCustomization.variantIndexFor`.) Stated here as well, against
+     * the two fields rather than the object, so the preview can ask the same question about a position
+     * that is not a scene object at all.
      */
     fun stableFraction(tileFractionX: Float, depthFraction: Float, salt: Float): Float {
         val raw = tileFractionX * 7919f + depthFraction * 7919f * 131f + salt
@@ -148,8 +148,8 @@ internal object NeighbourhoodComposer {
      * The wallpaper's entry point, and the only one that can read a **dealt** silhouette: a slot
      * the generator dealt takes the entry [SilhouetteDeal] recorded on it, and a slot nobody dealt
      * falls back to the position hash above. Both paths stack the pieces with the same arithmetic,
-     * which is the property `PreviewRendererAgreementTest` rests on -- what changed in v5.5 is
-     * which silhouette a slot is asked for, never how one is built.
+     * which is the property `PreviewRendererAgreementTest` rests on: the two paths differ in which
+     * silhouette a slot is asked for, never in how one is built.
      *
      * Allocation-free on the draw path: the catalogue is enumerated once at class init and this
      * indexes it.
@@ -211,23 +211,25 @@ internal object NeighbourhoodComposer {
     }
 
     /**
-     * Which of [count] heights the building at `(tileFractionX, depthFraction)` stands at (v5.11,
-     * the towers: inventory I-402, the maintainer's choice B of 2026-10-06).
+     * Which of [count] heights the building at `(tileFractionX, depthFraction)` stands at (the
+     * towers, decision 47).
      *
      * **A coin of its own, beside the deal and not in it.** Put into the catalogue, three bodies under
      * two crowns would make six tower silhouettes, and [SilhouetteDeal] would re-deal the crowns of
-     * every theme -- Christmas's density of 0.67 was set to keep a spire among its domes. Read off the
-     * building's identity on its own channel instead, the crowns stay where they were and each tower
-     * draws a third of the time short, as it was, and tall. An integer hash of both coordinates at
-     * full precision, like the colour coin, so it shares nothing with the density's threshold.
+     * every theme -- Christmas's density of 0.67 is set to keep a spire among its domes. Read off the
+     * building's identity on its own channel instead, the crowns stay as the deal gives them and each
+     * tower draws a third of the time at each of its three heights: short, middle and tall. An integer
+     * hash of both coordinates at full precision, like the colour coin, so it shares nothing with the
+     * density's threshold.
      */
     fun heightIndex(tileFractionX: Float, depthFraction: Float, count: Int): Int =
         (CandidateNoise.value(tileFractionX.toRawBits(), depthFraction.toRawBits(), HEIGHT_COIN_CHANNEL) * count)
             .toInt().coerceIn(0, count - 1)
 
     /**
-     * The height coin's channel. 511 is the one the proposals were photographed with, so each built-in
-     * tower is the height the maintainer saw; nothing else in the engine reads it.
+     * The height coin's channel: 511, the channel of the photographs the heights were chosen from, so each
+     * built-in tower stands at the height chosen there; another channel would change them all. Nothing else
+     * in the engine reads it.
      */
     private const val HEIGHT_COIN_CHANNEL = 511
 

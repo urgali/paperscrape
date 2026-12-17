@@ -5,7 +5,7 @@ through the project's own rasteriser, and, through ``family("relief_eyes")`` and
 
 Run from ``tools/assets`` with the pinned venv:
 
-    /home/bober/.venvs/paperscrape-assets/bin/python concepts/people/build_people_concepts.py
+    python concepts/people/build_people_concepts.py
 
 For each concept it writes ``concepts/people/<concept>/svg/<name>.svg`` and ``.png`` for the
 whole family -- four characters x (three walk frames x two seasons + a window bust x two
@@ -1024,8 +1024,8 @@ WALKERS = {"stencil": walker_stencil, "relief": walker_relief, "doll": walker_do
 #: Each style's seed name, **which is part of its busts' wobble seed**.
 #:
 #: [bust_window] and [bust_car] seed every cut with the sprite name plus the style name, so the
-#: style name is written into every vertex of every bust. The styles are named in English (rule
-#: 15.2); feeding those names to the seed would move every bust of every family by up to
+#: style name is written into every vertex of every bust. The styles are named in English, and
+#: feeding those names to the seed would move every bust of every family by up to
 #: [CUT_MAX_WOBBLE], including the shipped ones. These strings are the seed input
 #: that keeps the drawing byte-identical, not names: they are not shown, written or looked up
 #: anywhere else. The walkers are seeded by the sprite name alone and do not read this.

@@ -16,6 +16,10 @@
     "fire_station_tower_mg": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "fire_station_tower_mw": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "fire_station_tower_snow_fx": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "hospital_fx": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "hospital_mg": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "hospital_mw": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "hospital_snow_fx": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "house_large_ground_fx": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "house_large_ground_mg": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "house_large_ground_mw": "Written by tools/assets/buildings/build_neighbourhood.py, which draws the piece and decomposes it into the fixed layer and the weight masks the engine sums at the blit. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
@@ -72,6 +76,16 @@
     "person_boy_summer_head_window_mh": "Written by tools/generate_people_layers.py from person_boy_summer_head_window's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_boy_summer_head_window_ms": "Written by tools/generate_people_layers.py from person_boy_summer_head_window's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_boy_summer_head_window_mt": "Written by tools/generate_people_layers.py from person_boy_summer_head_window's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_summer_seat0_fx": "Written by tools/generate_people_layers.py from person_boy_summer_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_summer_seat0_mb": "Written by tools/generate_people_layers.py from person_boy_summer_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_summer_seat0_mh": "Written by tools/generate_people_layers.py from person_boy_summer_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_summer_seat0_ms": "Written by tools/generate_people_layers.py from person_boy_summer_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_summer_seat0_mt": "Written by tools/generate_people_layers.py from person_boy_summer_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_summer_seat1_fx": "Written by tools/generate_people_layers.py from person_boy_summer_seat1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_summer_seat1_mb": "Written by tools/generate_people_layers.py from person_boy_summer_seat1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_summer_seat1_mh": "Written by tools/generate_people_layers.py from person_boy_summer_seat1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_summer_seat1_ms": "Written by tools/generate_people_layers.py from person_boy_summer_seat1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_summer_seat1_mt": "Written by tools/generate_people_layers.py from person_boy_summer_seat1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_boy_summer_walk0_fx": "Written by tools/generate_people_layers.py from person_boy_summer_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_boy_summer_walk0_mb": "Written by tools/generate_people_layers.py from person_boy_summer_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_boy_summer_walk0_mh": "Written by tools/generate_people_layers.py from person_boy_summer_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
@@ -87,6 +101,26 @@
     "person_boy_summer_walk2_mh": "Written by tools/generate_people_layers.py from person_boy_summer_walk2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_boy_summer_walk2_ms": "Written by tools/generate_people_layers.py from person_boy_summer_walk2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_boy_summer_walk2_mt": "Written by tools/generate_people_layers.py from person_boy_summer_walk2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_swim_seat0_fx": "Written by tools/generate_people_layers.py from person_boy_swim_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_swim_seat0_mb": "Written by tools/generate_people_layers.py from person_boy_swim_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_swim_seat0_mh": "Written by tools/generate_people_layers.py from person_boy_swim_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_swim_seat0_ms": "Written by tools/generate_people_layers.py from person_boy_swim_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_swim_seat2_fx": "Written by tools/generate_people_layers.py from person_boy_swim_seat2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_swim_seat2_mb": "Written by tools/generate_people_layers.py from person_boy_swim_seat2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_swim_seat2_mh": "Written by tools/generate_people_layers.py from person_boy_swim_seat2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_swim_seat2_ms": "Written by tools/generate_people_layers.py from person_boy_swim_seat2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_swim_walk0_fx": "Written by tools/generate_people_layers.py from person_boy_swim_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_swim_walk0_mb": "Written by tools/generate_people_layers.py from person_boy_swim_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_swim_walk0_mh": "Written by tools/generate_people_layers.py from person_boy_swim_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_swim_walk0_ms": "Written by tools/generate_people_layers.py from person_boy_swim_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_swim_walk1_fx": "Written by tools/generate_people_layers.py from person_boy_swim_walk1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_swim_walk1_mb": "Written by tools/generate_people_layers.py from person_boy_swim_walk1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_swim_walk1_mh": "Written by tools/generate_people_layers.py from person_boy_swim_walk1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_swim_walk1_ms": "Written by tools/generate_people_layers.py from person_boy_swim_walk1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_swim_walk2_fx": "Written by tools/generate_people_layers.py from person_boy_swim_walk2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_swim_walk2_mb": "Written by tools/generate_people_layers.py from person_boy_swim_walk2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_swim_walk2_mh": "Written by tools/generate_people_layers.py from person_boy_swim_walk2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_swim_walk2_ms": "Written by tools/generate_people_layers.py from person_boy_swim_walk2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_boy_winter_carry0_fx": "Written by tools/generate_people_layers.py from person_boy_winter_carry0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_boy_winter_carry0_ms": "Written by tools/generate_people_layers.py from person_boy_winter_carry0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_boy_winter_carry0_mt": "Written by tools/generate_people_layers.py from person_boy_winter_carry0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
@@ -99,6 +133,14 @@
     "person_boy_winter_head_car_fx": "Written by tools/generate_people_layers.py from person_boy_winter_head_car's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_boy_winter_head_car_ms": "Written by tools/generate_people_layers.py from person_boy_winter_head_car's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_boy_winter_head_car_mt": "Written by tools/generate_people_layers.py from person_boy_winter_head_car's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_winter_seat0_fx": "Written by tools/generate_people_layers.py from person_boy_winter_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_winter_seat0_mb": "Written by tools/generate_people_layers.py from person_boy_winter_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_winter_seat0_ms": "Written by tools/generate_people_layers.py from person_boy_winter_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_winter_seat0_mt": "Written by tools/generate_people_layers.py from person_boy_winter_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_winter_seat1_fx": "Written by tools/generate_people_layers.py from person_boy_winter_seat1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_winter_seat1_mb": "Written by tools/generate_people_layers.py from person_boy_winter_seat1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_winter_seat1_ms": "Written by tools/generate_people_layers.py from person_boy_winter_seat1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_boy_winter_seat1_mt": "Written by tools/generate_people_layers.py from person_boy_winter_seat1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_boy_winter_walk0_fx": "Written by tools/generate_people_layers.py from person_boy_winter_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_boy_winter_walk0_mb": "Written by tools/generate_people_layers.py from person_boy_winter_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_boy_winter_walk0_ms": "Written by tools/generate_people_layers.py from person_boy_winter_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
@@ -131,6 +173,14 @@
     "person_girl_summer_head_window_mh": "Written by tools/generate_people_layers.py from person_girl_summer_head_window's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_girl_summer_head_window_ms": "Written by tools/generate_people_layers.py from person_girl_summer_head_window's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_girl_summer_head_window_mt": "Written by tools/generate_people_layers.py from person_girl_summer_head_window's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_summer_seat0_fx": "Written by tools/generate_people_layers.py from person_girl_summer_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_summer_seat0_mh": "Written by tools/generate_people_layers.py from person_girl_summer_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_summer_seat0_ms": "Written by tools/generate_people_layers.py from person_girl_summer_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_summer_seat0_mt": "Written by tools/generate_people_layers.py from person_girl_summer_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_summer_seat1_fx": "Written by tools/generate_people_layers.py from person_girl_summer_seat1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_summer_seat1_mh": "Written by tools/generate_people_layers.py from person_girl_summer_seat1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_summer_seat1_ms": "Written by tools/generate_people_layers.py from person_girl_summer_seat1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_summer_seat1_mt": "Written by tools/generate_people_layers.py from person_girl_summer_seat1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_girl_summer_walk0_fx": "Written by tools/generate_people_layers.py from person_girl_summer_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_girl_summer_walk0_mh": "Written by tools/generate_people_layers.py from person_girl_summer_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_girl_summer_walk0_ms": "Written by tools/generate_people_layers.py from person_girl_summer_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
@@ -143,6 +193,26 @@
     "person_girl_summer_walk2_mh": "Written by tools/generate_people_layers.py from person_girl_summer_walk2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_girl_summer_walk2_ms": "Written by tools/generate_people_layers.py from person_girl_summer_walk2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_girl_summer_walk2_mt": "Written by tools/generate_people_layers.py from person_girl_summer_walk2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_swim_seat0_fx": "Written by tools/generate_people_layers.py from person_girl_swim_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_swim_seat0_mh": "Written by tools/generate_people_layers.py from person_girl_swim_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_swim_seat0_ms": "Written by tools/generate_people_layers.py from person_girl_swim_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_swim_seat0_mt": "Written by tools/generate_people_layers.py from person_girl_swim_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_swim_seat2_fx": "Written by tools/generate_people_layers.py from person_girl_swim_seat2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_swim_seat2_mh": "Written by tools/generate_people_layers.py from person_girl_swim_seat2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_swim_seat2_ms": "Written by tools/generate_people_layers.py from person_girl_swim_seat2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_swim_seat2_mt": "Written by tools/generate_people_layers.py from person_girl_swim_seat2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_swim_walk0_fx": "Written by tools/generate_people_layers.py from person_girl_swim_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_swim_walk0_mh": "Written by tools/generate_people_layers.py from person_girl_swim_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_swim_walk0_ms": "Written by tools/generate_people_layers.py from person_girl_swim_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_swim_walk0_mt": "Written by tools/generate_people_layers.py from person_girl_swim_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_swim_walk1_fx": "Written by tools/generate_people_layers.py from person_girl_swim_walk1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_swim_walk1_mh": "Written by tools/generate_people_layers.py from person_girl_swim_walk1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_swim_walk1_ms": "Written by tools/generate_people_layers.py from person_girl_swim_walk1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_swim_walk1_mt": "Written by tools/generate_people_layers.py from person_girl_swim_walk1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_swim_walk2_fx": "Written by tools/generate_people_layers.py from person_girl_swim_walk2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_swim_walk2_mh": "Written by tools/generate_people_layers.py from person_girl_swim_walk2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_swim_walk2_ms": "Written by tools/generate_people_layers.py from person_girl_swim_walk2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_swim_walk2_mt": "Written by tools/generate_people_layers.py from person_girl_swim_walk2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_girl_winter_carry0_fx": "Written by tools/generate_people_layers.py from person_girl_winter_carry0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_girl_winter_carry0_mh": "Written by tools/generate_people_layers.py from person_girl_winter_carry0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_girl_winter_carry0_ms": "Written by tools/generate_people_layers.py from person_girl_winter_carry0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
@@ -158,6 +228,15 @@
     "person_girl_winter_head_car_mh": "Written by tools/generate_people_layers.py from person_girl_winter_head_car's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_girl_winter_head_car_ms": "Written by tools/generate_people_layers.py from person_girl_winter_head_car's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_girl_winter_head_car_mt": "Written by tools/generate_people_layers.py from person_girl_winter_head_car's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_winter_seat0_fx": "Written by tools/generate_people_layers.py from person_girl_winter_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_winter_seat0_mb": "Written by tools/generate_people_layers.py from person_girl_winter_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_winter_seat0_mh": "Written by tools/generate_people_layers.py from person_girl_winter_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_winter_seat0_ms": "Written by tools/generate_people_layers.py from person_girl_winter_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_winter_seat0_mt": "Written by tools/generate_people_layers.py from person_girl_winter_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_winter_seat1_fx": "Written by tools/generate_people_layers.py from person_girl_winter_seat1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_winter_seat1_mb": "Written by tools/generate_people_layers.py from person_girl_winter_seat1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_winter_seat1_ms": "Written by tools/generate_people_layers.py from person_girl_winter_seat1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_girl_winter_seat1_mt": "Written by tools/generate_people_layers.py from person_girl_winter_seat1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_girl_winter_walk0_fx": "Written by tools/generate_people_layers.py from person_girl_winter_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_girl_winter_walk0_mb": "Written by tools/generate_people_layers.py from person_girl_winter_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_girl_winter_walk0_mh": "Written by tools/generate_people_layers.py from person_girl_winter_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
@@ -191,6 +270,15 @@
     "person_man_summer_head_window_mh": "Written by tools/generate_people_layers.py from person_man_summer_head_window's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_man_summer_head_window_ms": "Written by tools/generate_people_layers.py from person_man_summer_head_window's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_man_summer_head_window_mt": "Written by tools/generate_people_layers.py from person_man_summer_head_window's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_man_summer_seat0_fx": "Written by tools/generate_people_layers.py from person_man_summer_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_man_summer_seat0_mb": "Written by tools/generate_people_layers.py from person_man_summer_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_man_summer_seat0_mh": "Written by tools/generate_people_layers.py from person_man_summer_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_man_summer_seat0_ms": "Written by tools/generate_people_layers.py from person_man_summer_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_man_summer_seat0_mt": "Written by tools/generate_people_layers.py from person_man_summer_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_man_summer_seat1_fx": "Written by tools/generate_people_layers.py from person_man_summer_seat1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_man_summer_seat1_mb": "Written by tools/generate_people_layers.py from person_man_summer_seat1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_man_summer_seat1_ms": "Written by tools/generate_people_layers.py from person_man_summer_seat1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_man_summer_seat1_mt": "Written by tools/generate_people_layers.py from person_man_summer_seat1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_man_summer_walk0_fx": "Written by tools/generate_people_layers.py from person_man_summer_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_man_summer_walk0_mb": "Written by tools/generate_people_layers.py from person_man_summer_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_man_summer_walk0_mh": "Written by tools/generate_people_layers.py from person_man_summer_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
@@ -206,6 +294,22 @@
     "person_man_summer_walk2_mh": "Written by tools/generate_people_layers.py from person_man_summer_walk2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_man_summer_walk2_ms": "Written by tools/generate_people_layers.py from person_man_summer_walk2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_man_summer_walk2_mt": "Written by tools/generate_people_layers.py from person_man_summer_walk2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_man_swim_seat0_fx": "Written by tools/generate_people_layers.py from person_man_swim_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_man_swim_seat0_mb": "Written by tools/generate_people_layers.py from person_man_swim_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_man_swim_seat0_ms": "Written by tools/generate_people_layers.py from person_man_swim_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_man_swim_seat2_fx": "Written by tools/generate_people_layers.py from person_man_swim_seat2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_man_swim_seat2_mb": "Written by tools/generate_people_layers.py from person_man_swim_seat2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_man_swim_seat2_mh": "Written by tools/generate_people_layers.py from person_man_swim_seat2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_man_swim_seat2_ms": "Written by tools/generate_people_layers.py from person_man_swim_seat2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_man_swim_walk0_fx": "Written by tools/generate_people_layers.py from person_man_swim_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_man_swim_walk0_mb": "Written by tools/generate_people_layers.py from person_man_swim_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_man_swim_walk0_ms": "Written by tools/generate_people_layers.py from person_man_swim_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_man_swim_walk1_fx": "Written by tools/generate_people_layers.py from person_man_swim_walk1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_man_swim_walk1_mb": "Written by tools/generate_people_layers.py from person_man_swim_walk1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_man_swim_walk1_ms": "Written by tools/generate_people_layers.py from person_man_swim_walk1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_man_swim_walk2_fx": "Written by tools/generate_people_layers.py from person_man_swim_walk2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_man_swim_walk2_mb": "Written by tools/generate_people_layers.py from person_man_swim_walk2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_man_swim_walk2_ms": "Written by tools/generate_people_layers.py from person_man_swim_walk2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_man_winter_carry0_fx": "Written by tools/generate_people_layers.py from person_man_winter_carry0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_man_winter_carry0_ms": "Written by tools/generate_people_layers.py from person_man_winter_carry0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_man_winter_carry0_mt": "Written by tools/generate_people_layers.py from person_man_winter_carry0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
@@ -219,6 +323,15 @@
     "person_man_winter_head_car_mh": "Written by tools/generate_people_layers.py from person_man_winter_head_car's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_man_winter_head_car_ms": "Written by tools/generate_people_layers.py from person_man_winter_head_car's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_man_winter_head_car_mt": "Written by tools/generate_people_layers.py from person_man_winter_head_car's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_man_winter_seat0_fx": "Written by tools/generate_people_layers.py from person_man_winter_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_man_winter_seat0_mb": "Written by tools/generate_people_layers.py from person_man_winter_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_man_winter_seat0_mh": "Written by tools/generate_people_layers.py from person_man_winter_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_man_winter_seat0_ms": "Written by tools/generate_people_layers.py from person_man_winter_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_man_winter_seat0_mt": "Written by tools/generate_people_layers.py from person_man_winter_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_man_winter_seat1_fx": "Written by tools/generate_people_layers.py from person_man_winter_seat1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_man_winter_seat1_mb": "Written by tools/generate_people_layers.py from person_man_winter_seat1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_man_winter_seat1_ms": "Written by tools/generate_people_layers.py from person_man_winter_seat1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_man_winter_seat1_mt": "Written by tools/generate_people_layers.py from person_man_winter_seat1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_man_winter_walk0_fx": "Written by tools/generate_people_layers.py from person_man_winter_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_man_winter_walk0_mb": "Written by tools/generate_people_layers.py from person_man_winter_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_man_winter_walk0_mh": "Written by tools/generate_people_layers.py from person_man_winter_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
@@ -251,6 +364,13 @@
     "person_woman_summer_head_window_mh": "Written by tools/generate_people_layers.py from person_woman_summer_head_window's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_woman_summer_head_window_ms": "Written by tools/generate_people_layers.py from person_woman_summer_head_window's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_woman_summer_head_window_mt": "Written by tools/generate_people_layers.py from person_woman_summer_head_window's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_woman_summer_seat0_fx": "Written by tools/generate_people_layers.py from person_woman_summer_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_woman_summer_seat0_mh": "Written by tools/generate_people_layers.py from person_woman_summer_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_woman_summer_seat0_ms": "Written by tools/generate_people_layers.py from person_woman_summer_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_woman_summer_seat0_mt": "Written by tools/generate_people_layers.py from person_woman_summer_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_woman_summer_seat1_fx": "Written by tools/generate_people_layers.py from person_woman_summer_seat1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_woman_summer_seat1_ms": "Written by tools/generate_people_layers.py from person_woman_summer_seat1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_woman_summer_seat1_mt": "Written by tools/generate_people_layers.py from person_woman_summer_seat1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_woman_summer_walk0_fx": "Written by tools/generate_people_layers.py from person_woman_summer_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_woman_summer_walk0_mh": "Written by tools/generate_people_layers.py from person_woman_summer_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_woman_summer_walk0_ms": "Written by tools/generate_people_layers.py from person_woman_summer_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
@@ -263,6 +383,22 @@
     "person_woman_summer_walk2_mh": "Written by tools/generate_people_layers.py from person_woman_summer_walk2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_woman_summer_walk2_ms": "Written by tools/generate_people_layers.py from person_woman_summer_walk2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_woman_summer_walk2_mt": "Written by tools/generate_people_layers.py from person_woman_summer_walk2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_woman_swim_seat0_fx": "Written by tools/generate_people_layers.py from person_woman_swim_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_woman_swim_seat0_ms": "Written by tools/generate_people_layers.py from person_woman_swim_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_woman_swim_seat0_mt": "Written by tools/generate_people_layers.py from person_woman_swim_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_woman_swim_seat2_fx": "Written by tools/generate_people_layers.py from person_woman_swim_seat2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_woman_swim_seat2_mh": "Written by tools/generate_people_layers.py from person_woman_swim_seat2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_woman_swim_seat2_ms": "Written by tools/generate_people_layers.py from person_woman_swim_seat2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_woman_swim_seat2_mt": "Written by tools/generate_people_layers.py from person_woman_swim_seat2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_woman_swim_walk0_fx": "Written by tools/generate_people_layers.py from person_woman_swim_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_woman_swim_walk0_ms": "Written by tools/generate_people_layers.py from person_woman_swim_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_woman_swim_walk0_mt": "Written by tools/generate_people_layers.py from person_woman_swim_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_woman_swim_walk1_fx": "Written by tools/generate_people_layers.py from person_woman_swim_walk1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_woman_swim_walk1_ms": "Written by tools/generate_people_layers.py from person_woman_swim_walk1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_woman_swim_walk1_mt": "Written by tools/generate_people_layers.py from person_woman_swim_walk1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_woman_swim_walk2_fx": "Written by tools/generate_people_layers.py from person_woman_swim_walk2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_woman_swim_walk2_ms": "Written by tools/generate_people_layers.py from person_woman_swim_walk2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_woman_swim_walk2_mt": "Written by tools/generate_people_layers.py from person_woman_swim_walk2's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_woman_winter_carry0_fx": "Written by tools/generate_people_layers.py from person_woman_winter_carry0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_woman_winter_carry0_ms": "Written by tools/generate_people_layers.py from person_woman_winter_carry0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_woman_winter_carry0_mt": "Written by tools/generate_people_layers.py from person_woman_winter_carry0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
@@ -276,6 +412,15 @@
     "person_woman_winter_head_car_mh": "Written by tools/generate_people_layers.py from person_woman_winter_head_car's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_woman_winter_head_car_ms": "Written by tools/generate_people_layers.py from person_woman_winter_head_car's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_woman_winter_head_car_mt": "Written by tools/generate_people_layers.py from person_woman_winter_head_car's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_woman_winter_seat0_fx": "Written by tools/generate_people_layers.py from person_woman_winter_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_woman_winter_seat0_mb": "Written by tools/generate_people_layers.py from person_woman_winter_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_woman_winter_seat0_mh": "Written by tools/generate_people_layers.py from person_woman_winter_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_woman_winter_seat0_ms": "Written by tools/generate_people_layers.py from person_woman_winter_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_woman_winter_seat0_mt": "Written by tools/generate_people_layers.py from person_woman_winter_seat0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_woman_winter_seat1_fx": "Written by tools/generate_people_layers.py from person_woman_winter_seat1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_woman_winter_seat1_mb": "Written by tools/generate_people_layers.py from person_woman_winter_seat1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_woman_winter_seat1_ms": "Written by tools/generate_people_layers.py from person_woman_winter_seat1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
+    "person_woman_winter_seat1_mt": "Written by tools/generate_people_layers.py from person_woman_winter_seat1's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_woman_winter_walk0_fx": "Written by tools/generate_people_layers.py from person_woman_winter_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_woman_winter_walk0_mb": "Written by tools/generate_people_layers.py from person_woman_winter_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
     "person_woman_winter_walk0_mh": "Written by tools/generate_people_layers.py from person_woman_winter_walk0's own drawing, through the same code that draws the shipped figure. Re-run that script to regenerate it, not `render`: it has no SVG of its own and cannot have one.",
@@ -356,35 +501,240 @@
       ],
       "boundary_confined": true,
       "candidate_bbox": [
-        2,
+        4,
         1,
-        50,
-        20
+        46,
+        32
       ],
-      "candidate_padding_fraction": 0.14845938375350143,
+      "candidate_padding_fraction": 0.5769980506822612,
       "candidate_size": [
-        51,
-        21
+        57,
+        54
       ],
       "differing_pixels": 0,
       "interior_alpha_mismatch": 0,
       "max_alpha_diff": 0,
       "max_rgb_diff_where_opaque": 0,
       "mean_alpha_diff": 0.0,
-      "name": "bird_body",
+      "name": "bird_swallow_0",
       "reference_bbox": [
-        2,
+        4,
         1,
-        50,
-        20
+        46,
+        32
       ],
-      "reference_padding_fraction": 0.14845938375350143,
+      "reference_padding_fraction": 0.5769980506822612,
       "reference_size": [
-        51,
-        21
+        57,
+        54
       ],
       "size_match": true,
-      "total_pixels": 1071,
+      "total_pixels": 3078,
+      "verdict": "PIXEL_IDENTICAL"
+    },
+    {
+      "alpha_iou": 1.0,
+      "bbox_delta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boundary_confined": true,
+      "candidate_bbox": [
+        4,
+        6,
+        46,
+        32
+      ],
+      "candidate_padding_fraction": 0.645224171539961,
+      "candidate_size": [
+        57,
+        54
+      ],
+      "differing_pixels": 0,
+      "interior_alpha_mismatch": 0,
+      "max_alpha_diff": 0,
+      "max_rgb_diff_where_opaque": 0,
+      "mean_alpha_diff": 0.0,
+      "name": "bird_swallow_1",
+      "reference_bbox": [
+        4,
+        6,
+        46,
+        32
+      ],
+      "reference_padding_fraction": 0.645224171539961,
+      "reference_size": [
+        57,
+        54
+      ],
+      "size_match": true,
+      "total_pixels": 3078,
+      "verdict": "PIXEL_IDENTICAL"
+    },
+    {
+      "alpha_iou": 1.0,
+      "bbox_delta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boundary_confined": true,
+      "candidate_bbox": [
+        3,
+        19,
+        46,
+        32
+      ],
+      "candidate_padding_fraction": 0.8183885640025991,
+      "candidate_size": [
+        57,
+        54
+      ],
+      "differing_pixels": 0,
+      "interior_alpha_mismatch": 0,
+      "max_alpha_diff": 0,
+      "max_rgb_diff_where_opaque": 0,
+      "mean_alpha_diff": 0.0,
+      "name": "bird_swallow_2",
+      "reference_bbox": [
+        3,
+        19,
+        46,
+        32
+      ],
+      "reference_padding_fraction": 0.8183885640025991,
+      "reference_size": [
+        57,
+        54
+      ],
+      "size_match": true,
+      "total_pixels": 3078,
+      "verdict": "PIXEL_IDENTICAL"
+    },
+    {
+      "alpha_iou": 1.0,
+      "bbox_delta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boundary_confined": true,
+      "candidate_bbox": [
+        4,
+        22,
+        45,
+        39
+      ],
+      "candidate_padding_fraction": 0.7735542560103964,
+      "candidate_size": [
+        57,
+        54
+      ],
+      "differing_pixels": 0,
+      "interior_alpha_mismatch": 0,
+      "max_alpha_diff": 0,
+      "max_rgb_diff_where_opaque": 0,
+      "mean_alpha_diff": 0.0,
+      "name": "bird_swallow_3",
+      "reference_bbox": [
+        4,
+        22,
+        45,
+        39
+      ],
+      "reference_padding_fraction": 0.7735542560103964,
+      "reference_size": [
+        57,
+        54
+      ],
+      "size_match": true,
+      "total_pixels": 3078,
+      "verdict": "PIXEL_IDENTICAL"
+    },
+    {
+      "alpha_iou": 1.0,
+      "bbox_delta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boundary_confined": true,
+      "candidate_bbox": [
+        4,
+        22,
+        46,
+        48
+      ],
+      "candidate_padding_fraction": 0.645224171539961,
+      "candidate_size": [
+        57,
+        54
+      ],
+      "differing_pixels": 0,
+      "interior_alpha_mismatch": 0,
+      "max_alpha_diff": 0,
+      "max_rgb_diff_where_opaque": 0,
+      "mean_alpha_diff": 0.0,
+      "name": "bird_swallow_4",
+      "reference_bbox": [
+        4,
+        22,
+        46,
+        48
+      ],
+      "reference_padding_fraction": 0.645224171539961,
+      "reference_size": [
+        57,
+        54
+      ],
+      "size_match": true,
+      "total_pixels": 3078,
+      "verdict": "PIXEL_IDENTICAL"
+    },
+    {
+      "alpha_iou": 1.0,
+      "bbox_delta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boundary_confined": true,
+      "candidate_bbox": [
+        3,
+        20,
+        46,
+        32
+      ],
+      "candidate_padding_fraction": 0.8323586744639376,
+      "candidate_size": [
+        57,
+        54
+      ],
+      "differing_pixels": 0,
+      "interior_alpha_mismatch": 0,
+      "max_alpha_diff": 0,
+      "max_rgb_diff_where_opaque": 0,
+      "mean_alpha_diff": 0.0,
+      "name": "bird_swallow_5",
+      "reference_bbox": [
+        3,
+        20,
+        46,
+        32
+      ],
+      "reference_padding_fraction": 0.8323586744639376,
+      "reference_size": [
+        57,
+        54
+      ],
+      "size_match": true,
+      "total_pixels": 3078,
       "verdict": "PIXEL_IDENTICAL"
     },
     {
@@ -4867,6 +5217,88 @@
       "boundary_confined": true,
       "candidate_bbox": [
         2,
+        0,
+        36,
+        58
+      ],
+      "candidate_padding_fraction": 0.08703703703703702,
+      "candidate_size": [
+        36,
+        60
+      ],
+      "differing_pixels": 0,
+      "interior_alpha_mismatch": 0,
+      "max_alpha_diff": 0,
+      "max_rgb_diff_where_opaque": 0,
+      "mean_alpha_diff": 0.0,
+      "name": "santa_arm",
+      "reference_bbox": [
+        2,
+        0,
+        36,
+        58
+      ],
+      "reference_padding_fraction": 0.08703703703703702,
+      "reference_size": [
+        36,
+        60
+      ],
+      "size_match": true,
+      "total_pixels": 2160,
+      "verdict": "PIXEL_IDENTICAL"
+    },
+    {
+      "alpha_iou": 1.0,
+      "bbox_delta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boundary_confined": true,
+      "candidate_bbox": [
+        2,
+        2,
+        89,
+        100
+      ],
+      "candidate_padding_fraction": 0.07124183006535945,
+      "candidate_size": [
+        90,
+        102
+      ],
+      "differing_pixels": 0,
+      "interior_alpha_mismatch": 0,
+      "max_alpha_diff": 0,
+      "max_rgb_diff_where_opaque": 0,
+      "mean_alpha_diff": 0.0,
+      "name": "santa_head",
+      "reference_bbox": [
+        2,
+        2,
+        89,
+        100
+      ],
+      "reference_padding_fraction": 0.07124183006535945,
+      "reference_size": [
+        90,
+        102
+      ],
+      "size_match": true,
+      "total_pixels": 9180,
+      "verdict": "PIXEL_IDENTICAL"
+    },
+    {
+      "alpha_iou": 1.0,
+      "bbox_delta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boundary_confined": true,
+      "candidate_bbox": [
+        2,
         2,
         143,
         118
@@ -5031,34 +5463,34 @@
       "boundary_confined": true,
       "candidate_bbox": [
         2,
-        2,
+        1,
         241,
-        208
+        193
       ],
-      "candidate_padding_fraction": 0.035194983343131536,
+      "candidate_padding_fraction": 0.031592276036720435,
       "candidate_size": [
         243,
-        210
+        195
       ],
       "differing_pixels": 0,
       "interior_alpha_mismatch": 0,
       "max_alpha_diff": 0,
       "max_rgb_diff_where_opaque": 0,
       "mean_alpha_diff": 0.0,
-      "name": "santa_sleigh",
+      "name": "santa_sleigh_body",
       "reference_bbox": [
         2,
-        2,
+        1,
         241,
-        208
+        193
       ],
-      "reference_padding_fraction": 0.035194983343131536,
+      "reference_padding_fraction": 0.031592276036720435,
       "reference_size": [
         243,
-        210
+        195
       ],
       "size_match": true,
-      "total_pixels": 51030,
+      "total_pixels": 47385,
       "verdict": "PIXEL_IDENTICAL"
     },
     {

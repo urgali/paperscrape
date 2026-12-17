@@ -12,10 +12,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The v2.9 settings UI presents two pairs of mutually exclusive booleans as one choice each --
- * location source and seasonal palette. Nothing about how either is stored changed, and these
- * tests are what says so: every flag combination reads back as exactly one mode, every mode
- * writes back exactly the flags the two switches used to write, and both round-trip.
+ * The settings UI presents two pairs of mutually exclusive booleans as one choice each --
+ * location source and seasonal palette -- while the store keeps the two booleans of each pair, and
+ * these tests are what says so: every flag combination reads back as exactly one mode, every mode
+ * writes back exactly the pair of flags a store holds for it, and both round-trip.
  *
  * The ordinal assertions are not decoration. The segmented controls index their options by
  * `enum.ordinal` and read the tap back through `entries[index]`, so reordering either enum would
@@ -197,12 +197,12 @@ class SettingsUiModelTest {
         )
     }
 
-    // -- Live Weather (P1-1) -------------------------------------------------------------------
+    // -- Live Weather --------------------------------------------------------------------------
     //
-    // The bug these pin was reachable and persistent: Live Weather on, then Location set to Off
-    // (or "Follow real time" switched off). The switch went disabled while reading on, World &
-    // scene locked clouds and precipitation behind it, and every instruction on screen told the
-    // user to do the one thing the UI would not let them do.
+    // What these pin: Live Weather on, then Location set to Off (or "Follow real time" switched
+    // off). A switch disabled while reading on, with World & scene locking clouds and
+    // precipitation behind it, would be a dead end that persists: every instruction on screen
+    // would tell the user to do the one thing the UI would not let them do.
 
     private fun liveWeather(
         enabled: Boolean = true,
@@ -215,9 +215,8 @@ class SettingsUiModelTest {
     ) = SettingsUiModel.liveWeather(enabled, followRealTime, mode, devicePositionUsable, keyMissing, isTheWallpaper, status)
 
     /**
-     * **No dead end, in the shape it has since v5.10C.** Until then this said "a switch that is on
-     * can always be switched off", and the switch showed the stored flag. It shows on only while
-     * real weather can drive the scene now, so the stored "on" behind a switch drawn off is not
+     * **No dead end.** The switch does not show the stored flag: it shows on only while real
+     * weather can drive the scene now, so the stored "on" behind a switch drawn off is not
      * something the user can reach directly -- and that is safe only because nothing locks anything
      * while it is drawn off: World & scene's clouds are read-only only while `drivingTheScene`. So:
      * drawn on, a tap turns it off; drawn off, nothing is driving the scene. Every combination.
@@ -279,8 +278,8 @@ class SettingsUiModelTest {
 
     @Test
     fun `driving the scene and running on the theme's weather are exact opposites while on`() {
-        // The contradiction the two screens used to show at once: World & scene said "Driven by
-        // Live Weather" while Weather & time showed the fallback banner. They now read one fact.
+        // The two screens read one fact, so World & scene cannot say "Driven by Live Weather"
+        // while Weather & time shows the fallback banner.
         for (status in LiveWeatherStatus.entries) {
             val driving = liveWeather(status = status).drivingTheScene
             if (status == LiveWeatherStatus.OFF) continue // "not reported yet", claimed by neither
@@ -295,13 +294,12 @@ class SettingsUiModelTest {
         }
     }
 
-    // ---- the two reset rows (v5.8C) ----------------------------------------------------------
+    // ---- the two reset rows ------------------------------------------------------------------
 
     /**
-     * **Each reset row counts what it resets** (v5.8C, the maintainer's decision of 2026-09-25).
-     * The one row there was counted only saved versions, so a user who had edited two themes from
-     * the menus read "No built-in theme has your edits" beside a disabled button (assessment v5.7
-     * row 4).
+     * **Each reset row counts what it resets.**
+     * A row that counted only saved versions would tell a user who had edited two themes from the
+     * menus "No built-in theme has your edits" beside a disabled button.
      */
     @Test
     fun `edits made from the menus light the edits row, saved versions light the saved row`() {
@@ -339,12 +337,12 @@ class SettingsUiModelTest {
         assertEquals("Autumn and Beach", SettingsUiModel.namesInProse(listOf("Autumn", "Beach")))
         assertEquals("Autumn, Beach and Winter", SettingsUiModel.namesInProse(listOf("Autumn", "Beach", "Winter")))
     }
-    // -- Automatic theme by date, with a gap in the calendar (inventory I-06, v5.9F) ------------
+    // -- Automatic theme by date, with a gap in the calendar ------------------------------------
 
     /**
      * The factory calendar covers every day, and the line says so; a calendar with a gap -- which
-     * the calendar screen allows, and names -- does not, and the line must not say it does. Until
-     * v5.9F both screens printed "for every day of the year" whatever the calendar held.
+     * the calendar screen allows, and names -- does not, and the line must not say it does: "for
+     * every day of the year" whatever the calendar holds would be false over a gap.
      */
     @Test
     fun `the automatic theme line says every day only when the calendar covers every day`() {
@@ -389,7 +387,7 @@ class SettingsUiModelTest {
         assertTrue(SettingsUiModel.autoThemeCaption(gapped).contains("on the days it covers"))
     }
 
-    /** Both screens read the line from here: no copy of the old fixed text is left in the UI. */
+    /** Both screens read the line from here: no screen keeps a fixed text of its own. */
     @Test
     fun `no screen prints the fixed every-day line any more`() {
         for (screen in listOf("SettingsScreen.kt", "ThemeGalleryScreen.kt")) {

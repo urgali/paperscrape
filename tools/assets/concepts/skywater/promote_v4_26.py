@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Writes the v4.26 shipped sky-and-water sources into ``tools/assets/sources/svg/``.
+"""Writes a set of sky-and-water sources into ``tools/assets/sources/svg/``.
 
-**A record of v4.26's promotion, not a step of today's pipeline.** Four of the five sources it
-writes have changed since -- the bird redrawn (v4.28's B1 "Swallow"), and the dolphin, the hull
-and the sail cropped to their content (v4.31) -- so running it now would put their v4.26 versions
-back over the shipped sources, and the asset tooling's fidelity tests would fail on all four
-(found in v5.9F, in a throwaway copy). It therefore refuses to write unless it is asked to in so
-many words:
+**Not a step of today's pipeline, and it would overwrite shipped sources.** None of the five
+sources it writes is the shipped one: the shipped cloud is drawn by ``scene/build_scene.py``, the
+shipped birds are the swallows of ``birds/build_birds.py`` (no sprite named ``bird_body`` ships),
+and the shipped dolphin, hull and sail are cropped to their content. Running it puts other
+drawings over the shipped sources, and the asset tooling's tests fail on them. It therefore
+refuses to write unless it is asked to in so many words:
 
-    /home/bober/.venvs/paperscrape-assets/bin/python concepts/skywater/promote_v4_26.py --overwrite-shipped-sources
+    python concepts/skywater/promote_v4_26.py --overwrite-shipped-sources
 
-run from ``tools/assets`` with the pinned venv, and only to reproduce v4.26.
+run from ``tools/assets`` with the pinned venv, and only to reproduce the drawings it holds.
 
 **This writes SVG sources only.** The shipped PNG is whatever
 ``python -m paperscrape_assets render`` makes of them, which is the whole point of the pipeline:
@@ -18,20 +18,21 @@ nothing is copied out of a concept directory, and the artwork can be re-derived 
 at any later size. It also prints the registry fields (`width`, `height`, `contentBox`) each
 sprite needs in ``sources/sprites.json``, measured off the render rather than declared.
 
-What was chosen, from the four rounds of proposals photographed on the BV6600:
+What it writes, from the concepts beside it:
 
-* sea **S1 "Mirror"** -- the renderer's, not a sprite;
-* cloud **C1 "Puff"**, edge feathered 1.5 units;
-* bird **A "Dove"** at the reduced size, 51x21 px, ~1.3 person heights;
-* boats and dolphins **B "Relief"**, as approved in the first round.
+* cloud **C1 "Puff"**, edge feathered 1.5 units (``build_skywater_round4.py``);
+* bird **A "Dove"** at 51x21 px, ~1.3 person heights (``build_skywater_round4.py``);
+* the dolphin, the hull and the sail of concept **B "Relief"** (``build_skywater_concepts.py``).
 
-The one change to the approved artwork is the dolphin's two body tones, **derived** rather than
-picked: `LakeContrastTest` holds the derivation and the gate. The animal was `#4A6A84` on a
-`#15495C` night sea -- **CIELab dE 1.53 from the water in its worst case**, measured over every
+The sea, **S1 "Mirror"**, is the renderer's and not a sprite, so it has no source here.
+
+The one difference from the concept artwork is the dolphin's body tones, **derived** rather than
+picked: `LakeContrastTest` holds the derivation and the gate. The concept's back, `#4A6A84`, on a
+`#15495C` night sea is **CIELab dE 1.53 from the water in its worst case**, measured over every
 surface the eleven dolphin-drawing themes can paint across the whole day/night sweep, clear and
-storm -- and it disappeared at night and under storm exactly as reported. It is now a light warm
-grey at **dE 17.97**, against a gate of **10.16** derived by the v4.22 method between the floor
-the invisible back produced (1.53) and the signal the animal's own belly produces (18.78).
+storm: the animal disappears at night and under storm. The derived light warm grey is at
+**dE 17.97**, against a gate of **10.16** set between the floor the invisible back gives (1.53)
+and the signal the animal's own belly gives (18.78).
 """
 from __future__ import annotations
 
@@ -52,10 +53,10 @@ from paperscrape_assets.inventory import measure_raster  # noqa: E402
 SVG_DIR = TOOL_ROOT / "sources" / "svg"
 
 #: The lake animal's papers, derived in `LakeContrastTest` and not chosen by eye. Three of the
-#: four moved: the back and its under-paper because the animal was invisible on the water, and the
-#: belly's under-paper because it was the one remaining paper under the gate (dE 9.11). The belly
-#: itself is unchanged -- at 18.78 it is the *signal arm* of the derivation and moving it would
-#: move the gate with it.
+#: four differ from `dolphin`'s defaults: the back and its under-paper, because the defaults are
+#: invisible on the water, and the belly's under-paper, because the default is the one paper under
+#: the gate (dE 9.11). The belly keeps the default -- at 18.78 it is the *signal arm* of the
+#: derivation and moving it would move the gate with it.
 SHIPPED_DOLPHIN_BACK = "#BAA8AE"
 SHIPPED_DOLPHIN_UNDER = "#917F84"
 SHIPPED_BELLY_UNDER = "#E6CED7"
@@ -65,7 +66,7 @@ CLOUD_BLUR_UNITS = 1.5
 
 
 def sources() -> list[tuple[str, str, tuple[int, int]]]:
-    """(name, svg, expected size) for the five sprites this release replaces."""
+    """(name, svg, expected size) for the five sprites this script writes."""
     out = [
         ("bird_body", bird_svg("dove"), (BIRD_W, BIRD_H)),
         ("cloud_body", cloud_svg(CLOUD_BLUR_UNITS), (798, 396)),
@@ -86,9 +87,8 @@ def sources() -> list[tuple[str, str, tuple[int, int]]]:
 
 def main() -> int:
     if "--overwrite-shipped-sources" not in sys.argv[1:]:
-        print("promote_v4_26.py is the record of v4.26's promotion: four of its five sources have changed "
-              "since, and running it would overwrite them with the v4.26 versions.\n"
-              "Pass --overwrite-shipped-sources to do that anyway (to reproduce v4.26 only).", file=sys.stderr)
+        print("promote_v4_26.py would overwrite shipped sources: none of the five it writes is the shipped one.\n"
+              "Pass --overwrite-shipped-sources to do that anyway (to reproduce its drawings only).", file=sys.stderr)
         return 2
     fields = {}
     for name, svg, expected in sources():

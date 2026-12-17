@@ -14,8 +14,8 @@ class HalloweenDecorationsTest {
     /**
      * **The colour from the walls** ([HalloweenDecorations.webTintOn]): above a relative luminance of 0.45 the dark web, at or
      * below it the light one -- the sRGB channels linearised and weighed 0.2126, 0.7152, 0.0722 --, so a grey of 179 takes
-     * the dark web and one of 178 the light one; and the two tints are what v5.17A's photographs showed: the 5.16's web
-     * `#E8E6EE`, and `#56516A` multiplied over it channel by channel.
+     * the dark web and one of 178 the light one; and the two tints: the light web `#E8E6EE`, and the dark one `#56516A`
+     * multiplied over it channel by channel.
      */
     @Test
     fun `a light wall takes the dark web and a dark wall the light one, at a luminance of 0_45`() {
@@ -41,7 +41,7 @@ class HalloweenDecorationsTest {
     }
 
     /**
-     * **The band the web turns over** (v5.17, inventory I-1127: the maintainer's *«Sì a tutte»* to the v5.17B report's row 14, 2026-10-25),
+     * **The band the web turns over** (decision 85),
      * on a wall whose colours by day and at night stand far outside it, white and black: at the luminance of a grey of 175
      * (0.4285) the web is still the light one whole and at one of 183 (0.4736) the dark one, while at those of 176 (0.4341)
      * and 182 (0.4679) it is between the two, the lighter wall the darker web -- so each end of the band,
@@ -84,7 +84,7 @@ class HalloweenDecorationsTest {
      * **By day and at night every web is the threshold's, on any wall** ([HalloweenDecorations.webTintAt] at a `dayBlend` of
      * 1 and 0 against [HalloweenDecorations.webTintOn] of the wall's colour by day and at night): the band is narrowed to
      * keep out the wall's own luminance by day and at night, so a wall that stands inside it at rest -- a grey of a theme of
-     * the user's -- wears at rest the web the threshold gives it, as in v5.17B, not one between the two. Every pair of
+     * the user's -- wears at rest the web the threshold gives it, not one between the two. Every pair of
      * greys, and pairs of colours across the cube; and a wall standing in the band turns over what is left of it.
      */
     @Test
@@ -138,12 +138,12 @@ class HalloweenDecorationsTest {
 
     /**
      * **Across the dusk and the dawn every built-in theme's web turns over some ten minutes, never at one frame**
-     * (inventory I-1127; in v5.17B the web jumped from the dark to the light at one frame of the dusk, the second its wall
-     * crossed 0.45): each of the 48 walls -- twelve themes, the houses' and the shops' two colours each -- at the colour
+     * (the threshold alone would flip it from the dark to the light at one frame of the dusk, the second its wall
+     * crosses 0.45): each of the 48 walls -- twelve themes, the houses' and the shops' two colours each -- at the colour
      * the wallpaper draws it ([ObjectVariantConfig.colorAt], at [SunPositionCalculator]'s `dayBlend` for a sunrise at 6:00
      * and a sunset at 20:00, the hours of a phone with no position), second by second from 16:00 to 22:00 and from 4:00 to
      * 9:00: no channel of the web moves by more than 2 levels in a second; the turn lasts from 8 to 14 minutes, from the
-     * last second of the day's web to the first of the night's; the second the threshold flipped it in v5.17B falls
+     * last second of the day's web to the first of the night's; the second the threshold alone would flip it falls
      * inside the turn, 3 minutes or more from either end; and outside the turn the web is the threshold's. Printed, wall
      * by wall, the turn's minutes from the sunset and the sunrise.
      */
@@ -221,8 +221,8 @@ class HalloweenDecorationsTest {
     /**
      * **Every built-in theme's walls, and the web each wears** -- the houses' two colours and the shops' (the restaurant, the
      * bar and the shop wear them), by day and at night, as the theme ships them: printed, and the counts held, so a change of
-     * the rule or of a theme's walls shows here. The cream walls that hid the 5.16's light web by day (v5.17A, inventory
-     * I-1105) take the dark one.
+     * the rule or of a theme's walls shows here. The cream walls, which would hide the light web by day, take the dark
+     * one.
      */
     @Test
     fun `every built-in theme's walls, by day and at night, and the web each wears`() {
@@ -252,7 +252,7 @@ class HalloweenDecorationsTest {
                     if (HalloweenDecorations.webTintOn(day) != HalloweenDecorations.webTintOn(night)) {
                         // Where the day's and the night's colours fall either side of the threshold, the web at rest changes
                         // colour between day and night: the moment of the dusk (and the dawn) the blend of the two crosses it is
-                        // the middle of its turn since the seal of v5.17 (the test below), and was its one-frame jump in v5.17B.
+                        // the middle of its turn (the test below).
                         var b = 0f
                         while (b <= 1f && HalloweenDecorations.webTintOn(SceneColour.blendArgb(night, day, b)) == HalloweenDecorations.webTintOn(night)) b += 0.001f
                         flips += "${theme.id} $group $variant at dayBlend %.3f".format(b)
@@ -272,8 +272,8 @@ class HalloweenDecorationsTest {
      * **One cobweb a building, in the corner its drawing chooses** ([HalloweenDecorations.cobwebCorner]): every house and
      * every restaurant, bar and shop of the twelve built-in streets gets exactly one, at the left end of its top piece's
      * roofline as drawn or at the right end mirrored, by the rule; the same building dealt again gets it in the same corner;
-     * and over all of them about half go left -- the counts held, so a change of the rule, which moves the corners from
-     * where v5.17A photographed them, shows here.
+     * and over all of them about half go left -- the counts held, so a change of the rule, which moves the corners,
+     * shows here.
      */
     @Test
     fun `one cobweb a building, in the corner its drawing chooses, about half left and half right`() {
@@ -333,7 +333,7 @@ class HalloweenDecorationsTest {
 
     private companion object {
         /**
-         * Measured on the twelve built-in themes (v5.17B): every wall of every built-in theme by day -- the houses' two and the
+         * Measured on the twelve built-in themes: every wall of every built-in theme by day -- the houses' two and the
          * shops' two of each -- takes the dark web, and every one at night the light one; of the 156 houses, restaurants, bars
          * and shops their streets deal, 92 hang it at the left end and 64 at the right.
          */

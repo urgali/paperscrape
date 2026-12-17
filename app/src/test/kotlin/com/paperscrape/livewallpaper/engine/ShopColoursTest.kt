@@ -7,8 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The shops' own colours (v5.11, inventory I-403; the maintainer's *«voglio che i negozi abbiano
- * colore a se, aggiungiamolo»* of 2026-10-06): where they start, what the drawing reads, and what a
+ * The shops' own colours (decision 48): where they start, what the drawing reads, and what a
  * theme stored before v5.11 is read with -- the Buildings colours its shops were drawn in.
  */
 class ShopColoursTest {
@@ -44,7 +43,7 @@ class ShopColoursTest {
 
     /**
      * Which pair each building is drawn in: by what it is, never by the category alone -- a tower the
-     * towers', and each of the six among the houses its group's (v5.13), in whichever place it stands.
+     * towers', and each of the six among the houses its group's, in whichever place it stands.
      */
     @Test
     fun `a shop wears the shops' pair, a public building the public buildings' and a tower the towers'`() {
@@ -116,7 +115,7 @@ class ShopColoursTest {
 
     /**
      * Both drawings ask by what they draw: a house or a tower by the variant it is dispatched on, one of
-     * the six among the houses by what it is (v5.13). Pinned by their source, since no JVM test runs the
+     * the six among the houses by what it is. Pinned by their source, since no JVM test runs the
      * renderer; the card's result is `PreviewRendererAgreementTest`'s.
      */
     @Test

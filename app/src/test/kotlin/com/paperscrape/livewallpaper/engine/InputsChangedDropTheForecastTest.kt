@@ -6,8 +6,8 @@ import org.junit.Test
 import java.io.File
 
 /**
- * **When Live Weather's inputs change the scene drops the old forecast at once** (`DESIGN_NOTES.md` §12, decision 108, the
- * maintainer's «Sì a tutte» of 2026-11-15 to version A): the switch, the provider, the selected provider's key ([com.paperscrape.livewallpaper.weather.LiveWeatherInputs.changed])
+ * **When Live Weather's inputs change the scene drops the old forecast at once** (`DESIGN_NOTES.md` §12, decision 108):
+ * the switch, the provider, the selected provider's key ([com.paperscrape.livewallpaper.weather.LiveWeatherInputs.changed])
  * or the location source changed, the engine forgets the snapshot it held and hands the renderer the theme's own weather in
  * the same call that writes "waiting" ([LiveWeatherStatus.OFF]), on the main thread where the settings collector runs; a
  * pass that began before the change asks nothing once it has seen it, and keeps, draws and publishes nothing of a request

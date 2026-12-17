@@ -17,7 +17,8 @@ import kotlin.math.abs
  * stroke past the drop's point, as far as a round one, so the drop keeps its length (`DESIGN_NOTES.md` §12, decision 87).
  *
  * Asserted three ways: on the strokes the scene hands its canvas; on the corners a frame of heavy rain costs the GPU
- * target over the same frame without rain -- six for every drop drawn; and on the pixels, a drop's length along its fall
+ * target over the same frame without rain, the shops off -- six for every stroke the rain draws, a drop, each of a splash's two strokes
+ * and each piece of a ring on the lake (decision 138); and on the pixels, a drop's length along its fall
  * the same on the GPU as on the Canvas, and on the Canvas the same with square ends as with round ones.
  */
 @RunWith(AndroidJUnit4::class)
@@ -44,6 +45,10 @@ class RainDropEndsTest {
         renderer(GlGolden.WIDTH, GlGolden.HEIGHT, rain = true).draw(recorder, NOON, CLOCK, 0f)
         val drops = recorder.drawn
         assertTrue("only $drops drops drawn under heavy rain", drops > 100)
+        // The rain's own strokes: the scene draws lines without rain too, which the frame without rain holds as well.
+        val dryRecorder = RainRecorder()
+        renderer(GlGolden.WIDTH, GlGolden.HEIGHT, rain = false).draw(dryRecorder, NOON, CLOCK, 0f)
+        val strokes = recorder.strokes - dryRecorder.strokes
         var dry = 0L
         var wet = 0L
         GlGolden.drawOnce { canvas ->
@@ -57,7 +62,8 @@ class RainDropEndsTest {
             gl.endFrame()
             wet = gl.drawnVertices
         }
-        assertEquals("the corners heavy rain adds to a frame, for $drops drops", 6L * drops, wet - dry)
+        assertTrue("no splash or ring drawn under heavy rain ($strokes strokes, $drops drops)", strokes > drops)
+        assertEquals("the corners heavy rain adds to a frame, for $strokes strokes ($drops drops)", 6L * strokes, wet - dry)
     }
 
     /**
@@ -170,6 +176,9 @@ class RainDropEndsTest {
                 clouds = defaults.clouds.copy(visible = true, density = 1f),
                 people = defaults.people.copy(visible = false),
                 lake = defaults.lake.copy(visible = false),
+                // The bar's customers leave its tables and stand at its windows while it rains (decisions 136 and 138), so with
+                // the shops standing a frame of rain also draws other people than a dry one: off, the rain is all that differs.
+                shopsVisible = false,
                 bloodRainEnabled = blood,
                 precipitation = defaults.precipitation.copy(visible = rain, type = PrecipitationType.RAIN, intensity = 1f),
             )
@@ -185,7 +194,10 @@ class RainDropEndsTest {
     private class RainRecorder : SceneCanvas {
         val caps = ArrayList<Paint.Cap>()
         var drawn = 0
+        /** Every stroke drawn with some colour: the drops, the splashes' strokes, the rings' pieces. */
+        var strokes = 0
         override fun drawLine(startX: Float, startY: Float, stopX: Float, stopY: Float, paint: Paint) {
+            if (paint.color ushr 24 != 0) strokes++
             val fall = stopY - startY
             if (fall <= 0f || abs((stopX - startX) + 0.25f * fall) > 0.01f) return
             caps += paint.strokeCap

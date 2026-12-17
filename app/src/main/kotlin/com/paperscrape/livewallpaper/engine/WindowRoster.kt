@@ -11,21 +11,22 @@ package com.paperscrape.livewallpaper.engine
  * - **A house lights half its windows at night** -- [litCount]: half its panes, a half rounded up,
  *   and every window somebody stands at among them, so a house whose people are more than half its
  *   windows lights all of theirs. The others stay dark glass (`SceneObjectRenderer.UNLIT_GLASS_NIGHT`).
- * - **The number of people at a building does not change** (`WindowOccupants.occupantCount`
- *   over `NeighbourhoodComposer.Deal.peopleWindows`), and **they may stand at any of its windows**.
- * - **Both change with time, one thing at a time, while you watch, and no light ever blinks.** Every
- *   [TICK_MIN_SECONDS] to [TICK_MAX_SECONDS] -- a building's own interval, from its seed -- one thing
- *   changes in it: a lit window goes dark as another lights (over [FADE_SECONDS], a fade and not a
- *   flicker), or a person leaves a window for another; a house alternates the two, so its people move
- *   every other change. Never two changes at once in one building, and where there is a person the
- *   window is lit. **A person who leaves a window walks out of it, and walks into the next one**
- *   ([WindowWalk], decision 59) -- the same person, who keeps their look from window to window. So with
- *   a dozen houses on the screen something changes somewhere every ten seconds or so, and any one house
- *   every couple of minutes: as slow as the scene's motion is meant to be, where nothing moves
- *   quickly. A shop and the school move a person at each change while they are open
- *   (their glass all lights together); at closing they walk out one at a time, and
- *   at opening they walk in ([WindowWalk.Doorway]). A tower's people stay where they are, and walk out
- *   and in with its hours too.
+ *   How many are lit does not change: **the light goes with the person** (decision 55).
+ * - **The people come and go** (decision 55): every [TICK_MIN_SECONDS] to [TICK_MAX_SECONDS] -- a
+ *   building's own interval, from its seed -- one thing changes in it, and in almost every change a person moves: to a lit
+ *   window nobody stands at, or to a dark one taking the light along (the window left goes dark as the one reached lights);
+ *   one step in three of a house moves a light instead (a lit pane nobody stands at goes dark as a dark one lights, over
+ *   [FADE_SECONDS], a fade and not a flicker). In a house one person at a time may also walk away from the glass into the
+ *   room, out of sight, its window left lit, and come back to a lit window later: so how many stand at a house's windows
+ *   changes by one (decision 54). A house's people go first to a window nobody has stood at since the round began, a dark
+ *   one lit as it is reached, then the round starts again: every storey has somebody at it now and then (decision 54,
+ *   revision 2 of the floors). A tower's people move too. Never two changes at once in one building, and where there is a
+ *   person the window is lit. **A person who leaves a window walks out of it, and walks into the next one** ([WindowWalk],
+ *   decision 59) -- the same person, who keeps their look from window to window; nobody appears or disappears. A shop and
+ *   the school (their glass all lights together) walk out one at a time at closing, and in at opening
+ *   ([WindowWalk.Doorway]); a tower too.
+ * - **A house, a fire station, a police station or a hospital with windows has somebody at them** ([neverEmpty]): dealt
+ *   nobody, it has one person (decision 54); the gallery's cards count as dealt.
  *
  * ### How, and what it costs
  *
@@ -35,7 +36,7 @@ package com.paperscrape.livewallpaper.engine
  * states, each one change from the one before, chosen by the building's own seed. The scene's clock
  * picks which state shows ([stateAt]): a tick every [Plan.period] seconds from [Plan.phase], walking the
  * states forward and then back again, so that after [STEPS] changes the building retraces them one by
- * one -- forty minutes to an hour each way -- and the walk never ends and never jumps. So the picture is
+ * one -- two to four hours each way, 2.4 KB a building -- and the walk never ends and never jumps. So the picture is
  * a function of the scene's time and the seeds and of nothing else: the same moment is the same image
  * on every device, every run, every golden; a rebuilt list of objects picks up exactly where the old
  * one was; and a frame reads a few numbers from arrays and allocates nothing (`FrameAllocationTest`).
@@ -44,16 +45,19 @@ package com.paperscrape.livewallpaper.engine
  * the high 32. A house's window `k` is its pane `k` (`BuildingPiece.panes`). **Who** stands at each
  * occupied window is [Plan.seat]: person `p` is the one whose window ranked `p` in the first state --
  * [WindowOccupants.rankOf]'s order, in which the last leave first at closing -- and keeps the look dealt at that
- * first window ([Plan.origin]) wherever they go.
+ * first window ([Plan.origin]) wherever they go; [INSIDE] while in a house's room.
  */
 internal object WindowRoster {
 
     /** The shortest and the longest time between two changes in one building, in seconds. */
-    const val TICK_MIN_SECONDS = 100f
-    const val TICK_MAX_SECONDS = 160f
+    const val TICK_MIN_SECONDS = 30f
+    const val TICK_MAX_SECONDS = 60f
 
     /** How many changes a building makes before it walks them back, one by one. */
-    const val STEPS = 24
+    const val STEPS = 240
+
+    /** [Plan.seat] of a person in a house's room, away from the glass and out of sight. */
+    const val INSIDE = -1
 
     /** How long a window takes to go dark, or to light, in seconds of the scene's clock. */
     const val FADE_SECONDS = 2f
@@ -63,10 +67,12 @@ internal object WindowRoster {
 
     // Channels of [CandidateNoise] of their own, beside the distant houses' 512-515.
     private const val CH_LIT_ORDER = 520
-    private const val CH_TICK_PERIOD = 521
-    private const val CH_TICK_PHASE = 522
-    private const val CH_STEP_FROM = 523
-    private const val CH_STEP_TO = 524
+    private const val CH_TICK_PERIOD = 531
+    private const val CH_TICK_PHASE = 532
+    private const val CH_STEP_FROM = 533
+    private const val CH_STEP_TO = 534
+    private const val CH_STEP_KIND = 535
+    private const val CH_CARRY = 536
 
     /** A building's roster: its counts, its clock and the [STEPS] + 1 states it walks through. */
     class Plan internal constructor(
@@ -86,12 +92,12 @@ internal object WindowRoster {
         internal val ranks: IntArray,
         /** The states, [STEPS] + 1 of them; see [WindowRoster]. */
         internal val states: LongArray,
-        /** The window person `p` stands at in state `s`: `seats[s * people + p]`. */
+        /** The window person `p` stands at in state `s`: `seats[s * people + p]`; [INSIDE] in the room. */
         internal val seats: ByteArray,
         /** The window person `p` stood at in the first state, whose address deals their look. */
         internal val origins: IntArray,
     ) {
-        /** The window person [person] stands at in state [stateIndex]. */
+        /** The window person [person] stands at in state [stateIndex], or [INSIDE]. */
         fun seat(stateIndex: Int, person: Int): Int = seats[stateIndex * people + person].toInt()
 
         /** The window whose address deals [person]'s look: where they stood in the first state. */
@@ -105,13 +111,21 @@ internal object WindowRoster {
     fun litCount(panes: Int, people: Int): Int = maxOf((panes + 1) / 2, people).coerceAtMost(panes)
 
     /**
+     * How many people stand at the windows of a building of [kind] with [windows] to stand at and [dealt] people dealt
+     * (`WindowOccupants.occupantCount`): a house, a fire or police station or a hospital ([WindowBuildingKind.STATION])
+     * dealt nobody has one. The street's rosters read it (`SceneObjectRenderer.giveRoster`); the gallery's cards count as
+     * dealt.
+     */
+    fun neverEmpty(dealt: Int, windows: Int, kind: WindowBuildingKind): Int =
+        if (dealt == 0 && windows > 0 && (kind == WindowBuildingKind.HOUSE || kind == WindowBuildingKind.STATION)) 1 else dealt
+
+    /**
      * The roster of one building: [windows] a person may stand at, [panes] of glass (a house's; 0 for
      * any other building, whose glass lights all together), [people] at the windows, and whether it is
-     * a [house] -- which alone lights some panes and not others. [seed] and [buildingSeed] are the
-     * occupants' own (the theme's and the building's, `WindowOccupants`). With [moves] false nobody
-     * moves -- a tower's people stay where they stand; every state is the first.
+     * a [house] -- which alone lights some panes and not others, and has a room to walk into. [seed] and [buildingSeed]
+     * are the occupants' own (the theme's and the building's, `WindowOccupants`).
      */
-    fun plan(seed: Int, buildingSeed: Int, windows: Int, panes: Int, people: Int, house: Boolean, moves: Boolean = true): Plan {
+    fun plan(seed: Int, buildingSeed: Int, windows: Int, panes: Int, people: Int, house: Boolean): Plan {
         val w = windows.coerceIn(0, MAX_PANES)
         val p = if (house) panes.coerceIn(w, MAX_PANES) else 0
         val d = people.coerceIn(0, w)
@@ -121,21 +135,75 @@ internal object WindowRoster {
         val seats = ByteArray((STEPS + 1) * d)
         val origins = IntArray(d)
         for (window in 0 until w) if (ranks[window] < d) origins[ranks[window]] = window
-        var state = initialState(seed, buildingSeed, w, p, d, lit, ranks, house)
-        states[0] = state
+        states[0] = initialState(seed, buildingSeed, w, p, d, lit, ranks, house)
         for (person in 0 until d) seats[person] = origins[person].toByte()
+        val all = maskOf(w)
+        val room = house && d >= 1
+        // The windows a house's people have stood at since the round began: they go first to one nobody has.
+        var visited = peopleMask(states[0])
         for (step in 1..STEPS) {
-            val next = if (moves) next(state, step, seed, buildingSeed, w, p, house) else state
-            // The person who left a window is the one now at the window that came: carry them over.
-            val left = peopleMask(state) and peopleMask(next).inv()
-            val came = peopleMask(next) and peopleMask(state).inv()
-            for (person in 0 until d) {
-                val before = seats[(step - 1) * d + person]
-                seats[step * d + person] =
-                    if (left != 0 && before.toInt() == Integer.numberOfTrailingZeros(left)) Integer.numberOfTrailingZeros(came).toByte() else before
+            val prev = states[step - 1]
+            val lights = litMask(prev)
+            val occupied = peopleMask(prev)
+            val address = buildingSeed * STEP_STRIDE + step
+            val from = CandidateNoise.value(seed, address, CH_STEP_FROM)
+            val to = CandidateNoise.value(seed, address, CH_STEP_TO)
+            val kind = CandidateNoise.value(seed, address, CH_STEP_KIND)
+            val rowPrev = (step - 1) * d
+            val rowNow = step * d
+            for (person in 0 until d) seats[rowNow + person] = seats[rowPrev + person]
+            var inside = -1
+            for (person in 0 until d) if (seats[rowPrev + person].toInt() == INSIDE) inside = person
+            var nextLights = lights
+            var nextPeople = occupied
+            if (room && inside >= 0 && kind < 0.6f) {
+                // Back from the room to a lit window nobody stands at (a house lights at least as many as its people).
+                val free = all and occupied.inv() and lights
+                if (free != 0) {
+                    val coming = pick(free, to)
+                    nextPeople = occupied or coming
+                    seats[rowNow + inside] = Integer.numberOfTrailingZeros(coming).toByte()
+                    visited = visited or coming
+                }
+            } else if (room && inside < 0 && kind < 0.3f && occupied != 0) {
+                // Away from the glass into the room; the window stays lit (a room with its light on).
+                val leaving = pick(occupied, from)
+                nextPeople = occupied and leaving.inv()
+                val at = Integer.numberOfTrailingZeros(leaving)
+                for (person in 0 until d) if (seats[rowPrev + person].toInt() == at) seats[rowNow + person] = INSIDE.toByte()
+            } else if (occupied != 0 && !(house && step % 3 == 0)) {
+                // Window to window: to a free lit one, or to a dark one taking the light along (half the moves of a house, and
+                // any of them with no lit window free); a house's people to a window nobody has stood at first.
+                var free = if (house) all and occupied.inv() and lights else all and occupied.inv()
+                var carry = false
+                if (house) {
+                    val dark = all and occupied.inv() and lights.inv()
+                    if (dark != 0 && CandidateNoise.value(seed, address, CH_CARRY) < 0.5f) { free = dark; carry = true }
+                    if (free == 0) { free = dark; carry = true }
+                    val unseen = all and occupied.inv() and visited.inv()
+                    if (unseen and lights != 0) { free = unseen and lights; carry = false } else if (unseen != 0) { free = unseen; carry = true }
+                }
+                if (free != 0) {
+                    val leaving = pick(occupied, from)
+                    val coming = pick(free, to)
+                    nextPeople = occupied and leaving.inv() or coming
+                    if (carry) nextLights = lights and leaving.inv() or coming
+                    if (house) {
+                        visited = visited or coming
+                        if (visited and all == all) visited = nextPeople
+                    }
+                    val at = Integer.numberOfTrailingZeros(leaving)
+                    val now = Integer.numberOfTrailingZeros(coming).toByte()
+                    for (person in 0 until d) if (seats[rowPrev + person].toInt() == at) seats[rowNow + person] = now
+                }
             }
-            state = next
-            states[step] = state
+            // A house where no person moved (one step in three, or nobody to move): a light changes.
+            if (nextPeople == occupied && nextLights == lights && house && p > 0) {
+                val off = lights and occupied.inv() and maskOf(p)
+                val on = maskOf(p) and lights.inv()
+                if (off != 0 && on != 0) nextLights = lights and pick(off, from).inv() or pick(on, to)
+            }
+            states[step] = pack(nextLights, nextPeople)
         }
         val period = TICK_MIN_SECONDS + (TICK_MAX_SECONDS - TICK_MIN_SECONDS) *
             CandidateNoise.value(seed, buildingSeed, CH_TICK_PERIOD).toDouble()
@@ -169,57 +237,6 @@ internal object WindowRoster {
         return pack(lights, occupied)
     }
 
-    /**
-     * One change from [state], at [step]: a light on odd steps and a person on even ones where each is
-     * possible, the other where it is not, and nothing where neither is.
-     *
-     * - **A light**: a lit pane with nobody at it goes dark and a dark pane lights.
-     * - **A person**: somebody leaves a window for a lit one nobody stands at. In a house where no lit
-     *   window is free, they take the light with them -- the window they leave goes dark as the one
-     *   they come to lights -- so the house still lights as many windows as it did, one person still
-     *   moves, and nobody stands at dark glass. Every other building's glass is lit all together, so any free
-     *   window is a lit one.
-     */
-    private fun next(state: Long, step: Int, seed: Int, buildingSeed: Int, windows: Int, panes: Int, house: Boolean): Long {
-        val address = buildingSeed * STEP_STRIDE + step
-        val from = CandidateNoise.value(seed, address, CH_STEP_FROM)
-        val to = CandidateNoise.value(seed, address, CH_STEP_TO)
-        if (!house) return movePerson(state, from, to, windows, house = false, carryLight = false)
-        val first = if (step % 2 == 1) swapLight(state, from, to, panes) else movePerson(state, from, to, windows, house = true, carryLight = false)
-        if (first != state) return first
-        val second = if (step % 2 == 1) movePerson(state, from, to, windows, house = true, carryLight = false) else swapLight(state, from, to, panes)
-        if (second != state) return second
-        return movePerson(state, from, to, windows, house = true, carryLight = true)
-    }
-
-    private fun swapLight(state: Long, from: Float, to: Float, panes: Int): Long {
-        val lights = litMask(state)
-        val people = peopleMask(state)
-        val all = maskOf(panes)
-        val off = lights and people.inv() and all
-        val on = all and lights.inv()
-        if (off == 0 || on == 0) return state
-        return pack(lights and pick(off, from).inv() or pick(on, to), people)
-    }
-
-    private fun movePerson(state: Long, from: Float, to: Float, windows: Int, house: Boolean, carryLight: Boolean): Long {
-        val lights = litMask(state)
-        val people = peopleMask(state)
-        if (people == 0) return state
-        val all = maskOf(windows)
-        val free = when {
-            !house -> all and people.inv()
-            carryLight -> all and lights.inv() and people.inv()
-            else -> all and people.inv() and lights
-        }
-        if (free == 0) return state
-        val leaving = pick(people, from)
-        val coming = pick(free, to)
-        val movedPeople = people and leaving.inv() or coming
-        val movedLights = if (carryLight) lights and leaving.inv() or coming else lights
-        return pack(movedLights, movedPeople)
-    }
-
     /** The [u]-th share of [mask]'s set bits, as a mask of that one bit. */
     private fun pick(mask: Int, u: Float): Int {
         val n = Integer.bitCount(mask)
@@ -244,7 +261,7 @@ internal object WindowRoster {
     fun peopleMask(state: Long): Int = (state ushr 32).toInt()
 
     /** How far apart two buildings' step addresses are. */
-    private const val STEP_STRIDE = 97
+    private const val STEP_STRIDE = 977
 
     // ---------------------------------------------------------------- the clock
 

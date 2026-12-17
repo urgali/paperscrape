@@ -89,7 +89,7 @@ class DensityResolutionTest {
      * counted and not compared.
      */
     @Test
-    fun `keepCandidate reads the fraction, and the defaults stand 326 objects`() {
+    fun `keepCandidate reads the fraction, and the defaults stand 305 objects`() {
         var standing = 0
         for (theme in ThemeCatalog.ALL) {
             val c = defaultCustomizationFor(theme.id)
@@ -188,7 +188,11 @@ class DensityResolutionTest {
     }
 
     private companion object {
-        /** Objects standing at the twelve themes' defaults, on the fraction: the count `keepCandidate` gives and the table totals. */
-        const val STANDING_AT_DEFAULTS = 326
+        /**
+         * Objects standing at the twelve themes' defaults, on the fraction: the count `keepCandidate` gives and the table totals.
+         * Beach's street parasols are among them, the only theme that ships the parasols on: `keepCandidate` keeps them, and
+         * the renderer draws none in the street, the parasols standing on the lake's shore (decision 137).
+         */
+        const val STANDING_AT_DEFAULTS = 305
     }
 }

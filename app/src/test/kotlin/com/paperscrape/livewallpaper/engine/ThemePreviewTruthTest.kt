@@ -107,7 +107,9 @@ class ThemePreviewTruthTest {
         "house_small_" to "HOUSE_SMALL",
         "ground_flowers" to "FLOWERS",
         "santa_sleigh" to "SANTA",
-        // The sleigh's reindeer, a piece of the same group.
+        // Santa's waving arm and his head, and the sleigh's reindeer: pieces of the same group.
+        "santa_arm" to "SANTA",
+        "santa_head" to "SANTA",
         "santa_reindeer_" to "SANTA",
         "star_sparkle" to "LIGHTS",
         // The wreath on a front door: the one sprite of a building's Christmas decorations, its bulbs and star being flat
@@ -124,6 +126,7 @@ class ThemePreviewTruthTest {
         // otherwise claim the police station's layers for the traffic.
         "police_station_" to "POLICE_STATION",
         "fire_station_" to "FIRE_STATION",
+        "hospital_" to "HOSPITAL",
         "shop_" to "SHOP",
         "firetruck_" to "CAR",
         "palmtree_" to "PALM_TREE",
@@ -238,7 +241,7 @@ class ThemePreviewTruthTest {
             val decorated = setOf(Storefront.RESTAURANT.name, Storefront.BAR.name, Storefront.SHOP.name)
             add("HALLOWEEN_DECORATIONS", out.filterKeys { k -> k.startsWith("HOUSE_") || k in decorated }.values.sum())
         }
-        if (theme.hasFireworks) add("FIREWORKS", 1)
+        if (c.fireworksEnabled) add("FIREWORKS", 1)
         if (c.santaEnabled) add("SANTA", 1)
         if (c.headlessHorsemanEnabled) add("HORSEMAN", 1)
         if (c.sun.visible) add("SUN", 1)
@@ -400,11 +403,11 @@ class ThemePreviewTruthTest {
     }
 
     /**
-     * Whether the card is drawn at night: the strip's choice, or the two themes whose subject is the night -- and at every
+     * Whether the card is drawn at night: the strip's choice, or the fireworks switch on and the horror sky -- and at every
      * hour where Halloween's night sky by day is in force, whatever the strip asks, as the wallpaper (decision 82).
      */
     private fun cardNight(theme: SceneTheme, c: SceneCustomization, forceNight: Boolean?): Boolean =
-        (forceNight ?: (c.horrorSkyEnabled || theme.hasFireworks)) || c.nightOverDayActive()
+        (forceNight ?: (c.horrorSkyEnabled || c.fireworksEnabled)) || c.nightOverDayActive()
 
     private fun checkFamilies(label: String, theme: SceneTheme, c: SceneCustomization, forceNight: Boolean?): List<String> {
         val night = cardNight(theme, c, forceNight)
@@ -918,6 +921,30 @@ class ThemePreviewTruthTest {
                 seen?.let { it["DECORATION"] = (it["DECORATION"] ?: 0) + 1 }
             }
             for (part in item.parts.filter { it.isFlat && !it.decoration }) {
+                if (part.shore) {
+                    // The parasols on the lake's shore (decision 137): only where the wallpaper's lake has a shore and *Show
+                    // Parasols* is on, in the papers the wallpaper cuts them from at the card's moment.
+                    val allowed = (listOf(LakeParasols.POLE_COLOUR, LakeParasols.WOOD_COLOUR) + LakeParasols.CLOTHS.toList())
+                        .map { BarTerrace.shade(it, d) }.toSet() + c.parasolStripeColor(0, d) + c.parasolStripeColor(1, d)
+                    val shore = c.lake.drawsWater && c.parasols.visible && LakeParasols.count(c.parasols.density) > 0 &&
+                        LakeParasols.shoreOf(c.lake, c.hillsVariation, theme.id) == LakeParasols.Shore.SHORE
+                    if (!shore || part.tint !in allowed || part.alpha != 255) {
+                        out += "$label: R7 a shore parasol's card at x=%.0f is ${hex(part.tint)}, not the parasols' papers or on no shore".format(item.x)
+                    }
+                    seen?.let { it["LAKE_SHORE_PARASOL"] = (it["LAKE_SHORE_PARASOL"] ?: 0) + 1 }
+                    continue
+                }
+                if (part.terrace) {
+                    // The bar's tables and chairs (decision 136): before the bar only, in the papers the wallpaper cuts
+                    // them from at the card's moment ([BarTerrace.shade]).
+                    val allowed = listOf(BarTerrace.CHAIR_COLOUR, BarTerrace.TABLE_FOOT_COLOUR, BarTerrace.TABLE_TOP_COLOUR)
+                        .map { BarTerrace.shade(it, d) }.toSet()
+                    if (storefront != Storefront.BAR || part.tint !in allowed || part.alpha != 255) {
+                        out += "$label: R7 a table's card at x=%.0f is ${hex(part.tint)} on ${family ?: "nothing"}, not the bar's papers".format(item.x)
+                    }
+                    seen?.let { it["BAR_TERRACE"] = (it["BAR_TERRACE"] ?: 0) + 1 }
+                    continue
+                }
                 if (family == "FIREWORKS") {
                     // A paper flower of the card's fireworks: the wallpaper's night colours only -- the six papers and the
                     // inner layer's cream, which no hour dims (the fireworks go off only at night, decision 118).
@@ -1075,12 +1102,12 @@ class ThemePreviewTruthTest {
         }
         println("ThemePreviewTruthTest: parts checked on night cards, by category: $seenAtNight")
         for ((theme, _) in builtIns()) {
-            val night = defaultCustomizationFor(theme.id).let { it.horrorSkyEnabled || theme.hasFireworks }
+            val night = defaultCustomizationFor(theme.id).let { it.horrorSkyEnabled || it.fireworksEnabled }
             println("ThemePreviewTruthTest: ${theme.id} card's moment dayBlend = %.4f".format(ThemePreviewScenes.cardPhase(theme, night).dayBlend))
         }
         report(fails)
         // Not vacuous: every category R7 reads was asked about at night at least once.
-        for (category in listOf("TREE", "CAR", "PALM_TREE", "SNOWMAN", "GIFT", "PENGUIN", "BUNNY", "EASTER_EGG", "PUMPKIN", "HOUSE_GLASS", "HOUSE_LIT_WINDOW", "CLOSED_BUSINESS_GLASS", "SHUT_SIGN", "DECORATION", "RUDOLPH_NOSE", "HALLOWEEN_DECORATION", "FALL_CROWN", "LYING_SNOW", "FIREWORK_PAPER")) {
+        for (category in listOf("TREE", "CAR", "PALM_TREE", "SNOWMAN", "GIFT", "PENGUIN", "BUNNY", "EASTER_EGG", "PUMPKIN", "HOUSE_GLASS", "HOUSE_LIT_WINDOW", "LAKE_SHORE_PARASOL", "CLOSED_BUSINESS_GLASS", "SHUT_SIGN", "DECORATION", "RUDOLPH_NOSE", "HALLOWEEN_DECORATION", "FALL_CROWN", "LYING_SNOW", "FIREWORK_PAPER", "BAR_TERRACE")) {
             assertTrue("R7 never met a $category on a night card: $seenAtNight", (seenAtNight[category] ?: 0) > 0)
         }
         // And a scarecrow's candle at dusk, half lit (Sunset's 19:00).
@@ -1167,7 +1194,7 @@ class ThemePreviewTruthTest {
     fun `the wallpaper paints its sky, road and mountains through the rules R4 holds the card to`() {
         // R4 compares the card with SkyGradient and roadColor/drawsRoad, and both paint the mountains with PaperMountain. That is
         // only a comparison with the wallpaper if the wallpaper paints with them, so the renderers'
-        // own source is read: a copy of the arithmetic reappearing there would make R4 a comparison
+        // own source is read: a copy of the arithmetic appearing there would make R4 a comparison
         // of the card with itself.
         val renderer = source("engine/PaperRenderer.kt")
         val drawSky = renderer.substring(renderer.indexOf("private fun drawSky("), renderer.indexOf("private fun drawStars("))

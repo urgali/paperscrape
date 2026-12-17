@@ -75,10 +75,11 @@ class SpriteTintClassTest {
         // the houses' colours.
         "tower_bay_door_mg", "tower_tier1_short_mg", "tower_tier1_short_mw",
         "tower_tier1_tall_mg", "tower_tier1_tall_mw", "tower_tier2_tall_mw",
-        // The shop's and the two stations' wall and glass weights, summed at the blit under their
-        // group's colours -- the shops' or the public buildings' -- as every building's are.
+        // The shop's, the two stations' and the hospital's wall and glass weights, summed at the blit under
+        // their group's colours -- the shops' or the public buildings' -- as every building's are.
         "shop_mg", "shop_mw", "fire_station_mg", "fire_station_mw",
         "fire_station_tower_mg", "fire_station_tower_mw", "police_station_mg", "police_station_mw",
+        "hospital_mg", "hospital_mw",
         // The three leafy crowns, each tinted by its tree's leaf colour.
         "tree_canopy_oak", "tree_canopy_drop", "tree_canopy_poplar", "snowman_body", "gift_box",
         // One Christmas bulb, a white disc each light tints its own colour.
@@ -87,7 +88,8 @@ class SpriteTintClassTest {
         "star_paper_cross", "star_paper_five",
         "penguin_body", "penguin_belly", "easteregg_shell", "bunny_body",
         "pumpkin_body", "car_body_compact", "car_body_saloon", "car_body_estate", "bus_body",
-        "cloud_body", "bird_body",
+        "cloud_body",
+        "bird_swallow_0", "bird_swallow_1", "bird_swallow_2", "bird_swallow_3", "bird_swallow_4", "bird_swallow_5",
         "moon_full", "moon_crescent", "moon_half", "moon_gibbous",
         // The Halloween moon. Tintable like every other phase: it is the same disc under the
         // theme's moon colour, as every moon (decision 74), with the face cut out of it rather than
@@ -146,8 +148,9 @@ class SpriteTintClassTest {
         "tower_crown_dome_snow_fx", "tower_crown_spire_snow_fx",
         "restaurant_pavilion_snow_fx", "bar_chamfer_snow_fx", "bar_signboard_snow_fx",
         "school_snow_fx",
-        // The shop's and the two stations' snow, on their cornices and the tower's roof.
+        // The shop's, the two stations' and the hospital's snow, on their cornices and the tower's roof.
         "shop_snow_fx", "fire_station_snow_fx", "fire_station_tower_snow_fx", "police_station_snow_fx",
+        "hospital_snow_fx",
         // The short tower's one wide cap, and the distant houses' snow.
         "tower_snow_top_wide_fx",
         "palmtree_trunk", "palmtree_fronds", "palmtree_fronds_frost",
@@ -175,8 +178,9 @@ class SpriteTintClassTest {
         // The short and the tall tower bodies' fixed layers, the hall windows' frames, the distant houses'.
         "tower_bay_door_fx", "tower_tier1_short_fx", "tower_tier1_tall_fx", "tower_tier2_tall_fx",
         // The shop's and the two stations' fixed layers -- the awning's stripes, the bag, the red
-        // doors and the engine, the chequered band, the light bar, the shield -- in their own colours.
-        "shop_fx", "fire_station_fx", "fire_station_tower_fx", "police_station_fx",
+        // doors and the engine, the chequered band, the light bar, the shield; the hospital's red crosses,
+        // its sign's plate and its glass doors -- in their own colours.
+        "shop_fx", "fire_station_fx", "fire_station_tower_fx", "police_station_fx", "hospital_fx",
         // The fir, a species of its own, and its star, a piece of its own so that it stays out of the
         // trees' night shade (decision 66).
         "tree_fir", "tree_fir_snow", "tree_fir_star",
@@ -196,9 +200,9 @@ class SpriteTintClassTest {
         "firetruck_ladder", "firetruck_body",
         "dolphin_body", "sailboat_hull", "sailboat_sail",
         "sun_body", "sun_glow", "star_sparkle",
-        // Santa's sleigh and its reindeer's four poses, fixed art drawn as by day at night too, and the light inside the
+        // Santa's sleigh, his arm and his head and the reindeer's four poses, fixed art drawn as by day at night too, and the light inside the
         // Halloween moon's carved face, laid over the tinted moon untinted.
-        "santa_sleigh", "santa_reindeer_0", "santa_reindeer_1", "santa_reindeer_2", "santa_reindeer_3",
+        "santa_sleigh_body", "santa_arm", "santa_head", "santa_reindeer_0", "santa_reindeer_1", "santa_reindeer_2", "santa_reindeer_3",
         "moon_jack_o_lantern_light",
         // The Headless Horseman's pieces, fixed art drawn as by day at night too, as the sleigh's (the rider in three: his
         // body, the arm that throws and the pumpkin); the scarecrow and the light of its carved head; the Halloween
@@ -230,7 +234,7 @@ class SpriteTintClassTest {
      * `SpriteBlitter.drawTintedAdded`: white with the region's weight in the alpha, multiplied by
      * whatever that region is wearing and summed into the frame. So they belong on the *tinted*
      * side of this file's division and must be neutral -- which is exactly what
-     * the two mask rules below now check of them, and why they are kept out of the "carries a
+     * the two mask rules below check of them, and why they are kept out of the "carries a
      * colour of its own" rule that governs finished art.
      *
      * Matched by name rather than listed for the reason [isPersonSprite] gives and more so: they are

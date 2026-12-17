@@ -1,12 +1,11 @@
 package com.paperscrape.livewallpaper.engine
 
 /**
- * The shutter of a shut building's front door (v5.14), as geometry: where its card comes down to, and the band of
+ * The shutter of a shut building's front door, as geometry: where its card comes down to, and the band of
  * it between two heights -- its box, a slat, the whole of it, or its shadow paper moved by the door's relief.
  *
- * **The shutter is the door's own card.** The maintainer chose the blinds with a shutter on the door, *«B ma con
- * saracinesca su porta»* (2026-10-14), and on the photographs of the prototype -- whose shutter was a rectangle
- * round the door's box with its box above it -- *«va centrata bene sulla porta»* (2026-10-15). So the shutter is cut
+ * **The shutter is the door's own card.** The blinds come with a shutter on the door (decision 69), centred on the
+ * door, not a rectangle round the door's box with its box above it. So the shutter is cut
  * out of the outline the generator cut the door to ([BuildingDoor.outlineX], [BuildingDoor.outlineY]), from its top
  * down to how far it has come, over a shadow paper offset as the door's own is ([BuildingDoor.reliefX],
  * [BuildingDoor.reliefY]): fully down, the shutter is the door card and its shadow the door's shadow, the same

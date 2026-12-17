@@ -66,10 +66,10 @@ class SettingsActivity : ComponentActivity() {
      *
      * Every gallery card and preview blits from [SpriteCache], which keeps what it decodes until
      * memory runs short -- and in this process that is not soon: the wallpaper's own window keeps it
-     * a process showing a UI, so `TRIM_MEMORY_UI_HIDDEN` never arrives (a clear waiting for it was
-     * measured to free nothing). One visit to the gallery left the wallpaper's process at
-     * 100.4 MB instead of 52.8. Clearing the cache here, and asking for a collection -- a bitmap's
-     * pixels go only when its Java object does -- brought it to 89.6 MB (the ~17 MB the system kept
+     * a process showing a UI, so `TRIM_MEMORY_UI_HIDDEN` never arrives (a clear waiting for it frees
+     * nothing). One visit to the gallery leaves the wallpaper's process at 100.4 MB instead of 52.8.
+     * Clearing the cache here, and asking for a collection -- a bitmap's pixels go only when its Java
+     * object does -- brings it to 89.6 MB (the ~17 MB the system kept
      * for drawing the screens is not the app's to give back). The next visit decodes the cards again.
      *
      * Not while an engine draws with `Canvas`, which reads the same cache every frame and would have
@@ -95,7 +95,7 @@ class SettingsActivity : ComponentActivity() {
         // a moment; the saved-theme flow re-emits once the pending write lands. Idempotent, and a
         // no-op on every start but that one.
         lifecycleScope.launch {
-            runCatching { BackupRepository(prefs, customThemeStore, BuildConfig.VERSION_NAME).finishPendingImport() }
+            val _ = runCatching { BackupRepository(prefs, customThemeStore, BuildConfig.VERSION_NAME).finishPendingImport() }
         }
 
         // The seasonal launcher icon, for the user who has this app installed but has not set it
@@ -110,7 +110,7 @@ class SettingsActivity : ComponentActivity() {
         // where what is left is the cold start itself. Nothing here touches the UI, and
         // setComponentEnabledSetting is a binder call that has no business on the main thread.
         lifecycleScope.launch(Dispatchers.Default) {
-            runCatching {
+            val _ = runCatching {
                 val settings = prefs.readSettings() ?: return@runCatching
                 LauncherIconSwitch.applyForDate(applicationContext, calendar = settings.seasonalCalendar)
             }
@@ -120,7 +120,7 @@ class SettingsActivity : ComponentActivity() {
         // opening this screen is the first start after the update (the engine does it otherwise).
         // See ApkDownloader.pruneInstalled.
         lifecycleScope.launch(Dispatchers.IO) {
-            runCatching { ApkDownloader.pruneInstalled(applicationContext, BuildConfig.VERSION_NAME) }
+            val _ = runCatching { ApkDownloader.pruneInstalled(applicationContext, BuildConfig.VERSION_NAME) }
         }
 
         // The synchronous CustomThemeRegistry is kept warm for this process too -- theme previews

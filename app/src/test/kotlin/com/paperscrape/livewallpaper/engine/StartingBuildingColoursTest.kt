@@ -10,8 +10,9 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /**
- * **A theme that is not built in starts its towers and shops by the twelve's rule**
- * (`DESIGN_NOTES.md` §12, decision 53): [withStartingBuildingColours]. Without it such a theme would start from
+ * **A theme that is not built in starts its towers and shops from the die** ([BuildingColourDice], thrown again while
+ * a wall does not stand out from its ground by night or by day; a copy of a built-in from that theme's own colours;
+ * `DESIGN_NOTES.md` §12, decision 53): [withStartingBuildingColours]. Without it such a theme would start from
  * [SceneCustomization.DEFAULT]'s slate, which a random theme's hills swallow at night about one time in eight
  * and Big City's hills swallow by day (3.8).
  *
@@ -148,29 +149,27 @@ class StartingBuildingColoursTest {
     }
 
     /**
-     * A tower is chosen against the mountains it rises in front of, as the twelve's are measured
-     * (decision 46), and a shop against the hills alone: a mountain shown in Big City's steel turns
-     * Big City's pair down for the towers and not for anything with the mountains hidden.
+     * A tower is chosen against the mountains it rises in front of, as the twelve's are measured (decision 46), and a shop
+     * against the hills alone: a mountain shown in the colour the die gives the towers with the mountains hidden makes the
+     * die roll on for the towers, and not for the shops.
      */
     @Test
     fun `the towers are chosen against the mountains they rise in front of`() {
-        val steel = builtInTowerColours("city")!!.colorDay1
         val theme = ThemeCatalog.SUNSET.copy(
             id = "random:mountains", skyDay = intArrayOf(0xFF102030.toInt()),
             hillColorsDay = intArrayOf(0xFF1E5E2E.toInt()), hillColorsNight = intArrayOf(0xFF061206.toInt()),
         )
-        val base = SceneCustomization.DEFAULT.copy(
+        val hidden = SceneCustomization.DEFAULT.copy(
             hillsColorDay = 0xFF1E5E2E.toInt(), hillsColorNight = 0xFF061206.toInt(),
-            mountainsFront = SceneCustomization.DEFAULT.mountainsFront.copy(visible = true, colorDay = steel),
+            mountainsFront = SceneCustomization.DEFAULT.mountainsFront.copy(visible = false),
+            mountainsBack = SceneCustomization.DEFAULT.mountainsBack.copy(visible = false),
         )
-        val hidden = base.copy(
-            mountainsFront = base.mountainsFront.copy(visible = false),
-            mountainsBack = base.mountainsBack.copy(visible = false),
-        )
-        assertEquals("with no mountain shown, Big City's pair is the first that clears", steel, hidden.withStartingBuildingColours(theme).buildings.colorDay1)
-        val c = base.withStartingBuildingColours(theme)
-        assertTrue("a tower the colour of the mountain behind it", c.buildings.colorDay1 != steel)
+        val tower = hidden.withStartingBuildingColours(theme).buildings
+        val shown = hidden.copy(mountainsFront = hidden.mountainsFront.copy(visible = true, colorDay = tower.colorDay1, colorNight = tower.colorNight1))
+        val c = shown.withStartingBuildingColours(theme)
+        assertTrue("a tower the colour of the mountain behind it", c.buildings.colorDay1 != tower.colorDay1)
         assertTrue(BuildingGroundContrast.passes(c, SceneSpace.SceneVariant.TOWER))
+        assertEquals("the shops do not stand before the mountains", hidden.withStartingBuildingColours(theme).shops, c.shops)
     }
 
     /** The twelve built-in themes are not touched by the rule: their pairs are the ones chosen for them. */
@@ -183,25 +182,49 @@ class StartingBuildingColoursTest {
         }
     }
 
-    /** [clearestPair]: the first pair that clears both gates, in the order given; if none does, the closest. */
+    /** The die: the same theme on the same ground rolls the same colours; another theme, others. */
     @Test
-    fun `the first pair that clears the gates is taken, and the closest when none does`() {
-        val grey = 0xFF808080.toInt()
-        val ground = SceneCustomization.DEFAULT.copy(
-            hillsColorDay = grey, hillsColorNight = grey,
-            mountainsFront = SceneCustomization.DEFAULT.mountainsFront.copy(visible = false),
-            mountainsBack = SceneCustomization.DEFAULT.mountainsBack.copy(visible = false),
+    fun `the die rolls the same colours for the same theme and ground`() {
+        val ground = SceneCustomization.DEFAULT.copy(hillsColorDay = 0xFF6A8F4E.toInt(), hillsColorNight = 0xFF1C2A18.toInt())
+        for (group in BuildingColourDice.TOWERS..BuildingColourDice.PUBLICS) {
+            assertArrayEquals(BuildingColourDice.pair("random:12", group, ground), BuildingColourDice.pair("random:12", group, ground))
+            assertTrue(!BuildingColourDice.pair("random:12", group, ground).contentEquals(BuildingColourDice.pair("random:13", group, ground)))
+            assertTrue(BuildingGroundContrast.margin(ground, BuildingColourDice.variantOf(group), BuildingColourDice.pair("random:12", group, ground)) >= 1f)
+        }
+    }
+
+    /**
+     * New ground: a group still wearing the die's colours for the ground before is rolled again for the ground after; one the
+     * user changed stays; and a colour chosen by hand equal to the die's is read as the die's (decision 53).
+     */
+    @Test
+    fun `new ground rolls again what is still the die's and nothing else`() {
+        val id = "random:77"
+        val before = SceneCustomization.DEFAULT.copy(hillsColorDay = 0xFF6A8F4E.toInt(), hillsColorNight = 0xFF1C2A18.toInt())
+        fun ObjectVariantConfig.with(p: IntArray) = copy(colorDay1 = p[0], colorNight1 = p[1], colorDay2 = p[2], colorNight2 = p[3])
+        val started = before.copy(
+            buildings = before.buildings.with(BuildingColourDice.pair(id, BuildingColourDice.TOWERS, before)),
+            shops = before.shops.with(BuildingColourDice.pair(id, BuildingColourDice.SHOPS, before)).copy(colorDay2 = 0xFF3355AA.toInt()),
+            publics = before.publics.with(BuildingColourDice.pair(id, BuildingColourDice.PUBLICS, before)),
         )
-        val onTheGround = intArrayOf(grey, grey, grey, grey)
-        val near = intArrayOf(0xFF8C8C8C.toInt(), 0xFF8C8C8C.toInt(), 0xFF8C8C8C.toInt(), 0xFF8C8C8C.toInt())
-        val clear = intArrayOf(0xFFFFFFFF.toInt(), 0xFF000000.toInt(), 0xFFFFFFFF.toInt(), 0xFF000000.toInt())
-        val clearToo = intArrayOf(0xFF000000.toInt(), 0xFFFFFFFF.toInt(), 0xFF000000.toInt(), 0xFFFFFFFF.toInt())
-        val variant = SceneSpace.SceneVariant.RESTAURANT
-        assertTrue(BuildingGroundContrast.margin(ground, variant, clear) >= 1f)
-        assertTrue(BuildingGroundContrast.margin(ground, variant, near) < 1f)
-        assertTrue(BuildingGroundContrast.margin(ground, variant, near) > BuildingGroundContrast.margin(ground, variant, onTheGround))
-        assertTrue("the first that clears, not the clearest", clearestPair(listOf(onTheGround, clear, clearToo), ground, variant) === clear)
-        assertTrue("the second when the first does not", clearestPair(listOf(onTheGround, clearToo, clear), ground, variant) === clearToo)
-        assertTrue("none clears: the closest", clearestPair(listOf(onTheGround, near), ground, variant) === near)
+        val moved = started.copy(hillsColorDay = 0xFFB0B8C0.toInt(), hillsColorNight = 0xFF303840.toInt())
+        val after = BuildingColourDice.rerolledOver(started, moved, id)
+        assertArrayEquals(BuildingColourDice.pair(id, BuildingColourDice.TOWERS, moved), after.buildings.pair())
+        assertArrayEquals(BuildingColourDice.pair(id, BuildingColourDice.PUBLICS, moved), after.publics.pair())
+        assertArrayEquals("the shops' pair the user touched stays", started.shops.pair(), after.shops.pair())
+        assertEquals("the rest of the customization as it was", moved.hillsColorDay, after.hillsColorDay)
+        // A pair chosen by hand that is the die's own is the die's.
+        val byHand = moved.copy(shops = moved.shops.with(BuildingColourDice.pair(id, BuildingColourDice.SHOPS, before)))
+        assertArrayEquals(BuildingColourDice.pair(id, BuildingColourDice.SHOPS, moved), BuildingColourDice.rerolledOver(started, byHand, id).shops.pair())
+    }
+
+    /** Which themes roll: not a built-in, not a copy of one. */
+    @Test
+    fun `the built-ins and their copies do not roll, a theme of its own does`() {
+        for (theme in ThemeCatalog.ALL) {
+            assertTrue(theme.id, !rollsBuildingColours(theme))
+            assertTrue("a copy of ${theme.id}", !rollsBuildingColours(theme.copy(id = "custom:copy-${theme.id}")))
+        }
+        assertTrue(rollsBuildingColours(ThemeCatalog.SUNSET.copy(id = "random:5", skyDay = intArrayOf(0xFF102030.toInt()))))
     }
 }

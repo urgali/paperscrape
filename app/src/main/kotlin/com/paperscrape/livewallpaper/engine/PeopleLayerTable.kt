@@ -30,6 +30,14 @@ internal object PeopleLayerTable {
     /** How many drawables a shape carries: the fixed layer plus one slot per region. */
     const val SLOTS = 5
 
+    /** Where a seated figure's chair is and its feet stand ([SEAT], [SWIM_SEAT]), in the drawing's own units (3 px). */
+    const val SEAT_X = 16f
+    const val SEAT_GROUND_Y = 71f
+
+    /** Where a lying figure's middle is and the towel under it ([SWIM_LIE]), in the drawing's own units. */
+    const val LIE_X = 46f
+    const val LIE_GROUND_Y = 28f
+
     /** The walkers: `[kind][season][frame]`. */
     val WALK = arrayOf(
         arrayOf(
@@ -187,6 +195,97 @@ internal object PeopleLayerTable {
         arrayOf(
             intArrayOf(R.drawable.person_girl_summer_head_car_fx, R.drawable.person_girl_summer_head_car_ms, R.drawable.person_girl_summer_head_car_mh, R.drawable.person_girl_summer_head_car_mt, 0),
             intArrayOf(R.drawable.person_girl_winter_head_car_fx, R.drawable.person_girl_winter_head_car_ms, R.drawable.person_girl_winter_head_car_mh, R.drawable.person_girl_winter_head_car_mt, 0),
+        ),
+    )
+
+    /**
+     * The people at the bar's tables, sitting side on: `[kind][season][pose]`, pose 0 a hand on the table, 1 the cup at the
+     * mouth. The chair is at ([SEAT_X], [SEAT_GROUND_Y]) of the drawing's own units, where the feet stand.
+     */
+    val SEAT = arrayOf(
+        arrayOf(
+            arrayOf(
+                intArrayOf(R.drawable.person_man_summer_seat0_fx, R.drawable.person_man_summer_seat0_ms, R.drawable.person_man_summer_seat0_mh, R.drawable.person_man_summer_seat0_mt, R.drawable.person_man_summer_seat0_mb),
+                intArrayOf(R.drawable.person_man_summer_seat1_fx, R.drawable.person_man_summer_seat1_ms, R.drawable.person_man_summer_seat0_mh, R.drawable.person_man_summer_seat1_mt, R.drawable.person_man_summer_seat1_mb),
+            ),
+            arrayOf(
+                intArrayOf(R.drawable.person_man_winter_seat0_fx, R.drawable.person_man_winter_seat0_ms, R.drawable.person_man_winter_seat0_mh, R.drawable.person_man_winter_seat0_mt, R.drawable.person_man_winter_seat0_mb),
+                intArrayOf(R.drawable.person_man_winter_seat1_fx, R.drawable.person_man_winter_seat1_ms, R.drawable.person_man_winter_seat0_mh, R.drawable.person_man_winter_seat1_mt, R.drawable.person_man_winter_seat1_mb),
+            ),
+        ),
+        arrayOf(
+            arrayOf(
+                intArrayOf(R.drawable.person_woman_summer_seat0_fx, R.drawable.person_woman_summer_seat0_ms, R.drawable.person_woman_summer_seat0_mh, R.drawable.person_woman_summer_seat0_mt, 0),
+                intArrayOf(R.drawable.person_woman_summer_seat1_fx, R.drawable.person_woman_summer_seat1_ms, R.drawable.person_woman_summer_seat0_mh, R.drawable.person_woman_summer_seat1_mt, 0),
+            ),
+            arrayOf(
+                intArrayOf(R.drawable.person_woman_winter_seat0_fx, R.drawable.person_woman_winter_seat0_ms, R.drawable.person_woman_winter_seat0_mh, R.drawable.person_woman_winter_seat0_mt, R.drawable.person_woman_winter_seat0_mb),
+                intArrayOf(R.drawable.person_woman_winter_seat1_fx, R.drawable.person_woman_winter_seat1_ms, R.drawable.person_woman_winter_seat0_mh, R.drawable.person_woman_winter_seat1_mt, R.drawable.person_woman_winter_seat1_mb),
+            ),
+        ),
+        arrayOf(
+            arrayOf(
+                intArrayOf(R.drawable.person_boy_summer_seat0_fx, R.drawable.person_boy_summer_seat0_ms, R.drawable.person_boy_summer_seat0_mh, R.drawable.person_boy_summer_seat0_mt, R.drawable.person_boy_summer_seat0_mb),
+                intArrayOf(R.drawable.person_boy_summer_seat1_fx, R.drawable.person_boy_summer_seat1_ms, R.drawable.person_boy_summer_seat1_mh, R.drawable.person_boy_summer_seat1_mt, R.drawable.person_boy_summer_seat1_mb),
+            ),
+            arrayOf(
+                intArrayOf(R.drawable.person_boy_winter_seat0_fx, R.drawable.person_boy_winter_seat0_ms, 0, R.drawable.person_boy_winter_seat0_mt, R.drawable.person_boy_winter_seat0_mb),
+                intArrayOf(R.drawable.person_boy_winter_seat1_fx, R.drawable.person_boy_winter_seat1_ms, 0, R.drawable.person_boy_winter_seat1_mt, R.drawable.person_boy_winter_seat1_mb),
+            ),
+        ),
+        arrayOf(
+            arrayOf(
+                intArrayOf(R.drawable.person_girl_summer_seat0_fx, R.drawable.person_girl_summer_seat0_ms, R.drawable.person_girl_summer_seat0_mh, R.drawable.person_girl_summer_seat0_mt, 0),
+                intArrayOf(R.drawable.person_girl_summer_seat1_fx, R.drawable.person_girl_summer_seat1_ms, R.drawable.person_girl_summer_seat1_mh, R.drawable.person_girl_summer_seat1_mt, 0),
+            ),
+            arrayOf(
+                intArrayOf(R.drawable.person_girl_winter_seat0_fx, R.drawable.person_girl_winter_seat0_ms, R.drawable.person_girl_winter_seat0_mh, R.drawable.person_girl_winter_seat0_mt, R.drawable.person_girl_winter_seat0_mb),
+                intArrayOf(R.drawable.person_girl_winter_seat1_fx, R.drawable.person_girl_winter_seat1_ms, R.drawable.person_girl_winter_seat0_mh, R.drawable.person_girl_winter_seat1_mt, R.drawable.person_girl_winter_seat1_mb),
+            ),
+        ),
+    )
+
+    /** On a deckchair under a parasol on the lake's shore, in a swimsuit: `[kind]`, anchored as [SEAT]. */
+    val SWIM_SEAT = arrayOf(
+        intArrayOf(R.drawable.person_man_swim_seat0_fx, R.drawable.person_man_swim_seat0_ms, R.drawable.person_man_summer_seat0_mh, 0, R.drawable.person_man_swim_seat0_mb),
+        intArrayOf(R.drawable.person_woman_swim_seat0_fx, R.drawable.person_woman_swim_seat0_ms, R.drawable.person_woman_summer_seat0_mh, R.drawable.person_woman_swim_seat0_mt, 0),
+        intArrayOf(R.drawable.person_boy_swim_seat0_fx, R.drawable.person_boy_swim_seat0_ms, R.drawable.person_boy_swim_seat0_mh, 0, R.drawable.person_boy_swim_seat0_mb),
+        intArrayOf(R.drawable.person_girl_swim_seat0_fx, R.drawable.person_girl_swim_seat0_ms, R.drawable.person_girl_swim_seat0_mh, R.drawable.person_girl_swim_seat0_mt, 0),
+    )
+
+    /** Lying on a towel under a parasol, in a swimsuit, head to the left: `[kind]`, its middle at ([LIE_X], [LIE_GROUND_Y]). */
+    val SWIM_LIE = arrayOf(
+        intArrayOf(R.drawable.person_man_swim_seat2_fx, R.drawable.person_man_swim_seat2_ms, R.drawable.person_man_swim_seat2_mh, 0, R.drawable.person_man_swim_seat2_mb),
+        intArrayOf(R.drawable.person_woman_swim_seat2_fx, R.drawable.person_woman_swim_seat2_ms, R.drawable.person_woman_swim_seat2_mh, R.drawable.person_woman_swim_seat2_mt, 0),
+        intArrayOf(R.drawable.person_boy_swim_seat2_fx, R.drawable.person_boy_swim_seat2_ms, R.drawable.person_boy_swim_seat2_mh, 0, R.drawable.person_boy_swim_seat2_mb),
+        intArrayOf(R.drawable.person_girl_swim_seat2_fx, R.drawable.person_girl_swim_seat2_ms, R.drawable.person_girl_swim_seat2_mh, R.drawable.person_girl_swim_seat2_mt, 0),
+    )
+
+    /** The walkers on the dune in a swimsuit: `[kind][frame]`, frame 3 the passing pose again, on the walkers' canvas and anchor. */
+    val SWIM_WALK = arrayOf(
+        arrayOf(
+            intArrayOf(R.drawable.person_man_swim_walk0_fx, R.drawable.person_man_swim_walk0_ms, R.drawable.person_man_summer_walk0_mh, 0, R.drawable.person_man_swim_walk0_mb),
+            intArrayOf(R.drawable.person_man_swim_walk1_fx, R.drawable.person_man_swim_walk1_ms, R.drawable.person_man_summer_walk1_mh, 0, R.drawable.person_man_swim_walk1_mb),
+            intArrayOf(R.drawable.person_man_swim_walk2_fx, R.drawable.person_man_swim_walk2_ms, R.drawable.person_man_summer_walk2_mh, 0, R.drawable.person_man_swim_walk2_mb),
+            intArrayOf(R.drawable.person_man_swim_walk1_fx, R.drawable.person_man_swim_walk1_ms, R.drawable.person_man_summer_walk1_mh, 0, R.drawable.person_man_swim_walk1_mb),
+        ),
+        arrayOf(
+            intArrayOf(R.drawable.person_woman_swim_walk0_fx, R.drawable.person_woman_swim_walk0_ms, R.drawable.person_woman_summer_walk0_mh, R.drawable.person_woman_swim_walk0_mt, 0),
+            intArrayOf(R.drawable.person_woman_swim_walk1_fx, R.drawable.person_woman_swim_walk1_ms, R.drawable.person_woman_summer_walk1_mh, R.drawable.person_woman_swim_walk1_mt, 0),
+            intArrayOf(R.drawable.person_woman_swim_walk2_fx, R.drawable.person_woman_swim_walk2_ms, R.drawable.person_woman_summer_walk2_mh, R.drawable.person_woman_swim_walk2_mt, 0),
+            intArrayOf(R.drawable.person_woman_swim_walk1_fx, R.drawable.person_woman_swim_walk1_ms, R.drawable.person_woman_summer_walk1_mh, R.drawable.person_woman_swim_walk1_mt, 0),
+        ),
+        arrayOf(
+            intArrayOf(R.drawable.person_boy_swim_walk0_fx, R.drawable.person_boy_swim_walk0_ms, R.drawable.person_boy_swim_walk0_mh, 0, R.drawable.person_boy_swim_walk0_mb),
+            intArrayOf(R.drawable.person_boy_swim_walk1_fx, R.drawable.person_boy_swim_walk1_ms, R.drawable.person_boy_swim_walk1_mh, 0, R.drawable.person_boy_swim_walk1_mb),
+            intArrayOf(R.drawable.person_boy_swim_walk2_fx, R.drawable.person_boy_swim_walk2_ms, R.drawable.person_boy_swim_walk2_mh, 0, R.drawable.person_boy_swim_walk2_mb),
+            intArrayOf(R.drawable.person_boy_swim_walk1_fx, R.drawable.person_boy_swim_walk1_ms, R.drawable.person_boy_swim_walk1_mh, 0, R.drawable.person_boy_swim_walk1_mb),
+        ),
+        arrayOf(
+            intArrayOf(R.drawable.person_girl_swim_walk0_fx, R.drawable.person_girl_swim_walk0_ms, R.drawable.person_girl_swim_walk0_mh, R.drawable.person_girl_swim_walk0_mt, 0),
+            intArrayOf(R.drawable.person_girl_swim_walk1_fx, R.drawable.person_girl_swim_walk1_ms, R.drawable.person_girl_swim_walk1_mh, R.drawable.person_girl_swim_walk1_mt, 0),
+            intArrayOf(R.drawable.person_girl_swim_walk2_fx, R.drawable.person_girl_swim_walk2_ms, R.drawable.person_girl_swim_walk2_mh, R.drawable.person_girl_swim_walk2_mt, 0),
+            intArrayOf(R.drawable.person_girl_swim_walk1_fx, R.drawable.person_girl_swim_walk1_ms, R.drawable.person_girl_swim_walk1_mh, R.drawable.person_girl_swim_walk1_mt, 0),
         ),
     )
 

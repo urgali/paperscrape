@@ -145,6 +145,8 @@ internal fun ObjectCategorySection(
      * people's, which World & scene draws without this block.
      */
     showColours: Boolean = true,
+    /** The density locked though the switch is stored on: what stops the category is outside it (the parasols' shore). */
+    densityLocked: Boolean = false,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (showTitle) SectionTitle(title)
@@ -183,7 +185,7 @@ internal fun ObjectCategorySection(
 
         // **Locked while the switch is off**: there it would move and draw nothing. Not
         // at 0 %, where the switch reads off because of it and it is how the amount comes back.
-        val densityLive = SettingsUiModel.amountSliderEnabled(config.visible)
+        val densityLive = SettingsUiModel.amountSliderEnabled(config.visible) && !densityLocked
         PreferenceSlider(
             label = { shown -> Text("$densityLabel: ${densityValue(shown)}", style = MaterialTheme.typography.bodyMedium) },
             value = config.density,
@@ -236,11 +238,12 @@ internal fun ObjectCategorySection(
 /**
  * The page of one group of the buildings among the houses (`DESIGN_NOTES.md` §12, decisions 62 and 63:
  * four rows in *Landscape*, each with its page): the shops -- the restaurant, the bar and the shop --
- * or the public buildings -- the school, the fire station and the police station.
+ * or the public buildings -- the school, the fire station, the police station and the hospital.
  *
  * **Its switch, a line, the group's opening hours, its colours and a reset** (decision 109). *Show Shops* or *Show
- * Public buildings*, at the top, says whether the group's buildings stand in their turns among the houses, below the
- * road too; off, those turns stay empty and the line under it says the choices below are kept, the colours staying
+ * Public buildings*, at the top, says whether the group's buildings stand among the houses, below the road too, where
+ * the dice gives a place one of the seven (decision 60); off, a place the dice gives one of them stays empty and the
+ * line under it says the choices below are kept, the colours staying
  * editable as every category's do while its switch is off. No amount: the places are never thinned. "Reset Shops to
  * default" and "Reset Public buildings to default" each put back their own group's switch, colours and hours
  * ([WallpaperPrefs.resetCategory]).

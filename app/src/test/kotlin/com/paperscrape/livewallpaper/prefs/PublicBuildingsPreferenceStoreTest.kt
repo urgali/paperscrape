@@ -31,16 +31,14 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * **A preference store written by the 5.12, read by v5.13**: the school wore the shops' colours and kept
- * the shops' hours, and since v5.13 the public buildings -- the school, the fire station and the police
- * station -- have their own. The maintainer's *«il resto accetto i consigliati»* of 2026-10-11, to the
- * rows that said: **whoever had changed the shops' colours by hand finds them on the school and the two
- * stations too**, whoever had not gets the theme's new pair; and **whoever had the shops' hours on finds
- * them on in the shops and in the public buildings, at the same hours** -- in the live edit, in every
- * theme's archive, and from the first edit on in keys of their own. The keys are planted by their names
- * on disk, the contract with an install that updates, as `ShopsPreferenceStoreTest` and
- * `OpeningHoursPreferenceStoreTest` do. Saved themes, theme files and backups are JSON:
- * `PublicBuildingsMigrationTest` holds those.
+ * **A preference store written by the 5.12**: in it the school wears the shops' colours and keeps the
+ * shops' hours, where the public buildings -- the school, the fire station and the police station -- have
+ * their own (decision 62): **whoever had changed the shops' colours by hand finds them on the school
+ * and the two stations too**, whoever had not gets the theme's own pair; and **whoever had the shops' hours on finds
+ * them on in the shops and in the public buildings, at the same hours** -- in the live edit, in every theme's archive,
+ * and from the first edit on in keys of their own. The keys are planted by their names on disk, the contract with an
+ * install that updates, as `ShopsPreferenceStoreTest` and `OpeningHoursPreferenceStoreTest` do. Saved themes, theme
+ * files and backups are JSON: `PublicBuildingsMigrationTest` holds those.
  */
 class PublicBuildingsPreferenceStoreTest {
 
@@ -175,11 +173,10 @@ class PublicBuildingsPreferenceStoreTest {
     }
 
     /**
-     * **A theme of the user's own is read again once the saved themes arrive** (v5.13, the read-only review
-     * of v5.13B): its archive is read against that theme, which only [CustomThemeRegistry] knows, and the
+     * **A theme of the user's own is read again once the saved themes arrive**: its archive is read against that theme, which only [CustomThemeRegistry] knows, and the
      * registry is filled by a collector of its own in no fixed order with the preferences. Read before it,
-     * a 5.12 archive whose shops were never changed came out with the school and the stations in the shops'
-     * colours -- and stayed so until some other preference was written.
+     * a 5.12 archive whose shops were never changed would come out with the school and the stations in the
+     * shops' colours -- and stay so until some other preference was written.
      */
     @Test
     fun `a theme of the user's own read before the saved themes arrive is read again when they do`() = runBlocking {

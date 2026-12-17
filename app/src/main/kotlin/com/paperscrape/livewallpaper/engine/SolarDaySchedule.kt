@@ -35,8 +35,8 @@ import java.util.TimeZone
  * It asks the device for five reasons: a weather refresh is due and Live Weather would send it (a
  * fresh fix works the day out again as a side effect); **no position held at all**, Live Weather on
  * or off; the user's choice of GPS or Network not answered yet; **a try that is due after a request
- * that found nothing**, whatever is held (`DESIGN_NOTES.md` §12, decision 41, 2026-10-04: *«riprovi dopo 5, 15 e 30
- * minuti - anche se ha già una posizione»*); and **a day or an offset the times held were not worked
+ * that found nothing**, whatever is held (`DESIGN_NOTES.md` §12, decision 41: again after 5, 15
+ * and 30 minutes, even with a position held); and **a day or an offset the times held were not worked
  * out for**. Asking is cheap:
  * [com.paperscrape.livewallpaper.location.DeviceLocationProvider] answers from the system's own cached
  * position, or the one it saved, and makes a real request only when
@@ -193,7 +193,7 @@ internal object SolarDaySchedule {
      * The sunrise and sunset the scene is drawn with: the ones worked out from the position while the
      * scene follows real time, and the default 6:00 and 20:00 ([SolarDay.NONE]) at a fixed hour.
      *
-     * **`DESIGN_NOTES.md` §12, decision 41** (2026-09-30, *«6 - voglio B»*). At a fixed hour the
+     * **`DESIGN_NOTES.md` §12, decision 41.** At a fixed hour the
      * settings screen shows the Location row grey, "Available while the scene follows real time", so
      * the sky does not follow it: drawn from the place saved in Location, 19:00 at Milan in October
      * would be a sunset, and the same 19:00 with no location daylight. The gallery cards draw their

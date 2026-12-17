@@ -105,7 +105,7 @@ class NothingAtZeroTest {
         val renderer = source("engine/PaperRenderer.kt")
         assertTrue(
             "the star field must still be counted by starCountFor's rule, which the settings screen asks too",
-            renderer.contains("starField.ensure(screenWidth, screenHeight, theme.starSky, sceneCustomization.stars.density)"),
+            renderer.contains("starField.ensure(screenWidth, screenHeight, skyOfTheDay(), sceneCustomization.stars.density)"),
         )
         assertEquals(0, PaperRenderer.starCountFor(0f))
         // Above 0 a star always stands (decision 120): four at the first step, 400 at the last.

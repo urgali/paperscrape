@@ -7,16 +7,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * **A fir stays a fir among the palms** (v5.10C2) -- the maintainer, 2026-10-03, on the photographs of
- * v5.10C's Christmas with palms: *«no, le palme in natale devono sovrascrivere gli alberi normali, gli
- * abeti sono del tema e tali devono rimanere»*.
+ * **A fir stays a fir among the palms** (decision 39): at Christmas the palms take the ordinary trees' places, and
+ * the firs are the theme's and stay firs.
  *
  * A fir is not a slot type. It is a tree slot standing as a fir while the Christmas layer is on, one
- * tree in three by its seed (`SceneObjectRenderer.standsAsFir`), and v5.10C made every tree slot of a
- * theme without palms a palm -- so the firs went with the trees. The species pass now leaves a fir a
- * tree, which the drawing makes the fir it was. The Christmas layer puts firs on any theme, so the rule
+ * tree in three by its seed (`SceneObjectRenderer.standsAsFir`), and on a theme without palms the species
+ * pass makes every tree slot a palm -- so it has to leave a fir a tree, which the drawing makes a fir, or
+ * the firs go with the trees. The Christmas layer puts firs on any theme, so the rule
  * is held on all ten themes without palms of their own, not on Christmas alone; Beach and Desert,
- * whose palm slots are palms whatever the layer says, are what they were.
+ * whose palm slots are palms whatever the layer says, keep them.
  */
 class FirsAmongThePalmsTest {
 
@@ -95,7 +94,7 @@ class FirsAmongThePalmsTest {
 
     @Test
     fun `the firs stand where they stood before v5_10C2, on every built-in`() {
-        // The rule as `drawTree` asked it through v5.10C, copied here on purpose: the one fixed point the
+        // The rule written out here on purpose, apart from the renderer: the one fixed point the
         // shared `standsAsFir` is held to. No golden scene has the Christmas layer on, so a hash that moved
         // the firs would pass every other test -- a third of the trees, just not the same third.
         fun firBefore(spec: StaticSceneObject): Boolean {
@@ -156,7 +155,7 @@ class FirsAmongThePalmsTest {
                     drawn(layout, c.copy(christmasFirsEnabled = true)),
                 )
             }
-            // Their palm slots stay palms under the lights, as they did through v5.10C.
+            // Their palm slots stay palms under the lights.
             val lit = defaultCustomizationFor(id).copy(christmasFirsEnabled = true)
             assertEquals(0, drawn(layout, lit).count { it.type == SceneObjectType.TREE })
         }
@@ -181,7 +180,7 @@ class FirsAmongThePalmsTest {
         // No lights, no fir.
         val autumn = card("autumn") { it.copy(palmsInsteadOfTrees = true, christmasFirsEnabled = false) }
         assertFalse(autumn.contains(R.drawable.tree_fir))
-        // Beach under the lights: its palms, no fir, as before; with its palms off, its fir, as before.
+        // Beach under the lights: its palms, no fir; with its palms off, its fir.
         val beach = card("beach") { it.copy(christmasFirsEnabled = true) }
         assertFalse("Beach's palms grew a fir", beach.contains(R.drawable.tree_fir))
         assertTrue(beach.contains(R.drawable.palmtree_trunk))

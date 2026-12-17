@@ -1,14 +1,11 @@
 #!/usr/bin/env python3
-"""K2 «Profile» -- the silhouette is the subject.
+"""K2 "Profile" -- the silhouette is the subject.
 
 Each figure is ONE card (front plus roof cut out together) with its shadow; on top of it, the
 ground floor is a second, darker card, and the windows are a rhythm of small panes; the sign is
-a plaque with an emblem. What ships from this concept is the tower (the stepped body and its two
-crowns, spire and dome), the restaurant's pavilion and the bar's two figures, which
-build_neighbourhood.py picks and colours. The concept's other figures -- the small house's spire
-and hat, the large house's turret and mansard, the butterfly-roof restaurant -- and the two sets
-that grouped them for the concept sheets were drawn by nothing once the neighbourhood shipped,
-and were removed in v5.9C (inventory row I-22).
+a plaque with an emblem. This module draws the tower (the stepped body and its two crowns, spire
+and dome), the restaurant's pavilion and the bar's two figures, which build_neighbourhood.py picks
+and colours, and nothing else.
 """
 from core import (Group, Piece, W, WALL, CREAM, DARK, YELLOW, RED, rect, chamfered, disc, half_disc)
 W_TIER2 = None
@@ -20,22 +17,21 @@ T = dict(amp=1.1, relief=(2.4, 3.2))
 R = dict(amp=0.9, relief=(1.9, 2.6))
 B = dict(amp=0.75, relief=(1.5, 2.0))
 
-#: The left x of the two windows upstairs on each bar (v5.12): 12 x 11 with frame and sill on the bar
-#: with the signboard, 11 x 11 framed like the ground floor on the corner bar. On the bar with the
-#: signboard the first is the window a person has always stood at; the corner bar had nobody upstairs
-#: until v5.12.
+#: The left x of the two windows upstairs on each bar: 12 x 11 with frame and sill on the bar with
+#: the signboard, 11 x 11 framed like the ground floor on the corner bar. A person may stand at
+#: either, on both bars.
 B_SIGNBOARD_UPSTAIRS = (8, -12)
 B_CHAMFER_UPSTAIRS = (-10, 6)
 
 
-#: The towers' three heights (v5.11, inventory I-402; the maintainer's choice B of 2026-10-06): a
-#: short body of two tiers, the three-tier body every tower had until v5.11 (a storey taller since, with
-#: the hall), and a tall one. Each is the same
+#: The towers' three heights (decision 47): a short body of two tiers, a mid body of three, and a
+#: tall one. Each is the same
 #: stepped figure grown or shrunk by whole window rows -- 12 units, one storey of the row stamps --
 #: so the three read as one family and every row, bay and snow cap sits on the same grid.
 #: `tier1_rows` and `tier2_rows` are rows added to (or, below zero, taken from) the first and second
 #: tiers; `tier3` is whether the third, narrowest tier stands on top. The engine gives each tower one
-#: of the three by a coin of its own, so the crowns the deal hands out are the ones they were.
+#: of the three by a coin of its own, outside the deal, so the heights do not change the crowns the
+#: deal hands out.
 TOWER_SHAPES = {
     "short": dict(tier1_rows=-1, tier2_rows=0, tier3=False),
     "mid": dict(tier1_rows=0, tier2_rows=0, tier3=True),
@@ -45,16 +41,14 @@ TOWER_SHAPES = {
 
 def tower_body(shape="mid"):
     """Three stepped tiers -- two on the short body -- as one card per tier (each cropped to its
-    own box: a single sheet was 45 % empty), the windows in stamped rows, the bays with stamped
+    own box: a single sheet would be 45 % empty), the windows in stamped rows, the bays with stamped
     glass. `shape` is a key of [TOWER_SHAPES].
 
-    **The entrance storey is where the people are** (v5.11, inventory I-406: the maintainer's B2 of
-    2026-10-06, *«ok B2 ma ci devono essere due finestre con persone anche accanto alla porta»*). The
-    hall is a storey taller than it was -- 44 units, which is what grows every body by one row of 12 --
-    with a row of four large windows over the canopy and, beside the door, two more where two small
-    ones were: the six windows a bust stands in. Everything above is small windows, the second tier's
-    bay included. Until v5.11 the people's windows were two at mid-height and one on the second tier,
-    among the small ones, at the towers' own low rate, so a tower rarely showed anyone.
+    **The entrance storey is where the people are** (decision 51: two windows with people beside the door). The
+    hall is 44 units tall, a storey of 12 over the rows' rhythm (the `+ 12` in every body's first tier),
+    with a row of four large windows over the canopy and two more beside the door: the six windows a
+    bust stands in. Everything above is small windows, the second tier's bay included, where nobody
+    stands.
 
     A card's group name is its wobble seed and its PNG's name, so a tier keeps one name where it is
     one card (tier 3 on the mid and the tall body; tier 2 on the short and the mid; every snow cap but
@@ -179,15 +173,14 @@ def b_signboard():
         win, _ = bay_window(g, "wall", x, -20, 13, 12, B["relief"], B["amp"], frame=1.5, sill=False)
         p.windows.append(win)
     p.lights += [(-8, -6.5, 30)]
-    # Upstairs (v5.12, inventory I-505 and I-509; version A of the proposals): two windows the same,
-    # the bay a person has always stood at (x 8) and its twin where a bare small one was. Both stand
-    # right of the lantern over the door (x -22.2..-17.8): the small window of before sat on it, and
-    # the two read as one tall shape.
+    # Upstairs: two windows the same, the bay at x 8 and its twin. Both stand right of the lantern
+    # over the door (x -22.2..-17.8): a window on top of it would read with it as one tall shape.
     for x in B_SIGNBOARD_UPSTAIRS:
         win, sill = bay_window(g, "wall", x, -40, 12, 11, B["relief"], B["amp"])
         p.windows.append(win)
         p.lights.append(sill)
-    # A person may stand at any of the four; the bar brings the people its three windows did.
+    # A person may stand at any of the four; the bar brings three windows' worth of people: how many
+    # people a building shows does not change with its windows (decision 54).
     p.people = 3
     p.lamps.append((-20, -27))
     p.place(g)
@@ -211,14 +204,14 @@ def b_chamfer():
     steps(g, "wall", 17.5, 32.5, 0, 1, 2.0, B["relief"], B["amp"])
     door(g, "wall", 19, -22, 12, 20, B["relief"], B["amp"], "flat")
     lantern(g, "wall", 20, -22.5, B["relief"], B["amp"])
-    # Upstairs (v5.12, inventory I-505 and I-508; version A of the proposals): two windows the same,
-    # framed like the ground floor's, both right of the plaque (x -32..-14). Of the three bare small
-    # windows of before, the first was drawn over the lower half of the plaque, red bar and all.
+    # Upstairs: two windows the same, framed like the ground floor's, both right of the plaque
+    # (x -32..-14), so that neither is drawn over it.
     for x in B_CHAMFER_UPSTAIRS:
         win, _ = bay_window(g, "wall", x, -41, 11, 11, B["relief"], B["amp"], frame=1.5, sill=False)
         p.windows.append(win)
         p.lights.append((x, -41 + 11 + 1.5, 11))
-    # A person may stand at any of the five; the bar brings the people its three windows below did.
+    # A person may stand at any of the five; the bar brings three windows' worth of people, as many as
+    # it has windows below (decision 54).
     p.people = 3
     p.lamps.append((20, -27))
     p.place(g)

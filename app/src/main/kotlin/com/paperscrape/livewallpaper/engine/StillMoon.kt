@@ -1,12 +1,11 @@
 package com.paperscrape.livewallpaper.engine
 
 /**
- * The still Halloween moon (*Moon stays in place*; the maintainer's *«aggiungi toggle per halloween di mettere la luna
- * zucca in posizione fixed in cielo senza farle fare il giro di sole e luna»* of 2026-10-23 and, of the three places
- * photographed, *«L3: bassa sui tetti»*, 2026-10-24): while it is in force ([SceneCustomization.stillMoonActive]) and it is
- * the moon that is up, the carved moon stands in the middle of the screen, low over the roofs under the clouds, instead of
- * crossing the sky -- the phase the renderer draws the sky with ([of]), on the arc's own terms, so the parallax
- * (`PaperRenderer.celestialParallaxOffset`, decision 19) and the lake read it as they read the moon on its arc.
+ * The still Halloween moon (*Moon stays in place*, decision 86): while it is in force
+ * ([SceneCustomization.stillMoonActive]) and it is the moon that is up, the carved moon stands in the middle of the
+ * screen, low over the roofs under the clouds, instead of crossing the sky -- the phase the renderer draws the sky with
+ * ([of]), on the arc's own terms, so the parallax (`PaperRenderer.celestialParallaxOffset`, decision 19) and the lake
+ * read it as they read the moon on its arc.
  *
  * - **With the night by day** in force ([SceneCustomization.nightOverDayActive]) it stands there at every hour.
  * - **Without**, the sun keeps the day: where the sun is up the phase is left as it is, and the moon comes out where it

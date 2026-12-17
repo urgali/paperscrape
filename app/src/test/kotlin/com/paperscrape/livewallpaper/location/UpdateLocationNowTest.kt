@@ -188,8 +188,8 @@ class UpdateLocationNowTest {
     /**
      * **The engine's side of a refresh ask** (decision 111): when the page's ask changes, after the engine's first
      * settings, the saved position is taken for the sun times, the last request's place and time are forgotten -- so
-     * the weather is asked at the next pass on screen whatever the distance (decision 101's 3 km rule not applied) --
-     * and the loop is woken.
+     * the weather is asked at the next pass on screen whatever the distance (decision 101's 3 km rule not applied), of the
+     * provider and not from the answer the hidden hour's job kept (`weatherAskAnew`, decision 99) -- and the loop is woken.
      */
     @Test
     fun `a refresh ask makes the engine forget the last request's place and time`() {
@@ -204,6 +204,7 @@ class UpdateLocationNowTest {
             "}",
             "lastWeatherFetchLocation = null",
             "lastWeatherFetchElapsed = Long.MIN_VALUE / 4",
+            "weatherAskAnew = true",
             "weatherWakeUp.trySend(Unit)",
             "}",
             "settingsApplied = true",

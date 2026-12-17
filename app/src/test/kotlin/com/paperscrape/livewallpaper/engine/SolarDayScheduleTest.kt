@@ -241,7 +241,7 @@ class SolarDayScheduleTest {
     }
 
     /**
-     * **«anche se ha già una posizione»** (DESIGN_NOTES.md §12, decision 41, 2026-10-04): a try that is due
+     * **Even with a position held** (DESIGN_NOTES.md §12, decision 41): a try that is due
      * after a search that found nothing asks the phone with a position held too, and with Live Weather off
      * -- where nothing else would ask (`LocationRequestThrottle.retryDue`).
      */

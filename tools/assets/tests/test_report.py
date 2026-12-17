@@ -1,16 +1,14 @@
 """Tests for the readable half of `compare`: what `fidelity.md` must and must not say.
 
-The report had no test at all until v5.2, and the gap was demonstrated rather than
-assumed: with `fidelity_markdown` mutated to return a single line, the tooling suite
-stayed green at 121 of 121 and `validate` stayed green too. Nothing read the file, so
-nothing could tell a report from an empty string.
+Nothing else reads the file: with `fidelity_markdown` mutated to return a single line,
+every other test of the tooling suite and `validate` stay green, so without the cases
+below nothing could tell a report from an empty string.
 
-That mattered the moment the report was rewritten. It had grown to 13 801 words, of
-which 11 026 were a per-sprite table of gaps whose "why" column repeated the same
-forty words 267 times, and 2 636 more were a row per sprite saying that sprite was
-`PIXEL_IDENTICAL` -- which is the verdict count restated one row at a time. The
-rewrite drops both lists and keeps the counts, the criteria and the rows that are not
-in the expected state.
+The report keeps the counts, the criteria and the rows that are not in the expected
+state. It leaves out two lists that would bury them: a per-sprite table of gaps whose
+"why" column repeats the same forty words for every sprite, and a row per sprite saying
+that sprite is `PIXEL_IDENTICAL` -- which is the verdict count restated one row at a
+time.
 
 So the cases below are about that contract, not about the report's length: a sprite
 whose verdict is anything other than `PIXEL_IDENTICAL` must appear by name with its
@@ -18,9 +16,9 @@ numbers, a sprite that is `PIXEL_IDENTICAL` must not get a row of its own, and e
 gap must be named once while its reason is written once per group. A length assertion
 would need editing by whoever broke it, which is the opposite of a check.
 
-Run from `tools/assets/`:
+Run from `tools/assets/`, with the asset venv active (`tools/assets/README.md`):
 
-    /home/bober/.venvs/paperscrape-assets/bin/python -m unittest discover -s tests
+    python -m unittest discover -s tests
 """
 
 from __future__ import annotations
@@ -74,7 +72,7 @@ class VerdictSummaryTest(unittest.TestCase):
         self.assertIn("| **compared** | **7** |", report.fidelity_markdown(results, []))
 
     def test_the_verdict_criteria_survive_the_shortening(self):
-        """The report is shorter, not thinner: what a verdict means is how it is read."""
+        """Few rows, and still the criteria: what a verdict means is how the report is read."""
         text = report.fidelity_markdown([_result("a", "PIXEL_IDENTICAL")], [])
         for phrase in ("all four channels match everywhere", "does not gate", "fidelity.py"):
             self.assertIn(phrase, text)
@@ -95,7 +93,7 @@ class OffVerdictTest(unittest.TestCase):
         self.assertIn("`soft`", text)
 
     def test_a_pixel_identical_sprite_gets_no_row_of_its_own(self):
-        """The whole saving: 104 rows of zeros say what one verdict count says."""
+        """A row of zeros for each identical sprite would say what one verdict count says."""
         text = report.fidelity_markdown([_result("quiet", "PIXEL_IDENTICAL")], [])
         self.assertNotIn("`quiet`", text)
 
@@ -204,9 +202,8 @@ class InventoryMarkdownTest(unittest.TestCase):
     """`runtime-inventory.md`'s contract.
 
     The generator is called once by `inventory` and read by nobody, so nothing between writing it and
-    a person opening the file can tell a report from an empty string. Demonstrated rather than
-    assumed before these cases were written -- with `inventory_markdown` cut down to its title
-    line, `unittest discover -s tests` stayed green at 143 of 143 and `validate` exited 0.
+    a person opening the file can tell a report from an empty string: with `inventory_markdown` cut
+    down to its title line, every other test and `validate` pass.
 
     The contract asserted here is what the file is *for*: every sprite is listed once with its
     measured geometry, the summary totals are the sum of the parts rather than numbers of their
@@ -238,7 +235,7 @@ class InventoryMarkdownTest(unittest.TestCase):
         self.assertIn(f"| Decoded `ARGB_8888` | {(12 * 12 + 120 * 90) * 4 / 1e6:.2f} MB |", text)
 
     def test_two_names_over_one_drawing_count_as_one_unique_content(self):
-        """The count that made the duplicate audit possible: it is over digests, not over files."""
+        """The count a duplicate audit reads: it is over digests, not over files."""
         twin = _measurement("zzz_large_copy", 120, 90, sha256=self.large.sha256)
         text = report.inventory_markdown([self.large, self.small, twin], {})
         self.assertIn("| Files | 3 |", text)

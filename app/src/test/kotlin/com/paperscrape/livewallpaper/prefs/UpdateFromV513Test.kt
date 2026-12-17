@@ -3,7 +3,6 @@ package com.paperscrape.livewallpaper.prefs
 import com.paperscrape.livewallpaper.engine.DecorationExclusion
 import com.paperscrape.livewallpaper.engine.SceneSpace
 import com.paperscrape.livewallpaper.engine.Storefront
-import com.paperscrape.livewallpaper.engine.StorefrontStreet
 import com.paperscrape.livewallpaper.engine.customThemeDataFromJsonString
 import com.paperscrape.livewallpaper.engine.opennessFor
 import com.paperscrape.livewallpaper.engine.peopleFor
@@ -13,20 +12,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * **Who updates from the 5.13** (v5.14): the files a 5.13 user has, written by the 5.13's own code -- a backup, the
- * saved-theme store, a shared theme (`resources/update/`, written on 2026-10-15 by a probe run in the 5.13's tree,
+ * **Who updates from the 5.13**: the files a 5.13 user has, written by the 5.13's own code -- a backup, the
+ * saved-theme store, a shared theme (`resources/update/`, written by a probe run in the 5.13's tree,
  * `ScrittiDalla513Probe`, kept outside the repository) -- read by this release.
  *
- * Their settings are the maintainer's way of using the wallpaper and the round's three changes on top: Autumn chosen
- * by hand with the calendar off, a place of his own, Live Weather and the update check off; *Christmas lights* on in
- * Autumn, off in a saved Christmas; the three groups' hours on (shops 09-20, towers 07-23, public 08-14); the distant
- * houses at 50 %. The 5.14 adds no setting and changes no stored one: every value comes back as written, and what
- * changes is what the same values draw -- the hours kept to the minute, the decorations on every building, the houses
- * on both sides of each mountain, the street changing only by scrolling.
+ * Their settings: Autumn chosen by hand with the calendar off, a place of the user's own, Live Weather and the update
+ * check off; *Christmas lights* on in Autumn, off in a saved Christmas; the three groups' hours on (shops 09-20, towers
+ * 07-23, public 08-14); the distant houses at 50 %. Every value comes back as written, and what the same values draw
+ * is this release's drawing -- the hours kept to the minute, the decorations on every building, the houses on both
+ * sides of each mountain, the street changing only by scrolling.
  *
- * And the street: the buildings each place of each built-in street, and of a saved one, shows are the ones the 5.13
- * dealt in its first round (`street-dealt-by-v5.13.txt`), the round a 5.13 started from after the phone restarted --
- * a 5.13 that had come back into view since was past it, and its user sees the street of a restart once.
+ * And the street: the 5.13's deal of buildings is not kept. The dice rolls seven buildings, the hospital among them (the
+ * "Classico" drawing, decision 62), at each place that comes on the screen
+ * ([com.paperscrape.livewallpaper.engine.BuildingDice]), so every street of the 5.13 -- the twelve built-in ones and a
+ * saved one -- comes back with all seven coming by in its places.
  */
 class UpdateFromV513Test {
 
@@ -57,7 +56,7 @@ class UpdateFromV513Test {
         assertFalse("turned off, it stays off", DecorationExclusion.christmasOn(backup.themeCustomizations.getValue("christmas")))
         assertEquals(setOf("autumn"), backup.customThemeData.overrides.keys)
         assertEquals(listOf("custom:1"), backup.customThemeData.customThemes.map { it.id })
-        // Every one of the settings the 5.13 wrote comes back as written (v5.14C: the six above alone left fifteen out):
+        // Every one of the settings the 5.13 wrote comes back as written (the six above alone would leave fifteen out):
         // the backup this release writes from what it read carries each key with the same value. A key the file holds at
         // its default cannot tell a read from a default here; `BackupAndThemeShareTest`'s round trip holds every key with
         // values that are not the defaults.
@@ -72,7 +71,7 @@ class UpdateFromV513Test {
         }
     }
 
-    /** The same hours, kept to the minute now: open at the opening minute, empty in the last, shut at the closing. */
+    /** The same hours, kept to the minute: open at the opening minute, empty in the last, shut at the closing. */
     @Test
     fun `the hours the 5_13 stored are kept to the minute`() {
         val autumn = (parseAppBackup(resource("backup-written-by-v5.13.json")) as BackupParseResult.Ok)
@@ -100,22 +99,23 @@ class UpdateFromV513Test {
     }
 
     @Test
-    fun `the store the 5_13 saved reads back, and every street shows the buildings the 5_13 dealt in its first round`() {
+    fun `the store the 5_13 saved reads back, and every street rolls the seven buildings of the 6_0`() {
         val store = customThemeDataFromJsonString(resource("store-saved-by-v5.13.json"))
         assertTrue((store.overrides.getValue("autumn").customization.christmasBuildingLightsEnabled && store.overrides.getValue("autumn").customization.christmasTreeLightsEnabled && store.overrides.getValue("autumn").customization.christmasFirsEnabled))
         assertFalse(DecorationExclusion.christmasOn(store.customThemes.single { it.id == "custom:1" }.customization))
-        var checked = 0
-        for (line in resource("street-dealt-by-v5.13.txt").lines()) {
-            if (line.isBlank() || line.startsWith("#")) continue
-            val parts = line.split(' ')
-            val seed = parts[0].hashCode()
-            for ((i, name) in parts.drop(1).withIndex()) {
-                val place = i - 20
-                assertEquals("${parts[0]}, place $place", name, StorefrontStreet.storefrontAt(seed, place).name)
-                checked++
+        val streets = com.paperscrape.livewallpaper.engine.ThemeCatalog.ALL.map { it.id } + store.customThemes.map { it.id }
+        assertEquals("twelve built-in streets and a saved one", 13, streets.size)
+        for (id in streets) {
+            // One place coming on the screen copy after copy: all seven come by within a few dozen.
+            val dice = com.paperscrape.livewallpaper.engine.BuildingDice(4)
+            val seen = HashSet<Storefront>()
+            for (copy in 0 until 60) {
+                dice.beginFrame()
+                dice.beginFrame()
+                seen += Storefront.ALL[dice.valueFor(0, com.paperscrape.livewallpaper.engine.BuildingDice.POP_BUILDINGS, copy, 0, Storefront.ALL.size, id.hashCode(), 0f, true)]
             }
+            assertEquals(id, Storefront.ALL.toSet(), seen)
         }
-        assertEquals("twelve built-in streets and a saved one, 80 places each", 13 * 80, checked)
     }
 
     @Test

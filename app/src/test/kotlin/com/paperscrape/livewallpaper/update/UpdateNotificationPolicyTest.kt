@@ -27,7 +27,7 @@ import org.junit.Test
  * - above it a denial stops the post rather than throwing or posting into a void;
  * - the decision is a function of its inputs and of nothing else — no clock, no context, no state;
  * - the four reasons to stay quiet, one at a time and in combination;
- * - the check interval is the weather interval times 3, and is 3 hours (24 until v5.10D; the job's
+ * - the check interval is the weather interval times 3, and is 3 hours (the job's
  *   period, its retries and its wiring are `UpdateCheckCadenceTest`).
  *
  * **Not covered here, and it must not be claimed:** that the permission is actually requested, that
@@ -158,9 +158,8 @@ class UpdateNotificationPolicyTest {
     /**
      * **The one that matters**: a month on v5.6 does not hide v5.7.
      *
-     * A rejected release is rejected; the idea of being told about releases is not. This is the
-     * property the notification had to inherit rather than route around, and it is keyed on the tag
-     * for exactly that reason.
+     * A rejected release is rejected; the idea of being told about releases is not. The
+     * notification keeps that property, and it is keyed on the tag for exactly that reason.
      */
     @Test
     fun `a snooze on one version does not hide the next one`() {
@@ -212,7 +211,7 @@ class UpdateNotificationPolicyTest {
     }
 
     /**
-     * **One notification per version tag**, which is the approved behaviour and not an accident.
+     * **One notification per version tag**, which is meant and not an accident.
      *
      * A release already raised once and left alone is not news again tomorrow; the release *after*
      * it is, and passes immediately because the tag is different.
@@ -241,13 +240,13 @@ class UpdateNotificationPolicyTest {
      */
     @Test
     fun `the check interval is three weather intervals, and that is three hours`() {
-        // The maintainer's decision of 2026-09-30, row 3 of the v5.10A table: 24 hours until v5.10D.
+        // Decision 72: every three hours.
         assertEquals(3 * WEATHER_REFRESH_INTERVAL_MS, UpdateNotificationPolicy.UPDATE_CHECK_INTERVAL_MILLIS)
         assertEquals(3L * 60 * 60 * 1000, UpdateNotificationPolicy.UPDATE_CHECK_INTERVAL_MILLIS)
     }
 
     /**
-     * Every unreachable outcome earns a retry, but GitHub's limit (v5.15, inventory I-909): a refusal that says this
+     * Every unreachable outcome earns a retry, but GitHub's limit: a refusal that says this
      * network has spent its requests is asked again once, when it lifts, not on the back-off -- every try before it
      * would be refused too. A real answer earns no retry, and nor does "no check ran". The scheduler's half of it is
      * `UpdateCheckCadenceTest`.
@@ -296,12 +295,12 @@ class UpdateNotificationPolicyTest {
     }
 
     /**
-     * **Inventory I-54, the maintainer's check of 2026-09-28 on Android 16.** From Android 13,
+     * **Checked on Android 16.** From Android 13,
      * switching PaperScrape's notifications off in the phone's settings takes the permission away
      * (`NotificationManagerService.setNotificationsEnabledForPackage` revokes `POST_NOTIFICATIONS`),
      * so the phone reports DENIED and notifications disabled while *Notify me about new versions*
-     * stays on as saved. The row read the normal line there -- *"Puts a quiet notification in the
-     * shade…"* -- and promised a notification that would not come. It must read the blocked line,
+     * stays on as saved. With the normal line there -- *"Puts a quiet notification in the
+     * shade…"* -- the row would promise a notification that would not come. It must read the blocked line,
      * at every level from 33 up, and only while the switch is on: with it off the same two facts
      * are the not-yet-asked state above.
      */
@@ -313,7 +312,7 @@ class UpdateNotificationPolicyTest {
                 revoked, appNotificationsEnabled = false, channelTurnedOff = false, notifySwitchOn = true,
             )
             assertTrue("API $sdk: switched off in the phone's settings, switch on", blocked)
-            // Since v5.10C the row says it, and the switch is off, and a tap asks (the dialog, or
+            // The row says it, and the switch is off, and a tap asks (the dialog, or
             // the phone's page where the system will not show it again).
             val row = row(sdk, granted = false, appNotificationsEnabled = false, notifySwitchOn = true)
             assertEquals("API $sdk: the line under the switch", UpdateNotificationPolicy.NotifyRowLine.BLOCKED_ASK, row.line)
@@ -384,8 +383,8 @@ class UpdateNotificationPolicyTest {
 
     @Test
     fun `the blocked line appears whenever the phone blocks, switch on or off`() {
-        // What stood before v5.9F could never be reached: it needed the switch on and a refusal a
-        // moment ago, and a refusal leaves the switch off.
+        // Not only after a refusal with the switch on: that could never be reached, since a refusal
+        // leaves the switch off.
         for (switchOn in listOf(true, false)) {
             assertEquals(UpdateNotificationPolicy.NotifyRowLine.BLOCKED, row(29, true, appNotificationsEnabled = false, notifySwitchOn = switchOn).line)
             assertEquals(UpdateNotificationPolicy.NotifyRowLine.BLOCKED, row(34, true, appNotificationsEnabled = true, notifySwitchOn = switchOn, channelTurnedOff = true).line)

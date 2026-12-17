@@ -641,7 +641,11 @@ internal fun snapshotEntry(
         placesAsSaved = rawLayout.placesAsSaved,
     // Only the scarecrows go ([asSaved]): the catalogue lays them again on the snowmen the layout carries.
     ).asSaved()
-    return CustomThemeEntry(id = targetId, name = targetName, theme = theme, layout = layout, customization = activeCustomization)
+    // Saved from a random theme, or from a theme that follows one, the copy follows the same random theme's month.
+    return CustomThemeEntry(
+        id = targetId, name = targetName, theme = theme, layout = layout, customization = activeCustomization,
+        randomSourceId = CustomThemeRegistry.randomSourceFor(sourceThemeId),
+    )
 }
 
 /** Each theme-import refusal, as a sentence. */

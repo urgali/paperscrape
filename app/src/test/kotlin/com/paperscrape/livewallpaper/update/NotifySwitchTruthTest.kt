@@ -6,19 +6,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * ***Notify me about new versions* is on only if a notification can really arrive** (v5.10C, row 1
- * of the maintainer's table of 2026-09-30, inventory I-201) -- his rule of 2026-09-29: *«l'utente
- * normale non legge, vede il toggle e si arrabbia perché non funziona»*.
+ * ***Notify me about new versions* is on only if a notification can really arrive** (decision 40):
+ * a user who reads no line sees only the switch.
  *
  * Asserted at API **29** (this project's phone, no notification permission), **33** (the first with
- * one), **34** and **37**, in the branches the round was asked for: the permission granted, the dialog
- * refused, notifications blocked in the phone's settings. **Since v5.15 whether PaperScrape is the
- * wallpaper is not one of them**: the phone's job scheduler checks with any wallpaper
- * (`UpdateCheckJobService`, the maintainer's *«S sì»* of 2026-10-19), so the row that read "Works only
- * while PaperScrape is your wallpaper" from v5.10C to v5.14 would now say something false, and it is gone.
+ * one), **34** and **37**, in the branches that decide it: the permission granted, the dialog refused,
+ * notifications blocked in the phone's settings. **Whether PaperScrape is the wallpaper is not one of
+ * them**: the phone's job scheduler checks with any wallpaper (`UpdateCheckJobService`, decision 72),
+ * so a row that read "Works only while PaperScrape is your wallpaper" would say something false.
  * **Evidence about the decision, not about a phone**, as `UpdateNotificationPolicyTest` says of the
  * same object: the branches of Android 13+ cannot be reached on the BV6600, and the phone's own
- * settings are not touched by these rounds.
+ * settings are not touched by these tests.
  */
 class NotifySwitchTruthTest {
 
@@ -90,7 +88,7 @@ class NotifySwitchTruthTest {
 
     @Test
     fun `the wallpaper is no condition any more - no line, no tap and no string for it`() {
-        // v5.15: the job of the phone's scheduler checks with any wallpaper, so nothing about the row may depend on it.
+        // The job of the phone's scheduler checks with any wallpaper, so nothing about the row may depend on it.
         assertFalse(UpdateNotificationPolicy.NotifyRowLine.entries.any { "WALLPAPER" in it.name })
         assertFalse(UpdateNotificationPolicy.NotifyTap.entries.any { "WALLPAPER" in it.name })
         val screen = source("ui/AdvancedScreen.kt")
@@ -131,7 +129,7 @@ class NotifySwitchTruthTest {
             .substringBefore("UpdateNotificationPolicy.NotifyTap.OPEN_APP_NOTIFICATIONS ->")
         val grantedBranch = ask.substringAfter("granted ->").substringBefore("!canAskAgain")
         assertTrue("granted stores on", grantedBranch.contains("storeNotify(true)"))
-        // Storing the switch puts the update job where the two switches say, and checks at once when it comes on (v5.15).
+        // Storing the switch puts the update job where the two switches say, and checks at once when it comes on.
         val store = screen.substring(screen.indexOf("fun storeNotify(on: Boolean)")).substringBefore("SettingsSwitchRow(")
         assertTrue(store.contains("prefs.setUpdateNotificationsEnabled(on)"))
         assertTrue(store.contains("UpdateCheckJobs.reconcile(context, userTurnedOn = on)"))
@@ -140,8 +138,8 @@ class NotifySwitchTruthTest {
             ask.contains("!canAskAgain && pageAfterRefusal -> {") &&
                 ask.contains("val pageAfterRefusal = permissionRefused || settings.updateNotificationsEnabled"),
         )
-        // Stored through `storeNotify` since v5.15, so both spellings of a store are looked for (v5.15C2, inventory I-975: the
-        // check read only the one no line of the ask path uses any more, and passed a `storeNotify(true)` put before the ask).
+        // Stored through `storeNotify`, so both spellings of a store are looked for: a check that read only the direct
+        // setter, which no line of the ask path uses, would pass a `storeNotify(true)` put before the ask.
         val beforeTheAsk = ask.substringBefore("onRequestNotificationPermission")
         assertTrue("the ask path was not found", ask.contains("onRequestNotificationPermission { granted, canAskAgain ->"))
         assertFalse("the ask path must not store before the answer", beforeTheAsk.contains("setUpdateNotificationsEnabled"))

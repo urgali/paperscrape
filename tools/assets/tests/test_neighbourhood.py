@@ -1,6 +1,6 @@
 """The neighbourhood generator's own contracts.
 
-`build_neighbourhood.py` draws the nine building families and writes four things that have to
+`build_neighbourhood.py` draws the ten building families and writes four things that have to
 agree: the PNGs, the Kotlin table, the registry entries and the budget. These are the checks that
 the drawing itself is sound, made here because what they check is decided where the piece is drawn.
 
@@ -150,7 +150,7 @@ class IdentityDetailTest(unittest.TestCase):
     """Every part that says what the shop or a station is measures 2.4 units or more
     (`DESIGN_NOTES.md` §12, decision 61).
 
-    Each of the six buildings among the houses can stand in any of the five places of the street, and
+    Each of the seven buildings among the houses can stand in any of the five places of the street, and
     the farthest draws a unit at 0.89 px or more on the BV6600 (`StorefrontDetailTest` measures every
     place of every built-in street), so 2.4 units are two pixels there. The numbers the drawings are
     made with are asserted here, and a card that would be thinner is caught by reading the cards: every
@@ -243,6 +243,55 @@ class IdentityDetailTest(unittest.TestCase):
             for pane in panes:
                 for line in lines:
                     self.assertGreaterEqual(gap(pane, line), floor, f"{name}: a pane and a panel line")
+
+    def test_the_white_round_the_hospital_crosses_is_the_floor_too(self):
+        """The white between each arm's end of the hospital's two red crosses and the edge of its plate (the roof sign, the
+        plate over the entrance) is DETAIL (2.4 units) as drawn and no less than a twentieth of a unit under it as cut, where
+        the wobble moves the plate's edge in; measured on the plate as cut: from points across the arm's end, out along the
+        arm, to where the plate's wobbled outline is crossed. Under two pixels the cross runs into the edge."""
+        import civic
+
+        def white(plate, start, direction):
+            (sx, sy), (dx, dy) = start, direction
+            best = None
+            for (ax, ay), (bx, by) in zip(plate, plate[1:] + plate[:1]):
+                ex, ey = bx - ax, by - ay
+                den = dx * ey - dy * ex
+                if abs(den) < 1e-12:
+                    continue
+                s = ((ax - sx) * ey - (ay - sy) * ex) / den
+                u = ((ax - sx) * dy - (ay - sy) * dx) / den
+                if s > 0 and 0 <= u <= 1:
+                    best = s if best is None else min(best, s)
+            return best
+
+        group = next(g for g, _x, _y in civic.hospital().ordered() if g.name == "hospital")
+        plates = [part.points for part in group.parts if part.fill == civic.HOSPITAL_PLATE]
+        bars = []
+        for part in group.parts:
+            if part.fill == civic.HOSPITAL_RED:
+                xs = [x for x, _ in part.points]
+                ys = [y for _, y in part.points]
+                bars.append((min(xs), min(ys), max(xs), max(ys)))
+        self.assertEqual(2, len(plates))
+        self.assertEqual(4, len(bars))
+        measured = []
+        for plate in plates:
+            px = [x for x, _ in plate]
+            py = [y for _, y in plate]
+            inside = [b for b in bars if min(px) < b[0] and b[2] < max(px) and min(py) < b[1] and b[3] < max(py)]
+            self.assertEqual(2, len(inside), "a plate and its cross's two bars")
+            for x0, y0, x1, y1 in inside:
+                if y1 - y0 > x1 - x0:   # the upright bar: its two ends up and down
+                    ends = [([(x0 + (x1 - x0) * k / 4, y0) for k in range(5)], (0.0, -1.0)),
+                            ([(x0 + (x1 - x0) * k / 4, y1) for k in range(5)], (0.0, 1.0))]
+                else:                   # the lying bar: its two ends left and right
+                    ends = [([(x0, y0 + (y1 - y0) * k / 4) for k in range(5)], (-1.0, 0.0)),
+                            ([(x1, y0 + (y1 - y0) * k / 4) for k in range(5)], (1.0, 0.0))]
+                for points, direction in ends:
+                    measured.append(min(white(plate, point, direction) for point in points))
+        self.assertEqual(8, len(measured))
+        self.assertGreaterEqual(min(measured), civic.DETAIL - 0.05, f"the white round the crosses: {measured}")
 
 
 def _is_vocabulary(fill, w, h):

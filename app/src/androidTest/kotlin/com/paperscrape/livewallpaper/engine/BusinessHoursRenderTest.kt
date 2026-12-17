@@ -6,20 +6,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The business hours, on rendered pixels (v4.22 Phase 4).
+ * The business hours, on rendered pixels.
  *
  * The scene is the desert theme -- the one whose commercial frontage the `people-commercial`
  * golden proves populated -- rendered at a chosen scene hour. Three claims:
  *
  *  1. **Off is bitwise off.** With the toggle off the frame is identical to the default one,
- *     whatever the two hour fields hold. This is the property behind condition C: the default
- *     cannot move a golden because the default renders the same bytes.
+ *     whatever the two hour fields hold, so the default cannot move a golden: it renders the
+ *     same bytes.
  *  2. **Closed by day shows it** -- by day the window colours carry no night to scale; what changes is the
- *     occupants leaving the glass and, since v5.14, the blinds and the shutter coming down
+ *     occupants leaving the glass and the blinds and the shutter coming down
  *     (`SceneObjectRenderer.drawShut`), which alone make the frame differ. The test asserts that the frame
- *     changes; that the people leave is held on the JVM (`OpeningHoursGroupsTest`, `peopleFor`, v5.14C).
- *  3. **Closed by night darkens the businesses** -- their glass loses its night light, and since
- *     v5.12 the shut glass is the dark glass of a house's unlit window, not the day's pale glass
+ *     changes; that the people leave is held on the JVM (`OpeningHoursGroupsTest`, `peopleFor`).
+ *  3. **Closed by night darkens the businesses** -- their glass loses its night light, and the
+ *     shut glass is the dark glass of a house's unlit window, not the day's pale glass
  *     (decision 58); the test asserts that the frame changes, that more of it is the dark glass and
  *     none more the pale.
  *
@@ -28,7 +28,7 @@ import org.junit.Test
  */
 class BusinessHoursRenderTest {
 
-    /** Both groups at once -- the shops' and the towers' hours (v5.12) -- or, with [shops] / [towers], one. */
+    /** Both groups at once -- the shops' and the towers' hours -- or, with [shops] / [towers], one. */
     private fun render(
         hour: Float,
         enabled: Boolean,
@@ -55,7 +55,7 @@ class BusinessHoursRenderTest {
     )
 
     /**
-     * **Each group shuts only its own buildings** (v5.12): at 01:00 with the shops' hours alone the
+     * **Each group shuts only its own buildings**: at 01:00 with the shops' hours alone the
      * frame differs from the open one, and with the towers' alone too, and the two differ from each
      * other -- one closes the shops' glass, the other the towers'; and the two together are the frame
      * both closed.
@@ -90,7 +90,7 @@ class BusinessHoursRenderTest {
     @Test
     fun closedByDayTheFrameShowsIt() {
         // 13:00 against a 15:00-20:00 business day: closed, in full daylight. By day the glass
-        // colour has no night to lose: what changes is the commercial occupants and, since v5.14,
+        // colour has no night to lose: what changes is the commercial occupants and
         // the blinds and the shutter, which alone make the frame differ.
         val open = render(hour = 13f, enabled = false)
         val closed = render(hour = 13f, enabled = true, open = 15f, close = 20f)
@@ -112,7 +112,7 @@ class BusinessHoursRenderTest {
             "closing by night must darken the business windows (differing fraction $differing)",
             differing > 0.0,
         )
-        // The maintainer's «Scuri, come le case (consigliato)» (2026-10-09): shut at night, the glass
+        // Decision 58: shut at night, the glass
         // is the houses' dark glass -- more of it in the frame -- and never the day's pale glass.
         val dark = SceneObjectRenderer.UNLIT_GLASS_NIGHT
         val pale = SceneObjectRenderer.WINDOW_GLASS_DAY

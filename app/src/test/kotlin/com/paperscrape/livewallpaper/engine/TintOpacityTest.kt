@@ -5,20 +5,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * REN-05: every tint this app chooses is opaque, and a day/night blend of two of them loses at most one level of it -- which
+ * Every tint this app chooses is opaque, and a day/night blend of two of them loses at most one level of it -- which
  * is what lets GL ignore the alpha byte.
  *
- * `GlSceneTarget` drops the tint colour's alpha and the comment beside it used to justify that by
- * claiming `PorterDuffColorFilter(tint, MULTIPLY)` takes opacity from the paint rather than from the
- * filter colour. It does not: MULTIPLY multiplies the filter's alpha in too, so a non-opaque tint
- * would draw differently on the two backends.
+ * `GlSceneTarget` drops the tint colour's alpha, and `PorterDuffColorFilter(tint, MULTIPLY)` does not take opacity
+ * from the paint rather than from the filter colour: MULTIPLY multiplies the filter's alpha in too, so a non-opaque
+ * tint would draw differently on the two backends.
  *
- * Until the seal of v5.17 this file said no tint is ever non-opaque, and its glass test modelled the blend with an
- * interpolation of its own that cannot lose the alpha; `SceneColour.blendArgb`, which the app blends with, cuts each channel
- * to a level, the alpha too, and two opaque colours come out at 254 at about one ratio in 26: the Canvas backend draws such a
- * tint one level of 255 dimmer than the GL one, at moments of the dusk and the dawn. Not seen, and left so by the
- * maintainer's *«Lascia così (consigliata)»* (2026-10-25). What is pinned is that decision: the colours chosen once opaque,
- * the blend's ends opaque, never more than that one level lost between them.
+ * `SceneColour.blendArgb`, which the app blends with, cuts each channel to a level, the alpha too, and two opaque
+ * colours come out at 254 at about one ratio in 26: the Canvas backend draws such a tint one level of 255 dimmer than
+ * the GL one, at moments of the dusk and the dawn. Not seen, and left so. What is pinned is that decision: the colours
+ * chosen once opaque, the blend's ends opaque, never more than that one level lost between them.
  */
 class TintOpacityTest {
 

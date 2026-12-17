@@ -1,14 +1,14 @@
 {
  "shipped_perimeter": {
-  "files": 103,
-  "decoded": 8797608,
-  "uploaded_level0": 8703752
+  "files": 107,
+  "decoded": 9604224,
+  "uploaded_level0": 9506032
  },
  "concepts": {
   "mix": {
-   "files": 103,
-   "decoded": 8797608,
-   "uploaded_level0": 8703752,
+   "files": 107,
+   "decoded": 9604224,
+   "uploaded_level0": 9506032,
    "per_file": {
     "fire_station_fx": {
      "w": 258,
@@ -57,6 +57,30 @@
      "h": 48,
      "decoded": 10368,
      "uploaded": 9936
+    },
+    "hospital_fx": {
+     "w": 327,
+     "h": 246,
+     "decoded": 321768,
+     "uploaded": 320784
+    },
+    "hospital_mg": {
+     "w": 294,
+     "h": 159,
+     "decoded": 186984,
+     "uploaded": 184544
+    },
+    "hospital_mw": {
+     "w": 327,
+     "h": 198,
+     "decoded": 258984,
+     "uploaded": 258192
+    },
+    "hospital_snow_fx": {
+     "w": 324,
+     "h": 30,
+     "decoded": 38880,
+     "uploaded": 38760
     },
     "k1_ground_house_a_fx": {
      "w": 186,

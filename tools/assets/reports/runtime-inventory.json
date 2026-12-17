@@ -291,39 +291,219 @@
     },
     {
       "content_band_centre_x": [
-        0.3896396396396396,
-        0.49884259259259256
+        0.5336438923395446,
+        0.5542410714285714
       ],
       "content_band_coverage": [
-        0.1712962962962963,
-        0.61875
+        0.18253968253968253,
+        0.47619047619047616
       ],
       "content_bbox": [
-        2,
+        4,
         1,
-        50,
-        20
+        46,
+        32
       ],
-      "content_column_max": 0.6842105263157895,
-      "content_coverage": 0.4067982456140351,
-      "content_height": 19,
-      "content_row_max": 0.8541666666666666,
-      "content_width": 48,
-      "decoded_bytes": 4284,
-      "distinct_colour_count": 53,
-      "file_bytes": 411,
+      "content_column_max": 0.8709677419354839,
+      "content_coverage": 0.33410138248847926,
+      "content_height": 31,
+      "content_row_max": 0.8571428571428571,
+      "content_width": 42,
+      "decoded_bytes": 12312,
+      "distinct_colour_count": 64,
+      "file_bytes": 534,
       "fully_opaque": false,
       "has_alpha_channel": true,
-      "height": 21,
+      "height": 54,
       "mode": "RGBA",
-      "name": "bird_body",
+      "name": "bird_swallow_0",
+      "on_grid": true,
+      "opaque_rgb_count": 14,
+      "pixels_sha256": "f4c25a3ec4ef9d30aaa4cf35481a88be2004a9190b3b890d01f1b7806c11a05b",
+      "sha256": "24315cd85d6af8841160fde5edf2ec42c510af337fedcdc28cda4d4cec6dc872",
+      "transparent_padding_bytes": 7104,
+      "transparent_padding_fraction": 0.5769980506822612,
+      "width": 57
+    },
+    {
+      "content_band_centre_x": [
+        0.5610528615115771,
+        0.5456419316843345
+      ],
+      "content_band_coverage": [
+        0.19963369963369965,
+        0.5183150183150184
+      ],
+      "content_bbox": [
+        4,
+        6,
+        46,
+        32
+      ],
+      "content_column_max": 0.8846153846153846,
+      "content_coverage": 0.358974358974359,
+      "content_height": 26,
+      "content_row_max": 0.8333333333333334,
+      "content_width": 42,
+      "decoded_bytes": 12312,
+      "distinct_colour_count": 60,
+      "file_bytes": 504,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 54,
+      "mode": "RGBA",
+      "name": "bird_swallow_1",
+      "on_grid": true,
+      "opaque_rgb_count": 11,
+      "pixels_sha256": "b7bc81c93bf438e003656f481d95a3155d75fe52250764e6d16cd3bc4d920304",
+      "sha256": "14917ea212f49548603645edb0c5154e29131307449e678af25f389c409f07b1",
+      "transparent_padding_bytes": 7944,
+      "transparent_padding_fraction": 0.645224171539961,
+      "width": 57
+    },
+    {
+      "content_band_centre_x": [
+        0.5036424768842813,
+        0.5368421052631579
+      ],
+      "content_band_coverage": [
+        0.32170542635658916,
+        0.6312292358803987
+      ],
+      "content_bbox": [
+        3,
+        19,
+        46,
+        32
+      ],
+      "content_column_max": 0.9230769230769231,
+      "content_coverage": 0.4883720930232558,
+      "content_height": 13,
+      "content_row_max": 0.8372093023255814,
+      "content_width": 43,
+      "decoded_bytes": 12312,
+      "distinct_colour_count": 31,
+      "file_bytes": 335,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 54,
+      "mode": "RGBA",
+      "name": "bird_swallow_2",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "0af6e4af0a0f0316489387429e015d5dc84312afec2ce3eb37f5355aa29123ba",
+      "sha256": "c4e9a6a6005e021433f8fbfa7a0813be16a8ac610d352ed19bcaddef8715ea79",
+      "transparent_padding_bytes": 10076,
+      "transparent_padding_fraction": 0.8183885640025991,
+      "width": 57
+    },
+    {
+      "content_band_centre_x": [
+        0.5231646035053316,
+        0.5092207019631172
+      ],
+      "content_band_coverage": [
+        0.6067073170731707,
+        0.2222222222222222
+      ],
+      "content_bbox": [
+        4,
+        22,
+        45,
+        39
+      ],
+      "content_column_max": 0.8235294117647058,
+      "content_coverage": 0.4031563845050215,
+      "content_height": 17,
+      "content_row_max": 0.8536585365853658,
+      "content_width": 41,
+      "decoded_bytes": 12312,
+      "distinct_colour_count": 55,
+      "file_bytes": 447,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 54,
+      "mode": "RGBA",
+      "name": "bird_swallow_3",
       "on_grid": true,
       "opaque_rgb_count": 8,
-      "pixels_sha256": "5e4dfcb5cf3aaabebe1701c6459fd912aa793d0eb24b60821d83dfea1e0efbc9",
-      "sha256": "9c4198434230d27926f3e64f2d73e9a9b18239027da567a67715b3b512f840df",
-      "transparent_padding_bytes": 636,
-      "transparent_padding_fraction": 0.1484593837535014,
-      "width": 51
+      "pixels_sha256": "b4152b7abdb312fd1ebb3aed1b69f14645d49710bf3411bd74d8bc51c156d2eb",
+      "sha256": "44ea63f88d118d0c8702780251b8fb96a6cde9abdf18734e49635f140001e5f2",
+      "transparent_padding_bytes": 9524,
+      "transparent_padding_fraction": 0.7735542560103964,
+      "width": 57
+    },
+    {
+      "content_band_centre_x": [
+        0.5243719535058118,
+        0.5060386473429952
+      ],
+      "content_band_coverage": [
+        0.4652014652014652,
+        0.12637362637362637
+      ],
+      "content_bbox": [
+        4,
+        22,
+        46,
+        48
+      ],
+      "content_column_max": 0.7307692307692307,
+      "content_coverage": 0.2957875457875458,
+      "content_height": 26,
+      "content_row_max": 0.8333333333333334,
+      "content_width": 42,
+      "decoded_bytes": 12312,
+      "distinct_colour_count": 56,
+      "file_bytes": 464,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 54,
+      "mode": "RGBA",
+      "name": "bird_swallow_4",
+      "on_grid": true,
+      "opaque_rgb_count": 9,
+      "pixels_sha256": "0a242369ffd5bbd2c0c5251950f14281fba355c35859d3dc1c0b66f15df292c9",
+      "sha256": "00fdb4ac032d5d505fd4fdf151084ce86d91dbf65286649afe1309852d44c541",
+      "transparent_padding_bytes": 7944,
+      "transparent_padding_fraction": 0.645224171539961,
+      "width": 57
+    },
+    {
+      "content_band_centre_x": [
+        0.5,
+        0.537004534152406
+      ],
+      "content_band_coverage": [
+        0.3953488372093023,
+        0.6162790697674418
+      ],
+      "content_bbox": [
+        3,
+        20,
+        46,
+        32
+      ],
+      "content_column_max": 0.9166666666666666,
+      "content_coverage": 0.5058139534883721,
+      "content_height": 12,
+      "content_row_max": 0.813953488372093,
+      "content_width": 43,
+      "decoded_bytes": 12312,
+      "distinct_colour_count": 33,
+      "file_bytes": 333,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 54,
+      "mode": "RGBA",
+      "name": "bird_swallow_5",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "733234e59ecd4ded7d0d2f32dd80e953037a80eeb4aacd454e570aa36ff0f769",
+      "sha256": "632ca32c41473598d1d6c619298cdae073e065a75db24194b7521dabbe8e722d",
+      "transparent_padding_bytes": 10248,
+      "transparent_padding_fraction": 0.8323586744639376,
+      "width": 57
     },
     {
       "content_band_centre_x": [
@@ -2376,6 +2556,150 @@
       "transparent_padding_bytes": 216,
       "transparent_padding_fraction": 0.0196078431372549,
       "width": 51
+    },
+    {
+      "content_band_centre_x": [
+        0.49884722269101384,
+        0.4961499990084677
+      ],
+      "content_band_coverage": [
+        0.689735182849937,
+        0.9703564727954972
+      ],
+      "content_bbox": [
+        0,
+        0,
+        325,
+        245
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.83061852433281,
+      "content_height": 245,
+      "content_row_max": 0.9907692307692307,
+      "content_width": 325,
+      "decoded_bytes": 321768,
+      "distinct_colour_count": 469,
+      "file_bytes": 8034,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 246,
+      "mode": "RGBA",
+      "name": "hospital_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 397,
+      "pixels_sha256": "412a002a87b6d5b0e2508f0125123bac310b094388e11e0f4491ca76a1d0d674",
+      "sha256": "8eefa048ff5d5f278dec60af6a4e3eb514c821b0aa737da00ae0d9128d9fae39",
+      "transparent_padding_bytes": 3268,
+      "transparent_padding_fraction": 0.0101563859675294,
+      "width": 327
+    },
+    {
+      "content_band_centre_x": [
+        0.4981055957786232,
+        0.5024134147956192
+      ],
+      "content_band_coverage": [
+        0.19876215738284703,
+        0.40296198054818744
+      ],
+      "content_bbox": [
+        2,
+        2,
+        292,
+        158
+      ],
+      "content_column_max": 0.4807692307692308,
+      "content_coverage": 0.30086206896551726,
+      "content_height": 156,
+      "content_row_max": 0.6862068965517242,
+      "content_width": 290,
+      "decoded_bytes": 186984,
+      "distinct_colour_count": 29,
+      "file_bytes": 1442,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 159,
+      "mode": "RGBA",
+      "name": "hospital_mg",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "23046fdaddd1af764b0e92a54d345b1fbdd596138af7b37b728e737435e5193f",
+      "sha256": "7c6d9b0eea67dd36c72cf45871729e023729e50ff97cbe5e83be01eb4361c4c2",
+      "transparent_padding_bytes": 6024,
+      "transparent_padding_fraction": 0.03221666024900526,
+      "width": 294
+    },
+    {
+      "content_band_centre_x": [
+        0.4972205442517644,
+        0.49781313774221575
+      ],
+      "content_band_coverage": [
+        0.6556985871271586,
+        0.4732867132867133
+      ],
+      "content_bbox": [
+        0,
+        0,
+        325,
+        197
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.5640296759078485,
+      "content_height": 197,
+      "content_row_max": 0.9907692307692307,
+      "content_width": 325,
+      "decoded_bytes": 258984,
+      "distinct_colour_count": 145,
+      "file_bytes": 3869,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 198,
+      "mode": "RGBA",
+      "name": "hospital_mw",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "f1de4d07527dfd7f74e91b6ff52e2ae4120e9d0d1e00a5b5832607a5750b3194",
+      "sha256": "975d3c3849b683ecd59eb46ece48258789d654485eab9cb4907d1dd557ce9deb",
+      "transparent_padding_bytes": 2884,
+      "transparent_padding_fraction": 0.011135823062428567,
+      "width": 327
+    },
+    {
+      "content_band_centre_x": [
+        0.4999421550384355,
+        0.49557237041999336
+      ],
+      "content_band_coverage": [
+        0.9283489096573209,
+        0.706957424714434
+      ],
+      "content_bbox": [
+        1,
+        0,
+        322,
+        30
+      ],
+      "content_column_max": 0.9666666666666667,
+      "content_coverage": 0.8176531671858774,
+      "content_height": 30,
+      "content_row_max": 0.9968847352024922,
+      "content_width": 321,
+      "decoded_bytes": 38880,
+      "distinct_colour_count": 80,
+      "file_bytes": 1782,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 30,
+      "mode": "RGBA",
+      "name": "hospital_snow_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 33,
+      "pixels_sha256": "11fa7a9b766a3592ce4ea764011a30108bc97238f5831bed066d7ac4f3e2e315",
+      "sha256": "62c61144d13dccf1eb64eb8d276c96c88a666b1d5799fbf46e7a4396b9f57283",
+      "transparent_padding_bytes": 360,
+      "transparent_padding_fraction": 0.009259259259259259,
+      "width": 324
     },
     {
       "content_band_centre_x": [
@@ -5079,6 +5403,366 @@
     },
     {
       "content_band_centre_x": [
+        0.34427117075428043,
+        0.5247541528239202
+      ],
+      "content_band_coverage": [
+        0.5335802469135802,
+        0.5574074074074075
+      ],
+      "content_bbox": [
+        19,
+        63,
+        119,
+        225
+      ],
+      "content_column_max": 0.8148148148148148,
+      "content_coverage": 0.5454938271604939,
+      "content_height": 162,
+      "content_row_max": 0.96,
+      "content_width": 100,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 349,
+      "file_bytes": 3911,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_boy_summer_seat0_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 160,
+      "pixels_sha256": "baacd0c8f768511a4aa067ecbd776555432aa61d9063b6dfe4552f9323918fad",
+      "sha256": "6998863e760ff281fd838b1fe17749a82cf34e3d6b10571b8d55014e06d3ebac",
+      "transparent_padding_bytes": 56700,
+      "transparent_padding_fraction": 0.4666666666666667,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.5104012607588799,
+        0.7141616824233069
+      ],
+      "content_band_coverage": [
+        0.6449771689497716,
+        0.3647260273972603
+      ],
+      "content_bbox": [
+        28,
+        162,
+        101,
+        210
+      ],
+      "content_column_max": 0.9791666666666666,
+      "content_coverage": 0.504851598173516,
+      "content_height": 48,
+      "content_row_max": 0.9315068493150684,
+      "content_width": 73,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 81,
+      "file_bytes": 1028,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_boy_summer_seat0_mb",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "d804d039b2d58d15583adb91daa775efd6a7a8e6632e7ee98a83cb07eb6d9f4e",
+      "sha256": "1c0cedbce830f735696e2c04086ee344ca8e17eae30e55f2d38e737904972f10",
+      "transparent_padding_bytes": 107484,
+      "transparent_padding_fraction": 0.884641975308642,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.3889839206294903,
+        0.5238528830147362
+      ],
+      "content_band_coverage": [
+        0.6061057334326135,
+        0.7967651195499297
+      ],
+      "content_bbox": [
+        19,
+        63,
+        98,
+        98
+      ],
+      "content_column_max": 0.9714285714285714,
+      "content_coverage": 0.7041591320072332,
+      "content_height": 35,
+      "content_row_max": 0.9240506329113924,
+      "content_width": 79,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 66,
+      "file_bytes": 973,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_boy_summer_seat0_mh",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "07076363269691f1483d31ba976ed6643baf0b39f74ce8d524aebf8a712641d1",
+      "sha256": "070740b5688088571aedcf65909d6bd97d714febdadd64d5429d069beaa93a51",
+      "transparent_padding_bytes": 110440,
+      "transparent_padding_fraction": 0.9089711934156378,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.2974940620578128,
+        0.7100096815834768
+      ],
+      "content_band_coverage": [
+        0.381712962962963,
+        0.13449074074074074
+      ],
+      "content_bbox": [
+        23,
+        85,
+        119,
+        175
+      ],
+      "content_column_max": 0.4777777777777778,
+      "content_coverage": 0.25810185185185186,
+      "content_height": 90,
+      "content_row_max": 0.59375,
+      "content_width": 96,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 79,
+      "file_bytes": 1467,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_boy_summer_seat0_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "8932ebb03d6427bb283da01a279c13791fdc8f2791c44cc5e4838a271eb5f7a3",
+      "sha256": "c88ddc64b29bb5ecb24b991d1a596cb18209530734a0f481ae75309f80286686",
+      "transparent_padding_bytes": 86940,
+      "transparent_padding_fraction": 0.7155555555555555,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.4033596355649557,
+        0.4666160754603382
+      ],
+      "content_band_coverage": [
+        0.7094298245614035,
+        0.5521052631578948
+      ],
+      "content_bbox": [
+        21,
+        132,
+        97,
+        181
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.6291621911922664,
+      "content_height": 49,
+      "content_row_max": 0.9736842105263158,
+      "content_width": 76,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 111,
+      "file_bytes": 1313,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_boy_summer_seat0_mt",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "47d32d570fbd8d0b9433e8c62e441292e4e02de78067ed6c78d966a797386e46",
+      "sha256": "77c33a5b69b304d72c9adcad92f3b526570d19b936099cdb69f07933b46356e5",
+      "transparent_padding_bytes": 106604,
+      "transparent_padding_fraction": 0.8773991769547325,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.43601028142361287,
+        0.5180980568781367
+      ],
+      "content_band_coverage": [
+        0.6758934372969461,
+        0.5315139701104613
+      ],
+      "content_bbox": [
+        19,
+        63,
+        114,
+        225
+      ],
+      "content_column_max": 0.8148148148148148,
+      "content_coverage": 0.6037037037037037,
+      "content_height": 162,
+      "content_row_max": 0.8631578947368421,
+      "content_width": 95,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 374,
+      "file_bytes": 4070,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_boy_summer_seat1_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 173,
+      "pixels_sha256": "ef646cc7b7422d785a7c8d3a2cb82cdb7341ac8e19db8b1f35fd9195e2d5ada5",
+      "sha256": "b84115137f25505592549c735cd812bf32a1efd08354fe21169c906f2de0ad41",
+      "transparent_padding_bytes": 59940,
+      "transparent_padding_fraction": 0.49333333333333335,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.5217641787223147,
+        0.7217465753424658
+      ],
+      "content_band_coverage": [
+        0.6372840976771889,
+        0.3744292237442922
+      ],
+      "content_bbox": [
+        28,
+        162,
+        101,
+        209
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.5030603322646459,
+      "content_height": 47,
+      "content_row_max": 0.9315068493150684,
+      "content_width": 73,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 83,
+      "file_bytes": 1047,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_boy_summer_seat1_mb",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "0436c51631b73790aff3cd3fddd3a405feb718556040e288ac0f61275dcf7132",
+      "sha256": "9c79533b3ff4d646796a780d053f86e1a136345871c91f510742025b7792d020",
+      "transparent_padding_bytes": 107776,
+      "transparent_padding_fraction": 0.8870452674897119,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.3889839206294903,
+        0.5235431885351028
+      ],
+      "content_band_coverage": [
+        0.6061057334326135,
+        0.7981715893108298
+      ],
+      "content_bbox": [
+        19,
+        63,
+        98,
+        98
+      ],
+      "content_column_max": 0.9714285714285714,
+      "content_coverage": 0.7048824593128391,
+      "content_height": 35,
+      "content_row_max": 0.9240506329113924,
+      "content_width": 79,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 64,
+      "file_bytes": 975,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_boy_summer_seat1_mh",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "ecf47e4171a1de77ec82d1059d4ee056843651a4f66640360038807ff07d57af",
+      "sha256": "7d47e7beaf7d2ee56f41b7c5ec7944b3ae205623b0390e9d080ce8f4b6593b91",
+      "transparent_padding_bytes": 110440,
+      "transparent_padding_fraction": 0.9089711934156378,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.33501094658842123,
+        0.49512256521602316
+      ],
+      "content_band_coverage": [
+        0.4201940035273369,
+        0.501064282673478
+      ],
+      "content_bbox": [
+        23,
+        85,
+        104,
+        142
+      ],
+      "content_column_max": 0.7543859649122807,
+      "content_coverage": 0.4613385315139701,
+      "content_height": 57,
+      "content_row_max": 0.7037037037037037,
+      "content_width": 81,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 80,
+      "file_bytes": 1397,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_boy_summer_seat1_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "68c765e45a6ef19735c868b217781c046708af75d68bb792a57e563b523ea620",
+      "sha256": "02c4263f3239e67837651e62e6ab3bfa00066e3595ab52f8048ba8005f4a9614",
+      "transparent_padding_bytes": 103032,
+      "transparent_padding_fraction": 0.848,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.47399286078531355,
+        0.44924543833173275
+      ],
+      "content_band_coverage": [
+        0.8355855855855856,
+        0.5324324324324324
+      ],
+      "content_bbox": [
+        21,
+        132,
+        95,
+        181
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.6809156094870381,
+      "content_height": 49,
+      "content_row_max": 1.0,
+      "content_width": 74,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 120,
+      "file_bytes": 1322,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_boy_summer_seat1_mt",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "4fdbfa527ed588b46330e1fc937aa19ec5d0bb173bbc361455a2f80643316286",
+      "sha256": "3cd6dc6671d3a7242be9bd1490ab8637702aa004c267e6bd06ea84c4119cdcd5",
+      "transparent_padding_bytes": 106996,
+      "transparent_padding_fraction": 0.8806255144032922,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
         0.45196511627906977,
         0.42522197390674077
       ],
@@ -5727,6 +6411,726 @@
     },
     {
       "content_band_centre_x": [
+        0.3446719796719797,
+        0.5215318681318681
+      ],
+      "content_band_coverage": [
+        0.5344444444444445,
+        0.5617283950617284
+      ],
+      "content_bbox": [
+        19,
+        63,
+        119,
+        225
+      ],
+      "content_column_max": 0.8271604938271605,
+      "content_coverage": 0.5480864197530865,
+      "content_height": 162,
+      "content_row_max": 0.96,
+      "content_width": 100,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 243,
+      "file_bytes": 3636,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_boy_swim_seat0_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 104,
+      "pixels_sha256": "febecb46319716a74abbfa0b724085c5317a8290621c4e7b0233fc0bdcd7e56a",
+      "sha256": "9aa2f91404f0e65ab75efbf833c077887f2358538a630db9949547c45b0f9d6a",
+      "transparent_padding_bytes": 56700,
+      "transparent_padding_fraction": 0.4666666666666667,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.3594859414938938,
+        0.4714864669271964
+      ],
+      "content_band_coverage": [
+        0.7044817927170869,
+        0.8703703703703703
+      ],
+      "content_bbox": [
+        29,
+        154,
+        71,
+        189
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.789795918367347,
+      "content_height": 35,
+      "content_row_max": 1.0,
+      "content_width": 42,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 34,
+      "file_bytes": 658,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_boy_swim_seat0_mb",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "7c41ddceb729a630affce2365d04acf6e2542f37d8282cf193c92f8e3d4ad850",
+      "sha256": "024fa9dd0b037851171d757d534b85c20d42e9ddd3064b7228c1fb8b620f47d3",
+      "transparent_padding_bytes": 115620,
+      "transparent_padding_fraction": 0.951604938271605,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.3889839206294903,
+        0.5237313866005849
+      ],
+      "content_band_coverage": [
+        0.6061057334326135,
+        0.7974683544303798
+      ],
+      "content_bbox": [
+        19,
+        63,
+        98,
+        98
+      ],
+      "content_column_max": 0.9714285714285714,
+      "content_coverage": 0.7045207956600361,
+      "content_height": 35,
+      "content_row_max": 0.9240506329113924,
+      "content_width": 79,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 65,
+      "file_bytes": 978,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_boy_swim_seat0_mh",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "4b446344a530769feb63e6f875d5745c67a4bc4b1778503c0d14c916cdfb2f13",
+      "sha256": "e51d2aaa0996173b3fe99878a68f4ea088e5da07890900dd15b2f654e855a41a",
+      "transparent_padding_bytes": 110440,
+      "transparent_padding_fraction": 0.9089711934156378,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.323423155670035,
+        0.647447859904752
+      ],
+      "content_band_coverage": [
+        0.45043731778425655,
+        0.3985422740524781
+      ],
+      "content_bbox": [
+        21,
+        85,
+        119,
+        225
+      ],
+      "content_column_max": 0.7785714285714286,
+      "content_coverage": 0.42448979591836733,
+      "content_height": 140,
+      "content_row_max": 0.8061224489795918,
+      "content_width": 98,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 157,
+      "file_bytes": 2784,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_boy_swim_seat0_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "9889d1c543fee22fd009f4b7e2bcbfd8e2d015c1d421305ab0bfff56a0602f82",
+      "sha256": "955bcdb158337bbf66c651660341f073b2095bf1d1cbbf06728c8ec8c00bea6f",
+      "transparent_padding_bytes": 66620,
+      "transparent_padding_fraction": 0.5483127572016461,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.4499200018112797,
+        0.4948398524331521
+      ],
+      "content_band_coverage": [
+        0.4987123163157097,
+        0.8021511892137555
+      ],
+      "content_bbox": [
+        87,
+        2,
+        248,
+        84
+      ],
+      "content_column_max": 0.9634146341463414,
+      "content_coverage": 0.6504317527647326,
+      "content_height": 82,
+      "content_row_max": 0.9937888198757764,
+      "content_width": 161,
+      "decoded_bytes": 95616,
+      "distinct_colour_count": 237,
+      "file_bytes": 3251,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 96,
+      "mode": "RGBA",
+      "name": "person_boy_swim_seat2_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 107,
+      "pixels_sha256": "c9e91365ba32984a6c0cceefa8a57259c4b20e70b479c1c8e820331bf8e7209c",
+      "sha256": "32fa66461dac3c02a3462c75273ee747cc97f9f92b438494d22279ea35af2c64",
+      "transparent_padding_bytes": 42808,
+      "transparent_padding_fraction": 0.4477074966532798,
+      "width": 249
+    },
+    {
+      "content_band_centre_x": [
+        0.5617679866146124,
+        0.5533939393939394
+      ],
+      "content_band_coverage": [
+        0.6735537190082644,
+        0.741106719367589
+      ],
+      "content_bbox": [
+        202,
+        29,
+        224,
+        74
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.7080808080808081,
+      "content_height": 45,
+      "content_row_max": 1.0,
+      "content_width": 22,
+      "decoded_bytes": 95616,
+      "distinct_colour_count": 39,
+      "file_bytes": 487,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 96,
+      "mode": "RGBA",
+      "name": "person_boy_swim_seat2_mb",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "0a5fa75ba07e3da9a5988de8197cebf600cabe28d07bd36acc6e95002e7486c2",
+      "sha256": "09d09d1a34d59da63c0c66ad58df6a436c32916234d40dfa3c3303078dbbc343",
+      "transparent_padding_bytes": 91656,
+      "transparent_padding_fraction": 0.9585843373493976,
+      "width": 249
+    },
+    {
+      "content_band_centre_x": [
+        0.556029401567159,
+        0.5288008781812404
+      ],
+      "content_band_coverage": [
+        0.6621212121212121,
+        0.7946969696969697
+      ],
+      "content_bbox": [
+        87,
+        2,
+        120,
+        82
+      ],
+      "content_column_max": 0.9875,
+      "content_coverage": 0.7284090909090909,
+      "content_height": 80,
+      "content_row_max": 0.9696969696969697,
+      "content_width": 33,
+      "decoded_bytes": 95616,
+      "distinct_colour_count": 77,
+      "file_bytes": 1074,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 96,
+      "mode": "RGBA",
+      "name": "person_boy_swim_seat2_mh",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "3909f4e99e767675e499c5cd33886c19a7f2c5e3335d620cf49d9cd1da0526f5",
+      "sha256": "9ebd10fa0c9f56f2e3a05ab56d4516baef87d662e1748f4d75e208c71996c773",
+      "transparent_padding_bytes": 85056,
+      "transparent_padding_fraction": 0.8895582329317269,
+      "width": 249
+    },
+    {
+      "content_band_centre_x": [
+        0.48392532369768143,
+        0.4740120291231403
+      ],
+      "content_band_coverage": [
+        0.6902356902356902,
+        0.6565656565656566
+      ],
+      "content_bbox": [
+        113,
+        18,
+        248,
+        84
+      ],
+      "content_column_max": 0.9848484848484849,
+      "content_coverage": 0.6734006734006734,
+      "content_height": 66,
+      "content_row_max": 0.8814814814814815,
+      "content_width": 135,
+      "decoded_bytes": 95616,
+      "distinct_colour_count": 145,
+      "file_bytes": 2095,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 96,
+      "mode": "RGBA",
+      "name": "person_boy_swim_seat2_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "1611cd9e6aac9190989bf97325c6f32d6d33efea6903bbd61e2bbf673ce6d774",
+      "sha256": "c2bc695787c913cec54f2a662ed5b7a0fa387ccba585c6c94864856adf3d9285",
+      "transparent_padding_bytes": 59976,
+      "transparent_padding_fraction": 0.6272590361445783,
+      "width": 249
+    },
+    {
+      "content_band_centre_x": [
+        0.45196511627906977,
+        0.42509606427573354
+      ],
+      "content_band_coverage": [
+        0.6635802469135802,
+        0.6626543209876543
+      ],
+      "content_bbox": [
+        26,
+        90,
+        106,
+        252
+      ],
+      "content_column_max": 0.9876543209876543,
+      "content_coverage": 0.6631172839506173,
+      "content_height": 162,
+      "content_row_max": 0.925,
+      "content_width": 80,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 303,
+      "file_bytes": 3792,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_boy_swim_walk0_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 116,
+      "pixels_sha256": "0549e5b5e1f5c9ff0996bceb2dd5cc884eae670b2a9da2e65062fb4a7cfbfc36",
+      "sha256": "8d2b005edeb988e9ff4887767c1f0b4512f784084e8c36da7881e2b31f21ce0e",
+      "transparent_padding_bytes": 66096,
+      "transparent_padding_fraction": 0.5604395604395604,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.3749354005167959,
+        0.5043403708069875
+      ],
+      "content_band_coverage": [
+        0.19027484143763213,
+        0.8410852713178295
+      ],
+      "content_bbox": [
+        38,
+        205,
+        81,
+        228
+      ],
+      "content_column_max": 0.8695652173913043,
+      "content_coverage": 0.5298281092012134,
+      "content_height": 23,
+      "content_row_max": 1.0,
+      "content_width": 43,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 46,
+      "file_bytes": 727,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_boy_swim_walk0_mb",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "e7aad1efb33c0ad7fb78d1be437881b7336edf729c37f9b6986d2bca278e34c4",
+      "sha256": "cc0c7edaffd396b563c671262869b71881e10c844c85ffdfaee3ce8bd826892e",
+      "transparent_padding_bytes": 113980,
+      "transparent_padding_fraction": 0.9664563831230498,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.4045975782932006,
+        0.5278275559005148
+      ],
+      "content_band_coverage": [
+        0.6172747580044676,
+        0.779887482419128
+      ],
+      "content_bbox": [
+        27,
+        90,
+        106,
+        125
+      ],
+      "content_column_max": 0.9428571428571428,
+      "content_coverage": 0.7009041591320072,
+      "content_height": 35,
+      "content_row_max": 0.9367088607594937,
+      "content_width": 79,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 71,
+      "file_bytes": 954,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_boy_swim_walk0_mh",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "906ef52109ff1cbd8b958953a03ec024d2a0f7499d87a388db7970d40ebedbb8",
+      "sha256": "7915a46ce2509691d524d7787f6614d1168b8a152941c12521972f023c6ded25",
+      "transparent_padding_bytes": 106876,
+      "transparent_padding_fraction": 0.9062203228869895,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.46520613154597495,
+        0.46508647573261946
+      ],
+      "content_band_coverage": [
+        0.5838792932300972,
+        0.5888454011741683
+      ],
+      "content_bbox": [
+        26,
+        113,
+        99,
+        252
+      ],
+      "content_column_max": 0.8705035971223022,
+      "content_coverage": 0.5863802108997733,
+      "content_height": 139,
+      "content_row_max": 0.8082191780821918,
+      "content_width": 73,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 161,
+      "file_bytes": 2753,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_boy_swim_walk0_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "7cfd2a409b8a89e9cedadcbd72fe49d6465594ed6b376b38b767e9f495037211",
+      "sha256": "510094c9a78b814be919b41bb0c2a11d5b7a96d4587e7dbac6bd49dc6e39b4b2",
+      "transparent_padding_bytes": 77348,
+      "transparent_padding_fraction": 0.6558472391805725,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.4390679090699285,
+        0.4013975064387731
+      ],
+      "content_band_coverage": [
+        0.6686728395061728,
+        0.659104938271605
+      ],
+      "content_bbox": [
+        27,
+        90,
+        107,
+        252
+      ],
+      "content_column_max": 0.9938271604938271,
+      "content_coverage": 0.6638888888888889,
+      "content_height": 162,
+      "content_row_max": 0.9375,
+      "content_width": 80,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 283,
+      "file_bytes": 3314,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_boy_swim_walk1_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 118,
+      "pixels_sha256": "58749185da7cbef19ccebe3fb1122d2c5d788d8690371d78a7781d3f1431d55f",
+      "sha256": "bd14d352950842ac375c73acbf10c3aaa866bdf3a5098cbaf01c0676818115b4",
+      "transparent_padding_bytes": 66096,
+      "transparent_padding_fraction": 0.5604395604395604,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.5482620655163791,
+        0.5264684727883001
+      ],
+      "content_band_coverage": [
+        0.5898520084566596,
+        0.939922480620155
+      ],
+      "content_bbox": [
+        37,
+        206,
+        80,
+        229
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.7724974721941354,
+      "content_height": 23,
+      "content_row_max": 1.0,
+      "content_width": 43,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 42,
+      "file_bytes": 653,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_boy_swim_walk1_mb",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "c87f865ffdcdaa6423c872968e471a8a4770ae80bdf747213ac752aedfc91ede",
+      "sha256": "c8115d752eb92b2906926bdabdeb067ff0b19d7bccb123229e7c470f1174c683",
+      "transparent_padding_bytes": 113980,
+      "transparent_padding_fraction": 0.9664563831230498,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.3892058156925022,
+        0.5220167575115996
+      ],
+      "content_band_coverage": [
+        0.6113179448994788,
+        0.790436005625879
+      ],
+      "content_bbox": [
+        28,
+        90,
+        107,
+        125
+      ],
+      "content_column_max": 0.9714285714285714,
+      "content_coverage": 0.7034358047016275,
+      "content_height": 35,
+      "content_row_max": 0.9113924050632911,
+      "content_width": 79,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 75,
+      "file_bytes": 980,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_boy_swim_walk1_mh",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "27b05624b68123b1ae8b164c75fd3eae66fcd6531decaaae8133d5cfda7a35b9",
+      "sha256": "d23cf4bef64eac4ab813913ecf4c6d4e8662800b98562b19a5b7683dc9a6289e",
+      "transparent_padding_bytes": 106876,
+      "transparent_padding_fraction": 0.9062203228869895,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.5079370433410827,
+        0.5125044420753376
+      ],
+      "content_band_coverage": [
+        0.6720982142857143,
+        0.628125
+      ],
+      "content_bbox": [
+        27,
+        112,
+        91,
+        252
+      ],
+      "content_column_max": 0.8,
+      "content_coverage": 0.6501116071428571,
+      "content_height": 140,
+      "content_row_max": 0.984375,
+      "content_width": 64,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 167,
+      "file_bytes": 2279,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_boy_swim_walk1_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "89711a4f8baabf849ee65dba63782c7c35424d0ecd86ed18160d246b804e1b16",
+      "sha256": "032f5000da1f4e5ea316e2931ca61e9344fe1787fdb02e0d1edc6b63d5d1845c",
+      "transparent_padding_bytes": 82096,
+      "transparent_padding_fraction": 0.6961063627730294,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.4971224993148808,
+        0.4546388851796036
+      ],
+      "content_band_coverage": [
+        0.6028575391871273,
+        0.6536274101817173
+      ],
+      "content_bbox": [
+        18,
+        90,
+        107,
+        252
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.6282424746844223,
+      "content_height": 162,
+      "content_row_max": 0.9325842696629213,
+      "content_width": 89,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 308,
+      "file_bytes": 3585,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_boy_swim_walk2_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 103,
+      "pixels_sha256": "22cfb7e1b36b87cffa26beb9cf8071ccd76ea32aff9f92821889a77dcfef0341",
+      "sha256": "2f97a8e0a7d7e64ba92ef10ff38a47ae468b85099b308885c11e8bcf4ca21c7b",
+      "transparent_padding_bytes": 60264,
+      "transparent_padding_fraction": 0.510989010989011,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.48297857825078455,
+        0.5289623312011371
+      ],
+      "content_band_coverage": [
+        0.5935374149659864,
+        0.9115646258503401
+      ],
+      "content_bbox": [
+        38,
+        200,
+        80,
+        228
+      ],
+      "content_column_max": 0.7857142857142857,
+      "content_coverage": 0.7525510204081632,
+      "content_height": 28,
+      "content_row_max": 1.0,
+      "content_width": 42,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 43,
+      "file_bytes": 662,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_boy_swim_walk2_mb",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "a2ecdd193969cd45f4292e9be63d859b4236398005ecd15275e8204d292bc0f0",
+      "sha256": "b93b576abf898ee677d07e9b13201e78fc1852961ec714c9156e510357ac2fe1",
+      "transparent_padding_bytes": 113232,
+      "transparent_padding_fraction": 0.9601139601139601,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.4064864066193853,
+        0.5221967323187109
+      ],
+      "content_band_coverage": [
+        0.6220588235294118,
+        0.8213235294117647
+      ],
+      "content_bbox": [
+        27,
+        90,
+        107,
+        124
+      ],
+      "content_column_max": 0.9705882352941176,
+      "content_coverage": 0.7216911764705882,
+      "content_height": 34,
+      "content_row_max": 0.95,
+      "content_width": 80,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 71,
+      "file_bytes": 931,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_boy_swim_walk2_mh",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "b6d8fe4ddde3a9b597532b3873c1952d2e82e94d7190bddef80c936ca199071c",
+      "sha256": "9e599c0749c30774277a02fa2b6c520a06940a0dad89af047ead3fc9014b49e4",
+      "transparent_padding_bytes": 107056,
+      "transparent_padding_fraction": 0.907746574413241,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.4976413182367406,
+        0.49356853644084536
+      ],
+      "content_band_coverage": [
+        0.5449624585297712,
+        0.5112624410686223
+      ],
+      "content_bbox": [
+        18,
+        114,
+        101,
+        252
+      ],
+      "content_column_max": 0.8043478260869565,
+      "content_coverage": 0.5281124497991968,
+      "content_height": 138,
+      "content_row_max": 0.963855421686747,
+      "content_width": 83,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 160,
+      "file_bytes": 2455,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_boy_swim_walk2_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "e0fe825839afb2df8e96c72dfb14815ba62838fe26c5f93651a9c8b989ada19f",
+      "sha256": "4dce84414b220346570031c3a12c8eb9b7544e612c850ed86b473be8eb482f04",
+      "transparent_padding_bytes": 72120,
+      "transparent_padding_fraction": 0.6115181115181115,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
         0.49151555854040746,
         0.5744996400287977
       ],
@@ -6192,6 +7596,294 @@
       "transparent_padding_bytes": 9364,
       "transparent_padding_fraction": 0.09312964952062697,
       "width": 147
+    },
+    {
+      "content_band_centre_x": [
+        0.3601198719058335,
+        0.5779101959242514
+      ],
+      "content_band_coverage": [
+        0.5800200803212852,
+        0.5046626984126984
+      ],
+      "content_bbox": [
+        0,
+        58,
+        120,
+        225
+      ],
+      "content_column_max": 0.8383233532934131,
+      "content_coverage": 0.5421157684630739,
+      "content_height": 167,
+      "content_row_max": 0.8,
+      "content_width": 120,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 454,
+      "file_bytes": 5089,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_boy_winter_seat0_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 260,
+      "pixels_sha256": "793d76d4cb2f321b53c68f787e7784e4aa69b539a923f8d05dcf616eb5cfc9e7",
+      "sha256": "3bac08432b7f3993c522dee6fdba6f3387b4282bbff2dcd7c736216f1776f33d",
+      "transparent_padding_bytes": 41340,
+      "transparent_padding_fraction": 0.3402469135802469,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.48068008253168626,
+        0.698863777938355
+      ],
+      "content_band_coverage": [
+        0.7229072031148605,
+        0.3725124378109453
+      ],
+      "content_bbox": [
+        35,
+        163,
+        102,
+        210
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.543982216576691,
+      "content_height": 47,
+      "content_row_max": 0.9850746268656716,
+      "content_width": 67,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 83,
+      "file_bytes": 1015,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_boy_winter_seat0_mb",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "c5a18148638b7f01c1c2af44f7035012b6ee54176c26ac8d756268bd3e0f65f4",
+      "sha256": "ebad8d5e425a8b43c3a71407be62c18fec7c0dfdfcb1368ddde303e7f303045d",
+      "transparent_padding_bytes": 108904,
+      "transparent_padding_fraction": 0.8963292181069958,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.29641090652146806,
+        0.6604551691921404
+      ],
+      "content_band_coverage": [
+        0.47266076241817484,
+        0.1320861678004535
+      ],
+      "content_bbox": [
+        22,
+        69,
+        120,
+        176
+      ],
+      "content_column_max": 0.5794392523364486,
+      "content_coverage": 0.30078199504100706,
+      "content_height": 107,
+      "content_row_max": 0.6020408163265306,
+      "content_width": 98,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 83,
+      "file_bytes": 1468,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_boy_winter_seat0_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "2d0dde51b7936d6c05fab3a9e83a7b00a07696ec7c9c4bc0967c0fd944e36735",
+      "sha256": "0ed8ddcd269d8523e98cbca9c3ec693dc426dc305ae18e7cb15aa4c83f66a7a6",
+      "transparent_padding_bytes": 79556,
+      "transparent_padding_fraction": 0.6547818930041153,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.35252785631132544,
+        0.5269074296385221
+      ],
+      "content_band_coverage": [
+        0.2578031212484994,
+        0.45918367346938777
+      ],
+      "content_bbox": [
+        0,
+        58,
+        98,
+        194
+      ],
+      "content_column_max": 0.5588235294117647,
+      "content_coverage": 0.3584933973589436,
+      "content_height": 136,
+      "content_row_max": 0.7653061224489796,
+      "content_width": 98,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 155,
+      "file_bytes": 2590,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_boy_winter_seat0_mt",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "da7e5c69c09ea78a959684b74b082047544e2a8215162ad75c73b7ab00a62382",
+      "sha256": "5ed4cef4c93ae3d99520e9309d9df13aafb97c8552613cc47458d03ee8f1eeb3",
+      "transparent_padding_bytes": 68188,
+      "transparent_padding_fraction": 0.5612181069958848,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.43736598256481213,
+        0.5789353267011246
+      ],
+      "content_band_coverage": [
+        0.6995349820333967,
+        0.4944653299916458
+      ],
+      "content_bbox": [
+        0,
+        58,
+        114,
+        225
+      ],
+      "content_column_max": 0.8383233532934131,
+      "content_coverage": 0.5963861750183843,
+      "content_height": 167,
+      "content_row_max": 0.9210526315789473,
+      "content_width": 114,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 470,
+      "file_bytes": 5097,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_boy_winter_seat1_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 284,
+      "pixels_sha256": "776901ba988517eb0a82cd8c18a9f4083f342d282d2888c8cff03d5af388b3fe",
+      "sha256": "ee250e1181eab60522cc0f5b3aef16456aea2077e9e21b24db340d18f15957e9",
+      "transparent_padding_bytes": 45348,
+      "transparent_padding_fraction": 0.37323456790123455,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.47122634251423295,
+        0.6724081016717361
+      ],
+      "content_band_coverage": [
+        0.6635572139303483,
+        0.39365671641791045
+      ],
+      "content_bbox": [
+        35,
+        162,
+        102,
+        210
+      ],
+      "content_column_max": 0.9791666666666666,
+      "content_coverage": 0.5286069651741293,
+      "content_height": 48,
+      "content_row_max": 0.9552238805970149,
+      "content_width": 67,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 81,
+      "file_bytes": 1041,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_boy_winter_seat1_mb",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "58761764f154d6292caf7eafe52c3c1056b0b33445aa2b323308a69184e3d5ce",
+      "sha256": "d470cf9dd0ce75ab9dc7f9259ad183f9ca3d5f5dd80f46d8de18696b56c620d3",
+      "transparent_padding_bytes": 108636,
+      "transparent_padding_fraction": 0.8941234567901235,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.3429259292592926,
+        0.48187883777571955
+      ],
+      "content_band_coverage": [
+        0.5359261700725115,
+        0.46868820039551745
+      ],
+      "content_bbox": [
+        22,
+        69,
+        104,
+        143
+      ],
+      "content_column_max": 0.8378378378378378,
+      "content_coverage": 0.5023071852340145,
+      "content_height": 74,
+      "content_row_max": 0.7195121951219512,
+      "content_width": 82,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 78,
+      "file_bytes": 1426,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_boy_winter_seat1_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "4a4597f86d4c7dda111295d3aecab902d2effbd5dc124aee8c3e54ddbd9d2657",
+      "sha256": "1064719c176cc135abda99e242873dc50a9d96297b6c80954723a568660cc30c",
+      "transparent_padding_bytes": 97228,
+      "transparent_padding_fraction": 0.8002304526748971,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.35616216410834944,
+        0.5454499614500005
+      ],
+      "content_band_coverage": [
+        0.2604608853850819,
+        0.4804426925409339
+      ],
+      "content_bbox": [
+        0,
+        58,
+        97,
+        194
+      ],
+      "content_column_max": 0.5588235294117647,
+      "content_coverage": 0.3704517889630079,
+      "content_height": 136,
+      "content_row_max": 0.7731958762886598,
+      "content_width": 97,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 158,
+      "file_bytes": 2564,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_boy_winter_seat1_mt",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "75832fca3eaaa43e4bdbad8d430061ee155b3b019485c357dbbdec6484a1f20c",
+      "sha256": "b2219ec1e68ba97c67532febf1c30b25e121f755945b47318bb4726b7fe972ed",
+      "transparent_padding_bytes": 68732,
+      "transparent_padding_fraction": 0.5656954732510288,
+      "width": 135
     },
     {
       "content_band_centre_x": [
@@ -7527,6 +9219,294 @@
     },
     {
       "content_band_centre_x": [
+        0.4063062925649962,
+        0.5662525017432962
+      ],
+      "content_band_coverage": [
+        0.6120236178207192,
+        0.5091198303287381
+      ],
+      "content_bbox": [
+        4,
+        62,
+        119,
+        225
+      ],
+      "content_column_max": 0.8282208588957055,
+      "content_coverage": 0.560256068284876,
+      "content_height": 163,
+      "content_row_max": 0.8695652173913043,
+      "content_width": 115,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 389,
+      "file_bytes": 4645,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_girl_summer_seat0_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 176,
+      "pixels_sha256": "5d10236673781a1e0bbc547de2be5e434fd04a4e7b7c464a6c05a321653d17d6",
+      "sha256": "545d9c20ef1b40d47823a5305c0b47a333e3f761f237225f34e81548e1b5b51b",
+      "transparent_padding_bytes": 46520,
+      "transparent_padding_fraction": 0.382880658436214,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.48270553365370783,
+        0.500269412104301
+      ],
+      "content_band_coverage": [
+        0.5662538699690403,
+        0.49353383458646616
+      ],
+      "content_bbox": [
+        4,
+        62,
+        99,
+        131
+      ],
+      "content_column_max": 0.8695652173913043,
+      "content_coverage": 0.5293668954996186,
+      "content_height": 69,
+      "content_row_max": 0.6631578947368421,
+      "content_width": 95,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 88,
+      "file_bytes": 1729,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_girl_summer_seat0_mh",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "d3b18775d9323434d9d6193649e97823bc5665989304f08c77b9a9233298168c",
+      "sha256": "c9118a2d4563d779af9b3193022b8ae6d818f01b22d6a07064d0708748ded069",
+      "transparent_padding_bytes": 95280,
+      "transparent_padding_fraction": 0.7841975308641975,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.2913534093412646,
+        0.5890379371190247
+      ],
+      "content_band_coverage": [
+        0.24246794871794872,
+        0.3330128205128205
+      ],
+      "content_bbox": [
+        23,
+        87,
+        119,
+        217
+      ],
+      "content_column_max": 0.5153846153846153,
+      "content_coverage": 0.2877403846153846,
+      "content_height": 130,
+      "content_row_max": 0.6875,
+      "content_width": 96,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 112,
+      "file_bytes": 1963,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_girl_summer_seat0_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "abec860f66d12aad5ea97aec1cbe70018c2503a8a3b57933f63c9aa16bb3cbac",
+      "sha256": "44c48746490a6d7a75fd3da357ce9a073e9917960bddafddc144973261a9c27e",
+      "transparent_padding_bytes": 71580,
+      "transparent_padding_fraction": 0.5891358024691358,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.42663463405983737,
+        0.4107800804467858
+      ],
+      "content_band_coverage": [
+        0.6542994325621999,
+        0.5059071729957806
+      ],
+      "content_bbox": [
+        18,
+        130,
+        97,
+        189
+      ],
+      "content_column_max": 0.9661016949152542,
+      "content_coverage": 0.578845741257241,
+      "content_height": 59,
+      "content_row_max": 0.9873417721518988,
+      "content_width": 79,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 117,
+      "file_bytes": 1403,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_girl_summer_seat0_mt",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "42cc9dc0c3fd4205d559b943b434e68ba268299127132b971e6c7d443b2bf61f",
+      "sha256": "370ee78e99230007522829b05c5d7c8b05a361c7ec738401f3852033f1fd598d",
+      "transparent_padding_bytes": 102856,
+      "transparent_padding_fraction": 0.8465514403292181,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.463969204943417,
+        0.5631612851276271
+      ],
+      "content_band_coverage": [
+        0.705050505050505,
+        0.5006651884700665
+      ],
+      "content_bbox": [
+        4,
+        62,
+        114,
+        225
+      ],
+      "content_column_max": 0.8650306748466258,
+      "content_coverage": 0.6022308979364194,
+      "content_height": 163,
+      "content_row_max": 0.9636363636363636,
+      "content_width": 110,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 416,
+      "file_bytes": 4605,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_girl_summer_seat1_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 210,
+      "pixels_sha256": "fd4951823da7b992f91da45b7e80f9355e0fe61a324087d3ea67f3f03b3997ac",
+      "sha256": "6407b9de65c7fd3c6788aa2b371b07d87767a0b142e255c82bf7b528d6098c60",
+      "transparent_padding_bytes": 49780,
+      "transparent_padding_fraction": 0.4097119341563786,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.48784069890534304,
+        0.43107984442919245
+      ],
+      "content_band_coverage": [
+        0.5722778473091364,
+        0.42401215805471126
+      ],
+      "content_bbox": [
+        4,
+        62,
+        98,
+        131
+      ],
+      "content_column_max": 0.8695652173913043,
+      "content_coverage": 0.49707061362935556,
+      "content_height": 69,
+      "content_row_max": 0.6702127659574468,
+      "content_width": 94,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 90,
+      "file_bytes": 1670,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_girl_summer_seat1_mh",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "23c3c6f1794fd70fb7f20528a62cae55cb4f533ab493a58b7e1ea7cd504e8077",
+      "sha256": "a5b8635d13a081a73069abaff72115d0de52fce93161a71415d486077af63ef2",
+      "transparent_padding_bytes": 95556,
+      "transparent_padding_fraction": 0.7864691358024691,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.4277158452094137,
+        0.6129203277351425
+      ],
+      "content_band_coverage": [
+        0.36713215948188627,
+        0.33697632058287796
+      ],
+      "content_bbox": [
+        23,
+        87,
+        104,
+        209
+      ],
+      "content_column_max": 0.5409836065573771,
+      "content_coverage": 0.3520542400323821,
+      "content_height": 122,
+      "content_row_max": 0.7654320987654321,
+      "content_width": 81,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 110,
+      "file_bytes": 1865,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_girl_summer_seat1_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "8b39e3c5ab56550ac507d3b54f091400eca4be1e738379b90667e61d0dddcf96",
+      "sha256": "056bf5c34de1eee3af7eadfcfd65b6d4d87d19783be425fc8a14a51b3c0e5bb6",
+      "transparent_padding_bytes": 81972,
+      "transparent_padding_fraction": 0.6746666666666666,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.48195167396190697,
+        0.39004117736769867
+      ],
+      "content_band_coverage": [
+        0.7472719336534265,
+        0.490295358649789
+      ],
+      "content_bbox": [
+        18,
+        130,
+        97,
+        189
+      ],
+      "content_column_max": 0.9661016949152542,
+      "content_coverage": 0.6166058785668311,
+      "content_height": 59,
+      "content_row_max": 0.9493670886075949,
+      "content_width": 79,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 122,
+      "file_bytes": 1454,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_girl_summer_seat1_mt",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "fa1cb19a399aa3b0f053631487f15ca8b84cc6d2c5e75963724d7c8b4d078bd6",
+      "sha256": "12a2bb59dcee95a683e3a13a1804dda76bb1fe30288b8141b5a338487ac72e16",
+      "transparent_padding_bytes": 102856,
+      "transparent_padding_fraction": 0.8465514403292181,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
         0.49361548561468704,
         0.49716080285542114
       ],
@@ -8063,6 +10043,726 @@
       "sha256": "0de7606f6ed95ada2b81dcb698c89bdd142d200e77fb690648444bd004bb0331",
       "transparent_padding_bytes": 100236,
       "transparent_padding_fraction": 0.8499185999186,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.4067653148215808,
+        0.5650893549492363
+      ],
+      "content_band_coverage": [
+        0.6132045088566828,
+        0.5113467656415694
+      ],
+      "content_bbox": [
+        4,
+        62,
+        119,
+        225
+      ],
+      "content_column_max": 0.8466257668711656,
+      "content_coverage": 0.561963190184049,
+      "content_height": 163,
+      "content_row_max": 0.8608695652173913,
+      "content_width": 115,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 331,
+      "file_bytes": 4484,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_girl_swim_seat0_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 137,
+      "pixels_sha256": "b1ce9b96ced27928795de421879bfbf02c9a07bd44345ab65da7073a534835e7",
+      "sha256": "a77eb94bf243a083e694d146263eddc8d0fd9e1063799e06a1f2305967bd5b9e",
+      "transparent_padding_bytes": 46520,
+      "transparent_padding_fraction": 0.382880658436214,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.48270553365370783,
+        0.500269412104301
+      ],
+      "content_band_coverage": [
+        0.5662538699690403,
+        0.49353383458646616
+      ],
+      "content_bbox": [
+        4,
+        62,
+        99,
+        131
+      ],
+      "content_column_max": 0.8695652173913043,
+      "content_coverage": 0.5293668954996186,
+      "content_height": 69,
+      "content_row_max": 0.6631578947368421,
+      "content_width": 95,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 88,
+      "file_bytes": 1729,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_girl_swim_seat0_mh",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "03518c534d14255d84c23910930fa6973d65e425b2509cf47a0cf8aabf9f6df3",
+      "sha256": "1727f907d68e9a7d5ee173efa19f754ab16f08e9b4edf275c0c07ace8e04112c",
+      "transparent_padding_bytes": 95280,
+      "transparent_padding_fraction": 0.7841975308641975,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.34874047503242545,
+        0.5995997060643564
+      ],
+      "content_band_coverage": [
+        0.3103864734299517,
+        0.48792270531400966
+      ],
+      "content_bbox": [
+        23,
+        87,
+        119,
+        225
+      ],
+      "content_column_max": 0.6811594202898551,
+      "content_coverage": 0.3991545893719807,
+      "content_height": 138,
+      "content_row_max": 0.8541666666666666,
+      "content_width": 96,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 158,
+      "file_bytes": 2625,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_girl_swim_seat0_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "cd8092ddd406c7463756882c86b1c56bc011dc1b8c6ea457bbd8f45945b47305",
+      "sha256": "c7f05c338ba54f751453d143784acce3259bfcaac5df002233f50c4f1e8d4e76",
+      "transparent_padding_bytes": 68508,
+      "transparent_padding_fraction": 0.5638518518518518,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.3793528141449588,
+        0.2901734501904281
+      ],
+      "content_band_coverage": [
+        0.5317018909899889,
+        0.3779569892473118
+      ],
+      "content_bbox": [
+        18,
+        130,
+        80,
+        189
+      ],
+      "content_column_max": 0.9661016949152542,
+      "content_coverage": 0.45352651722252596,
+      "content_height": 59,
+      "content_row_max": 0.8064516129032258,
+      "content_width": 62,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 58,
+      "file_bytes": 997,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_girl_swim_seat0_mt",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "73fd5f5c7f06a91b3bb85c30d68ccf5e8f7e722b963b80e4767fca11bf891e2e",
+      "sha256": "cc91fa6bac0c10d60bba59e555458fc2358c35d54efa1e2885d557296d8c6cf9",
+      "transparent_padding_bytes": 106868,
+      "transparent_padding_fraction": 0.8795720164609053,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.451355286374609,
+        0.4674143458140005
+      ],
+      "content_band_coverage": [
+        0.6219724340960792,
+        0.6814727463312369
+      ],
+      "content_bbox": [
+        88,
+        1,
+        247,
+        96
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.6520357497517378,
+      "content_height": 95,
+      "content_row_max": 0.9937106918238994,
+      "content_width": 159,
+      "decoded_bytes": 95616,
+      "distinct_colour_count": 329,
+      "file_bytes": 3955,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 96,
+      "mode": "RGBA",
+      "name": "person_girl_swim_seat2_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 149,
+      "pixels_sha256": "4ca73ca1a89167af548c932a6e0f85a68ecb68857b3f698763f590e07784e27b",
+      "sha256": "a98d3fd9d405ba6f42ba2b9d91b8e5e01d700ed222ffbff18aa444275ac7c371",
+      "transparent_padding_bytes": 35196,
+      "transparent_padding_fraction": 0.36809738955823296,
+      "width": 249
+    },
+    {
+      "content_band_centre_x": [
+        0.4884041093417109,
+        0.48141008779140504
+      ],
+      "content_band_coverage": [
+        0.5096996245306633,
+        0.5481004901960784
+      ],
+      "content_bbox": [
+        88,
+        1,
+        156,
+        96
+      ],
+      "content_column_max": 0.6842105263157895,
+      "content_coverage": 0.5291021671826626,
+      "content_height": 95,
+      "content_row_max": 0.8088235294117647,
+      "content_width": 68,
+      "decoded_bytes": 95616,
+      "distinct_colour_count": 95,
+      "file_bytes": 1686,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 96,
+      "mode": "RGBA",
+      "name": "person_girl_swim_seat2_mh",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "64a7b4aac93b452c8d9dde1da66c9816ef6106c3f6e3f40b636b0fc5def92bc5",
+      "sha256": "4e420ffe10ac966b9005298c127006d30e197a57b59576e159e5d9d6b7ef9a95",
+      "transparent_padding_bytes": 69776,
+      "transparent_padding_fraction": 0.7297523427041499,
+      "width": 249
+    },
+    {
+      "content_band_centre_x": [
+        0.5321676564107359,
+        0.5597176370548219
+      ],
+      "content_band_coverage": [
+        0.5606060606060606,
+        0.5086505190311419
+      ],
+      "content_bbox": [
+        111,
+        17,
+        247,
+        84
+      ],
+      "content_column_max": 0.8507462686567164,
+      "content_coverage": 0.5342405618964003,
+      "content_height": 67,
+      "content_row_max": 0.9117647058823529,
+      "content_width": 136,
+      "decoded_bytes": 95616,
+      "distinct_colour_count": 145,
+      "file_bytes": 2054,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 96,
+      "mode": "RGBA",
+      "name": "person_girl_swim_seat2_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "91d767033ccdb97b852fe40208aa092c7ab4bafe6783ae1f1d00ff301e9019f8",
+      "sha256": "093eb593ccc1107d1a1ad81653887ca05237a773514ed863720f63bf7b72c6f2",
+      "transparent_padding_bytes": 59168,
+      "transparent_padding_fraction": 0.6188085676037484,
+      "width": 249
+    },
+    {
+      "content_band_centre_x": [
+        0.4758375266331203,
+        0.4815986465503256
+      ],
+      "content_band_coverage": [
+        0.41148325358851673,
+        0.4024455077086656
+      ],
+      "content_bbox": [
+        157,
+        18,
+        214,
+        84
+      ],
+      "content_column_max": 0.7727272727272727,
+      "content_coverage": 0.4069643806485912,
+      "content_height": 66,
+      "content_row_max": 0.9824561403508771,
+      "content_width": 57,
+      "decoded_bytes": 95616,
+      "distinct_colour_count": 67,
+      "file_bytes": 797,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 96,
+      "mode": "RGBA",
+      "name": "person_girl_swim_seat2_mt",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "41919b0e89fb9c9eaa5be0b476c21458879381fe6887a58264da55907e288d21",
+      "sha256": "5d4d3a10cef958c3fc57fd557f4c8e50cf78d0ee660f6d11dfeee26c3a8f13f5",
+      "transparent_padding_bytes": 80568,
+      "transparent_padding_fraction": 0.8426204819277109,
+      "width": 249
+    },
+    {
+      "content_band_centre_x": [
+        0.49361548561468704,
+        0.49716080285542114
+      ],
+      "content_band_coverage": [
+        0.736968085106383,
+        0.6028368794326241
+      ],
+      "content_bbox": [
+        13,
+        91,
+        107,
+        252
+      ],
+      "content_column_max": 0.9937888198757764,
+      "content_coverage": 0.6694859257301441,
+      "content_height": 161,
+      "content_row_max": 1.0,
+      "content_width": 94,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 364,
+      "file_bytes": 4605,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_girl_swim_walk0_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 143,
+      "pixels_sha256": "ebbf1dbf0541ff4f77f8c7bb63812271c6bdeada84fa751d3cccdc7c3a3e960c",
+      "sha256": "4833ed1271f81602d1b91c2a25c2ae9ceeb4a5acb01400fa8bcc49ff506d9d51",
+      "transparent_padding_bytes": 57400,
+      "transparent_padding_fraction": 0.48670465337132,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.48380681818181814,
+        0.5029859621002559
+      ],
+      "content_band_coverage": [
+        0.5506883604505632,
+        0.5003039513677812
+      ],
+      "content_bbox": [
+        13,
+        91,
+        107,
+        160
+      ],
+      "content_column_max": 0.8260869565217391,
+      "content_coverage": 0.5251310514955289,
+      "content_height": 69,
+      "content_row_max": 0.6702127659574468,
+      "content_width": 94,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 94,
+      "file_bytes": 1652,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_girl_swim_walk0_mh",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "2cd08e13bc140038d3cccd611af968c3d40adb5bc8a79b95a2d75f75f02c539d",
+      "sha256": "3ceeb10d65b2590719f63507b0b52fb19b7fb398a97b81ee21e83a807a884084",
+      "transparent_padding_bytes": 91992,
+      "transparent_padding_fraction": 0.78001628001628,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.4740255647438483,
+        0.47578828828828834
+      ],
+      "content_band_coverage": [
+        0.43243243243243246,
+        0.5663574021782977
+      ],
+      "content_bbox": [
+        25,
+        118,
+        99,
+        252
+      ],
+      "content_column_max": 0.8805970149253731,
+      "content_coverage": 0.49939491730536506,
+      "content_height": 134,
+      "content_row_max": 0.7162162162162162,
+      "content_width": 74,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 156,
+      "file_bytes": 2702,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_girl_swim_walk0_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "7d356b30199b2ec2faaa4646e2982e858d8a97fe0778c82b7bb7b225c1631494",
+      "sha256": "b6ba7073b21251324f653f195d880d71222183868fc2609ca8c426e401a605ed",
+      "transparent_padding_bytes": 78272,
+      "transparent_padding_fraction": 0.6636819970153304,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.4580928430079156,
+        0.48663706434316356
+      ],
+      "content_band_coverage": [
+        0.4084051724137931,
+        0.3885416666666667
+      ],
+      "content_bbox": [
+        27,
+        160,
+        91,
+        219
+      ],
+      "content_column_max": 0.8813559322033898,
+      "content_coverage": 0.3983050847457627,
+      "content_height": 59,
+      "content_row_max": 0.703125,
+      "content_width": 64,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 75,
+      "file_bytes": 1351,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_girl_swim_walk0_mt",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "f54148c06384b63b47707dcb3c186b16f3e678ab4accf3e1934f1a19588a9241",
+      "sha256": "402d8f7d9bfd309649939d7e0c34fc1f25f0474fb2e5c8f0771549f9e691ce65",
+      "transparent_padding_bytes": 102832,
+      "transparent_padding_fraction": 0.8719305385972053,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.4902198202915354,
+        0.48526510856710925
+      ],
+      "content_band_coverage": [
+        0.7406578947368421,
+        0.5610136452241715
+      ],
+      "content_bbox": [
+        13,
+        91,
+        108,
+        252
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.6502778685845048,
+      "content_height": 161,
+      "content_row_max": 0.9894736842105263,
+      "content_width": 95,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 360,
+      "file_bytes": 4094,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_girl_swim_walk1_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 150,
+      "pixels_sha256": "ae84bd798d42c1cd329beafe164f9a4885b003d883439b658d64f055b3cda324",
+      "sha256": "534f8f9982f763e343496917273f0a2c4bbe354aacffe55f0130e31bff1e172e",
+      "transparent_padding_bytes": 56756,
+      "transparent_padding_fraction": 0.48124406457739793,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.4843604174326197,
+        0.5003901043529144
+      ],
+      "content_band_coverage": [
+        0.5596992481203007,
+        0.4869172932330827
+      ],
+      "content_bbox": [
+        13,
+        91,
+        108,
+        161
+      ],
+      "content_column_max": 0.8571428571428571,
+      "content_coverage": 0.5233082706766917,
+      "content_height": 70,
+      "content_row_max": 0.6631578947368421,
+      "content_width": 95,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 93,
+      "file_bytes": 1740,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_girl_swim_walk1_mh",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "f10f7751e6bed078343ac9bdd072810beba013eb5a07c36ebbfb70ee35ab60b3",
+      "sha256": "4ec5d16f6345cc4804569073a6676e45a2c994d4f8a625743e0cc3acfc736fd6",
+      "transparent_padding_bytes": 91336,
+      "transparent_padding_fraction": 0.7744539411206078,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.4947827377639245,
+        0.5127298527759712
+      ],
+      "content_band_coverage": [
+        0.4690045248868778,
+        0.5886877828054299
+      ],
+      "content_bbox": [
+        27,
+        116,
+        92,
+        252
+      ],
+      "content_column_max": 0.8676470588235294,
+      "content_coverage": 0.5288461538461539,
+      "content_height": 136,
+      "content_row_max": 0.8769230769230769,
+      "content_width": 65,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 155,
+      "file_bytes": 2228,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_girl_swim_walk1_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "24bdca998147dcfb6d3efa2718b2766d8f3a8f065de612d8b7da8a0e1efad4c1",
+      "sha256": "b3fbbf55eec781ee4dd5a8e6cd3327673433c90e5a800587b7d028bee77aa2d6",
+      "transparent_padding_bytes": 82576,
+      "transparent_padding_fraction": 0.7001763668430335,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.49449810606060607,
+        0.5157214506172839
+      ],
+      "content_band_coverage": [
+        0.44450431034482757,
+        0.4364224137931034
+      ],
+      "content_bbox": [
+        27,
+        160,
+        91,
+        218
+      ],
+      "content_column_max": 0.9827586206896551,
+      "content_coverage": 0.4404633620689655,
+      "content_height": 58,
+      "content_row_max": 0.78125,
+      "content_width": 64,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 68,
+      "file_bytes": 1007,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_girl_swim_walk1_mt",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "74ee004e8096ab91618162bfa413c0eec94bf908305924b71431facb2557a7fa",
+      "sha256": "4e7b603eb7688412711a6c7429198f61ef39542661feed9402cc2260b52a1697",
+      "transparent_padding_bytes": 103088,
+      "transparent_padding_fraction": 0.8741012074345408,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.4848383321519287,
+        0.4752759108270898
+      ],
+      "content_band_coverage": [
+        0.734765625,
+        0.5908854166666667
+      ],
+      "content_bbox": [
+        13,
+        92,
+        109,
+        252
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.6628255208333333,
+      "content_height": 160,
+      "content_row_max": 0.9895833333333334,
+      "content_width": 96,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 360,
+      "file_bytes": 4352,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_girl_swim_walk2_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 141,
+      "pixels_sha256": "5a2ebe3946fbf2ee8fd830ac7f6a5777ea5261cfd3668cec3915252b88dd49a3",
+      "sha256": "97636e1ff01147201a5b063f1fa8822f374f1fc97413b1e3c447cd1b3b2f0de8",
+      "transparent_padding_bytes": 56496,
+      "transparent_padding_fraction": 0.479039479039479,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.4749457762557077,
+        0.4959446816360953
+      ],
+      "content_band_coverage": [
+        0.5591299019607843,
+        0.4705357142857143
+      ],
+      "content_bbox": [
+        13,
+        92,
+        109,
+        161
+      ],
+      "content_column_max": 0.8695652173913043,
+      "content_coverage": 0.5141908212560387,
+      "content_height": 69,
+      "content_row_max": 0.6666666666666666,
+      "content_width": 96,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 96,
+      "file_bytes": 1686,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_girl_swim_walk2_mh",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "abd74d88c962bbef17790910f8c2e24e273d68f9614af63ae2f24eeb899c1b6e",
+      "sha256": "79b52c661a926d00a37fda460f90537b4329406e9bdbc98808cd6e5e7104a02e",
+      "transparent_padding_bytes": 91440,
+      "transparent_padding_fraction": 0.7753357753357754,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.5109613162383756,
+        0.5031074620660986
+      ],
+      "content_band_coverage": [
+        0.37541703248463565,
+        0.39754170324846355
+      ],
+      "content_bbox": [
+        16,
+        118,
+        101,
+        252
+      ],
+      "content_column_max": 0.6044776119402985,
+      "content_coverage": 0.38647936786654963,
+      "content_height": 134,
+      "content_row_max": 0.6941176470588235,
+      "content_width": 85,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 168,
+      "file_bytes": 2621,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_girl_swim_walk2_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "477631399ac4b4232322f722bd947d6631e27896d0a9c0f39f0f1c60d7d82ff6",
+      "sha256": "4df3a1838dcf800a8f21ceb48d7a270f3c31d42308c8a379af81e47b14e15cfe",
+      "transparent_padding_bytes": 72376,
+      "transparent_padding_fraction": 0.613688780355447,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.4811241238576879,
+        0.514933125568108
+      ],
+      "content_band_coverage": [
+        0.5977011494252874,
+        0.7895424836601307
+      ],
+      "content_bbox": [
+        34,
+        160,
+        85,
+        219
+      ],
+      "content_column_max": 0.9661016949152542,
+      "content_coverage": 0.6952475905616484,
+      "content_height": 59,
+      "content_row_max": 0.9215686274509803,
+      "content_width": 51,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 54,
+      "file_bytes": 928,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_girl_swim_walk2_mt",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "881879bd65146349f08772dc4ad3bc52d127ced8407f3b385b2899c9a70308c3",
+      "sha256": "42786288ed05c49c999d739c7cc663f4fc98c31a169ce8a17fcbf11d93788cb1",
+      "transparent_padding_bytes": 105900,
+      "transparent_padding_fraction": 0.8979446479446479,
       "width": 117
     },
     {
@@ -8676,6 +11376,330 @@
       "transparent_padding_bytes": 8208,
       "transparent_padding_fraction": 0.08163265306122448,
       "width": 147
+    },
+    {
+      "content_band_centre_x": [
+        0.3450764802071268,
+        0.5139091101973925
+      ],
+      "content_band_coverage": [
+        0.4878997407087295,
+        0.5679559204840103
+      ],
+      "content_bbox": [
+        15,
+        47,
+        119,
+        225
+      ],
+      "content_column_max": 0.8314606741573034,
+      "content_coverage": 0.5279278305963699,
+      "content_height": 178,
+      "content_row_max": 0.9134615384615384,
+      "content_width": 104,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 481,
+      "file_bytes": 4561,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_girl_winter_seat0_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 267,
+      "pixels_sha256": "e880f17c5157d77a1ddc69d90640a23782d594d9916565517bd1cd6573b61db8",
+      "sha256": "da6bc945b6ea3ba3fb5a4ab4dcb1a96251386e9ef2654903d34501cbabdefbd5",
+      "transparent_padding_bytes": 47452,
+      "transparent_padding_fraction": 0.3905514403292181,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.4776689346121267,
+        0.6845994914176732
+      ],
+      "content_band_coverage": [
+        0.7001262626262627,
+        0.3466666666666667
+      ],
+      "content_bbox": [
+        36,
+        162,
+        102,
+        211
+      ],
+      "content_column_max": 0.9795918367346939,
+      "content_coverage": 0.5197897340754484,
+      "content_height": 49,
+      "content_row_max": 0.9696969696969697,
+      "content_width": 66,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 80,
+      "file_bytes": 1000,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_girl_winter_seat0_mb",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "fb36d09b81cd67a57838f883de32a93753ffadfa0481c3456db6b1e76e27919d",
+      "sha256": "3061e7d168761e81e3f14e462937254f8cf4df4a040b3d80176951aa7388515f",
+      "transparent_padding_bytes": 108564,
+      "transparent_padding_fraction": 0.8935308641975309,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.4412680188799592,
+        0.5671641791044776
+      ],
+      "content_band_coverage": [
+        0.48507462686567165,
+        0.13511390416339356
+      ],
+      "content_bbox": [
+        18,
+        58,
+        85,
+        95
+      ],
+      "content_column_max": 0.5135135135135135,
+      "content_coverage": 0.3053650665590964,
+      "content_height": 37,
+      "content_row_max": 0.9552238805970149,
+      "content_width": 67,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 51,
+      "file_bytes": 854,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_girl_winter_seat0_mh",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "53c61ea8ad4b9092f7c0ea4ad53d41c0878081f6c91fd6dc87f8ddfa4222427f",
+      "sha256": "e3f4f421c212fff3e35f8f726d9e9e5edd2e8930a1ccfe3347044a5074b2c775",
+      "transparent_padding_bytes": 111584,
+      "transparent_padding_fraction": 0.9183868312757202,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.30851754970850215,
+        0.7718777052018573
+      ],
+      "content_band_coverage": [
+        0.44403534609720174,
+        0.12562934548070007
+      ],
+      "content_bbox": [
+        22,
+        90,
+        119,
+        175
+      ],
+      "content_column_max": 0.5176470588235295,
+      "content_coverage": 0.2829593693147362,
+      "content_height": 85,
+      "content_row_max": 0.5876288659793815,
+      "content_width": 97,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 74,
+      "file_bytes": 1443,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_girl_winter_seat0_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "96d3dfaf7439c5372822ac01715c0363488da5f3b289eb4dda15f76f9fad54a9",
+      "sha256": "ac05169c2380d735203aea859d71e8122eed079fbe239f0ce29a2ab080cce408",
+      "transparent_padding_bytes": 88520,
+      "transparent_padding_fraction": 0.728559670781893,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.4630101302460202,
+        0.3672791519434629
+      ],
+      "content_band_coverage": [
+        0.6354022988505748,
+        0.3903448275862069
+      ],
+      "content_bbox": [
+        22,
+        135,
+        97,
+        193
+      ],
+      "content_column_max": 0.8793103448275862,
+      "content_coverage": 0.5128735632183908,
+      "content_height": 58,
+      "content_row_max": 0.9866666666666667,
+      "content_width": 75,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 115,
+      "file_bytes": 1403,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_girl_winter_seat0_mt",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "2ff8b670154b6c69cf4367f5fb5742500ad24ba6b2401a54d5e00723c3003493",
+      "sha256": "2723b98d91ded5a228946fe521d4521874ba752c0ad99bbaf47db8d66c8ba4dd",
+      "transparent_padding_bytes": 104100,
+      "transparent_padding_fraction": 0.8567901234567902,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.42506019862165917,
+        0.5141023861398288
+      ],
+      "content_band_coverage": [
+        0.5936897060492566,
+        0.5698558619906935
+      ],
+      "content_bbox": [
+        15,
+        47,
+        114,
+        225
+      ],
+      "content_column_max": 0.8314606741573034,
+      "content_coverage": 0.581772784019975,
+      "content_height": 178,
+      "content_row_max": 0.8181818181818182,
+      "content_width": 99,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 508,
+      "file_bytes": 4692,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_girl_winter_seat1_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 286,
+      "pixels_sha256": "d4b71943f73a535a26f3346a1a33820187a9eaa24e3e7ebbdac04bad12d89da4",
+      "sha256": "bb91069325c2e1efe3fbf260f5ba6ff61c19cfdb5c1bbe3bd556a3e30ed1c3af",
+      "transparent_padding_bytes": 51012,
+      "transparent_padding_fraction": 0.41985185185185186,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.4822816072816073,
+        0.7048573210665835
+      ],
+      "content_band_coverage": [
+        0.7193675889328063,
+        0.3680555555555556
+      ],
+      "content_bbox": [
+        35,
+        163,
+        101,
+        210
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.5399742101869761,
+      "content_height": 47,
+      "content_row_max": 0.9848484848484849,
+      "content_width": 66,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 88,
+      "file_bytes": 1024,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_girl_winter_seat1_mb",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "8c3fd4e222c4aaf7b79d441f8ca1a97624c286d5c14074e35653b83aa7595779",
+      "sha256": "4eb13fe1ee12934adcf05d1b71f1d3e1a162019562fc12f9adf02d5f30296d03",
+      "transparent_padding_bytes": 109092,
+      "transparent_padding_fraction": 0.8978765432098765,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.35601066698627676,
+        0.5228427334829465
+      ],
+      "content_band_coverage": [
+        0.5727016885553471,
+        0.44670280036133697
+      ],
+      "content_bbox": [
+        22,
+        90,
+        104,
+        143
+      ],
+      "content_column_max": 0.8301886792452831,
+      "content_coverage": 0.5085135757017948,
+      "content_height": 53,
+      "content_row_max": 0.6951219512195121,
+      "content_width": 82,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 75,
+      "file_bytes": 1407,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_girl_winter_seat1_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "c2f411cb3f8b0b6f1242433f1e17b0961670bb2a479889165cdf5b16702bc413",
+      "sha256": "c1a6f2f80db009000f19c65c7d3241f5521726fd6c1937414508c6c24ff889a9",
+      "transparent_padding_bytes": 104116,
+      "transparent_padding_fraction": 0.8569218106995885,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.5246440032089851,
+        0.3898339060710195
+      ],
+      "content_band_coverage": [
+        0.6412037037037037,
+        0.4345878136200717
+      ],
+      "content_bbox": [
+        22,
+        132,
+        94,
+        193
+      ],
+      "content_column_max": 0.8360655737704918,
+      "content_coverage": 0.5362021857923497,
+      "content_height": 61,
+      "content_row_max": 0.8888888888888888,
+      "content_width": 72,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 124,
+      "file_bytes": 1425,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_girl_winter_seat1_mt",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "e65cbbbd1b10463a00ea404e318dedecc7c59695300af2a2cd1d20068d156a43",
+      "sha256": "f385439e5ef361a378381a9922029e541e24fc868456c0c8a0cf0aafc4d04a92",
+      "transparent_padding_bytes": 103932,
+      "transparent_padding_fraction": 0.8554074074074074,
+      "width": 135
     },
     {
       "content_band_centre_x": [
@@ -10011,6 +13035,330 @@
     },
     {
       "content_band_centre_x": [
+        0.31977174144919296,
+        0.5083470661929544
+      ],
+      "content_band_coverage": [
+        0.49796747967479676,
+        0.5167682926829268
+      ],
+      "content_bbox": [
+        11,
+        1,
+        134,
+        225
+      ],
+      "content_column_max": 0.7901785714285714,
+      "content_coverage": 0.5073678861788617,
+      "content_height": 224,
+      "content_row_max": 0.943089430894309,
+      "content_width": 123,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 327,
+      "file_bytes": 4405,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_man_summer_seat0_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 112,
+      "pixels_sha256": "57dc655696badf7bfd0c2355676fa756dec38a24e7498a28e836ade6fa1d9baf",
+      "sha256": "a9b2898dafbac6bd1aa10627cc9f03e0f69fffbf588c8e70ec137e5c8ed5cce0",
+      "transparent_padding_bytes": 11292,
+      "transparent_padding_fraction": 0.09293827160493827,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.5435707885304659,
+        0.7974530919661734
+      ],
+      "content_band_coverage": [
+        0.7459893048128342,
+        0.22994652406417113
+      ],
+      "content_bbox": [
+        29,
+        148,
+        117,
+        216
+      ],
+      "content_column_max": 0.9117647058823529,
+      "content_coverage": 0.4879679144385027,
+      "content_height": 68,
+      "content_row_max": 0.9772727272727273,
+      "content_width": 88,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 85,
+      "file_bytes": 987,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_man_summer_seat0_mb",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "6f1d2f6f78ae5ae24d0828f9344b1f07c594add213f5560d43ea61f073b0c473",
+      "sha256": "cd2fdb51f268c78baa0a64846bd3839322f24bd764022cd713971cf62a42a8dd",
+      "transparent_padding_bytes": 97564,
+      "transparent_padding_fraction": 0.8029958847736626,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.5234372066829359,
+        0.30970478452663724
+      ],
+      "content_band_coverage": [
+        0.7765306122448979,
+        0.4147783251231527
+      ],
+      "content_bbox": [
+        11,
+        1,
+        81,
+        58
+      ],
+      "content_column_max": 0.9122807017543859,
+      "content_coverage": 0.5924812030075188,
+      "content_height": 57,
+      "content_row_max": 0.9714285714285714,
+      "content_width": 70,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 78,
+      "file_bytes": 1258,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_man_summer_seat0_mh",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "69f4056847e830e4c4a389ed010c987b35b55d74479ad356a53c5eed15741c80",
+      "sha256": "9cd9b3e426b2b4eae3354bde75bc7e93cee18822cb3aa363e6f753bd004b7c84",
+      "transparent_padding_bytes": 105540,
+      "transparent_padding_fraction": 0.868641975308642,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.3229850857291628,
+        0.712744119743407
+      ],
+      "content_band_coverage": [
+        0.3696442687747036,
+        0.09472049689440994
+      ],
+      "content_bbox": [
+        19,
+        29,
+        134,
+        140
+      ],
+      "content_column_max": 0.5495495495495496,
+      "content_coverage": 0.23094398746572659,
+      "content_height": 111,
+      "content_row_max": 0.5565217391304348,
+      "content_width": 115,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 79,
+      "file_bytes": 1629,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_man_summer_seat0_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "c9a5810c466a29a7047086936726ff26ce6aaacd77cb527014a2dc3ed22f01ad",
+      "sha256": "491f29ba705f05d7f89a2fe3560b54ffb6ce5780bd5315d7f399c853322e1f45",
+      "transparent_padding_bytes": 70440,
+      "transparent_padding_fraction": 0.5797530864197531,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.39618311731472244,
+        0.3505655466161855
+      ],
+      "content_band_coverage": [
+        0.7164285714285714,
+        0.503095238095238
+      ],
+      "content_bbox": [
+        14,
+        84,
+        114,
+        168
+      ],
+      "content_column_max": 0.9880952380952381,
+      "content_coverage": 0.6097619047619047,
+      "content_height": 84,
+      "content_row_max": 0.95,
+      "content_width": 100,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 112,
+      "file_bytes": 1585,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_man_summer_seat0_mt",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "23bfe3a2e1554056a2719004a7210f9767685831fd3203d3f116e3973ed716c0",
+      "sha256": "b3c449029848efd1e4e01e3d9d6db43c6701ad7760a087018a2bb1e3742041da",
+      "transparent_padding_bytes": 87900,
+      "transparent_padding_fraction": 0.7234567901234568,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.3955550696635922,
+        0.49748076927960666
+      ],
+      "content_band_coverage": [
+        0.5997899159663865,
+        0.4965486194477791
+      ],
+      "content_bbox": [
+        11,
+        1,
+        130,
+        225
+      ],
+      "content_column_max": 0.7857142857142857,
+      "content_coverage": 0.5481692677070829,
+      "content_height": 224,
+      "content_row_max": 0.8151260504201681,
+      "content_width": 119,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 347,
+      "file_bytes": 4405,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_man_summer_seat1_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 129,
+      "pixels_sha256": "2fc404916f1652c867175b0a988abdbea2e5b2a8d8b0e5bb20eb4ccc0cd7fd98",
+      "sha256": "8db9b428bed66d70b074f496dffd91cd533daf24cac22d7d7d7fd0e79a24e5bb",
+      "transparent_padding_bytes": 14876,
+      "transparent_padding_fraction": 0.12243621399176954,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.5414177939384172,
+        0.8009710181564038
+      ],
+      "content_band_coverage": [
+        0.7266067266067266,
+        0.23884938590820945
+      ],
+      "content_bbox": [
+        27,
+        149,
+        118,
+        216
+      ],
+      "content_column_max": 0.9253731343283582,
+      "content_coverage": 0.47908807610300147,
+      "content_height": 67,
+      "content_row_max": 0.978021978021978,
+      "content_width": 91,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 84,
+      "file_bytes": 966,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_man_summer_seat1_mb",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "cbe49a1a8e9d3180fdf87690121bc1e975c45a6bc3eac95455bbf20c9f0acfbd",
+      "sha256": "2ba39b058afdf6c17d558a8c3a98a54ba61790fe10a85327c43c66da25fb00c6",
+      "transparent_padding_bytes": 97112,
+      "transparent_padding_fraction": 0.799275720164609,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.4099976024934069,
+        0.4494811780113503
+      ],
+      "content_band_coverage": [
+        0.41559278350515466,
+        0.4795376444860981
+      ],
+      "content_bbox": [
+        19,
+        29,
+        116,
+        94
+      ],
+      "content_column_max": 0.9384615384615385,
+      "content_coverage": 0.44805709754163364,
+      "content_height": 65,
+      "content_row_max": 0.6597938144329897,
+      "content_width": 97,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 81,
+      "file_bytes": 1577,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_man_summer_seat1_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "23a9a9b68ffc4601e52ed2042d4af059e33f2182da4d8edacbd9739eec4baa6a",
+      "sha256": "54b5a3d240ba88e2fc24444afce93420d68651de0984e5fe131ffdb10462ed51",
+      "transparent_padding_bytes": 96280,
+      "transparent_padding_fraction": 0.7924279835390946,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.4641781689412738,
+        0.3586614653747935
+      ],
+      "content_band_coverage": [
+        0.7810077519379846,
+        0.5253314393939394
+      ],
+      "content_bbox": [
+        14,
+        81,
+        110,
+        168
+      ],
+      "content_column_max": 0.9540229885057471,
+      "content_coverage": 0.6517001915708812,
+      "content_height": 87,
+      "content_row_max": 0.9895833333333334,
+      "content_width": 96,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 113,
+      "file_bytes": 1547,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_man_summer_seat1_mt",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "9754fc6a42a01e004a00c3f8fb6be021e8bfbda9535619d65201822724d7a985",
+      "sha256": "e5bf89eeb8e0adc6c7a79190b52a30dff3cc7431ddaa32ef2ec94954ab7a1077",
+      "transparent_padding_bytes": 88092,
+      "transparent_padding_fraction": 0.725037037037037,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
         0.4651532854600554,
         0.4740850215773764
       ],
@@ -10659,6 +14007,582 @@
     },
     {
       "content_band_centre_x": [
+        0.31872189937344747,
+        0.5060927586343271
+      ],
+      "content_band_coverage": [
+        0.4962979094076655,
+        0.5222851335656213
+      ],
+      "content_bbox": [
+        11,
+        1,
+        134,
+        225
+      ],
+      "content_column_max": 0.7946428571428571,
+      "content_coverage": 0.5092915214866435,
+      "content_height": 224,
+      "content_row_max": 0.959349593495935,
+      "content_width": 123,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 267,
+      "file_bytes": 4370,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_man_swim_seat0_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 104,
+      "pixels_sha256": "7615481d350513be6503a4606976b331a93ae386590ff6e1295fb6cd91c08ad2",
+      "sha256": "3a715f2245eecb2270561bd1d01b46919c62d6ef442230c4e9f1330f1e48d64c",
+      "transparent_padding_bytes": 11292,
+      "transparent_padding_fraction": 0.09293827160493827,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.44114204285205355,
+        0.5064719333822324
+      ],
+      "content_band_coverage": [
+        0.8614393125671321,
+        0.9653061224489796
+      ],
+      "content_bbox": [
+        30,
+        140,
+        79,
+        179
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.9147043432757719,
+      "content_height": 39,
+      "content_row_max": 1.0,
+      "content_width": 49,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 35,
+      "file_bytes": 647,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_man_swim_seat0_mb",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "477ff47544d02029242a2416bbcd8248c70eaedf20899d8453123e48ea6121a7",
+      "sha256": "541cc05fc7c3cedbb4552a7983b92a239afedeae8d5e419d16a04fbdc2dd0520",
+      "transparent_padding_bytes": 113856,
+      "transparent_padding_fraction": 0.9370864197530864,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.35858089381604014,
+        0.5766235186510776
+      ],
+      "content_band_coverage": [
+        0.4909013605442177,
+        0.3563775510204082
+      ],
+      "content_bbox": [
+        14,
+        29,
+        134,
+        225
+      ],
+      "content_column_max": 0.6632653061224489,
+      "content_coverage": 0.42363945578231293,
+      "content_height": 196,
+      "content_row_max": 0.9833333333333333,
+      "content_width": 120,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 153,
+      "file_bytes": 3168,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_man_swim_seat0_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "4b2270ac159369ab2e58656da24cddc22352b44f4817bda2b46ba92273f2709b",
+      "sha256": "25afa8fd14328dce95f0d6f11ef3f4a108675aae9c51aab0bf3bed1f321d6d23",
+      "transparent_padding_bytes": 27420,
+      "transparent_padding_fraction": 0.22567901234567903,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.4783766588419694,
+        0.4784839557936195
+      ],
+      "content_band_coverage": [
+        0.7237548253460127,
+        0.7134921382167404
+      ],
+      "content_bbox": [
+        1,
+        8,
+        248,
+        94
+      ],
+      "content_column_max": 0.9883720930232558,
+      "content_coverage": 0.7186234817813765,
+      "content_height": 86,
+      "content_row_max": 0.9959514170040485,
+      "content_width": 247,
+      "decoded_bytes": 95616,
+      "distinct_colour_count": 251,
+      "file_bytes": 3690,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 96,
+      "mode": "RGBA",
+      "name": "person_man_swim_seat2_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 116,
+      "pixels_sha256": "ab7c7f3e27b1fa82da4ed5b9d9659cedd46adc149f7ba9643fd282ae6b6a2be3",
+      "sha256": "c58570b40f58cf772009ab7cc08cd638bc9aeafbcc23cb8229b0352f6255bd64",
+      "transparent_padding_bytes": 10648,
+      "transparent_padding_fraction": 0.11136211512717537,
+      "width": 249
+    },
+    {
+      "content_band_centre_x": [
+        0.4757094757094757,
+        0.5023954703832753
+      ],
+      "content_band_coverage": [
+        0.8839285714285714,
+        0.9761904761904762
+      ],
+      "content_bbox": [
+        166,
+        27,
+        194,
+        75
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.9300595238095238,
+      "content_height": 48,
+      "content_row_max": 1.0,
+      "content_width": 28,
+      "decoded_bytes": 95616,
+      "distinct_colour_count": 41,
+      "file_bytes": 520,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 96,
+      "mode": "RGBA",
+      "name": "person_man_swim_seat2_mb",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "2393ed3a82bc913336da99971b31d8fa35559efd0be6ee65043aadf245a78735",
+      "sha256": "20b34da157d3d3340bff1dd7f3bb489505e064243411aad2ff5fdc0f2e28f149",
+      "transparent_padding_bytes": 90240,
+      "transparent_padding_fraction": 0.9437751004016064,
+      "width": 249
+    },
+    {
+      "content_band_centre_x": [
+        0.2835398706896552,
+        0.5155408006158584
+      ],
+      "content_band_coverage": [
+        0.4603174603174603,
+        0.6443452380952381
+      ],
+      "content_bbox": [
+        1,
+        19,
+        57,
+        91
+      ],
+      "content_column_max": 0.9027777777777778,
+      "content_coverage": 0.5523313492063492,
+      "content_height": 72,
+      "content_row_max": 0.8035714285714286,
+      "content_width": 56,
+      "decoded_bytes": 95616,
+      "distinct_colour_count": 77,
+      "file_bytes": 1230,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 96,
+      "mode": "RGBA",
+      "name": "person_man_swim_seat2_mh",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "808847606d11dc6d65f248881f69f8d33044d0008f815de40c8f149cf86fc2d9",
+      "sha256": "ca3126fa2f29cc2259aec0670d7bcab2aa6b55c20e040e2387365224788cb23c",
+      "transparent_padding_bytes": 79488,
+      "transparent_padding_fraction": 0.8313253012048193,
+      "width": 249
+    },
+    {
+      "content_band_centre_x": [
+        0.4662625294942076,
+        0.49814189324070746
+      ],
+      "content_band_coverage": [
+        0.6473385012919897,
+        0.575297157622739
+      ],
+      "content_bbox": [
+        23,
+        8,
+        248,
+        94
+      ],
+      "content_column_max": 0.9883720930232558,
+      "content_coverage": 0.6113178294573643,
+      "content_height": 86,
+      "content_row_max": 0.8488888888888889,
+      "content_width": 225,
+      "decoded_bytes": 95616,
+      "distinct_colour_count": 153,
+      "file_bytes": 2443,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 96,
+      "mode": "RGBA",
+      "name": "person_man_swim_seat2_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "a9f83ab9b89f7d5b29e5c49919a2fa642c71d203a7d07c160ef61c4b73dcc498",
+      "sha256": "57743c1089ebf4a44a3d188e8b071c38617533d2f828aded81189196a4e1d91c",
+      "transparent_padding_bytes": 18216,
+      "transparent_padding_fraction": 0.1905120481927711,
+      "width": 249
+    },
+    {
+      "content_band_centre_x": [
+        0.4651532854600554,
+        0.4741694322307019
+      ],
+      "content_band_coverage": [
+        0.6757688229056203,
+        0.6362201963534362
+      ],
+      "content_bbox": [
+        16,
+        5,
+        108,
+        252
+      ],
+      "content_column_max": 0.97165991902834,
+      "content_coverage": 0.6559144516810421,
+      "content_height": 247,
+      "content_row_max": 0.967391304347826,
+      "content_width": 92,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 336,
+      "file_bytes": 5134,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_man_swim_walk0_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 119,
+      "pixels_sha256": "18a323b3846ba752641e3e86986d8e393836927402a803306c89875440067480",
+      "sha256": "ef11860251536277dd7a0592407e0c95dfabd28695935a862c50b463410081e4",
+      "transparent_padding_bytes": 27040,
+      "transparent_padding_fraction": 0.2292768959435626,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.4901611535199321,
+        0.5093370681605975
+      ],
+      "content_band_coverage": [
+        0.6717948717948717,
+        0.9444444444444444
+      ],
+      "content_bbox": [
+        36,
+        170,
+        81,
+        197
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.8131687242798354,
+      "content_height": 27,
+      "content_row_max": 1.0,
+      "content_width": 45,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 37,
+      "file_bytes": 686,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_man_swim_walk0_mb",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "8ab16914814d0b850989eb46c946183ed77a941622d03f603d7d7aec021000d2",
+      "sha256": "0e518bd0f20217129e08b6c4a14ae114bebacbc5cc384ba6ed65b8b8c4471640",
+      "transparent_padding_bytes": 113076,
+      "transparent_padding_fraction": 0.9587912087912088,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.49350273867635375,
+        0.4741270611057226
+      ],
+      "content_band_coverage": [
+        0.6055335968379446,
+        0.5047982765374069
+      ],
+      "content_bbox": [
+        16,
+        31,
+        108,
+        252
+      ],
+      "content_column_max": 0.9321266968325792,
+      "content_coverage": 0.554938028723195,
+      "content_height": 221,
+      "content_row_max": 0.8586956521739131,
+      "content_width": 92,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 175,
+      "file_bytes": 3680,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_man_swim_walk0_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "96f14a62b1a4ceaf84b7f48b2128f608122bade48a0e0b7ff907b6a4afc07b79",
+      "sha256": "7808f664d357cbbe2cb845f226970228bbdbd961458629e7053b8d8472280d7a",
+      "transparent_padding_bytes": 36608,
+      "transparent_padding_fraction": 0.31040564373897706,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.4970290771175727,
+        0.5000490868241307
+      ],
+      "content_band_coverage": [
+        0.7594086021505376,
+        0.7101574500768049
+      ],
+      "content_bbox": [
+        17,
+        4,
+        101,
+        252
+      ],
+      "content_column_max": 0.9959677419354839,
+      "content_coverage": 0.7347830261136713,
+      "content_height": 248,
+      "content_row_max": 0.9880952380952381,
+      "content_width": 84,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 294,
+      "file_bytes": 4037,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_man_swim_walk1_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 107,
+      "pixels_sha256": "6c9faf9c44d337705690242e67c3ee7a1c196907951c594747de1b41620ecc6a",
+      "sha256": "2a5fbb5ca12a4b7dabdd87f6212423e1a88cefac59147fe98631601b82f794b8",
+      "transparent_padding_bytes": 34608,
+      "transparent_padding_fraction": 0.2934472934472934,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.5076068626732165,
+        0.5196074977098161
+      ],
+      "content_band_coverage": [
+        0.9208074534161491,
+        0.9580745341614907
+      ],
+      "content_bbox": [
+        36,
+        170,
+        82,
+        198
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.9394409937888198,
+      "content_height": 28,
+      "content_row_max": 1.0,
+      "content_width": 46,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 31,
+      "file_bytes": 597,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_man_swim_walk1_mb",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "d18089e0ce457141f205366b5b84652da09ca7d7e4f848ce11e890aab89a34be",
+      "sha256": "18991984a041e358f485f657e50587386ff78c7169db8e131ecd507ab2d0e599",
+      "transparent_padding_bytes": 112784,
+      "transparent_padding_fraction": 0.956315289648623,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.5265179336516097,
+        0.50613665017942
+      ],
+      "content_band_coverage": [
+        0.7156926406926407,
+        0.5313852813852814
+      ],
+      "content_bbox": [
+        17,
+        32,
+        101,
+        252
+      ],
+      "content_column_max": 0.8636363636363636,
+      "content_coverage": 0.623538961038961,
+      "content_height": 220,
+      "content_row_max": 0.9880952380952381,
+      "content_width": 84,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 156,
+      "file_bytes": 2583,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_man_swim_walk1_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "1ca0931b2d7ae5326364e28d285fd9276b7e36157e2dca8860d30f093a7c2c5c",
+      "sha256": "979bed6cdd45b1abeaff01b8ee77204156f4b7bac8258bd42807b6eb3ac1671b",
+      "transparent_padding_bytes": 44016,
+      "transparent_padding_fraction": 0.3732193732193732,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.4945009446693657,
+        0.49677892131318396
+      ],
+      "content_band_coverage": [
+        0.5794465839395236,
+        0.5715902659875495
+      ],
+      "content_bbox": [
+        2,
+        5,
+        116,
+        252
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.575502521485901,
+      "content_height": 247,
+      "content_row_max": 0.956140350877193,
+      "content_width": 114,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 315,
+      "file_bytes": 4892,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_man_swim_walk2_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 105,
+      "pixels_sha256": "9439efb4d16c06767e0017a2c8d927b70ccc389d649376b77aa6e63170db4291",
+      "sha256": "75abdf3786b124a7bb8a9d418c09f427e78f74701e913471ccc7499fa097954c",
+      "transparent_padding_bytes": 5304,
+      "transparent_padding_fraction": 0.04497354497354497,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.4984431759211209,
+        0.5063041765169425
+      ],
+      "content_band_coverage": [
+        0.8723404255319149,
+        0.9574468085106383
+      ],
+      "content_bbox": [
+        35,
+        168,
+        82,
+        198
+      ],
+      "content_column_max": 0.9333333333333333,
+      "content_coverage": 0.9148936170212766,
+      "content_height": 30,
+      "content_row_max": 1.0,
+      "content_width": 47,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 23,
+      "file_bytes": 569,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_man_swim_walk2_mb",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "eb1c6a04e07d5007d13668c9b4342f83fd45a6b210e4fb0d5e6af7b241fc1d4e",
+      "sha256": "07db0afd5f8aa4ae303684280c8cfb4f918f44631f722d2316c7bcf32dd79a9e",
+      "transparent_padding_bytes": 112296,
+      "transparent_padding_fraction": 0.9521774521774522,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.5126887215215572,
+        0.502465226279713
+      ],
+      "content_band_coverage": [
+        0.5650717703349283,
+        0.41881977671451354
+      ],
+      "content_bbox": [
+        2,
+        32,
+        116,
+        252
+      ],
+      "content_column_max": 0.8590909090909091,
+      "content_coverage": 0.4919457735247209,
+      "content_height": 220,
+      "content_row_max": 0.956140350877193,
+      "content_width": 114,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 169,
+      "file_bytes": 3377,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_man_swim_walk2_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "7d74e0bf4387d313c26dafca8d71698bc303841330d78567d81ff985b91fcba9",
+      "sha256": "2592e0ea277d3f3c24f1a17982677fd58dabbe6ede2a91639ec2166a61f18380",
+      "transparent_padding_bytes": 17616,
+      "transparent_padding_fraction": 0.14936914936914936,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
         0.5170348307812076,
         0.4731673101881021
       ],
@@ -11160,6 +15084,330 @@
       "transparent_padding_bytes": 6708,
       "transparent_padding_fraction": 0.06671440506026972,
       "width": 147
+    },
+    {
+      "content_band_centre_x": [
+        0.3248167164557707,
+        0.4725021084800829
+      ],
+      "content_band_coverage": [
+        0.5385182998819362,
+        0.6206392159730857
+      ],
+      "content_bbox": [
+        12,
+        0,
+        133,
+        225
+      ],
+      "content_column_max": 0.8622222222222222,
+      "content_coverage": 0.579761248852158,
+      "content_height": 225,
+      "content_row_max": 0.9752066115702479,
+      "content_width": 121,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 486,
+      "file_bytes": 4973,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_man_winter_seat0_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 253,
+      "pixels_sha256": "50d230f87d11b4fe7956f2ae6fd1ff885ba8eba6f4c83c2a93aadc778b653562",
+      "sha256": "1b73943465bea6cd5e02406c62a8e51756ccacce01ebd17a02415acb4902858a",
+      "transparent_padding_bytes": 12600,
+      "transparent_padding_fraction": 0.1037037037037037,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.5129916754549331,
+        0.7843276434166866
+      ],
+      "content_band_coverage": [
+        0.7797704447632712,
+        0.25573888091822095
+      ],
+      "content_bbox": [
+        35,
+        149,
+        117,
+        217
+      ],
+      "content_column_max": 0.9264705882352942,
+      "content_coverage": 0.517754662840746,
+      "content_height": 68,
+      "content_row_max": 0.975609756097561,
+      "content_width": 82,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 78,
+      "file_bytes": 919,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_man_winter_seat0_mb",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "03d3f0afe3bfa0568edcac046a54eb96064c1511efc985bf200c92059e367ae2",
+      "sha256": "3016fa683b2ed0616e72c3e4dafc0946bb7a5061bcd16dfc58bf7a1ad80261e0",
+      "transparent_padding_bytes": 99196,
+      "transparent_padding_fraction": 0.8164279835390946,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.4784406070120356,
+        0.5298547606239914
+      ],
+      "content_band_coverage": [
+        0.6612685560053981,
+        0.19298245614035087
+      ],
+      "content_bbox": [
+        12,
+        0,
+        90,
+        38
+      ],
+      "content_column_max": 0.631578947368421,
+      "content_coverage": 0.4271255060728745,
+      "content_height": 38,
+      "content_row_max": 0.9615384615384616,
+      "content_width": 78,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 57,
+      "file_bytes": 852,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_man_winter_seat0_mh",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "2112ac5b9f37d36d0df74b37e046c908b44a45b287b21a8e8b18717ade7c7b44",
+      "sha256": "7fb20b50a823708a247de52f7bebc10a74c3cd6bc063c2ec9fed4b3163d7d65d",
+      "transparent_padding_bytes": 109644,
+      "transparent_padding_fraction": 0.9024197530864198,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.29837623561100807,
+        0.7565245630609353
+      ],
+      "content_band_coverage": [
+        0.42539184952978054,
+        0.09153605015673981
+      ],
+      "content_bbox": [
+        17,
+        31,
+        133,
+        141
+      ],
+      "content_column_max": 0.5181818181818182,
+      "content_coverage": 0.2584639498432602,
+      "content_height": 110,
+      "content_row_max": 0.5689655172413793,
+      "content_width": 116,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 85,
+      "file_bytes": 1571,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_man_winter_seat0_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "9e4ed51d441500a2b4be7540b28e92358b050c98dd754ba1ac94b766813dc9c8",
+      "sha256": "4bebefaa066b122630e65ec2ecc1d0ad9050cc101d1433e6397cee64c64b241c",
+      "transparent_padding_bytes": 70460,
+      "transparent_padding_fraction": 0.579917695473251,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.4148331343453295,
+        0.3302692193905583
+      ],
+      "content_band_coverage": [
+        0.6094911377930246,
+        0.44706322484100264
+      ],
+      "content_bbox": [
+        13,
+        87,
+        112,
+        194
+      ],
+      "content_column_max": 0.9532710280373832,
+      "content_coverage": 0.5275181723779855,
+      "content_height": 107,
+      "content_row_max": 0.9797979797979798,
+      "content_width": 99,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 117,
+      "file_bytes": 1734,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_man_winter_seat0_mt",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "c16c0f111f17d590b5e39ced3f13dc36dfe0986b4fd14be921efb625906ee37e",
+      "sha256": "a8333d680a364e7f28d398197e7927ad3f79bab9ad0a568e1fb170f27818a02e",
+      "transparent_padding_bytes": 79128,
+      "transparent_padding_fraction": 0.6512592592592592,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.3967117984465893,
+        0.46191514368798997
+      ],
+      "content_band_coverage": [
+        0.6422466422466423,
+        0.6066863323500492
+      ],
+      "content_bbox": [
+        12,
+        0,
+        129,
+        225
+      ],
+      "content_column_max": 0.8622222222222222,
+      "content_coverage": 0.6243874643874644,
+      "content_height": 225,
+      "content_row_max": 0.8632478632478633,
+      "content_width": 117,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 501,
+      "file_bytes": 5126,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_man_winter_seat1_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 265,
+      "pixels_sha256": "f287f81013ba6549a059c4c810f2a6c3882e60467db84445a56a39035103030b",
+      "sha256": "1e2fa93c3cb7a33742636f21f6810984c04a56940e29c790d5d2dc8980ccbe0e",
+      "transparent_padding_bytes": 16200,
+      "transparent_padding_fraction": 0.13333333333333333,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.5008260855150464,
+        0.7684349000924412
+      ],
+      "content_band_coverage": [
+        0.7916068866571019,
+        0.2460545193687231
+      ],
+      "content_bbox": [
+        36,
+        149,
+        118,
+        217
+      ],
+      "content_column_max": 0.9117647058823529,
+      "content_coverage": 0.5188307030129125,
+      "content_height": 68,
+      "content_row_max": 0.975609756097561,
+      "content_width": 82,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 81,
+      "file_bytes": 972,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_man_winter_seat1_mb",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "85a12fb783cf13d7fbe8be2b838171fbcf08c9876fa0ef9372140d00534da65c",
+      "sha256": "3d70df540b2b26094319849a2df719fee3b60dbdeaeda475ec2d55e09a15d1c2",
+      "transparent_padding_bytes": 99196,
+      "transparent_padding_fraction": 0.8164279835390946,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.33560590930273376,
+        0.46981924150720383
+      ],
+      "content_band_coverage": [
+        0.5268308080808081,
+        0.4551576369758188
+      ],
+      "content_bbox": [
+        17,
+        31,
+        116,
+        96
+      ],
+      "content_column_max": 0.8769230769230769,
+      "content_coverage": 0.49044289044289047,
+      "content_height": 65,
+      "content_row_max": 0.6565656565656566,
+      "content_width": 99,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 89,
+      "file_bytes": 1542,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_man_winter_seat1_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "9caedcf6a5d0d73e53ab14e87fb0f3aa967dcee47139308d843feebbeefa3b7c",
+      "sha256": "1b56cdfeabec8154c8ca224a90ae71b8ec63e13ca5eac26c78ad4619d629ee1b",
+      "transparent_padding_bytes": 95760,
+      "transparent_padding_fraction": 0.7881481481481482,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.4664940871026348,
+        0.33817038810442823
+      ],
+      "content_band_coverage": [
+        0.6257363770250368,
+        0.46612665684830634
+      ],
+      "content_bbox": [
+        13,
+        82,
+        110,
+        194
+      ],
+      "content_column_max": 0.9107142857142857,
+      "content_coverage": 0.5459315169366715,
+      "content_height": 112,
+      "content_row_max": 0.865979381443299,
+      "content_width": 97,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 119,
+      "file_bytes": 1796,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_man_winter_seat1_mt",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "c170745f637a44b0922a192f2728c5cdc531ab1663e958f150583e08fff1fc04",
+      "sha256": "4ba1f5234c6cc7c23e80ab33a500faedf376e4e2b52c68b9bc08a9b6bd63d480",
+      "transparent_padding_bytes": 78044,
+      "transparent_padding_fraction": 0.6423374485596708,
+      "width": 135
     },
     {
       "content_band_centre_x": [
@@ -12459,6 +16707,258 @@
     },
     {
       "content_band_centre_x": [
+        0.33234478166786885,
+        0.5021237795982493
+      ],
+      "content_band_coverage": [
+        0.5474898236092266,
+        0.536506655909641
+      ],
+      "content_bbox": [
+        1,
+        4,
+        135,
+        225
+      ],
+      "content_column_max": 0.7873303167420814,
+      "content_coverage": 0.5419733909637333,
+      "content_height": 221,
+      "content_row_max": 0.9328358208955224,
+      "content_width": 134,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 406,
+      "file_bytes": 4919,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_woman_summer_seat0_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 209,
+      "pixels_sha256": "83659e1976943f8e5368ae382603b559963df031b0e07120fcf91a79ffadf839",
+      "sha256": "738968a7b41c4dccb19d58ef6cdc6e2d265007b7f994eec8af7b3fb615f761c1",
+      "transparent_padding_bytes": 3044,
+      "transparent_padding_fraction": 0.025053497942386833,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.4388716938660664,
+        0.25724936439222157
+      ],
+      "content_band_coverage": [
+        0.5036848072562359,
+        0.38372093023255816
+      ],
+      "content_bbox": [
+        1,
+        4,
+        85,
+        89
+      ],
+      "content_column_max": 0.9176470588235294,
+      "content_coverage": 0.4429971988795518,
+      "content_height": 85,
+      "content_row_max": 0.8928571428571429,
+      "content_width": 84,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 89,
+      "file_bytes": 1512,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_woman_summer_seat0_mh",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "19bc07b65482c2cd8dbe8216aed5eea504bad565eb3e60cb781e9053a03b6346",
+      "sha256": "0881273f9665dd7f3579b41913a91ec907f0bfe538d4c3eb8027df8ebebe376a",
+      "transparent_padding_bytes": 92940,
+      "transparent_padding_fraction": 0.7649382716049383,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.2965138935953914,
+        0.5355157759569524
+      ],
+      "content_band_coverage": [
+        0.23724916387959866,
+        0.3251654259718776
+      ],
+      "content_bbox": [
+        31,
+        31,
+        135,
+        216
+      ],
+      "content_column_max": 0.44324324324324327,
+      "content_coverage": 0.28144490644490644,
+      "content_height": 185,
+      "content_row_max": 0.7788461538461539,
+      "content_width": 104,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 101,
+      "file_bytes": 1935,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_woman_summer_seat0_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "e04202809a8681858e220ae9b00b2cff6abd4db864fc87d90253863d6d5d3e80",
+      "sha256": "1e23e8ba5d4580cc281d4ed3ea038f25884f41e785338d96af03e9869b9b66cf",
+      "transparent_padding_bytes": 44540,
+      "transparent_padding_fraction": 0.3665843621399177,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.4456564926392745,
+        0.3440081168367201
+      ],
+      "content_band_coverage": [
+        0.7138013562026326,
+        0.5121659353809334
+      ],
+      "content_bbox": [
+        4,
+        86,
+        113,
+        178
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.612983645791783,
+      "content_height": 92,
+      "content_row_max": 0.944954128440367,
+      "content_width": 109,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 108,
+      "file_bytes": 1703,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_woman_summer_seat0_mt",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "0f9e1095522eea1672bf16bcb4cfd10aba03e0941cee77e1819fc46d04f044d6",
+      "sha256": "debaa35c791badaaadeabb46df86b5bc3a357985f3fe8133424587847039d126",
+      "transparent_padding_bytes": 81388,
+      "transparent_padding_fraction": 0.6698600823045268,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.4045367921064084,
+        0.49881479468198114
+      ],
+      "content_band_coverage": [
+        0.6527698863636363,
+        0.530053490990991
+      ],
+      "content_bbox": [
+        1,
+        4,
+        129,
+        225
+      ],
+      "content_column_max": 0.7873303167420814,
+      "content_coverage": 0.5911340497737556,
+      "content_height": 221,
+      "content_row_max": 0.8671875,
+      "content_width": 128,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 427,
+      "file_bytes": 5000,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_woman_summer_seat1_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 228,
+      "pixels_sha256": "7844a25bd43df3eb182d2478ffe3aac30326c715d0e21733cc39a6df0022a662",
+      "sha256": "340656ca4ac930a7829405c876b50d9197841e955c757e3863a05e358545eb76",
+      "transparent_padding_bytes": 8348,
+      "transparent_padding_fraction": 0.06870781893004116,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.37856092328733754,
+        0.590430736188999
+      ],
+      "content_band_coverage": [
+        0.3065967016491754,
+        0.3571869978989
+      ],
+      "content_bbox": [
+        31,
+        31,
+        118,
+        216
+      ],
+      "content_column_max": 0.4540540540540541,
+      "content_coverage": 0.3320285803044424,
+      "content_height": 185,
+      "content_row_max": 0.9310344827586207,
+      "content_width": 87,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 106,
+      "file_bytes": 1831,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_woman_summer_seat1_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "5dba4d7aaee8118e665de21284f5546311751e7203993a688cda4b38e0391cc7",
+      "sha256": "7f1d8c4d60f23ea0fe8ca9fad72be2855f9c6e513861e1dd2e9a81240df87cec",
+      "transparent_padding_bytes": 57120,
+      "transparent_padding_fraction": 0.47012345679012346,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.5012310802405142,
+        0.36170375373240443
+      ],
+      "content_band_coverage": [
+        0.7590016366612111,
+        0.5418669871794872
+      ],
+      "content_bbox": [
+        4,
+        83,
+        108,
+        178
+      ],
+      "content_column_max": 0.968421052631579,
+      "content_coverage": 0.6492914979757085,
+      "content_height": 95,
+      "content_row_max": 0.9134615384615384,
+      "content_width": 104,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 98,
+      "file_bytes": 1729,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_woman_summer_seat1_mt",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "3de003594e35ae6f1d0413bda88b24900bb0f526be4b99f85d7385feff5bc76e",
+      "sha256": "0dc06313d3029bdd43e0ecc4944342035c9c714396271a511e8ae3af4a50c3d3",
+      "transparent_padding_bytes": 81980,
+      "transparent_padding_fraction": 0.6747325102880658,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
         0.45889879045566623,
         0.5045014977960377
       ],
@@ -12999,6 +17499,582 @@
     },
     {
       "content_band_centre_x": [
+        0.33616858887381273,
+        0.5111305652826413
+      ],
+      "content_band_coverage": [
+        0.5537190082644629,
+        0.5457275457275458
+      ],
+      "content_bbox": [
+        1,
+        4,
+        133,
+        225
+      ],
+      "content_column_max": 0.7873303167420814,
+      "content_coverage": 0.5497051967640203,
+      "content_height": 221,
+      "content_row_max": 0.9393939393939394,
+      "content_width": 132,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 322,
+      "file_bytes": 4737,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_woman_swim_seat0_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 157,
+      "pixels_sha256": "e2fa055c6928f9ba1b9c673c11322b874175f2c6647db9a68c3ec59f3d3ec8e8",
+      "sha256": "8001e17fe456a1a129662f72bd698b61bff535e1841dfe0f21915fb96ae3c4ea",
+      "transparent_padding_bytes": 4812,
+      "transparent_padding_fraction": 0.03960493827160494,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.36844064468624727,
+        0.5585303499390186
+      ],
+      "content_band_coverage": [
+        0.3633515261774813,
+        0.4224782696583788
+      ],
+      "content_bbox": [
+        31,
+        31,
+        133,
+        225
+      ],
+      "content_column_max": 0.6597938144329897,
+      "content_coverage": 0.39291489791793005,
+      "content_height": 194,
+      "content_row_max": 0.7941176470588235,
+      "content_width": 102,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 153,
+      "file_bytes": 2781,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_woman_swim_seat0_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "55096ca943b741129d5523f59d9ed3b223f7f48e1e0386e822da35e847d47fdb",
+      "sha256": "4149cb741d795bc1cb5a595d5bfa900237958c0455322bb5c5f49e3465b1b579",
+      "transparent_padding_bytes": 42348,
+      "transparent_padding_fraction": 0.3485432098765432,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.38048664361248935,
+        0.3734652897303499
+      ],
+      "content_band_coverage": [
+        0.5474074074074075,
+        0.561352657004831
+      ],
+      "content_bbox": [
+        4,
+        86,
+        94,
+        177
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.5544566544566545,
+      "content_height": 91,
+      "content_row_max": 0.9777777777777777,
+      "content_width": 90,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 66,
+      "file_bytes": 1335,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_woman_swim_seat0_mt",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "539c7e100eb40eb983f631a0f7d8a3f6ba0aaa042d4774b620083382e5a8d51a",
+      "sha256": "1974ce619001843b0b2c29383fa5a4f31cc8858da035288a72f219cc695faf16",
+      "transparent_padding_bytes": 88740,
+      "transparent_padding_fraction": 0.7303703703703703,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.47701326116951287,
+        0.45347151072097763
+      ],
+      "content_band_coverage": [
+        0.6785270629991127,
+        0.7847382431233363
+      ],
+      "content_bbox": [
+        3,
+        4,
+        248,
+        96
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.7316326530612245,
+      "content_height": 92,
+      "content_row_max": 1.0,
+      "content_width": 245,
+      "decoded_bytes": 95616,
+      "distinct_colour_count": 335,
+      "file_bytes": 3981,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 96,
+      "mode": "RGBA",
+      "name": "person_woman_swim_seat2_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 173,
+      "pixels_sha256": "32263b33eef66d5d6f325d2cc0b46e638f0b64341100756dde35d43e0409b9cd",
+      "sha256": "8b778fc9ee457fab66d047e5e5b277a29b201602a872e5ee8446cc24599e24be",
+      "transparent_padding_bytes": 5456,
+      "transparent_padding_fraction": 0.0570615796519411,
+      "width": 249
+    },
+    {
+      "content_band_centre_x": [
+        0.12571466185210262,
+        0.5394490644490645
+      ],
+      "content_band_coverage": [
+        0.18839285714285714,
+        0.6983159117305459
+      ],
+      "content_bbox": [
+        3,
+        15,
+        87,
+        96
+      ],
+      "content_column_max": 0.8765432098765432,
+      "content_coverage": 0.44650205761316875,
+      "content_height": 81,
+      "content_row_max": 0.8690476190476191,
+      "content_width": 84,
+      "decoded_bytes": 95616,
+      "distinct_colour_count": 87,
+      "file_bytes": 1411,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 96,
+      "mode": "RGBA",
+      "name": "person_woman_swim_seat2_mh",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "de6f4a6898738fb4403539caafca93520a5bd434bd1844e343ca9dc38e6c591a",
+      "sha256": "860896fbb51201adf8d413aebd002d30c52d7ca1d093e6a5bfcd23fe74755403",
+      "transparent_padding_bytes": 68400,
+      "transparent_padding_fraction": 0.7153614457831325,
+      "width": 249
+    },
+    {
+      "content_band_centre_x": [
+        0.4930889262283678,
+        0.5697626393781705
+      ],
+      "content_band_coverage": [
+        0.5243508186463657,
+        0.4212118051934508
+      ],
+      "content_bbox": [
+        25,
+        8,
+        248,
+        94
+      ],
+      "content_column_max": 0.6162790697674418,
+      "content_coverage": 0.47278131191990824,
+      "content_height": 86,
+      "content_row_max": 0.8430493273542601,
+      "content_width": 223,
+      "decoded_bytes": 95616,
+      "distinct_colour_count": 153,
+      "file_bytes": 2104,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 96,
+      "mode": "RGBA",
+      "name": "person_woman_swim_seat2_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "6a29c57cadaaafe05ebc7fea7d2c0203f4acd5863be45f40b283bdedb738ad8a",
+      "sha256": "87b248bcd638281d3629881fa802b6ad012675abb3f1607bf379a12501cc30e9",
+      "transparent_padding_bytes": 18904,
+      "transparent_padding_fraction": 0.19770749665327977,
+      "width": 249
+    },
+    {
+      "content_band_centre_x": [
+        0.5290869589752272,
+        0.5471536185095508
+      ],
+      "content_band_coverage": [
+        0.4756038647342995,
+        0.49879227053140096
+      ],
+      "content_bbox": [
+        85,
+        4,
+        175,
+        96
+      ],
+      "content_column_max": 0.8478260869565217,
+      "content_coverage": 0.48719806763285023,
+      "content_height": 92,
+      "content_row_max": 0.9888888888888889,
+      "content_width": 90,
+      "decoded_bytes": 95616,
+      "distinct_colour_count": 70,
+      "file_bytes": 1059,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 96,
+      "mode": "RGBA",
+      "name": "person_woman_swim_seat2_mt",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "9c639747cb9bf86099f2e67a745e2d52f2ea3f8ed3600232ec3f5dc3efdc30fc",
+      "sha256": "6aff9dd222668305b08880b208a572b0b5a82f673e70bfbfc1f011de917f19be",
+      "transparent_padding_bytes": 62496,
+      "transparent_padding_fraction": 0.6536144578313253,
+      "width": 249
+    },
+    {
+      "content_band_centre_x": [
+        0.45889879045566623,
+        0.5045014977960377
+      ],
+      "content_band_coverage": [
+        0.7566004526024642,
+        0.692565585449669
+      ],
+      "content_bbox": [
+        10,
+        6,
+        107,
+        252
+      ],
+      "content_column_max": 0.9959349593495935,
+      "content_coverage": 0.7245830190260666,
+      "content_height": 246,
+      "content_row_max": 0.9484536082474226,
+      "content_width": 97,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 389,
+      "file_bytes": 5496,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_woman_swim_walk0_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 163,
+      "pixels_sha256": "22f61e347688a3e6ac5f4fab9cc093c937e785e168cbb43a558da58b0722bd82",
+      "sha256": "284969fe590c295ec6856608f3a82c4cb9204dde7c0c8489946a7eabf7ca0f04",
+      "transparent_padding_bytes": 22488,
+      "transparent_padding_fraction": 0.19067969067969068,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.5230164380188734,
+        0.4709046972289348
+      ],
+      "content_band_coverage": [
+        0.4177859177859178,
+        0.502470007057163
+      ],
+      "content_bbox": [
+        16,
+        35,
+        107,
+        252
+      ],
+      "content_column_max": 0.8986175115207373,
+      "content_coverage": 0.4603230870511977,
+      "content_height": 217,
+      "content_row_max": 0.7032967032967034,
+      "content_width": 91,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 159,
+      "file_bytes": 3372,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_woman_swim_walk0_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "bca431ea0c3c95867197bcf6ab7ccb0d56400bd0fae155d2998ef472994ef8df",
+      "sha256": "93b390759c9e49c892e9027534f5fc35fe74ca28ddae217558c1e35cf64a8b03",
+      "transparent_padding_bytes": 38948,
+      "transparent_padding_fraction": 0.33024691358024694,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.4932615648465745,
+        0.49487383135154767
+      ],
+      "content_band_coverage": [
+        0.44328922495274103,
+        0.5659262759924386
+      ],
+      "content_bbox": [
+        13,
+        88,
+        105,
+        180
+      ],
+      "content_column_max": 0.9347826086956522,
+      "content_coverage": 0.5046077504725898,
+      "content_height": 92,
+      "content_row_max": 0.8478260869565217,
+      "content_width": 92,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 90,
+      "file_bytes": 1928,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_woman_swim_walk0_mt",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "037c6bde32ab34c5ebf8b533e26ad291d2fa1d23766d96d25365589188f51c99",
+      "sha256": "6c1066452eebdae63f077595f2f2c404b2b0fd26058c85b8a2c6d333dd64fe9f",
+      "transparent_padding_bytes": 84080,
+      "transparent_padding_fraction": 0.7129290462623796,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.4705516665226284,
+        0.5150569405971067
+      ],
+      "content_band_coverage": [
+        0.7817715019255456,
+        0.6585365853658537
+      ],
+      "content_bbox": [
+        10,
+        6,
+        105,
+        252
+      ],
+      "content_column_max": 0.9959349593495935,
+      "content_coverage": 0.7201540436456996,
+      "content_height": 246,
+      "content_row_max": 0.968421052631579,
+      "content_width": 95,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 345,
+      "file_bytes": 4433,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_woman_swim_walk1_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 161,
+      "pixels_sha256": "d13748d296dd572beb463cfb3171c63b1ab1a8bce6276bd08309d731ac5792b8",
+      "sha256": "215dbea410c954df7e1294125cf02dd4a5e36afba974a1a0cab7b9a1e7b78b33",
+      "transparent_padding_bytes": 24456,
+      "transparent_padding_fraction": 0.20736670736670737,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.5489603099304238,
+        0.509380149575358
+      ],
+      "content_band_coverage": [
+        0.46046308431629535,
+        0.4923547400611621
+      ],
+      "content_bbox": [
+        17,
+        34,
+        101,
+        252
+      ],
+      "content_column_max": 0.7752293577981652,
+      "content_coverage": 0.4764089121887287,
+      "content_height": 218,
+      "content_row_max": 0.6309523809523809,
+      "content_width": 84,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 146,
+      "file_bytes": 2372,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_woman_swim_walk1_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "887014a21ef40c75842889e63b3722d3c667bc187134463db35efde200c41f10",
+      "sha256": "d3c02065a9c9cd29cedde4875f47b79c57f1bd1b53e1bfc6f3a075110ad16992",
+      "transparent_padding_bytes": 44688,
+      "transparent_padding_fraction": 0.3789173789173789,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.5037607533131829,
+        0.49845108695652174
+      ],
+      "content_band_coverage": [
+        0.44187145557655955,
+        0.5671077504725898
+      ],
+      "content_bbox": [
+        13,
+        88,
+        105,
+        180
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.5044896030245747,
+      "content_height": 92,
+      "content_row_max": 0.8478260869565217,
+      "content_width": 92,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 76,
+      "file_bytes": 1303,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_woman_swim_walk1_mt",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "5275287b047464e96ca19beda61cbedf9054ae36aca283af24e8e2d25ae4a424",
+      "sha256": "9ec93694e1d0344926691165e965da2676b5853eab5c2375523ef34eb0929b61",
+      "transparent_padding_bytes": 84080,
+      "transparent_padding_fraction": 0.7129290462623796,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.459319585292618,
+        0.5015587027753418
+      ],
+      "content_band_coverage": [
+        0.6625303095136215,
+        0.5735273142205106
+      ],
+      "content_bbox": [
+        2,
+        6,
+        116,
+        252
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.618028811867066,
+      "content_height": 246,
+      "content_row_max": 1.0,
+      "content_width": 114,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 351,
+      "file_bytes": 4772,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_woman_swim_walk2_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 155,
+      "pixels_sha256": "31a296bcea648d28ef7bcd4883e37dd47f53e66fdfe9753176e66fd72799023f",
+      "sha256": "7b6666e24a4c9227304891eac645957ab107d4ab2cc1b65670b9a04adbd7fd44",
+      "transparent_padding_bytes": 5760,
+      "transparent_padding_fraction": 0.04884004884004884,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.5304129929798893,
+        0.5052546031244654
+      ],
+      "content_band_coverage": [
+        0.3330896686159844,
+        0.3248050682261209
+      ],
+      "content_bbox": [
+        2,
+        36,
+        116,
+        252
+      ],
+      "content_column_max": 0.6064814814814815,
+      "content_coverage": 0.32894736842105265,
+      "content_height": 216,
+      "content_row_max": 0.47368421052631576,
+      "content_width": 114,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 169,
+      "file_bytes": 3173,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_woman_swim_walk2_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "84bb969d9cca4bf82cb737ac1ca1982108fe08f52691d9b0766e5c970124bffe",
+      "sha256": "3e679e59240541889428ea95568f7996f8cd7dc2dc8a966824cfdb8eb15cdac1",
+      "transparent_padding_bytes": 19440,
+      "transparent_padding_fraction": 0.16483516483516483,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
+        0.4777103283173735,
+        0.4895311496467566
+      ],
+      "content_band_coverage": [
+        0.6091666666666666,
+        0.846195652173913
+      ],
+      "content_bbox": [
+        21,
+        88,
+        101,
+        179
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.7289835164835164,
+      "content_height": 91,
+      "content_row_max": 1.0,
+      "content_width": 80,
+      "decoded_bytes": 117936,
+      "distinct_colour_count": 54,
+      "file_bytes": 1090,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 252,
+      "mode": "RGBA",
+      "name": "person_woman_swim_walk2_mt",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "c2dd504673e83c76d9592c17eaf053f2afa23b8c1ff824e75830c16a63ece372",
+      "sha256": "31c2c917026fe6c6ac5d059ef07598296a61155cec5c3636fe4fa78503e77903",
+      "transparent_padding_bytes": 88816,
+      "transparent_padding_fraction": 0.7530864197530864,
+      "width": 117
+    },
+    {
+      "content_band_centre_x": [
         0.48537016184230863,
         0.4652852823011939
       ],
@@ -13500,6 +18576,330 @@
       "transparent_padding_bytes": 7524,
       "transparent_padding_fraction": 0.07482993197278912,
       "width": 147
+    },
+    {
+      "content_band_centre_x": [
+        0.32771550107960645,
+        0.4915329621454222
+      ],
+      "content_band_coverage": [
+        0.5565944881889764,
+        0.5828862100202077
+      ],
+      "content_bbox": [
+        7,
+        0,
+        134,
+        225
+      ],
+      "content_column_max": 0.8577777777777778,
+      "content_coverage": 0.5697987751531058,
+      "content_height": 225,
+      "content_row_max": 0.9133858267716536,
+      "content_width": 127,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 509,
+      "file_bytes": 5257,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_woman_winter_seat0_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 276,
+      "pixels_sha256": "1fa5a37a1d54fb46a9da2ac59eb959dac51d81fc9178017ab0699eb79e979b46",
+      "sha256": "71b08998ea98815f41c909a16af92b09dfe0af918d9229ab8cd23bae9cf298f0",
+      "transparent_padding_bytes": 7200,
+      "transparent_padding_fraction": 0.05925925925925926,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.5063355003060229,
+        0.7733176336259189
+      ],
+      "content_band_coverage": [
+        0.8376356154133932,
+        0.25888514777403665
+      ],
+      "content_bbox": [
+        36,
+        150,
+        117,
+        216
+      ],
+      "content_column_max": 0.9242424242424242,
+      "content_coverage": 0.5482603815937149,
+      "content_height": 66,
+      "content_row_max": 0.9876543209876543,
+      "content_width": 81,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 75,
+      "file_bytes": 945,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_woman_winter_seat0_mb",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "7384d7657887d1e37085ed541d1f41d0df2088519cdc51a28ba270f9d761b7e1",
+      "sha256": "3a22ba0fd711adde07a8adebca7b382ae790d5d6170873f4e031b861d81498b8",
+      "transparent_padding_bytes": 100116,
+      "transparent_padding_fraction": 0.824,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.4656765362216295,
+        0.5411313717364277
+      ],
+      "content_band_coverage": [
+        0.6696675900277008,
+        0.17590027700831026
+      ],
+      "content_bbox": [
+        14,
+        0,
+        90,
+        38
+      ],
+      "content_column_max": 0.5789473684210527,
+      "content_coverage": 0.42278393351800553,
+      "content_height": 38,
+      "content_row_max": 0.9605263157894737,
+      "content_width": 76,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 51,
+      "file_bytes": 815,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_woman_winter_seat0_mh",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "305c0a48e920097fd65c30c1cc5f1cbcffa8644b3e15b1dd09ee6b10657733d6",
+      "sha256": "2cadc03229329164d07b717348c998b44ccf8084fd13b39d797566bbb1b86c84",
+      "transparent_padding_bytes": 109948,
+      "transparent_padding_fraction": 0.9049218106995884,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.2916688378515691,
+        0.757183908045977
+      ],
+      "content_band_coverage": [
+        0.42257343550446996,
+        0.08620689655172414
+      ],
+      "content_bbox": [
+        18,
+        32,
+        134,
+        140
+      ],
+      "content_column_max": 0.5185185185185185,
+      "content_coverage": 0.25439016602809705,
+      "content_height": 108,
+      "content_row_max": 0.5603448275862069,
+      "content_width": 116,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 85,
+      "file_bytes": 1537,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_woman_winter_seat0_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "ff48510257a6eb3241293da91b5b7f4ef340f302e314459d76c6522f8126581f",
+      "sha256": "4d9919833af1c0f99affa84fc6acebba3c4ea07b3858c6e49370d9751e93f73e",
+      "transparent_padding_bytes": 71388,
+      "transparent_padding_fraction": 0.5875555555555556,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.4077266982622433,
+        0.3180191138140747
+      ],
+      "content_band_coverage": [
+        0.5971698113207548,
+        0.43433962264150944
+      ],
+      "content_bbox": [
+        14,
+        87,
+        114,
+        193
+      ],
+      "content_column_max": 0.9150943396226415,
+      "content_coverage": 0.5157547169811321,
+      "content_height": 106,
+      "content_row_max": 0.97,
+      "content_width": 100,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 122,
+      "file_bytes": 1641,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_woman_winter_seat0_mt",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "d45ff4b509f64b1987804b4e1bd620ad6a1794ab9aabee4bf7f7787ea68136c1",
+      "sha256": "22826aadf89f3f40289fec890eba22f89c28955df3d8c75420db9349b9773f2a",
+      "transparent_padding_bytes": 79100,
+      "transparent_padding_fraction": 0.6510288065843621,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.3948426681211349,
+        0.48226201607027497
+      ],
+      "content_band_coverage": [
+        0.6557055749128919,
+        0.5668033671487157
+      ],
+      "content_bbox": [
+        7,
+        0,
+        130,
+        225
+      ],
+      "content_column_max": 0.8577777777777778,
+      "content_coverage": 0.6110569105691057,
+      "content_height": 225,
+      "content_row_max": 0.8130081300813008,
+      "content_width": 123,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 523,
+      "file_bytes": 5287,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_woman_winter_seat1_fx",
+      "on_grid": true,
+      "opaque_rgb_count": 289,
+      "pixels_sha256": "4e36e021d7e633be6aa1f4d9ab7ef46d31c27838565866866dd83685b40edaca",
+      "sha256": "b8ff86c5043e2073c8d0fd410e5235f06c614bbc40c1dd0d4297f600955fdfc6",
+      "transparent_padding_bytes": 10800,
+      "transparent_padding_fraction": 0.08888888888888889,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.5075533374193737,
+        0.7814639698800455
+      ],
+      "content_band_coverage": [
+        0.7912457912457912,
+        0.2559912854030501
+      ],
+      "content_bbox": [
+        36,
+        149,
+        117,
+        216
+      ],
+      "content_column_max": 0.9104477611940298,
+      "content_coverage": 0.5196241017136539,
+      "content_height": 67,
+      "content_row_max": 0.9753086419753086,
+      "content_width": 81,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 66,
+      "file_bytes": 885,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_woman_winter_seat1_mb",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "9a82aa188f0269a8ae27ff7cc26d78284450207984c1fa15f14333ac1ba673f2",
+      "sha256": "60acdbbffc2bacff415bec4088ac9b84af9cbfd56ef97c7b39008d29a0152d5a",
+      "transparent_padding_bytes": 99792,
+      "transparent_padding_fraction": 0.8213333333333334,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.33341030468814764,
+        0.47256847005590724
+      ],
+      "content_band_coverage": [
+        0.538510101010101,
+        0.43970959595959597
+      ],
+      "content_bbox": [
+        18,
+        32,
+        117,
+        96
+      ],
+      "content_column_max": 0.875,
+      "content_coverage": 0.4891098484848485,
+      "content_height": 64,
+      "content_row_max": 0.6565656565656566,
+      "content_width": 99,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 87,
+      "file_bytes": 1508,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_woman_winter_seat1_ms",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "4ffb0679b599654d1343fa7bea9b0154e699763f0fdb4a6a617be53fd2d1f7b9",
+      "sha256": "9dde547ee6ceb1253fa76831bf53174188336514684104098ab3893fe32bc547",
+      "transparent_padding_bytes": 96156,
+      "transparent_padding_fraction": 0.7914074074074074,
+      "width": 135
+    },
+    {
+      "content_band_centre_x": [
+        0.46992827968334316,
+        0.34320251975560784
+      ],
+      "content_band_coverage": [
+        0.6475571315996848,
+        0.47756286266924564
+      ],
+      "content_bbox": [
+        14,
+        84,
+        108,
+        193
+      ],
+      "content_column_max": 0.8899082568807339,
+      "content_coverage": 0.5617802069100136,
+      "content_height": 109,
+      "content_row_max": 0.851063829787234,
+      "content_width": 94,
+      "decoded_bytes": 121500,
+      "distinct_colour_count": 122,
+      "file_bytes": 1720,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 225,
+      "mode": "RGBA",
+      "name": "person_woman_winter_seat1_mt",
+      "on_grid": true,
+      "opaque_rgb_count": 1,
+      "pixels_sha256": "3d9da413a4feaf30fff39e5493a146330eb060469ece31733ba39c2357d5c3bd",
+      "sha256": "4f5dd51091c22476c6d9adcd0dad9f15dd5fbf4cb0b556568ccd2a6ede40511e",
+      "transparent_padding_bytes": 80516,
+      "transparent_padding_fraction": 0.6626831275720164,
+      "width": 135
     },
     {
       "content_band_centre_x": [
@@ -14727,6 +20127,78 @@
     },
     {
       "content_band_centre_x": [
+        0.6891480730223123,
+        0.37376177082059436
+      ],
+      "content_band_coverage": [
+        0.5,
+        0.48782961460446245
+      ],
+      "content_bbox": [
+        2,
+        0,
+        36,
+        58
+      ],
+      "content_column_max": 0.7931034482758621,
+      "content_coverage": 0.49391480730223125,
+      "content_height": 58,
+      "content_row_max": 0.6176470588235294,
+      "content_width": 34,
+      "decoded_bytes": 8640,
+      "distinct_colour_count": 79,
+      "file_bytes": 762,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 60,
+      "mode": "RGBA",
+      "name": "santa_arm",
+      "on_grid": true,
+      "opaque_rgb_count": 22,
+      "pixels_sha256": "68a65ad7fbb8966262b277083a7e92c28daa14c37a31fad909f6b742263f67e0",
+      "sha256": "b3e0ce0fd1d43099abf3b563ed86ffd5a369e3af8d050af71cea653d4d16b6d7",
+      "transparent_padding_bytes": 752,
+      "transparent_padding_fraction": 0.08703703703703704,
+      "width": 36
+    },
+    {
+      "content_band_centre_x": [
+        0.47288505358938226,
+        0.39129462773524826
+      ],
+      "content_band_coverage": [
+        0.6945812807881774,
+        0.5969974196575182
+      ],
+      "content_bbox": [
+        2,
+        2,
+        89,
+        100
+      ],
+      "content_column_max": 1.0,
+      "content_coverage": 0.6457893502228478,
+      "content_height": 98,
+      "content_row_max": 1.0,
+      "content_width": 87,
+      "decoded_bytes": 36720,
+      "distinct_colour_count": 236,
+      "file_bytes": 2297,
+      "fully_opaque": false,
+      "has_alpha_channel": true,
+      "height": 102,
+      "mode": "RGBA",
+      "name": "santa_head",
+      "on_grid": true,
+      "opaque_rgb_count": 140,
+      "pixels_sha256": "a02dbf1a83db92faf6468b1f7f493c3e7dc22ebe58995e2b261f9b6ebab45def",
+      "sha256": "d65519762b55b95310d129ecc5aaeae5e6fca10e6b448525096b85405adb91f5",
+      "transparent_padding_bytes": 2616,
+      "transparent_padding_fraction": 0.07124183006535947,
+      "width": 90
+    },
+    {
+      "content_band_centre_x": [
         0.2726233383715072,
         0.5493231989583375
       ],
@@ -14871,38 +20343,38 @@
     },
     {
       "content_band_centre_x": [
-        0.5710988877131858,
-        0.5127945398506485
+        0.6567514607429052,
+        0.5156007172743574
       ],
       "content_band_coverage": [
-        0.46325709875289434,
-        0.7437543161230045
+        0.41487970711297073,
+        0.7566248256624826
       ],
       "content_bbox": [
         2,
-        2,
+        1,
         241,
-        208
+        193
       ],
-      "content_column_max": 0.9368932038834952,
-      "content_coverage": 0.6035057074379494,
-      "content_height": 206,
+      "content_column_max": 0.9479166666666666,
+      "content_coverage": 0.5857522663877266,
+      "content_height": 192,
       "content_row_max": 0.9205020920502092,
       "content_width": 239,
-      "decoded_bytes": 204120,
-      "distinct_colour_count": 938,
-      "file_bytes": 9625,
+      "decoded_bytes": 189540,
+      "distinct_colour_count": 656,
+      "file_bytes": 7023,
       "fully_opaque": false,
       "has_alpha_channel": true,
-      "height": 210,
+      "height": 195,
       "mode": "RGBA",
-      "name": "santa_sleigh",
+      "name": "santa_sleigh_body",
       "on_grid": true,
-      "opaque_rgb_count": 545,
-      "pixels_sha256": "bf4336a586a7d5c3250cb1caaad5f7dfd0f095b28ef347efac7b62b200548355",
-      "sha256": "9804f600444b90f6cd4ee4da6ab91407b06b6bd4eae36415358e1025b0c06fb0",
-      "transparent_padding_bytes": 7184,
-      "transparent_padding_fraction": 0.035194983343131495,
+      "opaque_rgb_count": 354,
+      "pixels_sha256": "ef98259a8880611da1b806f10fa47f603ba2552e17446fee1c7639b5797d444d",
+      "sha256": "2e89363970ab7014c8a8144d154294f49be69916a40b8ea7c8b495106cd85942",
+      "transparent_padding_bytes": 5988,
+      "transparent_padding_fraction": 0.03159227603672048,
       "width": 243
     },
     {

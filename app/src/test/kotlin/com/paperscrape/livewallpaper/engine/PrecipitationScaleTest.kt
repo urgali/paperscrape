@@ -7,27 +7,26 @@ import org.junit.Test
 /**
  * Atmospheric effects are sized against the world, with a floor **and** a ceiling.
  *
- * ### The two defects this file has now caught, in order
+ * ### The two defects this file catches
  *
- * **v4.4:** every size in `drawPrecipitation` was an absolute canvas pixel, so the effect was the
- * size it was tuned to be on exactly one viewport and about a ninth of that on a phone. Rain
- * disappeared. That was fixed by putting the sizes on the viewport scale.
+ * **Absolute pixels:** a size in `drawPrecipitation` written as an absolute canvas pixel makes the
+ * effect the size it was tuned to be on exactly one viewport and about a ninth of that on a phone,
+ * and the rain disappears. So the sizes are on the viewport scale.
  *
- * **v4.5:** the sizes went onto the scale still expressed as *pixels at a reference height*, and a
- * pixel count answers to nothing. The magnitude was three times too large and nobody could see it
- * in the number. Measured on a 1080x2424 frame, a raindrop was **1.52 m long, 1.15 times the
- * pedestrian standing beside it**; a snowflake was 0.48 m across, twice a head; the lightning bolt
- * was taller than the tallest building in the scene.
+ * **Pixels at a reference height:** a size put on the scale but still expressed as *pixels at a
+ * reference height* answers to nothing, and a magnitude three times too large cannot be seen in the
+ * number. Sized so, on a 1080x2424 frame, a raindrop measures **1.52 m long, 1.15 times the
+ * pedestrian standing beside it**; a snowflake 0.48 m across, twice a head; and the lightning bolt
+ * is taller than the tallest building in the scene.
  *
- * The lesson both times is the same and it is why this file exists in the shape it does: a test
+ * Both say the same, and it is why this file exists in the shape it does: a test
  * with only a floor lets an effect grow without limit, and a test with only a ceiling lets it
  * vanish. **Every property below is bounded on both sides**, and every bound is a relation to
  * something in the world -- an adult, a head, the skyline -- rather than a share of the frame.
  *
- * **And every one of those things must be a thing that does not move.** Both rain bounds were
- * written against *the child*, which is a drawing and was redrawn in v4.30; the ceiling was
- * re-anchored to the adult then and the floor was not, so the floor relaxed 16.1 % with nobody
- * deciding it should. v4.31 re-anchored the floor the same way. See both tests.
+ * **And every one of those things must be a thing that does not move.** *The child* is a drawing
+ * and can be redrawn; a bound written against it moves with the redraw, with nobody deciding it
+ * should. So both rain bounds are written against the adult. See both tests.
  *
  * `PrecipitationPixelTest` measures the rendered result; this pins the arithmetic behind it.
  */
@@ -37,15 +36,12 @@ class PrecipitationScaleTest {
      * The smallest human figure in the scene.
      *
      * Derived rather than declared: `SceneSpace.PERSON_METRES_TALL`'s own doc records how tall the
-     * children are drawn against the 80 local units the adults fill. **v4.30 moved it from 62
-     * units to 52.**
+     * children are drawn against the 80 local units the adults fill (52).
      *
-     * **No gate in this file is expressed against it any more, and that is deliberate.** It was
-     * the yardstick for both the rain ceiling and the rain floor; v4.30 moved the ceiling onto the
-     * adult so a redraw of the children could not move a tolerance, and v4.31 moved the floor for
-     * the same reason after measuring that it *had* moved -- 16.1 % looser, unasked for. What is
-     * left here is a **reported** figure: it appears in a failure message so a reader is told how
-     * much rain a child is standing in, and nothing passes or fails because of it.
+     * **No gate in this file is expressed against it, and that is deliberate**: a redraw of the
+     * children must not move a tolerance. It is a **reported** figure: it appears in a failure
+     * message so a reader is told how much rain a child is standing in, and nothing passes or fails
+     * because of it.
      */
     private val childMetres = SceneSpace.PERSON_METRES_TALL * 52f / SceneSpace.PERSON_SPRITE_UNITS_TALL
 
@@ -90,36 +86,28 @@ class PrecipitationScaleTest {
     // -- rain ----------------------------------------------------------------------------------
 
     /**
-     * **The ceiling v4.4 did not have.** A raindrop is at most `0.341` of an adult -- 0.597 m --
-     * which is the bound below expressed against the figure the scene's metre is *defined* by.
+     * **The ceiling.** A raindrop is at most `0.341` of an adult -- 0.597 m -- the bound expressed
+     * against the figure the scene's metre is *defined* by.
      *
-     * It was written as "40 % of the shortest person in the scene" until v4.31, and that sentence
-     * had stopped being true one release earlier: v4.30 re-anchored the arithmetic to the adult
-     * and left the prose naming the child. At today's 1.1375 m child the shipped 0.58 m drop is
-     * **0.51 of a child**, not 0.40 of one. The v4.5 sweep that chose 0.58 m put it at 0.43 of the
-     * child of the day, reading as rain, with the next candidate up at 0.64 of one and reading as
-     * a falling stick; v4.4 shipped 1.73 m, which was 1.28 of a whole child.
+     * Against today's 1.1375 m child the shipped 0.58 m drop is **0.51 of a child**. 0.58 m is the
+     * length that reads as rain; the next length up reads as a falling stick.
      *
-     * The rain stays as it is at 0.51 of a child: the maintainer's decision of 2026-09-28, taken on a
-     * photograph. This test holds the ratio, not the verdict.
+     * The rain stays as it is at 0.51 of a child, a choice made on a photograph. This test holds the
+     * ratio, not the verdict.
      */
     @Test
     fun `a raindrop is never more than a fraction of a child`() {
-        // **The fraction moved in v4.30 and the rain did not, and that is deliberate.**
+        // **Against the adult, not the child, and that is deliberate.**
         //
-        // This ceiling exists so a drop cannot read as a falling stick beside a person; it was set
-        // at 0.44 of a child when a child was 1.356 m, i.e. at 0.34 of an adult. v4.30 redrew the
-        // children at 0.65 of an adult instead of 0.779 -- a decision about the *drawing*, taken
-        // from photographs -- which leaves the same 0.58 m drop at 0.51 of a child.
+        // This ceiling exists so a drop cannot read as a falling stick beside a person: 0.34 of an
+        // adult. The children are drawn at 0.65 of an adult -- a decision about the *drawing*, taken
+        // from photographs -- which puts the same 0.58 m drop at 0.51 of a child.
         //
-        // Shrinking the shipped rain to keep the old fraction would be an unasked-for change to
-        // precipitation, made as a side effect of a change to children. Keeping the old fraction
-        // by quietly raising it would be raising a tolerance to stay green. So the ceiling is
-        // restated against the figure the scene's metre is actually *defined* by --
-        // `PERSON_METRES_TALL`, the adult, which did not move -- at exactly the value it has
-        // always had in those terms. What changed is which figure the sentence names; whether 0.51
-        // of a child is too much was judged by the maintainer from a photograph, and the rain
-        // stays (2026-09-28, the KDoc above).
+        // A ceiling held to the child would have to shrink the shipped rain at every redraw of the
+        // children, an unasked-for change to precipitation made as a side effect of a change to
+        // children, or be raised to stay green. So the ceiling is stated against the figure the
+        // scene's metre is actually *defined* by -- `PERSON_METRES_TALL`, the adult. Whether 0.51
+        // of a child is too much was judged from a photograph, and the rain stays (the KDoc above).
         assertTrue(
             "the longest raindrop is ${PaperRenderer.RAIN_LENGTH_MAX_METRES} m against a " +
                 "${SceneSpace.PERSON_METRES_TALL} m adult and a $childMetres m child",
@@ -130,17 +118,12 @@ class PrecipitationScaleTest {
     /**
      * And the floor, so it cannot be shrunk back out of existence.
      *
-     * **v4.31: this is the half of the v4.30 re-anchoring that was not done, and it had already
-     * cost a gate.** The ceiling above was moved off the child and onto the adult precisely so a
-     * redraw of the children could not move a tolerance; this floor was left hanging off
-     * [childMetres] three lines below it, and so it moved. `0.20 x 1.35625` was **0.27125 m**
-     * before v4.30 redrew the children and `0.20 x 1.1375` is **0.2275 m** after -- the floor
-     * relaxed by **16.1 %** as a side effect of a decision about how tall to draw a child, which
-     * is the exact failure the paragraph above argues against.
+     * Held to the adult for the same reason as the ceiling: hung off [childMetres], the floor would
+     * move with every redraw of the children -- `0.20 x 1.35625` is **0.27125 m** against a 1.35625 m
+     * child and `0.20 x 1.1375` **0.2275 m** against today's 1.1375 m one, **16.1 %** looser as a side
+     * effect of a decision about how tall to draw a child.
      *
-     * Restated the same way and at exactly the value it has always had: `0.155 x 1.75 = 0.27125`.
-     * No tolerance moves in either direction and [PaperRenderer.RAIN_LENGTH_MIN_METRES] is
-     * untouched; what changes is which figure the sentence names.
+     * Stated against the adult: `0.155 x 1.75 = 0.27125`.
      */
     @Test
     fun `a raindrop is never small enough to disappear`() {
@@ -192,7 +175,7 @@ class PrecipitationScaleTest {
 
     /**
      * The pool is the density, and the density is what makes rain read. Bounded on both sides:
-     * below 180 the swept frames left dry holes four columns of six wide; above 400 nothing is
+     * below 180 the swept frames leave dry holes four columns of six wide; above 400 nothing is
      * gained and the loop is paid for nothing.
      */
     @Test
@@ -209,8 +192,8 @@ class PrecipitationScaleTest {
      * A bolt keeps its variety but never approaches the height a *painted* building reaches.
      *
      * The building is measured in `PrecipitationPixelTest`; what is pinned here is the fraction
-     * range itself, because the failure v4.5 fixed was that the range's own top -- 0.16 -- was
-     * larger than anything in the scene.
+     * range itself: a range whose own top -- 0.16, say -- is larger than anything in the scene draws a
+     * bolt taller than every building.
      */
     @Test
     fun `a lightning bolt stays within its measured band`() {
@@ -242,7 +225,7 @@ class PrecipitationScaleTest {
         assertTrue("the tallest bolt is $expected m", expected in 3.0f..5.5f)
     }
 
-    /** The veil is measured and deliberately unchanged in v4.5 -- see its own doc. */
+    /** The veil is measured and deliberately left as it is -- see its own doc. */
     @Test
     fun `the lightning veil is a named, bounded value`() {
         assertTrue(PaperRenderer.LIGHTNING_VEIL_MAX_ALPHA in 1f..255f)

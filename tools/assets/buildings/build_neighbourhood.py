@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """The neighbourhood, drawn and declared.
 
-The nine building families (small house, large house, tower, restaurant, bar, school, and the shop,
-the fire station and the police station of `civic.py`) are not one flat facade each. The two houses
+The ten building families (small house, large house, tower, restaurant, bar, school, and the shop,
+the fire station, the police station and the hospital of `civic.py`) are not one flat facade each. The two houses
 are a STACK of pieces (ground floor, storeys, roof) chosen per instance, and the tower a body under a
-crown; the restaurant, the bar, the school, the shop and the two stations are one cut-out figure
+crown; the restaurant, the bar, the school, the shop, the two stations and the hospital are one cut-out figure
 each. This script draws
 every piece, writes the PNGs into `res/drawable-nodpi`, writes the table the engine composes from,
 and writes the registry entries that describe them -- the four outputs that have to agree, from
@@ -59,11 +59,11 @@ FAMILY_NOTES = {
         "        // street-level glass like the shops and the stations, whose windows show only children.\n"
     ),
     "SHOP": (
-        "        // **The shop and the two stations.** No place of their own in the street: each of the six\n"
-        "        // buildings among the houses stands in whichever of the places [StorefrontStreet] deals\n"
-        "        // it, drawn at that place's metre, so these three have no [SceneSpace.SceneVariant] row and\n"
-        "        // their `unitsTall` is their own drawing's height. The two stations are their own\n"
-        "        // `WindowBuildingKind`: street glass, adults only.\n"
+        "        // **The shop, the two stations and the hospital.** No place of their own in the street: each of\n"
+        "        // the seven buildings among the houses stands in whichever of the places [StorefrontStreet]\n"
+        "        // deals it, drawn at that place's metre, so these four have no [SceneSpace.SceneVariant] row\n"
+        "        // and their `unitsTall` is their own drawing's height (the hospital's the police station's).\n"
+        "        // The stations and the hospital are `WindowBuildingKind.STATION`: street glass, adults only.\n"
     ),
 }
 # ---- the derivations, all of them functions of the wall -------------------------------------
@@ -79,21 +79,21 @@ vocab.TOP = None
 import k1_box, k2_profile, school, civic   # noqa: E402  (they import the constants already substituted)
 k2_profile.W_TIER2 = W(0.90, WHITE)
 
-#: The families that are a row of `SceneSpace.SceneVariant` (the size table), and the six that stand among the
+#: The families that are a row of `SceneSpace.SceneVariant` (the size table), and the seven that stand among the
 #: houses, in `Storefront`'s order.
 VARIANT_FAMILIES = ("HOUSE_SMALL", "HOUSE_LARGE", "TOWER", "RESTAURANT", "BAR", "SCHOOL")
-STOREFRONT_FAMILIES = ("RESTAURANT", "SCHOOL", "BAR", "SHOP", "FIRE_STATION", "POLICE_STATION")
+STOREFRONT_FAMILIES = ("RESTAURANT", "SCHOOL", "BAR", "SHOP", "FIRE_STATION", "POLICE_STATION", "HOSPITAL")
 
 HERE = Path(__file__).resolve().parent
 TABLE_KT = core.REPO / "app/src/main/kotlin/com/paperscrape/livewallpaper/engine/NeighbourhoodTable.kt"
 REGISTRY = core.TOOL_ROOT / "sources/sprites.json"
 
-#: The prefixes of every shipped sprite of the nine families, which a run deletes and writes again, so a piece the drawing code stops making is not left
+#: The prefixes of every shipped sprite of the ten families, which a run deletes and writes again, so a piece the drawing code stops making is not left
 #: behind, still in `res/` and in the registry. The palm is not one
 #: of them and neither is anything a house shares with the rest of
 #: the scene, which is why this is a prefix list and not `startswith("house")`.
 RETIRED_PREFIXES = ("house_", "skyscraper_", "tower_", "restaurant_", "bar_", "school_", "shop_", "fire_station_",
-                    "police_station_")
+                    "police_station_", "hospital_")
 
 #: Why a registry entry for one of these has no SVG, said as the people's layers say it: a sprite
 #: written by a generator from its own drawing code has no source file to re-render from, and the
@@ -137,11 +137,13 @@ def families(house_roofs_small=("gable", "mansard"),
         # would otherwise take on a family with no alternatives to rotate through.
         "SCHOOL": Building("SCHOOL", [Slot([school.school()])], 40.0, [0.0], 0.0),
         # The shop and the two stations, one figure each like the restaurant and the school.
-        # None of them is a place in the street of its own: each of the six buildings among the houses
+        # None of them is a place in the street of its own: each of the seven buildings among the houses
         # may stand in any of the places there (`StorefrontStreet`), drawn at that place's metre.
         "SHOP": Building("SHOP", [Slot([civic.shop()])], 32.0, [0.0], 0.0),
         "FIRE_STATION": Building("FIRE_STATION", [Slot([civic.fire_station()])], 46.0, [0.0], 0.0),
         "POLICE_STATION": Building("POLICE_STATION", [Slot([civic.police_station()])], 48.0, [0.0], 0.0),
+        # The hospital (decision 62, the "Classico" drawing): one figure, the police station's shadow.
+        "HOSPITAL": Building("HOSPITAL", [Slot([civic.hospital()])], 48.0, [0.0], 0.0),
     }
 
 
@@ -223,7 +225,7 @@ def kotlin_table(table: dict, pieces: dict) -> str:
 import com.paperscrape.livewallpaper.R
 
 /**
- * What each of the nine building families is made of. **Generated** by
+ * What each of the ten building families is made of. **Generated** by
  * `tools/assets/buildings/build_neighbourhood.py`; edit that script, not this file.
  *
  * A family is a list of SLOTS, bottom-up. A slot holds the alternative PIECES the composer may
@@ -287,7 +289,7 @@ internal class BuildingPiece(
     /**
      * How many of its building's people this piece brings, as a count of windows: its own window
      * count, except for the storeys, the school and the bars, which have more windows than people, and
-     * the shop and the two stations, which bring fewer at the shops' rate (`civic.py`). The number of
+     * the shop, the two stations and the hospital, which bring fewer at the shops' rate (`civic.py`). The number of
      * people at a building's windows does not change with its windows (`DESIGN_NOTES.md` §12, decision 54):
      * people are dealt over this ([NeighbourhoodComposer.Deal.peopleWindows]), the windows they stand at
      * over all of them.
@@ -342,9 +344,9 @@ internal object NeighbourhoodTable {{
     )
 
     /**
-     * The six buildings that stand among the houses, by what they are: the restaurant, the
-     * school and the bar are their size-table rows' families above, the shop and the two stations have
-     * none -- each of the six is drawn in whichever of the places [StorefrontStreet] deals it.
+     * The seven buildings that stand among the houses, by what they are: the restaurant, the
+     * school and the bar are their size-table rows' families above, the shop, the two stations and the
+     * hospital have none -- each of the seven is drawn in whichever of the places [StorefrontStreet] deals it.
      */
     val STOREFRONTS: Map<Storefront, BuildingFamily> = mapOf(
 {storefronts_map}
@@ -404,7 +406,7 @@ def registry_entries(png_dir: Path, files: dict) -> list[dict]:
 
 
 def rewrite_registry(entries: list[dict]) -> tuple[int, int]:
-    """Replace the nine families' declarations with this run's, idempotently.
+    """Replace the ten families' declarations with this run's, idempotently.
 
     An entry goes if this run produces one under that name (it is being replaced) **or** if its
     name starts with one of [RETIRED_PREFIXES] (a piece of these families this run does not draw).

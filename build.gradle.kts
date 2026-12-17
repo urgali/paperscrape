@@ -6,9 +6,9 @@
 // `releaseCompileClasspath`, so none of them is in the APK and none of them is reachable by a
 // user. They are still real -- they run on this machine and on the CI runner, with the checkout
 // in front of them -- and they are closed by raising the version, never by narrowing what the
-// dependency-submission workflow reports to GitHub (the maintainer's rule: dependency watching stays his).
+// dependency-submission workflow reports to GitHub (watching the dependencies is the maintainer's job, not a gate's).
 //
-// Raising AGP to 9.5.1 (see `plugins` below) does most of the work by itself. What it does not
+// Raising AGP to 9.5.3 (see `plugins` below) does most of the work by itself. What it does not
 // reach is forced here. `force` rather than a constraint because these are *someone else's*
 // transitives: a constraint states a floor that a stronger declaration downstream can still lose
 // to, while `force` is unconditional, which is what a CVE fix has to be.
@@ -23,7 +23,7 @@
 buildscript {
     configurations.classpath {
         resolutionStrategy {
-            // At 1.85 for two Dependabot alerts on this build classpath.
+            // At 1.87, the newest stable release, for two Dependabot alerts on this build classpath.
             // Both are on bcprov and both are first patched in 1.85:
             //
             //   CVE-2026-8763  / GHSA-9pwp-9qqc-pr26  CRITICAL  Name Constraints bypass via a
@@ -33,16 +33,16 @@ buildscript {
             //
             // Two MODERATE alerts first patched in 1.84 -- CVE-2026-5588 (bcpkix) and
             // CVE-2026-0636 (bcprov) -- are covered too,
-            // because 1.85 is past 1.84. AGP 9.5.1 still only brings 1.80.2 by itself, which is
+            // because 1.87 is past 1.84. AGP 9.5.3 still only brings 1.80.2 by itself, which is
             // enough for the CRITICAL CVE-2025-14813 on bcprov and for nothing since.
             //
             // bcpkix and bcutil carry no alert of their own at 1.84; they are raised with bcprov
             // because Bouncy Castle ships the three as one version-locked set and mixing them is
-            // how you get a NoSuchMethodError at build time. 1.85 exists for all three -- checked
+            // how you get a NoSuchMethodError at build time. 1.87 exists for all three -- checked
             // on Maven Central, not assumed.
-            force("org.bouncycastle:bcpkix-jdk18on:1.85")
-            force("org.bouncycastle:bcprov-jdk18on:1.85")
-            force("org.bouncycastle:bcutil-jdk18on:1.85")
+            force("org.bouncycastle:bcpkix-jdk18on:1.87")
+            force("org.bouncycastle:bcprov-jdk18on:1.87")
+            force("org.bouncycastle:bcutil-jdk18on:1.87")
 
             // CVE-2024-29371 (HIGH) in jose4j, reached through
             // com.android.tools.build:bundletool. First patched in 0.9.6; 0.9.7 is the current
@@ -55,7 +55,7 @@ buildscript {
 
             // CVE-2025-48924 (MODERATE), uncontrolled recursion in ClassUtils, reached through
             // commons-compress. First patched in 3.18.0.
-            force("org.apache.commons:commons-lang3:3.21.0")
+            force("org.apache.commons:commons-lang3:3.22.0")
 
             // CVE-2020-13956 (MODERATE), URI parsing. `httpmime:4.5.6` asks for `httpclient:4.5.6`
             // and on this classpath conflict resolution already lifts it to 4.5.14 -- but it does
@@ -66,8 +66,8 @@ buildscript {
 
             // CVE-2026-102554 / GHSA-xxph-c9ww-hj94 (HIGH), unbounded allocation when a
             // CompactHashMap, CompactHashSet or MapMakerInternalMap is deserialized, in every Guava
-            // from 4.0 through 33.7.1. AGP 9.5.1 brings 18.0, 32.0.1-jre, 33.3.1-jre and 33.4.0-jre
-            // onto this classpath (lint-gradle 32.5.1 brings two of them onto `androidLintTool`, in
+            // from 4.0 through 33.7.1. AGP 9.5.3 brings 18.0, 32.0.1-jre, 33.3.1-jre and 33.4.0-jre
+            // onto this classpath (lint-gradle 32.5.3 brings two of them onto `androidLintTool`, in
             // `app/build.gradle.kts`); 33.7.2-jre is the first patched
             // release, and 33.8.0-jre, the release after it, is what is forced here and in
             // `app/build.gradle.kts` for `androidLintTool`.
@@ -78,16 +78,16 @@ buildscript {
 
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
 plugins {
-    // **AGP 9.5.1 keeps Netty off this build, and not by hiding it.** Nothing in this project asks for Netty, and AGP 9.5.1
+    // **AGP 9.5.3 keeps Netty off this build, and not by hiding it.** Nothing in this project asks for Netty, and AGP 9.5.3
     // resolves no gRPC and no Netty for `:app`: its one `unified-test-platform-gradle-work-action` configuration needs
     // neither, and `:app:dependencies` holds no Netty line (older AGPs brought six `io.netty` artifacts with alerts of their
     // own through `io.grpc:grpc-netty`). There is no Netty declaration of ours to raise; the AGP version is the supported way
     // to change what AGP drags in.
     //
     // A new release marked stable is taken at once (decision 134). The alerts are read on the day a version is taken, and
-    // one naming the version in use is a reason of its own to move: four named Gradle 9.9.1, so the wrapper went to 9.9.2.
-    // The wrapper is at 9.9.3, stable, with no alert naming it.
-    id("com.android.application") version "9.5.1" apply false
+    // one naming the version in use is a reason of its own to move. The wrapper is at 9.9.4, stable: GitHub's advisories
+    // GHSA-882j-w269-vr32 and GHSA-586q-8676-p43g name Gradle 9.0.0 to 9.9.3, and none names 9.9.4.
+    id("com.android.application") version "9.5.3" apply false
     // org.jetbrains.kotlin.android intentionally NOT applied -- AGP 9.0+ provides built-in Kotlin
     // support, replacing this plugin. See https://developer.android.com/build/migrate-to-built-in-kotlin
     //
@@ -98,9 +98,9 @@ plugins {
     // the version that closes the alert is this one, and raising it is what actually moves KGP.
     //
     // Dependabot reports the first patched version as `2.4.20-Beta1`. That is the first build
-    // containing the fix, not the only one: 2.4.21, a later final release of the same line, sorts
-    // above the Beta and is what is taken here. No pre-release version enters the toolchain.
-    id("org.jetbrains.kotlin.plugin.compose") version "2.4.21" apply false
+    // containing the fix, not the only one: 2.5.0, a later final release, sorts above the Beta and
+    // is what is taken here. No pre-release version enters the toolchain.
+    id("org.jetbrains.kotlin.plugin.compose") version "2.5.0" apply false
 }
 
 tasks.register("clean", Delete::class) {

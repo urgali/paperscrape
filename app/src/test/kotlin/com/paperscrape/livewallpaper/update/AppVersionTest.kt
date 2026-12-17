@@ -8,10 +8,10 @@ import org.junit.Test
 /**
  * Version comparison for the update check.
  *
- * `UpdateChecker` read a release tag with `tagName.removePrefix("v").toIntOrNull()`, which was
- * correct while a tag was a bare integer and returns `null` for every tag the semver scheme
- * produces — so the updater would have silently reported "no update" forever. These are the cases
- * that had to start working, plus the ones that have to keep failing.
+ * A release tag read with `tagName.removePrefix("v").toIntOrNull()` is correct only for a bare
+ * integer and returns `null` for every tag the semver scheme produces — so the updater would
+ * silently report "no update" forever. These are the cases that have to work, plus the ones that
+ * have to keep failing.
  */
 class AppVersionTest {
 
@@ -89,6 +89,26 @@ class AppVersionTest {
         assertEquals("5.21", v("v5.21").toString())
     }
 
+    /**
+     * **6.0 after 5.23**: a
+     * major bump out of a two-digit minor, as 5.0 after 4.31. The 5.23 installed reads the 6.0 as newer, and the 6.0
+     * installed reads none of 5.23, 5.9 and 5.2 as newer; "6.0" prints back as itself.
+     */
+    @Test
+    fun `6 dot 0 is newer than 5 dot 23, 5 dot 9 and 5 dot 2, and none of them is newer than 6 dot 0`() {
+        assertTrue(v("6.0") > v("5.23"))
+        assertTrue(v("v6.0") > v("v5.23"))
+        assertTrue(v("6.0") > v("5.9"))
+        assertTrue(v("6.0") > v("5.2"))
+        assertTrue(v("5.23") < v("6.0"))
+        assertTrue(v("5.9") < v("6.0"))
+        assertTrue(v("5.2") < v("6.0"))
+        assertTrue(v("6.0") != v("5.23"))
+        assertEquals(6, v("6.0").major)
+        assertEquals(0, v("6.0").minor)
+        assertEquals("6.0", v("v6.0").toString())
+    }
+
     @Test
     fun `an older release is not an update`() {
         assertTrue(v("1.9") <= v("2.0"))
@@ -117,17 +137,16 @@ class AppVersionTest {
     }
 
     /**
-     * The major bump out of a two-digit minor: **v4.31 -> v5.0**, the renumber v5.0 made for the
-     * neighbourhood redraw.
+     * The major bump out of a two-digit minor: **v4.31 -> v5.0**.
      *
-     * This is the shape no earlier case covered. `2.0 > 1.9` already pins "major beats minor", but
+     * This is the shape no other case here covers. `2.0 > 1.9` already pins "major beats minor", but
      * both sides there are single digits and the *sum* of the fields still happens to order them
      * correctly. Here it does not: 5 + 0 is five and 4 + 31 is thirty-five, so a parser that added
      * its fields, or weighted the minor at all, would call 5.0 **older** than 4.31 and every
      * installed user would be told there was nothing to update to.
      *
-     * `versionCode` is deliberately not in this test. It stayed at 63 across the rename, which is
-     * correct and is none of this parser's business -- see `AppVersion`'s own KDoc.
+     * `versionCode` is deliberately not in this test: it is none of this parser's business -- see
+     * `AppVersion`'s own KDoc.
      */
     @Test
     fun `five dot zero is newer than four dot thirty-one`() {
@@ -141,8 +160,8 @@ class AppVersionTest {
 
     /**
      * The first release whose minor number is two digits. `AppVersion` compares parsed integers
-     * rather than strings, so 2.10 is correctly newer than 2.9 -- a string comparison would have
-     * read "2.10" as older than "2.9" and silently stopped offering updates.
+     * rather than strings, so 2.10 is correctly newer than 2.9 -- a string comparison would
+     * read "2.10" as older than "2.9" and silently stop offering updates.
      */
     @Test
     fun `a two-digit minor is newer than a single-digit one`() {

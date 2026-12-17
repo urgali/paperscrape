@@ -26,15 +26,15 @@ when it blits. Round to the measured box and a trim of, say, 17 px gives a
 compensation of 5.667 units, which comes back as 17.000002 rather than 17 -- a
 sub-pixel origin, resampled because the blit paint carries `FILTER_BITMAP_FLAG`.
 Rounding outward keeps the compensation an exact integer, at the price of leaving
-up to `unit - 1` pixels of padding. That padding is load-bearing for alignment and
-is therefore allowed by rule 6.3, which is also why it is *outward*: rounding
+up to `unit - 1` pixels of padding. That padding is load-bearing for alignment, the
+one padding a shipped sprite may keep, and it is *outward* because rounding
 inward would crop artwork.
 
 **Why the union over a group.** Some sprites are selected from a lookup table at
 draw time -- the walk and carry frames, the window occupants, the car drivers -- so every
 member is blitted through one origin literal. Trimming each member to its own box
-would need one origin per member, which does not exist and which rule 7.3
-forbids; the walk frames would jitter horizontally, since `walk2` reaches 9 px
+would need one origin per member, which does not exist and would be a per-sprite
+constant patching what one rule decides; the walk frames would jitter horizontally, since `walk2` reaches 9 px
 further left than the others. The union is the box that keeps every member
 registered against every other while still removing the padding they all share.
 
@@ -121,6 +121,24 @@ def co_registered_groups(names: set[str]) -> list[Group]:
             "blitted through one CONTENT_BOTTOM_CENTRE origin on the sill, so a crop would move "
             "the seat with the season. Matched by substring so a shape's layers stay registered "
             "against each other, exactly as person_head_window above.",
+        ),
+        (
+            "person_seat",
+            lambda n: n.startswith("person_") and "_seat" in n and "_swim_seat2" not in n,
+            "SceneObjectRenderer.drawBarTables",
+            "The people sitting at the bar's tables and on the lake's deckchairs (`_swim_seat0`, drawSwimmer): every pose "
+            "of every family and season, and each of its layers, is chosen from PeopleLayerTable.SEAT or SWIM_SEAT and blitted "
+            "through one origin, PeopleLayerTable.SEAT_X and SEAT_GROUND_Y, the seat's. The poses do not share a content box "
+            "-- the cup raised to the mouth reaches higher -- so a per-pose crop would move the sitter when it drinks. Matched "
+            "by substring so a shape's layers stay registered against each other.",
+        ),
+        (
+            "person_swim_lie",
+            lambda n: n.startswith("person_") and "_swim_seat2" in n,
+            "SceneObjectRenderer.drawSwimmer",
+            "The people lying on a towel on the lake's shore: each kind's layers, chosen from PeopleLayerTable.SWIM_LIE and "
+            "blitted through one origin, PeopleLayerTable.LIE_X and LIE_GROUND_Y, the towel's middle, so a shape's layers stay "
+            "registered against each other and every kind lies on its towel alike.",
         ),
         (
             "moon_phase",
@@ -276,6 +294,17 @@ EXCLUSIONS: tuple[Exclusion, ...] = (
             "(`StarField.SPRITE_REACH`): a crop would move the centre it turns about.",
         )
         for name in ("star_paper_cross", "star_paper_five")
+    ),
+    *(
+        Exclusion(
+            name,
+            "A pose of the swallow drawn by birds/build_birds.py, which owns the canvas (tests/test_birds.py and `--check` "
+            "fail on any file that is not its output): the six poses share one 57x54 px canvas whose middle is the flight "
+            "point (`PaperRenderer.BIRD_SPRITE_ORIGIN_X/Y_PX`), which the lean turns about and a bird flying left is "
+            "mirrored about, and the wings rise and fall inside it. Cropping a pose to its ink would move it against the "
+            "others, and the bird would jump between beats.",
+        )
+        for name in ("bird_swallow_0", "bird_swallow_1", "bird_swallow_2", "bird_swallow_3", "bird_swallow_4", "bird_swallow_5")
     ),
     *(
         Exclusion(

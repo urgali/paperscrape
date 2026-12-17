@@ -218,6 +218,10 @@ class RealThemeSilhouetteDistributionTest {
 
     // ------------------------------------------------------- the road
 
+    /**
+     * The layout's own types, under the deck: what a car on the road draws is its card's
+     * ([VehicleDeck], `VehicleDeckTest`), which deals the ambulance too; the layout never carries one.
+     */
     @Test
     fun `every built-in theme carries all four vehicle types`() {
         for (theme in themes) {
@@ -226,7 +230,7 @@ class RealThemeSilhouetteDistributionTest {
             val types = c.keptCars(cars, theme.id.hashCode()).map { it.type }.toSet()
             assertEquals(
                 "${theme.id} never shows one of the four vehicle types -- $types",
-                CarType.entries.toSet(),
+                CarType.entries.toSet() - CarType.AMBULANCE,
                 types,
             )
         }

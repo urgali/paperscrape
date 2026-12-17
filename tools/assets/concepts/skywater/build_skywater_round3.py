@@ -1,37 +1,38 @@
 #!/usr/bin/env python3
-"""Round 3 of the v4.26 sky-and-water concepts: the cloud N1 "Cauliflower" with one shaded
-belly, and the bird U2 "Scalloped" at two smaller sizes. The dolphin and the sailboat stay as
-concept B "Relief" delivered them.
+"""Sky-and-water proposals: the cloud N1 "Cauliflower" of ``build_skywater_round2.py`` with one
+shaded belly, and its bird U2 "Scalloped" at two smaller sizes, beside the dolphin and the
+sailboat of concept B "Relief" as ``build_skywater_concepts.py`` draws them.
 
 Run from ``tools/assets`` with the pinned venv:
 
-    /home/bober/.venvs/paperscrape-assets/bin/python concepts/skywater/build_skywater_round3.py
+    python concepts/skywater/build_skywater_round3.py
 
 Two combinations are built, one directory each under ``concepts/skywater/round3/``, paired
-for capture economy only -- the cloud and the bird are judged independently:
+for capture economy only -- the cloud and the bird are judged independently. Nothing is written
+outside that directory: these sprites are not shipped.
 
     light_shade_d1     cloud V1 "Light shade"   (7.5 % below white) + bird D1 (0.75 x)
     full_shade_d2      cloud V2 "Full shade"    (13 % below white)  + bird D2 (0.60 x)
 
 **The cloud is N1's silhouette, byte for byte the same outline** (same lobes, same seed for the
 cut wobble), so the two variants differ from N1 and from each other in one thing only: the
-belly in shade. Round 2's N2 also had N1's outline -- ``cloud_n2`` calls ``cloud_n1`` -- and
-what read as narrow cusps and tails in it was the *shade's* upper edge: belly circles grown by
-1.45 leave a narrow V between every pair of arcs and thin out into tails at both ends. Here the
-shade is the belly's own line repeated 24 units higher: the same lobes, the same joints, so the
-shade follows the underside the way light from above would leave it, and it has no silhouette
-of its own -- one paper, one tone in shade, clipped inside the one outline. No offset, no rim,
-no second sheet.
+belly in shade. N2 of ``build_skywater_round2.py`` has N1's outline too -- ``cloud_n2`` calls
+``cloud_n1`` -- and what reads as narrow cusps and tails in it is the *shade's* upper edge: belly
+circles grown by 1.45 leave a narrow V between every pair of arcs and thin out into tails at both
+ends. Here the shade is the belly's own line repeated 24 units higher: the same lobes, the same
+joints, so the shade follows the underside the way light from above would leave it, and it has no
+silhouette of its own -- one paper, one tone in shade, clipped inside the one outline. No offset,
+no rim, no second sheet.
 
 **The bird is U2 scaled down with the scallop kept at the size the sampler can show.** The
 whole drawing scales by 0.75 or 0.60 (the flap axis moves from canvas row 18 to row 13 or 11,
 so the blit origin follows), but the scallops on each wing's trailing edge keep an absolute
 depth of about 2.5 px -- a scallop that scaled with the bird would be 1.8 or 1.4 px deep and
-would not survive the reduction, which is why round 2's U2 was chosen. At 0.60 the near wing
+would not survive the reduction, and the scallop is what U2 is drawn for. At 0.60 the near wing
 is ~21 px long, so it carries two scallops instead of three; below 0.60 the scallop cannot be
 kept at 2.5 px without widening the wing, which is a different drawing.
 
-Canvases: cloud 798x396 (unchanged); bird 68x18 (D1) and 54x15 (D2), CANVAS_PIXELS, flap
+Canvases: cloud 798x396 (the shipped one); bird 68x18 (D1) and 54x15 (D2), CANVAS_PIXELS, flap
 axis at row 13 and row 11 respectively -- ``BIRD_SPRITE_ORIGIN_X/Y_PX`` become (-34, -13) and
 (-27, -11) in the capture build that carries each one.
 """

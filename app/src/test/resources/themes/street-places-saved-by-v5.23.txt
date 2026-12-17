@@ -1,0 +1,14 @@
+# Street 0 of the twelve built-in themes as the 5.23 planned it (its ShopPlanTable): id;places, deepest first;indices of the
+# trees and parasols that plan moved, in the street as streetBeforeShops generates it;where each stood. Floats as their bits in hex.
+sunset;3ed47ae1,3f2e147b,3d75c28f,3f5ae148,3e828f5c;24,28;3ef47a5c,3f717de9
+autumn;3f3851ec,3eeb851f,3f59999a,3da3d70a,3e8f5c29;24,27,28;3f04fee6,3f1f0116,3f6dc2ef
+winter;3f6ccccd,3ef851ec,3dae147b,3e91eb85,3f251eb8;28,29,37;3f56f232,3f559fe2,3f46b0cc
+desert;3f50a3d7,3ed70a3d,3f2147ae,3ccccccd,3e5c28f6;26,28;3f3b36a3,3f68e401
+christmas;3d4ccccd,3e7ae148,3f5851ec,3ee147ae,3f251eb8;28;3f3f6074
+new_year;3e9eb852,3f0147ae,3f333333,3c23d70a,3e23d70a;26,27;3f205bcb,3f46aba9
+beach;3d0f5c29,3e7ae148,3f570a3d,3ed1eb85,3f200000;28;3f40d440
+city;3f7851ec,3f30a3d7,3e051eb8,3ea8f5c3,3f07ae14;26,29;3f1ba234,3f61e1ef
+tundra;3eab851f,3f466666,3efd70a4,3e0a3d71,3f68f5c3;23,27,28,29,35,39;3e8b5d47,3f35ef94,3f7c7a0e,3be17200,3f1beb7e,3cd1cf40
+easter;3d3851ec,3e75c28f,3f5851ec,3edeb852,3f23d70a;28;3f73aa80
+halloween;3d23d70a,3f23d70a,3e75c28f,3f570a3d,3ee147ae;26,28;3f1019b3,3f6ae69e
+spring;3e6147ae,3f1eb852,3ed9999a,3d3851ec,3f4e147b;26,27,28;3f0f2acd,3f6136b6,3f63b4ed

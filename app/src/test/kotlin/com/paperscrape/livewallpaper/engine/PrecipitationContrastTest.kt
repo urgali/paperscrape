@@ -2,6 +2,7 @@ package com.paperscrape.livewallpaper.engine
 
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -405,10 +406,12 @@ class PrecipitationContrastTest {
         assertTrue(look.contains("fun blood(kind: Int, c: SceneCustomization): Boolean = kind == RAIN && c.bloodRainEnabled"))
         assertTrue(look.contains("blood -> SceneColour.blendArgb(PaperRenderer.BLOOD_RAIN_NIGHT, PaperRenderer.BLOOD_RAIN_DAY, dayBlend.coerceIn(0f, 1f))"))
         assertEquals(2f, PaperRenderer.BLOOD_RAIN_THICKER, 0f)
-        // The user's rain colours are never written by the switch: no setter of the rain's colours reads it.
+        // The user's rain colours are never written by the switch: its setter writes its own key, refused while *Turn rain to
+        // snow* is on (decision 140), and no other.
         val prefs = File(repoRoot(), "app/src/main/kotlin/com/paperscrape/livewallpaper/prefs/WallpaperPrefs.kt").readText()
         val setter = prefs.substringAfter("suspend fun setBloodRainEnabled(").substringBefore("\n\n")
-        assertTrue(setter.contains("setFlag(Keys.BLOOD_RAIN_ENABLED, enabled, forThemeId)"))
+        assertTrue(setter.contains("it[Keys.BLOOD_RAIN_ENABLED] = enabled"))
+        assertFalse(setter.contains("RAIN_COLOR"))
         assertTrue("snow stays snow", look.contains("const val SNOW = 2") && !look.contains("kind == SNOW && c.bloodRainEnabled"))
     }
 

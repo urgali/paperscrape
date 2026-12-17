@@ -12,10 +12,10 @@ import java.io.File
 /**
  * **The scene lifted and the near row below the road** (`DESIGN_NOTES.md` §12, decisions 96 and 105): every line of the
  * ground 0.08 of the screen higher, the projection's ratios unchanged, and under the road the street seen again -- its
- * houses, trees, parasols and decorations once, a house another covers by half left out, two of its places with the six
+ * houses, trees and decorations once, a house another covers by half left out, two of its places with the seven
  * buildings, each lower and larger the nearer it is in the street (decision 119), with a pavement of its own --
- * planned from the whole layout at one reference size ([SceneObjectCatalog.nearRowOf]) and dealt its buildings two in a
- * row never alike and never the one above ([SceneObjectCatalog.nearBuildingAt]).
+ * planned from the whole layout at one reference size ([SceneObjectCatalog.nearRowOf]); which building and which house
+ * shape stands there is the dice's, the street and the near row counted together (`BuildingDiceTest`).
  */
 class NearRowTest {
 
@@ -259,7 +259,7 @@ class NearRowTest {
      * (the one of a street with one, none of a street with none), a third of a tile on, in their order across the tile.
      */
     @Test
-    fun `two places of the street stand there, half a tile apart, and the six buildings take turns, never two alike in a row`() {
+    fun `two places of the street stand there, half a tile apart, in their order across the tile`() {
         for (theme in ThemeCatalog.ALL) {
             val layout = builtIn(theme.id)
             val places = StorefrontStreet.places(layout)
@@ -274,85 +274,6 @@ class NearRowTest {
                 assertEquals((plan.shopSources[k].tileFractionX + SceneObjectCatalog.NEAR_ROW_SHIFT) % 1f, plan.shops[k].tileFractionX, 0f)
             }
         }
-        val scratch = IntArray(3)
-        for (seed in listOf(0, 1, -7, "autumn".hashCode(), "city".hashCode(), 123456789)) {
-            var previous: Storefront? = null
-            val seen = HashSet<Storefront>()
-            for (place in -60..600) {
-                val free = SceneObjectCatalog.nearInHalf(seed, place, 0, scratch)!!
-                assertTrue("seed $seed: twice in a row at $place", free != previous)
-                assertEquals("the same place, the same building", free, SceneObjectCatalog.nearInHalf(seed, place, 0, IntArray(3)))
-                previous = free
-                seen += free
-                // Whatever stands over it, never that; none only where its whole half does.
-                for (over in 0 until (1 shl 6)) {
-                    val dealt = SceneObjectCatalog.nearInHalf(seed, place, over, scratch)
-                    if (dealt == null) {
-                        // Its half: the buildings it takes when every other one stands over it.
-                        val half = (0 until 6).filter { o -> SceneObjectCatalog.nearInHalf(seed, place, 63 xor (1 shl o), scratch)?.ordinal == o }
-                        assertEquals("seed $seed place $place: none under $over", 3, half.count { over and (1 shl it) != 0 })
-                    } else {
-                        assertEquals("seed $seed place $place: $dealt under $over", 0, over and (1 shl dealt.ordinal))
-                    }
-                }
-            }
-            assertEquals("seed $seed: all six come round", Storefront.ALL.toSet(), seen)
-        }
-    }
-
-    /**
-     * **On the screen** (decision 105), copy after copy along the scroll: each near place drawing what the renderer deals it,
-     * read in the order the places stand, on the twelve built-in streets and on random ones -- never the same building
-     * twice in a row, and never the building of a street place whose drawn width shares a pixel of the screen's width
-     * with it, measured here apart from the plan: the street's place at its depth, the near place at the near row's plan size.
-     */
-    @Test
-    fun `below the road a building is never the one before it nor the one above it on the screen`() {
-        // A random theme with more than one car needs Android's HSV on the JVM: those are skipped, and the ones read counted.
-        val random = (1..600).mapNotNull { n -> runCatching { "random:$n" to SceneObjectCatalog.layoutFor("random:$n", 0) }.getOrNull() }
-        assertTrue("random streets read: ${random.size} of 600", random.size >= 300)
-        val streets = ThemeCatalog.ALL.map { it.id to builtIn(it.id) } + random
-        val scratch = IntArray(3)
-        var checked = 0
-        var overs = 0
-        var crowded = 0
-        for ((id, layout) in streets) {
-            val plan = SceneObjectCatalog.nearRowOf(layout)
-            val places = StorefrontStreet.places(layout)
-            val n = plan.shops.size
-            if (n < 1) continue
-            checked++
-            val seed = id.hashCode()
-            fun street(copy: Int, rank: Int) = StorefrontStreet.storefrontAt(seed, StorefrontStreet.placeIndex(copy, rank, places.size))
-            val deal = SceneObjectCatalog.StreetDeal { copy, rank -> street(copy, rank) }
-            fun near(copy: Int, rank: Int): Storefront = SceneObjectCatalog.nearBuilding(seed, plan, copy, rank, deal, scratch)
-            val shown = (-3 until 40).flatMap { copy -> (0 until n).map { rank -> copy to rank } }
-                .sortedBy { (copy, rank) -> copy + plan.shops[rank].tileFractionX.toDouble() }
-            for (i in 1 until shown.size) {
-                assertTrue("$id: twice in a row on the screen", near(shown[i].first, shown[i].second) != near(shown[i - 1].first, shown[i - 1].second))
-            }
-            for ((copy, rank) in shown) {
-                val nearShop = plan.shops[rank]
-                val nearReach = extent(nearShop)
-                val dealt = near(copy, rank)
-                for (j in places.indices) for (dc in -1..1) {
-                    val p = places[j]
-                    val boxes = SceneObjectCatalog.occluderBoxes(p)
-                    val px = p.tileFractionX * 2160f
-                    val d = (copy + dc + p.tileFractionX - copy - nearShop.tileFractionX) * 2160f
-                    val left = maxOf(nearReach[0], d + boxes.minOf { it[0] - px })
-                    val right = minOf(nearReach[1], d + boxes.maxOf { it[2] - px })
-                    if (right > left) {
-                        overs++
-                        assertTrue("$id copy $copy rank $rank: $dealt under the same", dealt != street(copy + dc, j))
-                    }
-                }
-            }
-            if (plan.above.any { it.size > 4 }) crowded++
-        }
-        assertTrue("streets checked: $checked, of them random ${checked - 12}", checked >= 12 + 10)
-        assertTrue("near places with a street place over them: $overs", overs > 100)
-        println("streets with three street places over one near place: $crowded")
     }
 
     /** No place's front is crossed in the near row by what stands in front of it, measured as the plan does. */
@@ -410,7 +331,8 @@ class NearRowTest {
             "drawPeople(canvas, geom, screenWidth, screenHeight, elapsedSeconds, dayBlend, nearPavement)",
         ).map { draw.indexOf(it).also { at -> assertTrue("missing: $it", at >= 0) } }
         assertEquals("the order", order.sorted(), order)
-        assertTrue(text.contains(".filter { customization.keepCandidate(it.source, layout.densityScheme) }"))
+        // By the street's switches, but for the parasols, which stand on the lake's shore (decision 137).
+        assertTrue(text.contains(".filter { it.source.type != SceneObjectType.PARASOL && customization.keepCandidate(it.source, layout.densityScheme) }"))
         assertTrue(text.contains(".filter { k -> customization.keepCandidate(nearPlan.shopSources[k], layout.densityScheme) }"))
         assertTrue(text.contains("nearRuntimes = buildNearRuntimes()"))
         assertTrue(text.contains("val groundY = screenHeight * SceneSpace.nearRowFeetYFraction(r.spec.depthFraction)"))
@@ -428,7 +350,9 @@ class NearRowTest {
         assertTrue(text.contains("path.moveTo(startX - seam, bottom)"))
         assertTrue(text.contains("path.lineTo(startX + width + seam, bottom)"))
         assertEquals("the band's bottom is above the screen's", true, SceneSpace.HILL_LAYER_TOP_FRACTION + SceneSpace.HILL_LAYER_HEIGHT_FRACTION < 1f)
-        assertTrue(text.contains("val laneFraction = CandidateNoise.range(seed, i, CandidateNoise.CH_Y, 0.00f, 0.30f)"))
+        // The swallows' lanes in the upper sky, within the birds' band (0 to 0.30 of the screen).
+        assertTrue(source("SwallowFlight.kt").lines().any { it.trim() == "val lane = CandidateNoise.range(crossingSeed, i, CandidateNoise.CH_Y, LANE_TOP, LANE_BOTTOM)" })
+        assertTrue(SwallowFlight.LANE_TOP >= 0f && SwallowFlight.LANE_BOTTOM <= 0.30f && SwallowFlight.LANE_TOP < SwallowFlight.LANE_BOTTOM)
     }
 
     /** How far [o] reaches left and right of its foot in the near row, as the plan measures it: at the plan size, 0.72. */
@@ -485,29 +409,4 @@ class NearRowTest {
         error("$suffix not found")
     }
 
-    /**
-     * Where the three buildings of a place's half all stand over it -- three street places over one near place -- it takes
-     * one of the other half that neither neighbour holds ([SceneObjectCatalog.nearBuilding]).
-     */
-    @Test
-    fun `a near place under its whole half takes the other half, never a neighbour's`() {
-        val place = StaticSceneObject(SceneObjectType.SKYSCRAPER, depthFraction = 0.6f, tileFractionX = 0.2f)
-        val shops = listOf(place, place.copy(tileFractionX = 0.5f), place.copy(tileFractionX = 0.8f))
-        // Near place 0 (copy 0, rank 0) under the street's ranks 0, 1 and 2 of its own copy.
-        val plan = SceneObjectCatalog.NearRowPlan(emptyList(), shops, shops, arrayOf(intArrayOf(0, 0, 1, 0, 2, 0), intArrayOf(), intArrayOf()))
-        val scratch = IntArray(3)
-        for (seed in listOf(0, 1, -7, 99, "autumn".hashCode())) {
-            // The street deals, over near place 0, the three buildings of its half.
-            val half = (0 until 6).map { Storefront.ALL[it] }.filter { b ->
-                SceneObjectCatalog.nearInHalf(seed, 0, 63 xor (1 shl b.ordinal), scratch) == b
-            }
-            assertEquals(3, half.size)
-            val deal = SceneObjectCatalog.StreetDeal { _, rank -> half[rank] }
-            val dealt = SceneObjectCatalog.nearBuilding(seed, plan, 0, 0, deal, scratch)
-            assertTrue("seed $seed: $dealt is over it", dealt !in half)
-            val before = SceneObjectCatalog.nearBuilding(seed, plan, -1, 2, deal, scratch)
-            val after = SceneObjectCatalog.nearBuilding(seed, plan, 0, 1, deal, scratch)
-            assertTrue("seed $seed: $dealt beside $before and $after", dealt != before && dealt != after)
-        }
-    }
 }

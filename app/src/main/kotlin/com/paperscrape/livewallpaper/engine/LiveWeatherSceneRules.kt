@@ -49,7 +49,7 @@ object LiveWeatherSceneRules {
 
     /**
      * The least cover drawn while the forecast reports rain or snow falling: a fifth of the sky, so what falls has clouds
-     * to fall from (`DESIGN_NOTES.md` §12, decision 98, *«Poche nuvole (consigliata)»*).
+     * to fall from (`DESIGN_NOTES.md` §12, decision 98).
      */
     const val FALLING_MIN_COVER = 0.2f
 

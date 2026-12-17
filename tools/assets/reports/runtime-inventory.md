@@ -5,11 +5,11 @@ from the shipped PNGs; nothing is copied from documentation.
 
 | Metric | Value |
 |---|---|
-| Files | 491 |
-| Unique contents | 491 |
-| Bytes on disk | 1105.9 KB |
-| Decoded `ARGB_8888` | 50.01 MB |
-| Of which transparent padding | 19.34 MB (39 %) |
+| Files | 643 |
+| Unique contents | 643 |
+| Bytes on disk | 1439.0 KB |
+| Decoded `ARGB_8888` | 67.48 MB |
+| Of which transparent padding | 29.63 MB (44 %) |
 | Off the 3x authoring grid | 0 |
 | Byte-identical duplicate groups | 0 |
 
@@ -23,10 +23,10 @@ from the shipped PNGs; nothing is copied from documentation.
 | `bus_body` | 642x171 | 0.44 MB | 2 % |
 | `tower_tier1_tall_fx` | 210x444 | 0.37 MB | 2 % |
 | `tower_tier1_tall_mw` | 210x444 | 0.37 MB | 2 % |
+| `hospital_fx` | 327x246 | 0.32 MB | 1 % |
 | `tower_tier1_fx` | 210x378 | 0.32 MB | 1 % |
 | `tower_tier1_mw` | 210x378 | 0.32 MB | 1 % |
 | `school_fx` | 330x231 | 0.30 MB | 1 % |
-| `tree_fir` | 210x360 | 0.30 MB | 0 % |
 
 ## Every sprite
 
@@ -40,7 +40,12 @@ from the shipped PNGs; nothing is copied from documentation.
 | `bar_signboard_mg` | 138x102 | RGBA | 1,2,136,100 | 6 % | 1 | yes |
 | `bar_signboard_mw` | 207x156 | RGBA | 2,0,206,156 | 1 % | 1 | yes |
 | `bar_signboard_snow_fx` | 183x99 | RGBA | 1,2,181,97 | 6 % | 34 | yes |
-| `bird_body` | 51x21 | RGBA | 2,1,50,20 | 15 % | 8 | yes |
+| `bird_swallow_0` | 57x54 | RGBA | 4,1,46,32 | 58 % | 14 | yes |
+| `bird_swallow_1` | 57x54 | RGBA | 4,6,46,32 | 65 % | 11 | yes |
+| `bird_swallow_2` | 57x54 | RGBA | 3,19,46,32 | 82 % | 1 | yes |
+| `bird_swallow_3` | 57x54 | RGBA | 4,22,45,39 | 77 % | 8 | yes |
+| `bird_swallow_4` | 57x54 | RGBA | 4,22,46,48 | 65 % | 9 | yes |
+| `bird_swallow_5` | 57x54 | RGBA | 3,20,46,32 | 83 % | 1 | yes |
 | `bunny_body` | 102x183 | RGBA | 0,0,102,183 | 0 % | 29 | yes |
 | `bunny_innerear` | 45x45 | RGBA | 0,0,44,45 | 2 % | 1 | yes |
 | `bunny_tail` | 30x30 | RGBA | 0,0,30,30 | 0 % | 8 | yes |
@@ -98,6 +103,10 @@ from the shipped PNGs; nothing is copied from documentation.
 | `horseman_rider_arm` | 36x57 | RGBA | 1,1,34,56 | 12 % | 10 | yes |
 | `horseman_rider_body` | 84x123 | RGBA | 0,0,84,123 | 0 % | 120 | yes |
 | `horseman_rider_pumpkin` | 51x54 | RGBA | 1,0,51,54 | 2 % | 46 | yes |
+| `hospital_fx` | 327x246 | RGBA | 0,0,325,245 | 1 % | 397 | yes |
+| `hospital_mg` | 294x159 | RGBA | 2,2,292,158 | 3 % | 1 | yes |
+| `hospital_mw` | 327x198 | RGBA | 0,0,325,197 | 1 % | 1 | yes |
+| `hospital_snow_fx` | 324x30 | RGBA | 1,0,322,30 | 1 % | 33 | yes |
 | `house_large_ground_fx` | 261x96 | RGBA | 0,2,259,94 | 5 % | 192 | yes |
 | `house_large_ground_mg` | 120x45 | RGBA | 0,2,120,43 | 9 % | 1 | yes |
 | `house_large_ground_mw` | 261x93 | RGBA | 0,2,259,93 | 3 % | 0 | yes |
@@ -173,6 +182,16 @@ from the shipped PNGs; nothing is copied from documentation.
 | `person_boy_summer_head_window_mh` | 147x171 | RGBA | 37,3,142,38 | 85 % | 1 | yes |
 | `person_boy_summer_head_window_ms` | 147x171 | RGBA | 22,22,130,114 | 60 % | 1 | yes |
 | `person_boy_summer_head_window_mt` | 147x171 | RGBA | 4,103,141,171 | 63 % | 1 | yes |
+| `person_boy_summer_seat0_fx` | 135x225 | RGBA | 19,63,119,225 | 47 % | 160 | yes |
+| `person_boy_summer_seat0_mb` | 135x225 | RGBA | 28,162,101,210 | 88 % | 1 | yes |
+| `person_boy_summer_seat0_mh` | 135x225 | RGBA | 19,63,98,98 | 91 % | 1 | yes |
+| `person_boy_summer_seat0_ms` | 135x225 | RGBA | 23,85,119,175 | 72 % | 1 | yes |
+| `person_boy_summer_seat0_mt` | 135x225 | RGBA | 21,132,97,181 | 88 % | 1 | yes |
+| `person_boy_summer_seat1_fx` | 135x225 | RGBA | 19,63,114,225 | 49 % | 173 | yes |
+| `person_boy_summer_seat1_mb` | 135x225 | RGBA | 28,162,101,209 | 89 % | 1 | yes |
+| `person_boy_summer_seat1_mh` | 135x225 | RGBA | 19,63,98,98 | 91 % | 1 | yes |
+| `person_boy_summer_seat1_ms` | 135x225 | RGBA | 23,85,104,142 | 85 % | 1 | yes |
+| `person_boy_summer_seat1_mt` | 135x225 | RGBA | 21,132,95,181 | 88 % | 1 | yes |
 | `person_boy_summer_walk0` | 117x252 | RGBA | 26,90,106,252 | 56 % | 284 | yes |
 | `person_boy_summer_walk0_fx` | 117x252 | RGBA | 26,90,106,252 | 56 % | 169 | yes |
 | `person_boy_summer_walk0_mb` | 117x252 | RGBA | 28,205,90,240 | 93 % | 1 | yes |
@@ -191,6 +210,26 @@ from the shipped PNGs; nothing is copied from documentation.
 | `person_boy_summer_walk2_mh` | 117x252 | RGBA | 27,90,107,124 | 91 % | 1 | yes |
 | `person_boy_summer_walk2_ms` | 117x252 | RGBA | 18,114,101,220 | 70 % | 1 | yes |
 | `person_boy_summer_walk2_mt` | 117x252 | RGBA | 20,157,97,207 | 87 % | 1 | yes |
+| `person_boy_swim_seat0_fx` | 135x225 | RGBA | 19,63,119,225 | 47 % | 104 | yes |
+| `person_boy_swim_seat0_mb` | 135x225 | RGBA | 29,154,71,189 | 95 % | 1 | yes |
+| `person_boy_swim_seat0_mh` | 135x225 | RGBA | 19,63,98,98 | 91 % | 1 | yes |
+| `person_boy_swim_seat0_ms` | 135x225 | RGBA | 21,85,119,225 | 55 % | 1 | yes |
+| `person_boy_swim_seat2_fx` | 249x96 | RGBA | 87,2,248,84 | 45 % | 107 | yes |
+| `person_boy_swim_seat2_mb` | 249x96 | RGBA | 202,29,224,74 | 96 % | 1 | yes |
+| `person_boy_swim_seat2_mh` | 249x96 | RGBA | 87,2,120,82 | 89 % | 1 | yes |
+| `person_boy_swim_seat2_ms` | 249x96 | RGBA | 113,18,248,84 | 63 % | 1 | yes |
+| `person_boy_swim_walk0_fx` | 117x252 | RGBA | 26,90,106,252 | 56 % | 116 | yes |
+| `person_boy_swim_walk0_mb` | 117x252 | RGBA | 38,205,81,228 | 97 % | 1 | yes |
+| `person_boy_swim_walk0_mh` | 117x252 | RGBA | 27,90,106,125 | 91 % | 1 | yes |
+| `person_boy_swim_walk0_ms` | 117x252 | RGBA | 26,113,99,252 | 66 % | 1 | yes |
+| `person_boy_swim_walk1_fx` | 117x252 | RGBA | 27,90,107,252 | 56 % | 118 | yes |
+| `person_boy_swim_walk1_mb` | 117x252 | RGBA | 37,206,80,229 | 97 % | 1 | yes |
+| `person_boy_swim_walk1_mh` | 117x252 | RGBA | 28,90,107,125 | 91 % | 1 | yes |
+| `person_boy_swim_walk1_ms` | 117x252 | RGBA | 27,112,91,252 | 70 % | 1 | yes |
+| `person_boy_swim_walk2_fx` | 117x252 | RGBA | 18,90,107,252 | 51 % | 103 | yes |
+| `person_boy_swim_walk2_mb` | 117x252 | RGBA | 38,200,80,228 | 96 % | 1 | yes |
+| `person_boy_swim_walk2_mh` | 117x252 | RGBA | 27,90,107,124 | 91 % | 1 | yes |
+| `person_boy_swim_walk2_ms` | 117x252 | RGBA | 18,114,101,252 | 61 % | 1 | yes |
 | `person_boy_winter_carry0_fx` | 117x252 | RGBA | 9,85,99,252 | 49 % | 280 | yes |
 | `person_boy_winter_carry0_ms` | 117x252 | RGBA | 31,96,98,219 | 72 % | 1 | yes |
 | `person_boy_winter_carry0_mt` | 117x252 | RGBA | 9,85,97,221 | 59 % | 1 | yes |
@@ -204,6 +243,14 @@ from the shipped PNGs; nothing is copied from documentation.
 | `person_boy_winter_head_car_ms` | 114x126 | RGBA | 20,16,102,111 | 46 % | 1 | yes |
 | `person_boy_winter_head_car_mt` | 114x126 | RGBA | 2,10,111,126 | 12 % | 1 | yes |
 | `person_boy_winter_head_window` | 147x171 | RGBA | 2,7,141,171 | 9 % | 218 | yes |
+| `person_boy_winter_seat0_fx` | 135x225 | RGBA | 0,58,120,225 | 34 % | 260 | yes |
+| `person_boy_winter_seat0_mb` | 135x225 | RGBA | 35,163,102,210 | 90 % | 1 | yes |
+| `person_boy_winter_seat0_ms` | 135x225 | RGBA | 22,69,120,176 | 65 % | 1 | yes |
+| `person_boy_winter_seat0_mt` | 135x225 | RGBA | 0,58,98,194 | 56 % | 1 | yes |
+| `person_boy_winter_seat1_fx` | 135x225 | RGBA | 0,58,114,225 | 37 % | 284 | yes |
+| `person_boy_winter_seat1_mb` | 135x225 | RGBA | 35,162,102,210 | 89 % | 1 | yes |
+| `person_boy_winter_seat1_ms` | 135x225 | RGBA | 22,69,104,143 | 80 % | 1 | yes |
+| `person_boy_winter_seat1_mt` | 135x225 | RGBA | 0,58,97,194 | 57 % | 1 | yes |
 | `person_boy_winter_walk0` | 117x252 | RGBA | 9,85,99,252 | 49 % | 419 | yes |
 | `person_boy_winter_walk0_fx` | 117x252 | RGBA | 9,85,99,252 | 49 % | 287 | yes |
 | `person_boy_winter_walk0_mb` | 117x252 | RGBA | 28,211,90,239 | 94 % | 1 | yes |
@@ -241,6 +288,14 @@ from the shipped PNGs; nothing is copied from documentation.
 | `person_girl_summer_head_window_mh` | 147x171 | RGBA | 4,1,147,97 | 45 % | 1 | yes |
 | `person_girl_summer_head_window_ms` | 147x171 | RGBA | 24,22,127,115 | 62 % | 1 | yes |
 | `person_girl_summer_head_window_mt` | 147x171 | RGBA | 5,101,141,171 | 62 % | 1 | yes |
+| `person_girl_summer_seat0_fx` | 135x225 | RGBA | 4,62,119,225 | 38 % | 176 | yes |
+| `person_girl_summer_seat0_mh` | 135x225 | RGBA | 4,62,99,131 | 78 % | 1 | yes |
+| `person_girl_summer_seat0_ms` | 135x225 | RGBA | 23,87,119,217 | 59 % | 1 | yes |
+| `person_girl_summer_seat0_mt` | 135x225 | RGBA | 18,130,97,189 | 85 % | 1 | yes |
+| `person_girl_summer_seat1_fx` | 135x225 | RGBA | 4,62,114,225 | 41 % | 210 | yes |
+| `person_girl_summer_seat1_mh` | 135x225 | RGBA | 4,62,98,131 | 79 % | 1 | yes |
+| `person_girl_summer_seat1_ms` | 135x225 | RGBA | 23,87,104,209 | 67 % | 1 | yes |
+| `person_girl_summer_seat1_mt` | 135x225 | RGBA | 18,130,97,189 | 85 % | 1 | yes |
 | `person_girl_summer_walk0` | 117x252 | RGBA | 13,91,107,252 | 49 % | 341 | yes |
 | `person_girl_summer_walk0_fx` | 117x252 | RGBA | 13,91,107,252 | 49 % | 193 | yes |
 | `person_girl_summer_walk0_mh` | 117x252 | RGBA | 13,91,107,160 | 78 % | 1 | yes |
@@ -256,6 +311,26 @@ from the shipped PNGs; nothing is copied from documentation.
 | `person_girl_summer_walk2_mh` | 117x252 | RGBA | 13,92,109,161 | 78 % | 1 | yes |
 | `person_girl_summer_walk2_ms` | 117x252 | RGBA | 16,118,101,237 | 66 % | 1 | yes |
 | `person_girl_summer_walk2_mt` | 117x252 | RGBA | 21,160,96,219 | 85 % | 1 | yes |
+| `person_girl_swim_seat0_fx` | 135x225 | RGBA | 4,62,119,225 | 38 % | 137 | yes |
+| `person_girl_swim_seat0_mh` | 135x225 | RGBA | 4,62,99,131 | 78 % | 1 | yes |
+| `person_girl_swim_seat0_ms` | 135x225 | RGBA | 23,87,119,225 | 56 % | 1 | yes |
+| `person_girl_swim_seat0_mt` | 135x225 | RGBA | 18,130,80,189 | 88 % | 1 | yes |
+| `person_girl_swim_seat2_fx` | 249x96 | RGBA | 88,1,247,96 | 37 % | 149 | yes |
+| `person_girl_swim_seat2_mh` | 249x96 | RGBA | 88,1,156,96 | 73 % | 1 | yes |
+| `person_girl_swim_seat2_ms` | 249x96 | RGBA | 111,17,247,84 | 62 % | 1 | yes |
+| `person_girl_swim_seat2_mt` | 249x96 | RGBA | 157,18,214,84 | 84 % | 1 | yes |
+| `person_girl_swim_walk0_fx` | 117x252 | RGBA | 13,91,107,252 | 49 % | 143 | yes |
+| `person_girl_swim_walk0_mh` | 117x252 | RGBA | 13,91,107,160 | 78 % | 1 | yes |
+| `person_girl_swim_walk0_ms` | 117x252 | RGBA | 25,118,99,252 | 66 % | 1 | yes |
+| `person_girl_swim_walk0_mt` | 117x252 | RGBA | 27,160,91,219 | 87 % | 1 | yes |
+| `person_girl_swim_walk1_fx` | 117x252 | RGBA | 13,91,108,252 | 48 % | 150 | yes |
+| `person_girl_swim_walk1_mh` | 117x252 | RGBA | 13,91,108,161 | 77 % | 1 | yes |
+| `person_girl_swim_walk1_ms` | 117x252 | RGBA | 27,116,92,252 | 70 % | 1 | yes |
+| `person_girl_swim_walk1_mt` | 117x252 | RGBA | 27,160,91,218 | 87 % | 1 | yes |
+| `person_girl_swim_walk2_fx` | 117x252 | RGBA | 13,92,109,252 | 48 % | 141 | yes |
+| `person_girl_swim_walk2_mh` | 117x252 | RGBA | 13,92,109,161 | 78 % | 1 | yes |
+| `person_girl_swim_walk2_ms` | 117x252 | RGBA | 16,118,101,252 | 61 % | 1 | yes |
+| `person_girl_swim_walk2_mt` | 117x252 | RGBA | 34,160,85,219 | 90 % | 1 | yes |
 | `person_girl_winter_carry0_fx` | 117x252 | RGBA | 24,78,99,252 | 56 % | 283 | yes |
 | `person_girl_winter_carry0_mh` | 117x252 | RGBA | 26,88,94,127 | 91 % | 1 | yes |
 | `person_girl_winter_carry0_ms` | 117x252 | RGBA | 30,119,97,222 | 77 % | 1 | yes |
@@ -273,6 +348,15 @@ from the shipped PNGs; nothing is copied from documentation.
 | `person_girl_winter_head_car_ms` | 114x126 | RGBA | 19,54,102,110 | 68 % | 1 | yes |
 | `person_girl_winter_head_car_mt` | 114x126 | RGBA | 6,99,112,126 | 80 % | 1 | yes |
 | `person_girl_winter_head_window` | 147x171 | RGBA | 6,0,141,171 | 8 % | 163 | yes |
+| `person_girl_winter_seat0_fx` | 135x225 | RGBA | 15,47,119,225 | 39 % | 267 | yes |
+| `person_girl_winter_seat0_mb` | 135x225 | RGBA | 36,162,102,211 | 89 % | 1 | yes |
+| `person_girl_winter_seat0_mh` | 135x225 | RGBA | 18,58,85,95 | 92 % | 1 | yes |
+| `person_girl_winter_seat0_ms` | 135x225 | RGBA | 22,90,119,175 | 73 % | 1 | yes |
+| `person_girl_winter_seat0_mt` | 135x225 | RGBA | 22,135,97,193 | 86 % | 1 | yes |
+| `person_girl_winter_seat1_fx` | 135x225 | RGBA | 15,47,114,225 | 42 % | 286 | yes |
+| `person_girl_winter_seat1_mb` | 135x225 | RGBA | 35,163,101,210 | 90 % | 1 | yes |
+| `person_girl_winter_seat1_ms` | 135x225 | RGBA | 22,90,104,143 | 86 % | 1 | yes |
+| `person_girl_winter_seat1_mt` | 135x225 | RGBA | 22,132,94,193 | 86 % | 1 | yes |
 | `person_girl_winter_walk0` | 117x252 | RGBA | 24,78,99,252 | 56 % | 409 | yes |
 | `person_girl_winter_walk0_fx` | 117x252 | RGBA | 24,78,99,252 | 56 % | 282 | yes |
 | `person_girl_winter_walk0_mb` | 117x252 | RGBA | 26,213,90,240 | 94 % | 1 | yes |
@@ -310,6 +394,15 @@ from the shipped PNGs; nothing is copied from documentation.
 | `person_man_summer_head_window_mh` | 147x171 | RGBA | 12,0,114,72 | 71 % | 1 | yes |
 | `person_man_summer_head_window_ms` | 147x171 | RGBA | 20,23,132,124 | 55 % | 1 | yes |
 | `person_man_summer_head_window_mt` | 147x171 | RGBA | 6,111,142,171 | 68 % | 1 | yes |
+| `person_man_summer_seat0_fx` | 135x225 | RGBA | 11,1,134,225 | 9 % | 112 | yes |
+| `person_man_summer_seat0_mb` | 135x225 | RGBA | 29,148,117,216 | 80 % | 1 | yes |
+| `person_man_summer_seat0_mh` | 135x225 | RGBA | 11,1,81,58 | 87 % | 1 | yes |
+| `person_man_summer_seat0_ms` | 135x225 | RGBA | 19,29,134,140 | 58 % | 1 | yes |
+| `person_man_summer_seat0_mt` | 135x225 | RGBA | 14,84,114,168 | 72 % | 1 | yes |
+| `person_man_summer_seat1_fx` | 135x225 | RGBA | 11,1,130,225 | 12 % | 129 | yes |
+| `person_man_summer_seat1_mb` | 135x225 | RGBA | 27,149,118,216 | 80 % | 1 | yes |
+| `person_man_summer_seat1_ms` | 135x225 | RGBA | 19,29,116,94 | 79 % | 1 | yes |
+| `person_man_summer_seat1_mt` | 135x225 | RGBA | 14,81,110,168 | 73 % | 1 | yes |
 | `person_man_summer_walk0` | 117x252 | RGBA | 16,5,108,252 | 23 % | 261 | yes |
 | `person_man_summer_walk0_fx` | 117x252 | RGBA | 16,5,108,252 | 23 % | 134 | yes |
 | `person_man_summer_walk0_mb` | 117x252 | RGBA | 20,170,97,239 | 82 % | 1 | yes |
@@ -328,6 +421,22 @@ from the shipped PNGs; nothing is copied from documentation.
 | `person_man_summer_walk2_mh` | 117x252 | RGBA | 20,5,90,60 | 87 % | 1 | yes |
 | `person_man_summer_walk2_ms` | 117x252 | RGBA | 2,32,116,179 | 43 % | 1 | yes |
 | `person_man_summer_walk2_mt` | 117x252 | RGBA | 5,88,112,170 | 70 % | 1 | yes |
+| `person_man_swim_seat0_fx` | 135x225 | RGBA | 11,1,134,225 | 9 % | 104 | yes |
+| `person_man_swim_seat0_mb` | 135x225 | RGBA | 30,140,79,179 | 94 % | 1 | yes |
+| `person_man_swim_seat0_ms` | 135x225 | RGBA | 14,29,134,225 | 23 % | 1 | yes |
+| `person_man_swim_seat2_fx` | 249x96 | RGBA | 1,8,248,94 | 11 % | 116 | yes |
+| `person_man_swim_seat2_mb` | 249x96 | RGBA | 166,27,194,75 | 94 % | 1 | yes |
+| `person_man_swim_seat2_mh` | 249x96 | RGBA | 1,19,57,91 | 83 % | 1 | yes |
+| `person_man_swim_seat2_ms` | 249x96 | RGBA | 23,8,248,94 | 19 % | 1 | yes |
+| `person_man_swim_walk0_fx` | 117x252 | RGBA | 16,5,108,252 | 23 % | 119 | yes |
+| `person_man_swim_walk0_mb` | 117x252 | RGBA | 36,170,81,197 | 96 % | 1 | yes |
+| `person_man_swim_walk0_ms` | 117x252 | RGBA | 16,31,108,252 | 31 % | 1 | yes |
+| `person_man_swim_walk1_fx` | 117x252 | RGBA | 17,4,101,252 | 29 % | 107 | yes |
+| `person_man_swim_walk1_mb` | 117x252 | RGBA | 36,170,82,198 | 96 % | 1 | yes |
+| `person_man_swim_walk1_ms` | 117x252 | RGBA | 17,32,101,252 | 37 % | 1 | yes |
+| `person_man_swim_walk2_fx` | 117x252 | RGBA | 2,5,116,252 | 4 % | 105 | yes |
+| `person_man_swim_walk2_mb` | 117x252 | RGBA | 35,168,82,198 | 95 % | 1 | yes |
+| `person_man_swim_walk2_ms` | 117x252 | RGBA | 2,32,116,252 | 15 % | 1 | yes |
 | `person_man_winter_carry0_fx` | 117x252 | RGBA | 15,2,109,252 | 20 % | 275 | yes |
 | `person_man_winter_carry0_ms` | 117x252 | RGBA | 27,33,109,179 | 59 % | 1 | yes |
 | `person_man_winter_carry0_mt` | 117x252 | RGBA | 18,78,109,196 | 64 % | 1 | yes |
@@ -342,6 +451,15 @@ from the shipped PNGs; nothing is copied from documentation.
 | `person_man_winter_head_car_ms` | 114x126 | RGBA | 16,35,105,110 | 54 % | 1 | yes |
 | `person_man_winter_head_car_mt` | 114x126 | RGBA | 6,98,112,126 | 79 % | 1 | yes |
 | `person_man_winter_head_window` | 147x171 | RGBA | 4,1,142,171 | 7 % | 141 | yes |
+| `person_man_winter_seat0_fx` | 135x225 | RGBA | 12,0,133,225 | 10 % | 253 | yes |
+| `person_man_winter_seat0_mb` | 135x225 | RGBA | 35,149,117,217 | 82 % | 1 | yes |
+| `person_man_winter_seat0_mh` | 135x225 | RGBA | 12,0,90,38 | 90 % | 1 | yes |
+| `person_man_winter_seat0_ms` | 135x225 | RGBA | 17,31,133,141 | 58 % | 1 | yes |
+| `person_man_winter_seat0_mt` | 135x225 | RGBA | 13,87,112,194 | 65 % | 1 | yes |
+| `person_man_winter_seat1_fx` | 135x225 | RGBA | 12,0,129,225 | 13 % | 265 | yes |
+| `person_man_winter_seat1_mb` | 135x225 | RGBA | 36,149,118,217 | 82 % | 1 | yes |
+| `person_man_winter_seat1_ms` | 135x225 | RGBA | 17,31,116,96 | 79 % | 1 | yes |
+| `person_man_winter_seat1_mt` | 135x225 | RGBA | 13,82,110,194 | 64 % | 1 | yes |
 | `person_man_winter_walk0` | 117x252 | RGBA | 15,2,108,252 | 21 % | 389 | yes |
 | `person_man_winter_walk0_fx` | 117x252 | RGBA | 15,2,108,252 | 21 % | 271 | yes |
 | `person_man_winter_walk0_mb` | 117x252 | RGBA | 19,186,97,239 | 86 % | 1 | yes |
@@ -378,6 +496,13 @@ from the shipped PNGs; nothing is copied from documentation.
 | `person_woman_summer_head_window_mh` | 147x171 | RGBA | 2,1,116,114 | 49 % | 1 | yes |
 | `person_woman_summer_head_window_ms` | 147x171 | RGBA | 26,33,133,124 | 61 % | 1 | yes |
 | `person_woman_summer_head_window_mt` | 147x171 | RGBA | 4,110,142,171 | 67 % | 1 | yes |
+| `person_woman_summer_seat0_fx` | 135x225 | RGBA | 1,4,135,225 | 3 % | 209 | yes |
+| `person_woman_summer_seat0_mh` | 135x225 | RGBA | 1,4,85,89 | 76 % | 1 | yes |
+| `person_woman_summer_seat0_ms` | 135x225 | RGBA | 31,31,135,216 | 37 % | 1 | yes |
+| `person_woman_summer_seat0_mt` | 135x225 | RGBA | 4,86,113,178 | 67 % | 1 | yes |
+| `person_woman_summer_seat1_fx` | 135x225 | RGBA | 1,4,129,225 | 7 % | 228 | yes |
+| `person_woman_summer_seat1_ms` | 135x225 | RGBA | 31,31,118,216 | 47 % | 1 | yes |
+| `person_woman_summer_seat1_mt` | 135x225 | RGBA | 4,83,108,178 | 67 % | 1 | yes |
 | `person_woman_summer_walk0` | 117x252 | RGBA | 10,6,107,252 | 19 % | 368 | yes |
 | `person_woman_summer_walk0_fx` | 117x252 | RGBA | 10,6,107,252 | 19 % | 210 | yes |
 | `person_woman_summer_walk0_mh` | 117x252 | RGBA | 10,6,93,93 | 76 % | 1 | yes |
@@ -393,6 +518,22 @@ from the shipped PNGs; nothing is copied from documentation.
 | `person_woman_summer_walk2_mh` | 117x252 | RGBA | 10,6,93,92 | 76 % | 1 | yes |
 | `person_woman_summer_walk2_ms` | 117x252 | RGBA | 2,36,116,237 | 22 % | 1 | yes |
 | `person_woman_summer_walk2_mt` | 117x252 | RGBA | 5,88,115,180 | 66 % | 1 | yes |
+| `person_woman_swim_seat0_fx` | 135x225 | RGBA | 1,4,133,225 | 4 % | 157 | yes |
+| `person_woman_swim_seat0_ms` | 135x225 | RGBA | 31,31,133,225 | 35 % | 1 | yes |
+| `person_woman_swim_seat0_mt` | 135x225 | RGBA | 4,86,94,177 | 73 % | 1 | yes |
+| `person_woman_swim_seat2_fx` | 249x96 | RGBA | 3,4,248,96 | 6 % | 173 | yes |
+| `person_woman_swim_seat2_mh` | 249x96 | RGBA | 3,15,87,96 | 72 % | 1 | yes |
+| `person_woman_swim_seat2_ms` | 249x96 | RGBA | 25,8,248,94 | 20 % | 1 | yes |
+| `person_woman_swim_seat2_mt` | 249x96 | RGBA | 85,4,175,96 | 65 % | 1 | yes |
+| `person_woman_swim_walk0_fx` | 117x252 | RGBA | 10,6,107,252 | 19 % | 163 | yes |
+| `person_woman_swim_walk0_ms` | 117x252 | RGBA | 16,35,107,252 | 33 % | 1 | yes |
+| `person_woman_swim_walk0_mt` | 117x252 | RGBA | 13,88,105,180 | 71 % | 1 | yes |
+| `person_woman_swim_walk1_fx` | 117x252 | RGBA | 10,6,105,252 | 21 % | 161 | yes |
+| `person_woman_swim_walk1_ms` | 117x252 | RGBA | 17,34,101,252 | 38 % | 1 | yes |
+| `person_woman_swim_walk1_mt` | 117x252 | RGBA | 13,88,105,180 | 71 % | 1 | yes |
+| `person_woman_swim_walk2_fx` | 117x252 | RGBA | 2,6,116,252 | 5 % | 155 | yes |
+| `person_woman_swim_walk2_ms` | 117x252 | RGBA | 2,36,116,252 | 16 % | 1 | yes |
+| `person_woman_swim_walk2_mt` | 117x252 | RGBA | 21,88,101,179 | 75 % | 1 | yes |
 | `person_woman_winter_carry0_fx` | 117x252 | RGBA | 16,0,109,252 | 21 % | 319 | yes |
 | `person_woman_winter_carry0_ms` | 117x252 | RGBA | 26,33,109,179 | 59 % | 1 | yes |
 | `person_woman_winter_carry0_mt` | 117x252 | RGBA | 18,79,109,196 | 64 % | 1 | yes |
@@ -407,6 +548,15 @@ from the shipped PNGs; nothing is copied from documentation.
 | `person_woman_winter_head_car_ms` | 114x126 | RGBA | 17,35,105,110 | 54 % | 1 | yes |
 | `person_woman_winter_head_car_mt` | 114x126 | RGBA | 7,99,112,126 | 80 % | 1 | yes |
 | `person_woman_winter_head_window` | 147x171 | RGBA | 5,0,141,171 | 7 % | 154 | yes |
+| `person_woman_winter_seat0_fx` | 135x225 | RGBA | 7,0,134,225 | 6 % | 276 | yes |
+| `person_woman_winter_seat0_mb` | 135x225 | RGBA | 36,150,117,216 | 82 % | 1 | yes |
+| `person_woman_winter_seat0_mh` | 135x225 | RGBA | 14,0,90,38 | 90 % | 1 | yes |
+| `person_woman_winter_seat0_ms` | 135x225 | RGBA | 18,32,134,140 | 59 % | 1 | yes |
+| `person_woman_winter_seat0_mt` | 135x225 | RGBA | 14,87,114,193 | 65 % | 1 | yes |
+| `person_woman_winter_seat1_fx` | 135x225 | RGBA | 7,0,130,225 | 9 % | 289 | yes |
+| `person_woman_winter_seat1_mb` | 135x225 | RGBA | 36,149,117,216 | 82 % | 1 | yes |
+| `person_woman_winter_seat1_ms` | 135x225 | RGBA | 18,32,117,96 | 79 % | 1 | yes |
+| `person_woman_winter_seat1_mt` | 135x225 | RGBA | 14,84,108,193 | 66 % | 1 | yes |
 | `person_woman_winter_walk0` | 117x252 | RGBA | 16,0,108,252 | 21 % | 430 | yes |
 | `person_woman_winter_walk0_fx` | 117x252 | RGBA | 16,0,108,252 | 21 % | 304 | yes |
 | `person_woman_winter_walk0_mb` | 117x252 | RGBA | 19,188,96,239 | 87 % | 1 | yes |
@@ -441,11 +591,13 @@ from the shipped PNGs; nothing is copied from documentation.
 | `restaurant_pavilion_snow_fx` | 312x72 | RGBA | 2,2,310,70 | 7 % | 39 | yes |
 | `sailboat_hull` | 246x51 | RGBA | 2,0,246,51 | 1 % | 71 | yes |
 | `sailboat_sail` | 183x180 | RGBA | 3,0,182,180 | 2 % | 77 | yes |
+| `santa_arm` | 36x60 | RGBA | 2,0,36,58 | 9 % | 22 | yes |
+| `santa_head` | 90x102 | RGBA | 2,2,89,100 | 7 % | 140 | yes |
 | `santa_reindeer_0` | 144x120 | RGBA | 2,2,143,118 | 5 % | 284 | yes |
 | `santa_reindeer_1` | 129x135 | RGBA | 2,2,129,135 | 3 % | 262 | yes |
 | `santa_reindeer_2` | 126x135 | RGBA | 1,1,126,134 | 2 % | 251 | yes |
 | `santa_reindeer_3` | 129x135 | RGBA | 2,0,129,133 | 3 % | 273 | yes |
-| `santa_sleigh` | 243x210 | RGBA | 2,2,241,208 | 4 % | 545 | yes |
+| `santa_sleigh_body` | 243x195 | RGBA | 2,1,241,193 | 3 % | 354 | yes |
 | `scarecrow` | 150x171 | RGBA | 1,0,149,171 | 1 % | 108 | yes |
 | `scarecrow_light` | 60x48 | RGBA | 1,0,59,47 | 5 % | 1 | yes |
 | `school_fx` | 330x231 | RGBA | 1,0,328,230 | 1 % | 516 | yes |

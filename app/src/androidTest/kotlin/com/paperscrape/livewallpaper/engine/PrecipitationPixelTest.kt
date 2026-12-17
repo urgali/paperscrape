@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.test.platform.app.InstrumentationRegistry
 import com.paperscrape.livewallpaper.weather.LiveWeatherSnapshot
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
@@ -138,19 +139,28 @@ class PrecipitationPixelTest {
     }
 
     /**
-     * How much of the band the effect falls through actually has something in it: from where the rain is born, the cloud
-     * band's middle ([CloudBand.precipitationOriginY]: the clouds follow the sun, decision 106), to the frame's foot.
+     * The 6x12 grid from the clouds' band to the bottom of the screen: the share of its cells some rain reaches and the widest
+     * run of dry cells in a row, counted over the rows wholly above [bottomY]; the grid itself, a
+     * row of `#` and `.` a row; and how many of its rows no rain reaches at all.
      */
-    private fun spread(m: Array<BooleanArray>, w: Int, h: Int): Pair<Double, Int> {
+    private class Spread(val occupancy: Double, val biggestHole: Int, val grid: String, val dryRows: Int)
+
+    private fun spreadOf(m: Array<BooleanArray>, w: Int, h: Int, bottomY: Int): Spread {
         val bandTop = CloudBand.precipitationOriginY(w, h, SceneCustomization.DEFAULT.sky.sunCloudHeight).toInt()
         val cols = 6
         val rows = 12
         val cellW = w / cols
         val cellH = (h - bandTop) / rows
         var occupied = 0
+        var counted = 0
         var biggestHole = 0
+        var dryRows = 0
+        val grid = StringBuilder()
         for (r in 0 until rows) {
+            if (r > 0) grid.append(' ')
+            val counts = bandTop + (r + 1) * cellH <= bottomY
             var run = 0
+            var rowAny = false
             for (c in 0 until cols) {
                 var any = false
                 var y = bandTop + r * cellH
@@ -162,10 +172,15 @@ class PrecipitationPixelTest {
                     }
                     y++
                 }
+                grid.append(if (any) '#' else '.')
+                if (any) rowAny = true
+                if (!counts) continue
+                counted++
                 if (any) { occupied++; run = 0 } else { run++; if (run > biggestHole) biggestHole = run }
             }
+            if (!rowAny) dryRows++
         }
-        return occupied.toDouble() / (cols * rows) to biggestHole
+        return Spread(occupied.toDouble() / counted.coerceAtLeast(1), biggestHole, grid.toString(), dryRows)
     }
 
     /** The tallest pedestrian actually painted: the yardstick a falling particle answers to. */
@@ -175,12 +190,11 @@ class PrecipitationPixelTest {
         return tallest(maskOf(without, with, w, h), w, h)
     }
 
-    private fun effect(w: Int, h: Int, type: PrecipitationType, clouds: Boolean = true):
-        Triple<Particles, Double, Pair<Double, Int>> {
+    private fun effect(w: Int, h: Int, type: PrecipitationType, clouds: Boolean = true): Pair<Particles, Double> {
         val dry = renderAt(w, h, scene(precipitation = false, clouds = clouds))
         val wet = renderAt(w, h, scene(type = type, clouds = clouds))
         val m = maskOf(dry, wet, w, h)
-        return Triple(particles(m, w, h), coverage(m, w, h), spread(m, w, h))
+        return particles(m, w, h) to coverage(m, w, h)
     }
 
     // -- rain ------------------------------------------------------------------------------------
@@ -197,7 +211,7 @@ class PrecipitationPixelTest {
     fun aRaindropIsSmallerThanAPedestrianAndBiggerThanNothing() {
         for ((w, h) in viewports) {
             val person = pedestrianPx(w, h)
-            val (p, _, _) = effect(w, h, PrecipitationType.RAIN)
+            val (p, _) = effect(w, h, PrecipitationType.RAIN)
             val ratio = p.medianHeight.toDouble() / person
             println("MEASURE ${w}x$h rain median ${p.medianHeight}px / pedestrian ${person}px = %.3f".format(ratio))
             assertTrue("no rain at all on ${w}x$h", p.count > 0)
@@ -216,7 +230,7 @@ class PrecipitationPixelTest {
     @Test
     fun rainCoversAConsistentShareOfEveryViewport() {
         for ((w, h) in viewports) {
-            val (_, cov, _) = effect(w, h, PrecipitationType.RAIN)
+            val (_, cov) = effect(w, h, PrecipitationType.RAIN)
             println("MEASURE ${w}x$h rain coverage %.4f%%".format(cov * 100))
             assertTrue("rain covers only ${cov * 100}% of ${w}x$h", cov >= 0.0015)
             assertTrue("rain covers ${cov * 100}% of ${w}x$h -- far too much", cov <= 0.0060)
@@ -227,16 +241,21 @@ class PrecipitationPixelTest {
      * **Density, which drops made longer only seem to give.** The curtain has to be
      * spread across the frame, not bunched: at the shipped pool the swept frames filled 86 % of a
      * 6x12 grid with no dry hole wider than two of six columns; at a pool of 90 they filled 46 %
-     * and left holes four columns wide.
+     * and left holes four columns wide. Judged above the street's band: each drop stops on the
+     * ground of its own distance, as many landing on each screen row from there down (decision 138),
+     * so a row below that line is crossed only by the drops that land lower and thins out towards
+     * the bottom of the screen by design -- and still no row of the whole grid stays dry.
      */
     @Test
     fun rainIsSpreadAcrossTheFrameRatherThanBunched() {
         for ((w, h) in viewports) {
-            val (_, _, sp) = effect(w, h, PrecipitationType.RAIN)
-            val (occupancy, hole) = sp
-            println("MEASURE ${w}x$h rain occupancy %.0f%% biggest hole $hole".format(occupancy * 100))
-            assertTrue("rain fills only ${occupancy * 100}% of the grid on ${w}x$h", occupancy >= 0.70)
-            assertTrue("rain leaves a dry hole $hole columns wide on ${w}x$h", hole <= 3)
+            val m = maskOf(renderAt(w, h, scene(precipitation = false)), renderAt(w, h, scene(type = PrecipitationType.RAIN)), w, h)
+            val spread = spreadOf(m, w, h, (h * SceneSpace.OBJECT_BAND_TOP_Y_FRACTION).toInt())
+            val grid = spread.grid
+            println("MEASURE ${w}x$h rain occupancy %.0f%% biggest hole ${spread.biggestHole} dry rows ${spread.dryRows} rows $grid".format(spread.occupancy * 100))
+            assertTrue("rain fills only ${spread.occupancy * 100}% of the grid above the street on ${w}x$h (rows $grid)", spread.occupancy >= 0.70)
+            assertTrue("rain leaves a dry hole ${spread.biggestHole} columns wide above the street on ${w}x$h (rows $grid)", spread.biggestHole <= 3)
+            assertEquals("rows no rain reaches on ${w}x$h (rows $grid)", 0, spread.dryRows)
         }
     }
 
@@ -247,7 +266,7 @@ class PrecipitationPixelTest {
     fun aSnowflakeIsSmallerThanAHeadAndBiggerThanNothing() {
         for ((w, h) in viewports) {
             val person = pedestrianPx(w, h)
-            val (p, _, _) = effect(w, h, PrecipitationType.SNOW)
+            val (p, _) = effect(w, h, PrecipitationType.SNOW)
             val ratio = p.medianWidth.toDouble() / person
             println("MEASURE ${w}x$h snow median ${p.medianWidth}px / pedestrian ${person}px = %.3f".format(ratio))
             assertTrue("no snow at all on ${w}x$h", p.count > 0)
@@ -259,7 +278,7 @@ class PrecipitationPixelTest {
     @Test
     fun snowCoversAConsistentShareOfEveryViewport() {
         for ((w, h) in viewports) {
-            val (_, cov, _) = effect(w, h, PrecipitationType.SNOW)
+            val (_, cov) = effect(w, h, PrecipitationType.SNOW)
             println("MEASURE ${w}x$h snow coverage %.4f%%".format(cov * 100))
             assertTrue("snow covers only ${cov * 100}% of ${w}x$h", cov >= 0.0015)
             assertTrue("snow covers ${cov * 100}% of ${w}x$h -- far too much", cov <= 0.0070)
@@ -272,8 +291,8 @@ class PrecipitationPixelTest {
      * **A bolt never out-tops the skyline it strikes behind.**
      *
      * The oracle is the *painted* building, not the size table: a tower is 16.8 m but is drawn far
-     * back, where perspective shrinks it, so the metre reading made a bolt that measured taller
-     * than anything in the scene look defensible. Measured on 1080x2424 the tallest painted
+     * back, where perspective shrinks it, so a bolt that measures taller than anything in the scene
+     * can look defensible by the metres. Measured on 1080x2424 the tallest painted
      * building is 288 px, which a bolt sized by the size table's metres (325 px) out-tops.
      *
      * The bolt itself fires off an unseeded timer, so the *constant* is compared rather than a
@@ -304,9 +323,9 @@ class PrecipitationPixelTest {
     /** **No rain without clouds** (decision 98): with the cloud layer off the frame is the dry one, to the pixel. */
     @Test
     fun noRainFallsWithTheCloudLayerSwitchedOff() {
-        val (p, cov, _) = effect(1080, 2424, PrecipitationType.RAIN, clouds = false)
+        val (p, cov) = effect(1080, 2424, PrecipitationType.RAIN, clouds = false)
         assertTrue("rain with the clouds off: ${p.count} drops, ${cov * 100}% of the frame", p.count == 0 && cov == 0.0)
-        val (withClouds, coverWithClouds, _) = effect(1080, 2424, PrecipitationType.RAIN, clouds = true)
+        val (withClouds, coverWithClouds) = effect(1080, 2424, PrecipitationType.RAIN, clouds = true)
         assertTrue("no rain with the clouds on either: the check above is about nothing", withClouds.count > 0 && coverWithClouds > 0.0)
     }
 

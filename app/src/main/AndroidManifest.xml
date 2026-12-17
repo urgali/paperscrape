@@ -82,7 +82,7 @@
                                       checked:
          release-assets.githubusercontent.com
                                       where the bytes of both files actually come from: the host
-                                      GitHub's redirect named on 2026-09-25, for a release's APK
+                                      GitHub's redirect names, for a release's APK
                                       and for its SHA-256 file. GitHub chooses it and may
                                       change it. The file is what is checked, not the host: its
                                       SHA-256 and its signing certificate are verified before
@@ -94,6 +94,15 @@
                                       system picker's preview, which is a second engine - fetches
                                       at once, and a request that failed on the network is
                                       retried sooner (2, 4, 8, 16, 32 minutes, then hourly).
+                                      While the wallpaper is hidden or the screen is off,
+                                      weather.HiddenWeatherJobService asks it about once an hour
+                                      too, from the last position PaperScrape knows (no new
+                                      position is asked for), when the phone has a network and
+                                      lets it run (later on a phone left asleep), and after a
+                                      failure, or a request the phone stops, it waits for its
+                                      next hour; an answer under an hour
+                                      old for the same place, provider and key is what the
+                                      wallpaper shows next, and it asks nothing then.
          customer-api.open-meteo.com  the same provider, used instead when the user has entered a
                                       key. Same schedule.
          api.openweathermap.org       weather.OpenWeatherProvider, same schedule, only if the user
@@ -111,8 +120,9 @@
          most devices looks it up over the network, rounded to two decimals like the weather
          requests. No device identifier, no
          account, no analytics. The wallpaper engine makes one kind of call, on its own visible
-         loop: the hourly weather fetch. The update check of caller 3 above is the one call made
-         with nothing on screen, by the phone's job scheduler. With Live Weather off
+         loop: the hourly weather fetch. Two calls are made with nothing on screen, both by the
+         phone's job scheduler: the update check of caller 3 above, and the hidden hour's weather
+         (only while Live Weather is on and PaperScrape is the wallpaper). With Live Weather off
          and both update switches off, the app makes no
          network call of its own except when the user asks for one: the update button, an update
          download, a city search. The place-name row's platform lookup can still happen whenever
@@ -149,6 +159,13 @@
          receiver of its own for it - the scheduler restores the job. The job exists only while both
          update switches are on. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- Declared for the two jobs of the phone's scheduler that want a network: the update check
+         (update.UpdateCheckJobService) and the hourly weather while the wallpaper is hidden
+         (weather.HiddenWeatherJobService). From Android 14 a job that asks for a network
+         (setRequiredNetworkType) is refused without it. A normal permission: granted at install,
+         nothing for the user to accept, and it reads only whether a network is there. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <uses-feature android:name="android.software.live_wallpaper" android:required="true" />
 
@@ -342,6 +359,14 @@
              system's own permission, and it is not exported. -->
         <service
             android:name=".update.UpdateCheckJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- The hidden hour's weather (decision 99): run by the phone's job scheduler once an hour; it
+             asks only while Live Weather is on and PaperScrape is the wallpaper, from the last position
+             known. Bound only by the scheduler, not exported. -->
+        <service
+            android:name=".weather.HiddenWeatherJobService"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 

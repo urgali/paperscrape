@@ -3,7 +3,7 @@
 
 Run from ``tools/assets`` with the pinned venv:
 
-    /home/bober/.venvs/paperscrape-assets/bin/python concepts/people/build_carry_concepts.py
+    python concepts/people/build_carry_concepts.py
 
 Concept B "Relief" as shipped (``build_people_concepts.walker_relief``, style ``relief_eyes``)
 draws both arms as a straight limb from the shoulder to the hand that swings -5 / 0 / +5 units

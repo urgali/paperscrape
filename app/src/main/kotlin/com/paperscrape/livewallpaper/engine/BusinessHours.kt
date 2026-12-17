@@ -6,32 +6,28 @@ package com.paperscrape.livewallpaper.engine
  * ### What it governs, and what it does not
  *
  * Every building that is not a house ([WindowBuildingKind.COMMERCIAL], [WindowBuildingKind.SCHOOL],
- * [WindowBuildingKind.STATION] and [WindowBuildingKind.SKYSCRAPER]), in three groups since v5.13 (two in
- * v5.12), each with its switch and its hours -- the towers', the shops' (the restaurant, the bar, the
- * shop) and the public buildings' (the school's: the fire station and the police station never close,
- * `Storefront.keepsHours`) -- a building by what it is (`SceneCustomization.opennessFor`): inside their
- * hours they behave as they always have -- people at the glass, windows lit at night. Outside them nobody
- * stands at a window, the glass is unlit -- the day's glass by day, at night the dark glass of a house's
- * unlit window (`SceneObjectRenderer.businessGlassColor`) -- and the building shows it is shut, by day as
- * by night: a blind down in every window a person may stand at and the shutter down over the front door
- * (`SceneObjectRenderer.drawShut`, v5.14). Houses are deliberately not businesses: their windows lit at
- * night -- half of them since v5.12 (`WindowRoster`) -- are the effect that keeps the scene alive, and
- * [WindowBuildingKind.HOUSE] never consults this. The pedestrians on the pavement are untouched -- the
- * hours govern windows, not the street.
+ * [WindowBuildingKind.STATION] and [WindowBuildingKind.SKYSCRAPER]), in three groups, each with its switch and its
+ * hours -- the towers', the shops' (the restaurant, the bar, the shop) and the public buildings' (the school's: the
+ * fire station, the police station and the hospital never close, `Storefront.keepsHours`) -- a building by what it is
+ * (`SceneCustomization.opennessFor`): inside their hours they behave as with no hours at all -- people at the glass,
+ * windows lit at night. Outside them nobody stands at a window, the glass is unlit -- the day's glass by day, at night
+ * the dark glass of a house's unlit window (`SceneObjectRenderer.businessGlassColor`) -- and the building shows it is
+ * shut, by day as by night: a blind down in every window a person may stand at and the shutter down over the front door
+ * (`SceneObjectRenderer.drawShut`). Houses are deliberately not businesses: their windows lit at night -- half of them
+ * (`WindowRoster`) -- are the effect that keeps the scene alive, and [WindowBuildingKind.HOUSE] never consults this.
+ * The pedestrians on the pavement are untouched -- the hours govern windows, not the street.
  *
- * ### At the minute (v5.14)
+ * ### At the minute
  *
- * **A building opens at its opening minute and is shut at its closing minute.** Asked for by the maintainer,
- * *«verificare orari negozi - ho l'impressione che non vengano rispettati»* (2026-10-14), and chosen with
- * *«si a tutte»* (2026-10-15) to the table of photographed proposals that recommended this way, A:
- * open 09:00-20:00, at 09:00 the glass lights over two seconds and the people walk in at once, one after
+ * **A building opens at its opening minute and is shut at its closing minute** (decision 68). With
+ * hours 09:00-20:00, at 09:00 the glass lights over two seconds and the people walk in at once, one after
  * the other; in the minute before the closing, 19:59, they walk out; at 20:00 the glass goes dark over two
  * seconds. So [isOpenAt] is a step at whole minutes and [peopleAt] the same step a minute earlier at the
  * closing; the two seconds, and the walks, are the building's doorway's (`WindowWalk.Doorway`): the glass
  * eases on the scene's clock, nobody walks in before it is lit, and it does not go dark while anybody is
- * still in. Until v5.14 the glass faded over 12 % of the opening span, inside it, and the people stood
- * only over its lit half: open 09:00-20:00, the first person came in about 10:00 and the last left about
- * 19:01.
+ * still in. A fade spread over a share of the opening span, inside it, would leave the hours the user set
+ * wrong by most of an hour: open 09:00-20:00 over 12 % of it, the first person would come in about 10:00
+ * and the last leave about 19:01.
  *
  * ### The clock
  *
@@ -43,8 +39,8 @@ package com.paperscrape.livewallpaper.engine
  *
  * ### The two boundary meanings
  *
- * `open == close` is **always open** -- the state every scene was in before this existed, and what the
- * toggle-off default must render identically to. "Always closed" is not an hour: that wish is the
+ * `open == close` is **always open** -- the state of a scene with no hours, and what the toggle-off default
+ * must render identically to. "Always closed" is not an hour: that wish is the
  * buildings' own visibility switch. And the span wraps: 09:00-02:00 is a valid business day, run through
  * the same wrap arithmetic ([SunPositionCalculator.dayLengthHours]) the solar day uses for a sunset after
  * midnight.

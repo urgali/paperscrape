@@ -160,6 +160,7 @@ internal fun SeasonsScreen(
             SeasonRow(Season.WINTER, Icons.Outlined.AcUnit, listOf(
                 "Snowmen" to shown(customization.snowmen, standing.snowmen),
                 "Penguins" to shown(customization.penguins, standing.penguins),
+                "Turn rain to snow" to customization.rainToSnowEnabled,
             )) { openSeason = Season.WINTER }
             SeasonRow(Season.CHRISTMAS, Icons.Outlined.CardGiftcard, listOf(
                 "Lights on the buildings" to SettingsUiModel.christmasBuildingDecoration(customization.christmasBuildingLightsEnabled, customization, themeLayout).shownOn,
@@ -287,6 +288,15 @@ private fun SeasonDetailScreen(
                 Season.WINTER -> {
                     DecorationRows("Snowmen", customization.snowmen, standing.snowmen, ObjectCategory.SNOWMEN, forThemeId, prefs, scope) { openOptions = it }
                     DecorationRows("Penguins", customization.penguins, standing.penguins, ObjectCategory.PENGUINS, forThemeId, prefs, scope) { openOptions = it }
+                    // Never on with Blood rain (decision 140: the first on stays): greyed, with the reason, while it is on.
+                    val rainToSnow = SettingsUiModel.rainToSnow(customization)
+                    SettingsSwitchRow(
+                        title = "Turn rain to snow",
+                        supporting = if (rainToSnow.blockedByTheOther) SettingsUiModel.BLOOD_RAIN_ALREADY_ON_LINE else RAIN_TO_SNOW_LINE,
+                        checked = rainToSnow.shownOn,
+                        enabled = rainToSnow.interactive,
+                        onCheckedChange = { scope.launch { prefs.setRainToSnowEnabled(it, forThemeId) } },
+                    )
                 }
                 Season.CHRISTMAS -> {
                     // *Christmas lights* as three switches (`DESIGN_NOTES.md` §12, decision 76), each line all it does;
@@ -396,10 +406,13 @@ private fun SeasonDetailScreen(
                         checked = customization.headlessHorsemanEnabled,
                         onCheckedChange = { scope.launch { prefs.setHeadlessHorsemanEnabled(it, forThemeId) } },
                     )
+                    // Never on with Turn rain to snow (decision 140): greyed, with the reason, while it is on.
+                    val bloodRain = SettingsUiModel.bloodRain(customization)
                     SettingsSwitchRow(
                         title = "Blood rain",
-                        supporting = BLOOD_RAIN_LINE,
-                        checked = customization.bloodRainEnabled,
+                        supporting = if (bloodRain.blockedByTheOther) SettingsUiModel.RAIN_TO_SNOW_ALREADY_ON_LINE else BLOOD_RAIN_LINE,
+                        checked = bloodRain.shownOn,
+                        enabled = bloodRain.interactive,
                         onCheckedChange = { scope.launch { prefs.setBloodRainEnabled(it, forThemeId) } },
                     )
                 }
@@ -488,6 +501,7 @@ internal const val HALLOWEEN_DECORATIONS_LINE =
 internal const val SCARECROWS_LINE = "Scarecrows with a carved pumpkin for a head, where the snowmen stand"
 internal const val HEADLESS_HORSEMAN_LINE =
     "The Headless Horseman gallops across the sky about once a minute, throwing pumpkins on fire from his hand"
+internal const val RAIN_TO_SNOW_LINE = "When it rains, from Live Weather or the scene, it snows instead, with no lightning."
 internal const val BLOOD_RAIN_LINE =
     "When it rains, the rain is red and its drops twice as thick. Your rain colours are kept for when this is off; " +
         "snow stays snow."

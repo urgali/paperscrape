@@ -10,8 +10,8 @@ import org.junit.Test
 import java.io.File
 
 /**
- * **No rainbow under the forecast's rain, snow or thunderstorm** (`DESIGN_NOTES.md` §12, decision 108, the maintainer's
- * «Sì a tutte» of 2026-11-15 to the row that proposed it): forecasts as Open-Meteo answers them and the app maps them, the
+ * **No rainbow under the forecast's rain, snow or thunderstorm** (`DESIGN_NOTES.md` §12, decision 108):
+ * forecasts as Open-Meteo answers them and the app maps them, the
  * rule ([LiveWeatherSceneRules.rainbowUnderForecast]) on each, and the renderer reading it, eased (decision 110), where it
  * draws the rainbow -- only while a forecast is drawn: with the theme's own weather (Live Weather off, or waiting) the
  * rainbow is as its switch says, in the theme's rain too.

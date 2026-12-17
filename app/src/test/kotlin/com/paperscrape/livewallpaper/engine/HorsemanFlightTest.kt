@@ -170,8 +170,8 @@ class HorsemanFlightTest {
     }
 
     /**
-     * **He keeps out of Santa's sleigh's way** (DESIGN_NOTES.md §12, decision 79; the maintainer, 2026-10-22: *«A: il
-     * cavaliere aspetta anche la slitta in arrivo (consigliata)»*): beside the sleigh's own rhythm ([SleighRhythm]), an hour
+     * **He keeps out of Santa's sleigh's way** (DESIGN_NOTES.md §12, decision 79: the
+     * rider waits for the sleigh on its way too): beside the sleigh's own rhythm ([SleighRhythm]), an hour
      * of each of eight runs, the two are never in the sky together and the sky is empty at least
      * [HorsemanFlight.AFTER_SLEIGH_SECONDS] between them, whichever goes first -- he never sets off with the sleigh up, nor less
      * than that after it has gone, and the sleigh never sets off while he flies, nor less than that after he has gone; a turn
@@ -260,8 +260,9 @@ class HorsemanFlightTest {
 
     /**
      * The renderer updates the sleigh first and hands the Horseman, in the same frame, how soon it is in the sky -- with *Santa*
-     * off, never: a Horseman updated before the sleigh, or told nothing, would set off with it at the
-     * wallpaper's start, where both are due at 8 s; one told the countdown of a sleigh switched off would wait for ever.
+     * off, never, but while a flight switched off flies on out of the screen: a Horseman updated before the sleigh, or told
+     * nothing, would set off with it at the wallpaper's start, where both are due at 8 s; one told the countdown of a sleigh
+     * switched off would wait for ever; one told nothing of a flight flying out would cross it.
      */
     @Test
     fun `the renderer updates the sleigh first and hands the Horseman how soon it flies`() {
@@ -272,8 +273,8 @@ class HorsemanFlightTest {
         assertEquals("one update of each", horsemanAt, renderer.lastIndexOf("headlessHorsemanEffect.update("))
         assertTrue("the sleigh first: $sleighAt, $horsemanAt", sleighAt in 0 until horsemanAt)
         assertTrue(
-            "how soon the sleigh flies, with Santa off never",
-            "val sleighDueIn = if (sceneCustomization.santaEnabled) santaSleighEffect.secondsToFlight else Float.POSITIVE_INFINITY" in
+            "how soon the sleigh flies, with Santa off never but while a flight flies on out",
+            "val sleighDueIn = if (sceneCustomization.santaEnabled || santaSleighEffect.inSky) santaSleighEffect.secondsToFlight else Float.POSITIVE_INFINITY" in
                 sourceLines("engine/PaperRenderer.kt"),
         )
         val due = renderer.indexOf("val sleighDueIn = ")
@@ -305,6 +306,7 @@ class HorsemanFlightTest {
             "internal val secondsToFlight: Float get() = if (flying) 0f else maxOf(0f, timeUntilNextFlight)" in
                 sourceLines("engine/SantaSleighEffect.kt"),
         )
+        assertTrue("in the sky while it flies", "internal val inSky: Boolean get() = flying" in sourceLines("engine/SantaSleighEffect.kt"))
     }
 
     /** A flight run on a seeded draw at the BV6600's size and scale; [each] is handed it after every frame. */
@@ -526,8 +528,8 @@ class HorsemanFlightTest {
     }
 
     /**
-     * **The gesture is the one chosen** (DESIGN_NOTES.md §12, decision 84; the maintainer, 2026-10-24: *«Z3: col gesto
-     * (consigliata)»*): back 28 degrees in 0.25 s, forward to -32 in 0.15 s where it lets go, back in 0.45 s; the hand empty
+     * **The gesture is the one chosen** (DESIGN_NOTES.md §12, decision 84):
+     * back 28 degrees in 0.25 s, forward to -32 in 0.15 s where it lets go, back in 0.45 s; the hand empty
      * 0.25 s, then the new pumpkin grows from a third of its size in 0.35 s; the push 70 px a second forward and 110 up on the
      * BV6600. And the pumpkins in the air are drawn in front of the group.
      */
@@ -639,9 +641,8 @@ class HorsemanFlightTest {
     }
 
     /**
-     * **The rider stands as tall as Santa, 1.3 pedestrians** (DESIGN_NOTES.md §12, decision 79; the maintainer, 2026-10-21:
-     * *«cavaliere deve diventare 1,3 come babbo natale»*, and with the sizes beside the sleigh *«A: alto come Babbo
-     * (consigliata)»*): what is seen of him, collar to boot, on every screen where neither group is held at its sprites'
+     * **The rider stands as tall as Santa, 1.3 pedestrians** (DESIGN_NOTES.md §12, decision 79):
+     * what is seen of him, collar to boot, on every screen where neither group is held at its sprites'
      * detail -- 49 px on the BV6600, Santa's.
      */
     @Test

@@ -1,6 +1,7 @@
 package com.paperscrape.livewallpaper.engine
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -123,29 +124,35 @@ class TowerSkylineTest {
             }
             moved[theme.id] = n
         }
-        // None to three a theme (decision 49): the two candidates that are places among the houses
-        // (decision 60) stand no tower, so none is brought forward there.
+        // None or one a theme on decision 139's hills, seven on the twelve, the same every day (decision 49): the two
+        // candidates that are places among the houses (decision 60) stand no tower, so none is brought forward there.
         assertEquals(
             mapOf(
-                "sunset" to 1, "autumn" to 1, "winter" to 1, "desert" to 1, "christmas" to 0, "new_year" to 1,
-                "beach" to 2, "city" to 3, "tundra" to 2, "easter" to 1, "halloween" to 2, "spring" to 1,
+                "sunset" to 1, "autumn" to 0, "winter" to 0, "desert" to 1, "christmas" to 0, "new_year" to 1,
+                "beach" to 1, "city" to 1, "tundra" to 1, "easter" to 1, "halloween" to 0, "spring" to 0,
             ),
             moved,
         )
     }
 
     /**
-     * Under the crest's lowest point, too -- 0.608 of the screen at full variation, where a tower would
-     * be wanted at 0.337, past the shops' band: what stands from [SceneSpace.BUILDING_TOWER_MAX_DEPTH]
-     * on is drawn where it stands, and the cap stays behind every shop.
+     * Under the crest's lowest point, too -- at full variation 0.597 to 0.602 of the screen on decision 139's hills,
+     * whatever the phase, where a tower would be wanted past the shops' band: what stands from
+     * [SceneSpace.BUILDING_TOWER_MAX_DEPTH] on is drawn where it stands, and the cap stays behind every shop.
      */
     @Test
     fun `a shop or anything else is drawn where it stands`() {
-        val underTheLowestCrest = 0.875f
-        assertEquals(0.608f, SceneSpace.hillCrestYFraction(underTheLowestCrest, 1f, 0f), 1e-4f)
-        for (depth in listOf(0.30f, 0.356f, 0.5f, 0.8f)) {
-            assertEquals(depth, SceneSpace.towerDrawnDepth(depth, 0.3f, 1f, 0f), 0f)
-            assertEquals(depth, SceneSpace.towerDrawnDepth(depth, underTheLowestCrest, 1f, 0f), 0f)
+        for (p in -627..627 step 3) {
+            val phase = p / 100f
+            val crest = SceneSpace.hillCrestShape(phase)
+            val valleyY = SceneSpace.HILL_LAYER_TOP_FRACTION + SceneSpace.HILL_LAYER_HEIGHT_FRACTION *
+                (SceneSpace.HILL_CREST_CENTRE_FRACTION + SceneSpace.HILL_CREST_MAX_AMPLITUDE_FRACTION * crest.valleyWave)
+            assertTrue("phase $phase: the valley at $valleyY", valleyY in 0.597f..0.602f)
+            val underTheLowestCrest = (0 until 512).map { it / 512f }.maxBy { SceneSpace.hillCrestYFraction(it, 1f, phase) }
+            for (depth in listOf(0.30f, 0.356f, 0.5f, 0.8f)) {
+                assertEquals(depth, SceneSpace.towerDrawnDepth(depth, 0.3f, 1f, phase), 0f)
+                assertEquals(depth, SceneSpace.towerDrawnDepth(depth, underTheLowestCrest, 1f, phase), 0f)
+            }
         }
         assertTrue(
             "the cap stands in front of every tower and behind every shop",
@@ -159,11 +166,38 @@ class TowerSkylineTest {
         val renderer = File(sourceRoot(), "engine/PaperRenderer.kt").readText()
         val path = renderer.substring(renderer.indexOf("private fun buildBaseHillPath("))
         assertTrue(path.contains("SceneSpace.hillCrestFraction(f, hillsVariation, phase)"))
-        assertTrue(path.contains("SceneSpace.hillCrestPhase(theme.id, layer)"))
-        // And the crest is the sine it always was: 0.13 +/- 0.09 of the layer, two waves a tile.
-        assertEquals(0.13f, SceneSpace.hillCrestFraction(0f, 1f, 0f), 1e-6f)
-        assertEquals(0.22f, SceneSpace.hillCrestFraction(0.125f, 1f, 0f), 1e-5f)
-        assertEquals(0.13f, SceneSpace.hillCrestFraction(0.125f, 0f, 0f), 1e-6f)
+        // The whole line, so that nothing joins the theme's phase (the day, say).
+        assertTrue(path.lines().map { it.trim() }.contains("val phase = SceneSpace.hillCrestPhase(theme.id, layer)"))
+    }
+
+    /**
+     * The crest of decision 139: three waves inside `0.13 +/- 0.09` of the layer at every phase an id can give, flat at
+     * *Hills variation* 0, whole at the tile's end, its highest hump 0.84 to 0.90 of the swing, and the same every day
+     * (the phase reads the theme alone, and the hill path is not rebuilt for a new day).
+     */
+    @Test
+    fun `the crest is three waves, inside the derived range, the same every day`() {
+        var highest = 0f
+        var lowestHump = 1f
+        for (p in -627..627) {
+            val phase = p / 100f
+            var hump = 0f
+            for (i in 0..2000) {
+                val c = SceneSpace.hillCrestFraction(i / 2000f, 1f, phase)
+                assertTrue("phase $phase, f ${i / 2000f}: $c", c >= 0.04f - 1e-6f && c <= 0.22f + 1e-6f)
+                hump = maxOf(hump, (0.13f - c) / 0.09f)
+            }
+            assertEquals(SceneSpace.hillCrestFraction(0f, 1f, phase), SceneSpace.hillCrestFraction(1f, 1f, phase), 1e-5f)
+            assertEquals(0.13f, SceneSpace.hillCrestFraction(0.3f, 0f, phase), 1e-6f)
+            highest = maxOf(highest, hump)
+            lowestHump = minOf(lowestHump, hump)
+        }
+        assertTrue("highest hump $lowestHump..$highest", lowestHump > 0.83f && highest < 0.91f)
+        // Not a single sine: at phase 0 the crest is off the centre where a single sine would cross it.
+        assertTrue(kotlin.math.abs(SceneSpace.hillCrestFraction(0f, 1f, 0f) - 0.13f) > 0.01f)
+        val renderer = File(sourceRoot(), "engine/PaperRenderer.kt").readText()
+        val rebuild = renderer.substring(renderer.indexOf("private fun rebuildHillPathsIfNeeded("))
+        assertFalse(rebuild.substring(0, rebuild.indexOf("for (layer")).contains("sceneDay"))
     }
 
     private fun sourceRoot(): File {

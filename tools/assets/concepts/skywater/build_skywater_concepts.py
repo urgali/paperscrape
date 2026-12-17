@@ -4,7 +4,7 @@ and renders them through the project's own rasteriser.
 
 Run from ``tools/assets`` with the pinned venv:
 
-    /home/bober/.venvs/paperscrape-assets/bin/python concepts/skywater/build_skywater_concepts.py
+    python concepts/skywater/build_skywater_concepts.py
 
 For each concept it writes ``concepts/skywater/<concept>/svg/<name>.svg`` and ``.png`` for the
 five sprites the four families are made of -- ``bird_body``, ``cloud_body``, ``dolphin_body``,

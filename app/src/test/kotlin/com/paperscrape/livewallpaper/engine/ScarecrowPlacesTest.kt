@@ -6,8 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * **The scarecrows stand in the snowmen's places** (v5.16; the maintainer, 2026-10-21: *«wickedmen devono avere stesso
- * posizionamento»*, and at the v5.16A table the places' choice B, *«il resto, si a tutte»*): one candidate on each
+ * **The scarecrows stand in the snowmen's places** (decision 80): one candidate on each
  * snowman's, the same x, depth and size; which of them stand is a coin of their own, so the snowmen at their density
  * still stand where they stood and a scarecrow where its own coin says; where both of one place stand, the scarecrow is
  * drawn aside. And they are never part of a saved layout: a build before v5.16 refuses a type it does not know.

@@ -1,10 +1,10 @@
 # The neighbourhood's sprite bytes (written by build_neighbourhood.py --budget)
 
-Shipped perimeter (103 PNG, the nine building families): 8797608 B decoded, 8703752 B uploaded (level 0, crop + 1 texel).
+Shipped perimeter (107 PNG, the ten building families): 9604224 B decoded, 9506032 B uploaded (level 0, crop + 1 texel).
 
 No ceiling here: the one that counts is `SpriteGeometryTest.decodedByteBudget`, over the whole sprite set, which prints its margin -- and this perimeter's share of it -- on every build.
 
-## Concept 1, mix: 103 PNG, 8797608 B decoded, 8703752 B uploaded
+## Concept 1, mix: 107 PNG, 9604224 B decoded, 9506032 B uploaded
 
 | PNG | px | decoded B | uploaded B |
 |---|---|---:|---:|
@@ -16,6 +16,10 @@ No ceiling here: the one that counts is `SpriteGeometryTest.decodedByteBudget`, 
 | fire_station_tower_mg_q1 | 18x84 | 6048 | 5904 |
 | fire_station_tower_mw_q1 | 63x273 | 68796 | 67208 |
 | fire_station_tower_snow_fx_q1 | 54x48 | 10368 | 9936 |
+| hospital_fx_q1 | 327x246 | 321768 | 320784 |
+| hospital_mg_q1 | 294x159 | 186984 | 184544 |
+| hospital_mw_q1 | 327x198 | 258984 | 258192 |
+| hospital_snow_fx_q1 | 324x30 | 38880 | 38760 |
 | k1_ground_house_a_fx_q1 | 186x96 | 71424 | 70680 |
 | k1_ground_house_a_mg_q1 | 45x42 | 7560 | 7216 |
 | k1_ground_house_a_mw_q1 | 186x96 | 71424 | 70680 |

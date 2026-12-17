@@ -7,8 +7,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * **The gallery card hangs on each of its buildings the Christmas decorations the wallpaper hangs on it** (the maintainer's
- * *«Aggiungili nella scheda»*, 2026-10-16): counted and placed building by building, against
+ * **The gallery card hangs on each of its buildings the Christmas decorations the wallpaper hangs on it** (decision
+ * 67): counted and placed building by building, against
  * the points the buildings' generator wrote into `NeighbourhoodTable.kt` -- worked out here from the table, not through
  * [ChristmasDecorations] (but for which sills carry a string: the wallpaper's own rule, [ChristmasDecorations.sillStrung],
  * under the card building's seed), so a card that drifted from the rule fails here whatever the sequence says:
@@ -22,15 +22,15 @@ import org.junit.Test
  * - three bulbs on every distant house, drawn by the wallpaper's own village ([DistantVillage]) on every mountain of the
  *   card while the lights are on.
  *
- * **And a little larger than the wallpaper's, so they read** (the maintainer's *«A: un po' più grandi (consigliata)»*,
- * 2026-10-16): every decoration of a building the same number of times its size, never less than its size, so its smallest is
- * 2 px on the BV6600's gallery card -- not less, and not more where it had to grow; the distant houses' bulbs as wide on the
- * gallery card as the wallpaper's ([PaperRenderer.DISTANT_BULB_PX]).
+ * **And a little larger than the wallpaper's, so they read**: every decoration of a building the same number of times
+ * its size, never less than its size, so its smallest is 2 px on the BV6600's gallery card -- not less, and not more
+ * where it had to grow; the distant houses' bulbs as wide on the gallery card as the wallpaper's
+ * ([PaperRenderer.DISTANT_BULB_PX]).
  *
  * The wallpaper is held to the same table on the BV6600 (`ChristmasDecorationsDrawnTest`: the wreaths, the roof's
  * bulbs, the towers' stars, how many strings a building carries and where, the distant houses' bulbs and their colours),
  * so the two hang them by the same rule at the same points of a building. (The card's buildings are dealt from positions
- * picked for the picture, `ThemePreviewScenes.PreviewIdentity`, not the wallpaper's street: the same rule, other buildings.) All twelve built-ins with *Lights on the buildings* on (*Christmas lights* until v5.16) and the Halloween decorations off, by day and at night, open and with every building that
+ * picked for the picture, `ThemePreviewScenes.PreviewIdentity`, not the wallpaper's street: the same rule, other buildings.) All twelve built-ins with *Lights on the buildings* on and the Halloween decorations off, by day and at night, open and with every building that
  * keeps hours shut (decorations are lit open or shut). None with the switch off. The factors and the sizes the decorations
  * come to on the BV6600's gallery card are printed (`CARD_DECORATION_PX`).
  */
@@ -158,7 +158,7 @@ class CardDecorationsTest {
         val factors = sortedMapOf<String, MutableSet<Float>>()
         val pxPerUnit = GALLERY_CARD_PX / ThemePreviewScene.WIDTH_UNITS
         for (theme in ThemeCatalog.ALL) for (shut in listOf(false, true)) for (night in listOf(false, true)) {
-            // The Christmas lights on, and so the Halloween decorations off: the two never hang together (v5.16, decision 77).
+            // The Christmas lights on, and so the Halloween decorations off: the two never hang together (decision 77).
             val base = defaultCustomizationFor(theme.id).copy(christmasBuildingLightsEnabled = true, halloweenDecorationsEnabled = false)
             val c0 = if (!shut) base else base.copy(
                 shopHoursEnabled = true, shopOpenHour = 13f, shopCloseHour = 14f,
@@ -410,7 +410,7 @@ class CardDecorationsTest {
         )) {
             assertTrue("the card no longer calls $call", card.contains(call))
         }
-        // And the Halloween ones (v5.16; one cobweb and no bat since v5.17), on the same buildings, the cobweb tinted by one rule.
+        // And the Halloween ones (one cobweb and no bat), on the same buildings, the cobweb tinted by one rule.
         for (call in listOf("HalloweenDecorations.forEachCobweb(deal)", "HalloweenDecorations.forEachDoorPumpkin(deal)", "HalloweenDecorations.webTintAt(")) {
             assertTrue("the wallpaper no longer calls $call", objects.contains(call))
             assertTrue("the card no longer calls $call", card.contains(call))
@@ -418,8 +418,8 @@ class CardDecorationsTest {
         assertTrue(objects.contains("HalloweenDecorations.decorates(family.kind, storefront)"))
         assertTrue(card.contains("HalloweenDecorations.decorates(family.kind, storefront)"))
         // The wallpaper's cobweb tinted by the walls' own colour at the frame's hour, the one every wall mask of the building is
-        // summed in (v5.17), turning over the dusk between the walls' colours by day and at night, the same pair's at 1 and 0, at
-        // the frame's dayBlend (inventory I-1127): whole lines, comments off.
+        // summed in, turning over the dusk between the walls' colours by day and at night, the same pair's at 1 and 0, at
+        // the frame's dayBlend: whole lines, comments off.
         val halloween = objects.substringAfter("private fun drawHalloweenDecorations(").substringBefore("\n    }\n")
             .lines().map { it.substringBefore("//").trim() }
         assertTrue("the wallpaper's web is not tinted by its walls", "val web = HalloweenDecorations.webTintAt(dayWall, nightWall, dayBlend)" in halloween)
@@ -474,9 +474,9 @@ class CardDecorationsTest {
 
     private companion object {
         /**
-         * The BV6600's gallery card as the factor takes it (v5.14C2): the 310 px its road shows on the 720-px screen in the
+         * The BV6600's gallery card as the factor takes it: the 310 px its road shows on the 720-px screen in the
          * two-column gallery -- the card is 316 px across, its rounded corners and border covering the road's ends, so the
-         * decorations come to 2 % more there than printed --; the settings home card 656 px (v5.14B2).
+         * decorations come to 2 % more there than printed --; the settings home card 656 px.
          */
         const val GALLERY_CARD_PX = 310f
         const val HOME_CARD_PX = 656f

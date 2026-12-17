@@ -6,8 +6,8 @@ import org.junit.Test
 import java.io.File
 
 /**
- * **At a fixed hour the location does not count** (`DESIGN_NOTES.md` §12, decision 41, 2026-09-30:
- * *«6 - voglio B»*): the scene draws the default 6:00 and 20:00 and the wallpaper asks the phone for
+ * **At a fixed hour the location does not count** (`DESIGN_NOTES.md` §12, decision 41): the
+ * scene draws the default 6:00 and 20:00 and the wallpaper asks the phone for
  * nothing, so the Location row's grey "Available while the scene follows real time" is true.
  *
  * The rules are [SolarDaySchedule.sceneDay] and [SolarDaySchedule.onTick] (`SolarDayScheduleTest`); this

@@ -11,8 +11,8 @@ import org.junit.Test
  * `ThemePreviewScenes` builds some of its objects from the same sprites at the same offsets as
  * `SceneObjectRenderer`, as plain literals on both sides, with no transform to fold and no arithmetic
  * to get wrong. Where an offset is a sum of the renderer's nested transforms it is where a hand copy
- * drifts -- the winter tree's snow cap at `(-38,-116)` on the card against `(-41,-80)` under
- * `translate(0,-38)`, i.e. `(-41,-118)`, on the wallpaper, 3 units right and 2 down -- so those are
+ * drifts -- a winter tree's snow cap written `(-38,-116)` on the card against `(-41,-80)` under
+ * `translate(0,-38)`, i.e. `(-41,-118)`, on the wallpaper, is 3 units right and 2 down -- so those are
  * read from one place by both sides: the tree from [TreeSpriteLayout], the palm from
  * [PalmSpriteLayout].
  *
@@ -46,7 +46,7 @@ class PreviewRendererAgreementTest {
     }
 
     /**
-     * **The regression this closes.** The preview's snow cap must sit exactly where the wallpaper's
+     * **The snow cap where the wallpaper's is.** The preview's snow cap must sit exactly where the wallpaper's
      * does — its own crown's origin, lift folded in: the oak's at [TreeSpriteLayout.FLAT_SNOWCAP_X], the
      * drop's at [TreeSpriteLayout.DROP_X], both at [TreeSpriteLayout.FLAT_SNOWCAP_Y].
      */
@@ -63,7 +63,7 @@ class PreviewRendererAgreementTest {
             "the oak's cap on the oak's origin",
             TreeSpriteLayout.FLAT_SNOWCAP_X, TREE_SPRITES.getValue(R.drawable.tree_canopy_oak_snowcap).first, 0f,
         )
-        // The drifted hand copy's values, named so a revert is unambiguous rather than a silent 3x2 slide.
+        // The values a hand copy drifts to, named so a return to them fails by name rather than as a silent 3x2 slide.
         assertTrue("the drifted x is back", caps.none { it.ox == -38f })
         assertTrue("the drifted y is back", caps.none { it.oy == -116f })
     }
@@ -113,7 +113,7 @@ class PreviewRendererAgreementTest {
      *
      * Neither is a plain number a hand copy keeps easily: the crown sits on a larger canvas built
      * around its declared attachment, the trunk on a foot that is not its content's centre because
-     * the spindle leans. Two hand copies of such numbers are how the tree's snow cap slid three
+     * the spindle leans. Two hand copies of such numbers slide apart, as the tree's snow cap does three
      * units right, so there is one copy.
      */
     @Test
@@ -132,8 +132,8 @@ class PreviewRendererAgreementTest {
                 assertEquals("$themeId crown x", PalmSpriteLayout.CROWN_X, crown.ox, 0f)
                 assertEquals("$themeId crown y", PalmSpriteLayout.CROWN_Y, crown.oy, 0f)
             }
-            // The palm's older pair, the crown at (-20,-90.33) over a trunk at (-6,-58), named so a
-            // half-finished revert is unambiguous rather than a silent slide.
+            // The palm's stale pair, the crown at (-20,-90.33) over a trunk at (-6,-58), named so
+            // half of it coming back fails by name rather than as a silent slide.
             assertTrue("$themeId is back on the older trunk origin", trunks.none { it.ox == -6f })
             assertTrue("$themeId is back on the older crown origin", crowns.none { it.oy == -90.33f })
         }
@@ -212,7 +212,7 @@ class PreviewRendererAgreementTest {
 
     /**
      * Every theme that draws a tree draws it from the shared constants, so a new theme cannot
-     * reintroduce a hand-copied offset without failing here.
+     * bring in a hand-copied offset without failing here.
      */
     @Test
     fun `no theme draws a tree part at an offset of its own`() {
@@ -372,7 +372,7 @@ class PreviewRendererAgreementTest {
         for (theme in ThemeCatalog.ALL) {
             val c = defaultCustomizationFor(theme.id)
             val scene = ThemePreviewScenes.forTheme(ThemeCatalog.byId(theme.id), c)
-            val night = c.horrorSkyEnabled || ThemeCatalog.byId(theme.id).hasFireworks
+            val night = c.horrorSkyEnabled || c.fireworksEnabled
             // The card's own moment of the day, a real one: noon, midnight,
             // or Sunset's hour before sunset -- where a wall is between its two
             // colours exactly as the wallpaper's is at that minute.
@@ -427,7 +427,7 @@ class PreviewRendererAgreementTest {
         var snowChecked = 0
         for (theme in ThemeCatalog.ALL) {
             val c = defaultCustomizationFor(theme.id)
-            val night = c.horrorSkyEnabled || ThemeCatalog.byId(theme.id).hasFireworks || c.nightOverDayActive()
+            val night = c.horrorSkyEnabled || c.fireworksEnabled || c.nightOverDayActive()
             val snow = GroundSnow.snowAt(c, ThemePreviewScenes.cardPhase(ThemeCatalog.byId(theme.id), night).dayBlend)
             for (part in previewParts(theme.id)) {
                 if (part.resId !in buildingSprites) continue
@@ -453,7 +453,7 @@ class PreviewRendererAgreementTest {
     }
 
     /**
-     * **The boundary of this work, asserted.** The tree is still shared through constants; the
+     * **The boundary of this work, asserted.** The tree is shared through constants; the
      * neighbourhood is shared through the table and the composer. Everything else in the preview
      * agrees today as plain literals and is deliberately left alone.
      *

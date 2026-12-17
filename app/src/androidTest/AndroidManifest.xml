@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The test APK's own manifest, merged by AGP into the one it writes. It adds one thing to the runner the build names
+  (testInstrumentationRunner): a listener every run of the instrumented tests installs, whether it starts from Gradle or
+  from `am instrument`, that fixes the seed of the fleet's deck (FixedDeckListener, decision 123), so the tests that
+  compare frames or count them see the same vehicles in the same order.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <instrumentation android:name="androidx.test.runner.AndroidJUnitRunner">
+        <meta-data
+            android:name="listener"
+            android:value="com.paperscrape.livewallpaper.engine.FixedDeckListener" />
+    </instrumentation>
+</manifest>

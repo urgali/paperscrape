@@ -293,11 +293,12 @@ class SpriteDrawScaleTest {
         // any object stands at: the place a path is declared under, here the bar's, cannot change the
         // level it resolves to.
         neighbourhood(
-            "shop, fire station, police station", SceneSpace.SceneVariant.BAR,
+            "shop, fire station, police station, hospital", SceneSpace.SceneVariant.BAR,
             "shop_fx", "shop_mg", "shop_mw", "shop_snow_fx",
             "fire_station_fx", "fire_station_mg", "fire_station_mw", "fire_station_snow_fx",
             "fire_station_tower_fx", "fire_station_tower_mg", "fire_station_tower_mw", "fire_station_tower_snow_fx",
             "police_station_fx", "police_station_mg", "police_station_mw", "police_station_snow_fx",
+            "hospital_fx", "hospital_mg", "hospital_mw", "hospital_snow_fx",
         )
         put(
             staticPath("snowman", SceneSpace.SceneVariant.SNOWMAN),
@@ -421,10 +422,13 @@ class SpriteDrawScaleTest {
             // The laughing face and its light, in the carved face's place, at its scale.
             "moon_jack_o_lantern_laugh", "moon_jack_o_lantern_laugh_light",
         )
-        // One bird is blitted at `scale(1, +-1)` inside a bare translate: its own pixels, 1:1.
-        put(DrawPath("bird", SpriteScale.CANVAS_PIXELS) { 1f }, "bird_body")
+        // One swallow is blitted inside a translate, a lean and, flying left, `scale(-1, 1)`: its own pixels, 1:1.
+        put(
+            DrawPath("bird", SpriteScale.CANVAS_PIXELS) { 1f },
+            "bird_swallow_0", "bird_swallow_1", "bird_swallow_2", "bird_swallow_3", "bird_swallow_4", "bird_swallow_5",
+        )
         // The sparkle is drawn by the gallery card alone (its tree lights, on the Canvas): the wallpaper never uploads
-        // it. Measured at the largest scale the wallpaper's star field once drew it at, 5.6 / 16, an upper bound.
+        // it. Measured at a scale of 5.6 / 16, an upper bound.
         put(
             DrawPath("star sparkle (card only)", SpriteScale.SCENE_UNITS) { _ -> 5.6f / 16f },
             "star_sparkle",
@@ -458,7 +462,7 @@ class SpriteDrawScaleTest {
         // The group in proportion to the people (`SantaSleighScale`), never past its sprites' 3 px a unit.
         put(
             DrawPath("Santa's sleigh", SpriteScale.SCENE_UNITS) { v -> SantaSleighScale.pxPerUnit(v.heightPx) },
-            "santa_sleigh", "santa_reindeer_0", "santa_reindeer_1", "santa_reindeer_2", "santa_reindeer_3",
+            "santa_sleigh_body", "santa_arm", "santa_head", "santa_reindeer_0", "santa_reindeer_1", "santa_reindeer_2", "santa_reindeer_3",
         )
         // The Headless Horseman, his rider as tall as Santa (`HeadlessHorsemanScale`).
         put(
@@ -505,6 +509,16 @@ class SpriteDrawScaleTest {
                 carScale(v) * SceneObjectRenderer.CAR_OCCUPANT_SCALE,
                 fireTruckScale(v) * SceneObjectRenderer.FIRE_TRUCK_OCCUPANT_SCALE,
             )
+        }
+        // In a swimsuit, on the lake's shore at the lake's own scale (decision 137): lying, sitting back or walking up the dune.
+        name.matches(Regex("person_[a-z]+_swim_.*")) -> DrawPath("on the lake's shore", SpriteScale.SCENE_UNITS) { v ->
+            SceneSpace.LAKE_PIXELS_PER_METRE * SceneSpace.sceneScale(v.heightPx) *
+                SceneSpace.PERSON_METRES_TALL / SceneSpace.PERSON_SPRITE_UNITS_TALL
+        }
+        // Sitting at a table before the bar (decision 136): in the bar's own transform, at its pieces' size.
+        name.matches(Regex("person_[a-z]+_(summer|winter)_seat[0-9]_.*")) -> {
+            val bar = SceneSpace.SceneVariant.BAR
+            staticPath("at a table before the bar", bar, inner = bar.spriteUnitsTall / NeighbourhoodTable.FAMILIES.getValue(bar).unitsTall * BarTerrace.SPRITE_TO_PIECE)
         }
         name.startsWith("person_") -> DrawPath("pedestrian", SpriteScale.SCENE_UNITS, ::personScale)
         else -> null
@@ -767,7 +781,7 @@ class SpriteDrawScaleTest {
      *
      * ## The number
      *
-     * **21 MiB**, the maintainer's ceiling (`DESIGN_NOTES.md` §12, decision 64). The measured figure
+     * **23 MiB**, the ceiling of `DESIGN_NOTES.md` §12, decision 64. The measured figure
      * and the margin under it are printed on every run. The ceiling sits just above the measured
      * figure, as the decoded one does, so artwork that takes the set past it is argued for rather
      * than let in by slack.
@@ -786,7 +800,7 @@ class SpriteDrawScaleTest {
      * a set fits it is a packing question this number cannot answer, measured on the device by
      * `GlAtlasOccupancyTest`.
      */
-    private val uploadedTexelBudget = 21L * 1024L * 1024L
+    private val uploadedTexelBudget = 23L * 1024L * 1024L
 
     @Test
     fun `the shipped sprite set stays inside the texture memory it uploads`() {

@@ -28,8 +28,8 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * **A preference store written before v5.12, read by v5.12**: the opening hours were one setting for
- * the shops and the towers, and are two groups since. The maintainer's decision of 2026-10-09:
+ * **A preference store written before v5.12**: it holds the opening hours as one setting for the
+ * shops and the towers, which are two groups (decision 62):
  * whoever had the hours on finds them on in both groups, at the same hours -- the settings of every
  * theme, its archive, and, from then on, each group by itself. The keys are planted by their names on
  * disk, the contract with an install that updates, as `ShopsPreferenceStoreTest` does for the shops'

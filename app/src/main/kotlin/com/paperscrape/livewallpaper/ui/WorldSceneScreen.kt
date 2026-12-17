@@ -4,7 +4,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material3.Button
 import com.paperscrape.livewallpaper.engine.CalendarSpan
 import com.paperscrape.livewallpaper.engine.ClothesCalendar
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.paperscrape.livewallpaper.engine.CustomThemeData
 import com.paperscrape.livewallpaper.engine.LakeConfig
+import com.paperscrape.livewallpaper.engine.LakeParasols
 import com.paperscrape.livewallpaper.engine.PaperRenderer
 import com.paperscrape.livewallpaper.engine.PrecipitationType
 import com.paperscrape.livewallpaper.engine.SceneCustomization
@@ -110,6 +113,10 @@ internal fun WorldSceneScreen(
     // `resetAllCategories` removes this theme's entire customization record, Seasons & decorations'
     // too, which is more than the button's name says.
     var confirmSceneReset by remember { mutableStateOf(false) }
+    // Whether the lake gives the parasols a shore: its height, the hills' variation and this theme's crest (decision 137).
+    val parasolsShore = remember(customization.lake, customization.hillsVariation, forThemeId) {
+        LakeParasols.shoreOf(customization.lake, customization.hillsVariation, forThemeId)
+    }
     // **As soon as Weather & time's switch reads on** the theme's own weather controls are not drawn, and the pages
     // and their rows say what the scene draws at that moment: the forecast, or this theme's own weather while the
     // first forecast is awaited or none is in effect ([SettingsUiModel.weatherPages], decision 108). Null: the
@@ -263,11 +270,12 @@ internal fun WorldSceneScreen(
                 onClick = { activeSection = "trees" },
             )
             SettingsNavigationRow(
-                // "Parasols", not "Umbrellas": this row is `ObjectCategory.PARASOLS`, the garden
-                // parasol beside a house. The umbrella a walker carries in the rain
+                // "Parasols", not "Umbrellas": this row is `ObjectCategory.PARASOLS`, the beach
+                // parasols on the lake's shore. The umbrella a walker carries in the rain
                 // (`PedestrianCarry`) has no control; the sub-screen says so.
                 title = "Parasols",
-                supporting = streetSummary("parasols", customization.parasols.visible, customization.parasols.density, standing.parasols, standing.themeHasParasols),
+                supporting = SettingsUiModel.parasolsShoreLine(parasolsShore)?.removeSuffix(".")
+                    ?: amountSummary(customization.parasols.visible, customization.parasols.density, standing.parasols),
                 icon = Icons.Outlined.BeachAccess,
                 onClick = { activeSection = "parasols" },
             )
@@ -357,6 +365,13 @@ internal fun WorldSceneScreen(
                 enabled = background.interactive,
                 onCheckedChange = { scope.launch { prefs.setScrollBackground(it) } },
             )
+            // Not tied to the scroll: the paper is there on a still scene too, and goes with the street when it moves.
+            SettingsSwitchRow(
+                title = "Paper grain",
+                supporting = SettingsUiModel.PAPER_GRAIN_SENTENCE,
+                checked = settings.paperGrain,
+                onCheckedChange = { scope.launch { prefs.setPaperGrain(it) } },
+            )
             SettingsSwitchRow(
                 title = "Swipe scroll",
                 supporting = if (swipe.interactive) {
@@ -433,7 +448,7 @@ internal fun WorldSceneScreen(
             onOpenHouses = { activeSection = "houses" },
         ) { activeSection = null }
         "trees" -> TreesSubScreen(customization, themeHasPalms, palmsOnlyFirs, standing.trees, standing.themeHasTrees, standing.onlyFirsEvenAtFull, forThemeId, prefs, scope) { activeSection = null }
-        "parasols" -> ParasolsSubScreen(customization, standing.parasols, standing.themeHasParasols, forThemeId, prefs, scope) { activeSection = null }
+        "parasols" -> ParasolsSubScreen(customization, standing.parasols, parasolsShore, forThemeId, prefs, scope, onGoToLake = { activeSection = "lake" }) { activeSection = null }
         "lake" -> LakeSubScreen(customization, forThemeId, prefs, scope) { activeSection = null }
         "cars" -> CarsSubScreen(customization, forThemeId, prefs, scope) { activeSection = null }
         "people" -> PeopleSubScreen(customization, settings.clothesCalendar, forThemeId, prefs, scope) { activeSection = null }
@@ -771,8 +786,9 @@ private fun PrecipitationSubScreen(customization: SceneCustomization, forThemeId
         // arrives, so those controls are not drawn and the line says what the scene draws now
         // ([SettingsUiModel.weatherPages]). Colours stay.
         if (weatherPages != null) {
+            // While *Turn rain to snow* is on, Live Weather's line says the forecast's rain falls as snow (decision 140).
             Text(
-                weatherPages.rainLine,
+                weatherPages.rainLine + (SettingsUiModel.liveWeatherRainToSnowNote(customization)?.let { " $it" } ?: ""),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -805,6 +821,10 @@ private fun PrecipitationSubScreen(customization: SceneCustomization, forThemeId
                     scope.launch { prefs.setPrecipitationType(type, forThemeId) }
                 },
             )
+            // While *Turn rain to snow* is on: the rain chosen falls as snow (decision 140).
+            SettingsUiModel.rainToSnowNote(customization)?.let { note ->
+                Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             PreferenceSlider(
                 label = { shown -> Text("Intensity: ${(shown * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium) },
                 value = precip.intensity,
@@ -840,13 +860,18 @@ private fun PrecipitationSubScreen(customization: SceneCustomization, forThemeId
                 precipitationVisible = precip.visible,
                 precipitationIsRain = precip.type == PrecipitationType.RAIN,
                 skyHasClouds = skyHasClouds,
+                rainToSnow = customization.rainToSnowEnabled,
             )
             SettingSwitchRow(
                 title = "Thunderstorm",
                 subtitle = if (storm.interactive) {
                     "Occasional lightning flashes (only while Rain is selected)"
                 } else {
-                    SettingsUiModel.thunderstormLockLine(skyHasClouds)
+                    SettingsUiModel.thunderstormLockLine(
+                        skyHasClouds,
+                        rainFalls = precip.visible && precip.type == PrecipitationType.RAIN,
+                        rainToSnow = customization.rainToSnowEnabled,
+                    )
                 },
                 checked = storm.shownOn,
                 enabled = storm.interactive,
@@ -1036,7 +1061,7 @@ private fun StorefrontGroupSubScreen(
 /**
  * One group of opening hours (`DESIGN_NOTES.md` §12, decision 62): its switch and, while it is on, its two
  * hours -- the towers', the shops' (the restaurant, the bar and the shop) or the public buildings' (the
- * school's; the fire and the police station never close), each on its page and reset with it.
+ * school's; the fire and the police station and the hospital never close), each on its page and reset with it.
  *
  * The switch reads on only while there is a building of its group to keep the hours
  * ([SettingsUiModel.towerHours], [SettingsUiModel.shopHours], [SettingsUiModel.publicHours];
@@ -1107,7 +1132,7 @@ private const val SHOP_HOURS_LINE =
 private const val PUBLIC_HOURS_LINE =
     "These hours are the school's: outside them the blinds are down, the door's shutter is down and " +
         "nobody stands at the windows; at night the glass stays dark. " +
-        "The fire station and the police station never close. Houses are homes and keep no hours."
+        "The fire station, the police station and the hospital never close. Houses are homes and keep no hours."
 
 /** Under each group's two hours: kept to the minute (`BusinessHours`, decision 68). */
 private const val HOURS_CLOCK_LINE =
@@ -1512,19 +1537,43 @@ private fun ClothesDatesEditor(winter: Boolean, calendar: ClothesCalendar, onSav
 }
 
 @Composable
-private fun ParasolsSubScreen(customization: SceneCustomization, parasolsStand: Boolean, parasolsOnTheme: Boolean, forThemeId: String, prefs: WallpaperPrefs, scope: CoroutineScope, onBack: () -> Unit) {
+private fun ParasolsSubScreen(
+    customization: SceneCustomization,
+    parasolsStand: Boolean,
+    shore: com.paperscrape.livewallpaper.engine.LakeParasols.Shore,
+    forThemeId: String,
+    prefs: WallpaperPrefs,
+    scope: CoroutineScope,
+    onGoToLake: () -> Unit,
+    onBack: () -> Unit,
+) {
     var editingTarget by remember { mutableStateOf<ColorEditTarget?>(null) }
+    // With no shore to stand on the switch reads off and greyed and says why, its Density with it; a tap goes to the Lake
+    // page and writes nothing, so the stored choice comes back with a shore (decision 137, rule 8.7).
+    val noShore = SettingsUiModel.parasolsShoreLine(shore)
     SettingsFormSubScreen("Parasols", onBack) {
         ObjectCategorySection(
             title = "Parasols", config = customization.parasols, category = ObjectCategory.PARASOLS,
-            forThemeId = forThemeId, prefs = prefs, scope = scope, showTitle = false, noneAtZero = true, stands = parasolsStand, onTheme = parasolsOnTheme,
+            forThemeId = forThemeId, prefs = prefs, scope = scope, showTitle = false, noneAtZero = true, stands = parasolsStand, onTheme = true,
+            visibilitySwitch = noShore?.let { line ->
+                {
+                    Box(Modifier.fillMaxWidth().clickable(onClick = onGoToLake)) {
+                        SettingSwitchRow(
+                            title = "Show Parasols", subtitle = line,
+                            checked = SettingsUiModel.parasolsShownOn(customization.parasols.visible, shore),
+                            onCheckedChange = {}, enabled = false,
+                        )
+                    }
+                }
+            },
+            densityLocked = !SettingsUiModel.parasolsDensityEnabled(customization.parasols.visible, shore),
             onEditColor = { label, color, onChange -> editingTarget = ColorEditTarget(label, color, onChange) },
         )
-        // The umbrella this screen does *not* control, named (see the Parasols row).
+        // What the parasols are, and the umbrella this screen does *not* control (see the Parasols row).
         SettingsCaption(
-            "These are the garden parasols that stand beside the houses. The umbrellas people " +
-                "carry are not one of the scene's objects: they go up by themselves whenever it " +
-                "rains, and this switch does not turn them off.",
+            "These are the beach parasols on the lake's shore, with people under them now and then. The umbrellas " +
+                "people carry are not one of the scene's objects: they go up by themselves whenever it rains, and this " +
+                "switch does not turn them off.",
         )
     }
     editingTarget?.let { target ->

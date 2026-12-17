@@ -4,6 +4,7 @@ import android.graphics.Paint
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -26,6 +27,15 @@ import com.paperscrape.livewallpaper.engine.defaultCustomizationFor
 import kotlin.math.sin
 
 /**
+ * The scene's day the cards draw ([com.paperscrape.livewallpaper.engine.SceneDay]): the wallpaper's, provided by
+ * `SettingsScreen` from the settings its drawing waited for; 0 where nothing provides it.
+ */
+internal val LocalSceneDay = staticCompositionLocalOf { 0 }
+
+/** The scene's month the cards draw ([com.paperscrape.livewallpaper.engine.SceneDay.monthSalt]), provided with the day. */
+internal val LocalSceneMonth = staticCompositionLocalOf { 0 }
+
+/**
  * A theme's preview: a real mini scene, drawn from the shipping sprites with the theme's own
  * palette and the customization it actually carries.
  *
@@ -36,8 +46,8 @@ import kotlin.math.sin
  * shared set rather than twelve. The whole cost of a card is a fixed set of static blits, paid on
  * composition and on scroll, and nothing at rest.
  *
- * What it replaced was a sky gradient, a circle for the sun and a rectangle for the hills -- honest
- * about the palette and silent about everything else, which left six of the twelve built-in themes
+ * A sky gradient, a circle for the sun and a rectangle for the hills would be honest about the
+ * palette and silent about everything else, and would leave six of the twelve built-in themes
  * looking alike in the gallery.
  */
 @Composable
@@ -49,8 +59,12 @@ internal fun ThemeScenePreview(
 ) {
     val context = LocalContext.current
     val resolved = customization ?: remember(theme.id) { defaultCustomizationFor(theme.id) }
-    val scene = remember(theme.id, resolved, forceNight) {
-        ThemePreviewScenes.forTheme(theme, resolved, forceNight)
+    // Made again on a new day of the scene, once: who stands in the card's places and at its windows is the day's; a
+    // random theme's street is the month's.
+    val day = LocalSceneDay.current
+    val month = LocalSceneMonth.current
+    val scene = remember(theme.id, resolved, forceNight, day, month) {
+        ThemePreviewScenes.forTheme(theme, resolved, forceNight, day, month)
     }
     // One blitter, one canvas adapter, one paint and one shape per preview, built once.
     val blitter = remember(context) { SpriteBlitter(context) }
@@ -179,8 +193,8 @@ private fun drawScene(
     for (item in scene.ground) drawItem(item, target, blitter, paint, shape)
 
     // Rain, snow and falling leaves are drawn over the scene, the way the real precipitation layer
-    // is. They were told apart from the stars by radius, and rain and snow are smaller than a leaf,
-    // so they were painted in the sky pass and a snowy card snowed only behind the town.
+    // is. Told apart from the stars by radius they would be painted in the sky pass, rain and snow
+    // being smaller than a leaf, and a snowy card would snow only behind the town.
     for (dot in scene.dots) {
         if (!dot.front) continue
         paint.color = dot.colour

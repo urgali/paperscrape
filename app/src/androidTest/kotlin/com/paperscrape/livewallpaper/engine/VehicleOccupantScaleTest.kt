@@ -163,7 +163,7 @@ class VehicleOccupantScaleTest {
         val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
         val target = CanvasSceneTarget()
         target.bind(Canvas(bitmap))
-        val renderer = SceneObjectRenderer(layout, customization, context, THEME_ID)
+        val renderer = OneCarDeck.around(layout) { SceneObjectRenderer(layout, customization, context, THEME_ID) }
         if (advanceBy != 0f) renderer.update(advanceBy)
         renderer.draw(
             target,
@@ -401,17 +401,19 @@ class VehicleOccupantScaleTest {
      * The rectangle is the drawing's, read off `firetruck_body.svg`: the band spans x -46..46 at
      * y 8..12 and its shadow paper reaches 47.42 and 13.77, with half a unit for the rim.
      */
+    // The fire engine's body rides up to FIRE_TRUCK_BOUNCE_UNITS off its wheels, where the local y is measured from: its band,
+    // its lamps and its panes stand that much higher at the top of the bounce.
     private fun inTruckBand(localX: Float, localY: Float): Boolean =
-        localX >= -46.5f && localX <= 48f && localY >= 7.5f && localY <= 14.3f
+        localX >= -46.5f && localX <= 48f && localY >= 7.5f - SceneObjectRenderer.FIRE_TRUCK_BOUNCE_UNITS && localY <= 14.3f
 
     private fun inTruckLampSeat(localX: Float, localY: Float): Boolean {
         val front = localX >= SceneObjectRenderer.FIRE_TRUCK_LAMP_FRONT_X_UNITS - 1.5f &&
             localX <= SceneObjectRenderer.FIRE_TRUCK_LAMP_FRONT_X_UNITS + LAMP_FRONT_W_UNITS + 1.5f &&
-            localY >= SceneObjectRenderer.FIRE_TRUCK_LAMP_FRONT_Y_UNITS - 1.5f &&
+            localY >= SceneObjectRenderer.FIRE_TRUCK_LAMP_FRONT_Y_UNITS - 1.5f - SceneObjectRenderer.FIRE_TRUCK_BOUNCE_UNITS &&
             localY <= SceneObjectRenderer.FIRE_TRUCK_LAMP_FRONT_Y_UNITS + LAMP_H_UNITS + 1.5f
         val rear = localX >= SceneObjectRenderer.FIRE_TRUCK_LAMP_REAR_X_UNITS - 1.5f &&
             localX <= SceneObjectRenderer.FIRE_TRUCK_LAMP_REAR_X_UNITS + LAMP_REAR_W_UNITS + 1.5f &&
-            localY >= SceneObjectRenderer.FIRE_TRUCK_LAMP_REAR_Y_UNITS - 1.5f &&
+            localY >= SceneObjectRenderer.FIRE_TRUCK_LAMP_REAR_Y_UNITS - 1.5f - SceneObjectRenderer.FIRE_TRUCK_BOUNCE_UNITS &&
             localY <= SceneObjectRenderer.FIRE_TRUCK_LAMP_REAR_Y_UNITS + LAMP_H_UNITS + 1.5f
         return front || rear
     }
@@ -419,7 +421,7 @@ class VehicleOccupantScaleTest {
     /**
      * The glass **and the shadow the body paper casts on it**, which is also glass.
      *
-     * «Cut-out» lays the glass sheet *behind* the body and cuts the panes out of it, and paints a
+     * "Cut-out" lays the glass sheet *behind* the body and cuts the panes out of it, and paints a
      * band of `mix(glass, ink, 0.34)` along the top and the front edge of every hole -- the shadow
      * of the paper's own cut edge falling on the sheet below. That band is the one mark in the
      * drawing that says the glass is behind rather than stuck on top, and a scan that does not
@@ -1120,8 +1122,10 @@ class VehicleOccupantScaleTest {
                         // Half a unit of anti-aliasing, and on a car the cream frame that straddles the cut edge (decision 121),
                         // whose blend with the glass at its rim falls within a skin tone's tolerance.
                         val rim = 0.5f + if (isTruck) 0f else SceneObjectRenderer.CAR_FRAME_HALF_WIDTH_UNITS
+                        // Above the pane the fire engine reaches its rim and its bounce too, both in its own units.
+                        val above = if (isTruck) 0.5f + SceneObjectRenderer.FIRE_TRUCK_BOUNCE_UNITS else rim
                         val inside = localX >= paneL - rim && localX <= paneR + rim &&
-                            localY >= paneT - rim && localY <= paneB + rim
+                            localY >= paneT - above && localY <= paneB + rim
                         if (!inside) {
                             if (outside == 0) firstOutside = "($localX, $localY), colour #${"%06X".format(p and 0xFFFFFF)}, $shell, pane $paneL..$paneR x $paneT..$paneB"
                             outside++
@@ -1287,7 +1291,7 @@ class VehicleOccupantScaleTest {
      *    merged;
      *  * what lies between them must be at least **3% of the pane's width**.
      *
-     * **What separates two heads may be glass or it may be the car.** «Cut-out» cuts *two* holes
+     * **What separates two heads may be glass or it may be the car.** "Cut-out" cuts *two* holes
      * with 3.5 units of body paper between them, and the two occupants sit in different windows --
      * a *stronger* separation than clear glass, which a scan calling everything non-glass an
      * occupant would read as a merge. So the complement is taken against glass **and** the body's
@@ -1302,8 +1306,9 @@ class VehicleOccupantScaleTest {
      */
     @Test
     fun theTwoHeadsAreSeparatedByClearGlass() {
-        // Two heads in one cabin: the bus seats one in each of its panes (`VehiclePedestrianScaleTest`).
-        for ((type, shell) in typesAndShells().filter { it.first != CarType.FIRE_TRUCK && it.second != CarShell.BUS }) {
+        // Two heads in one cabin: the bus seats one in each of its panes (`VehiclePedestrianScaleTest`), and the ambulance's
+        // cab one person (decision 121).
+        for ((type, shell) in typesAndShells().filter { it.first != CarType.FIRE_TRUCK && it.first != CarType.AMBULANCE && it.second != CarShell.BUS }) {
             for (lane in lanesFor(shell)) {
                 val frame = frameWithOneCar(type, lane, shell = shell)
                 val px = unitPx(lane, type)
@@ -1377,7 +1382,7 @@ class VehicleOccupantScaleTest {
                     }
                     if (runStart >= 0 && glassMax - runStart >= MIN_RUN_PX) runs.add(intArrayOf(runStart, glassMax))
                     // **A person is at least two units of car wide; a seam between two pieces of
-                    // car is a pixel or two.** The pillar that «Cut-out» leaves between the two
+                    // car is a pixel or two.** The pillar that "Cut-out" leaves between the two
                     // panes meets the glass's shadow band in a two-pixel blend which is neither
                     // glass, nor the shell's tint, nor anybody -- and a complement-of-glass scan
                     // would count it as a third occupant. Taking the complement is still right,
@@ -1480,9 +1485,9 @@ class VehicleOccupantScaleTest {
             val predicted = shell.unitsTall * unitPx(lane, CarType.PLAIN)
             // **2.5 px of measurement slop plus the cut edge's own wobble**, which is not a
             // loosening. `unitsTall` is the height the size table *governs* --
-            // roof line to wheel contact -- and «Cut-out» cuts both of those edges with a
-            // per-vertex wobble of up to 0.6 units, so the drawn extent legitimately overshoots
-            // the governed one by up to that much at each end. Measured on this build: the estate
+            // roof line to wheel contact -- and "Cut-out" cuts both of those edges with a
+            // per-vertex wobble (0.22 units) and an anti-aliased rim, held here to 0.6 units at
+            // each end, so the drawn extent overshoots the governed one by up to that. Measured: the estate
             // on the far lane reads 138 px against a governed 135.0, which is 1.2 units of
             // scissor-cut and anti-aliased rim. Expressed as the wobble rather than as a bigger
             // number, so a body redrawn with a steadier hand tightens this by itself.
@@ -1588,11 +1593,10 @@ class VehicleOccupantScaleTest {
         const val GLASS_SPRITE_HEIGHT_CAR_UNITS = 21f
 
         /**
-         * The per-vertex wobble «Cut-out» cuts every paper edge of a car with: 0.6 units of
-         * **car**, the value
-         * `genera_mezzi.py` authored the fleet at and the same order as the neighbourhood's own
-         * 0.7. It is what makes a scissor cut a scissor cut, and it is why a drawn extent is not
-         * exactly the extent the size table governs.
+         * What a car's cut edge may add at each end of its extent: 0.6 units of **car**, the per-vertex
+         * wobble "Cut-out" cuts every paper edge of a car with (0.22 units, `tools/assets/vehicles/build_cars.py`)
+         * and the anti-aliased rim around it, the same order as the houses' wobble of 0.7. It is why a drawn
+         * extent is not exactly the extent the size table governs.
          */
         const val CAR_CUT_EDGE_WOBBLE_UNITS = 0.6f
 
@@ -1664,7 +1668,7 @@ class VehicleOccupantScaleTest {
          * would flatter the pillar light and flatten the fill, so the cabin pane stops at the
          * B-pillar.
          *
-         * **Both numbers come off the shell, and neither is the sprite's.** «Cut-out» puts the
+         * **Both numbers come off the shell, and neither is the sprite's.** "Cut-out" puts the
          * glass behind the body paper and cuts the panes out of it, so `car_window_*` is a unit
          * wider than the hole on every side. [CarShell.paneXUnits] and [CarShell.paneWidthUnits]
          * are the hole an occupant is seen through, which is what every criterion below means by

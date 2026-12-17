@@ -2,8 +2,7 @@
 """The cars and the bus: a small car of two papers, its people seated at 90 % of a pedestrian (decisions 121 and
 122).
 
-The family the maintainer chose on 2026-11-24 to 2026-11-26 (*«Da zero (consigliata)»*, then *«Piccola (consigliata)»*
-and *«Al 90 % (consigliata)»*): every vehicle but the fire engine is cut from **two papers, each over its under-paper**,
+The family of decisions 121 and 122: every vehicle but the fire engine is cut from **two papers, each over its under-paper**,
 as the sleigh and the houses are -- a white cabin (the upper paper) over a light grey slab (the lower paper, with a darker
 rocker band along its foot) -- and the panes cut through both. Both papers are one **greyscale mask** the renderer tints
 with the car's colour, so the cabin reads a shade lighter than the slab. A real small car: a low roof, a short cabin, a
@@ -11,8 +10,8 @@ long bonnet and boot; the people seated in it at [SEATED_SHARE] of a pedestrian,
 sill, the sill 3.5 units lower than a full-size occupant's, so the door covers their shoulders up to the jaw and their
 heads stand where the glass leaves the air above them.
 
-Three bodies on the plans the family keeps (nose to tail 92, 108 and 124 units, the wheels where they were) and the bus,
-210 units: one plan each, written by one function so the four share every rule.
+Three bodies (nose to tail 92, 108 and 124 units, the wheels as [PLANS] places them) and the bus, 210 units: one plan
+each, written by one function so the four share every rule.
 
 It writes, from one run (and, with ``--res``, the seventeen PNGs rendered from the SVGs):
 
@@ -24,7 +23,10 @@ It writes, from one run (and, with ``--res``, the seventeen PNGs rendered from t
 * ``sources/svg/car_frames_{compact,saloon,estate}.svg`` -- the cream frame round every pane of each car, fixed art;
 * ``sources/svg/vehicle_wheel.svg`` and ``vehicle_wheel_fire_truck.svg`` -- a wheel of each size, fixed art the renderer
   turns with the road;
-* ``app/.../engine/VehicleShapeTable.kt`` -- where each blits, the panes the cream frames go round, the belt the door
+* ``app/.../engine/VehicleShapeTable.kt`` -- the ambulance (decision 121: a van with its roof
+  raised, a cab for one person, and short, 120 x 59): a
+  high-roof white van **drawn by the renderer from flat shapes**, no drawing of its own -- its outline, its windscreen,
+  the rectangles of its cab, box, band and cross, its roof bar and wheels, all in the cars' units; and where each blits, the panes the cream frames go round, the belt the door
   is redrawn from over the shoulders, the roof the light bar and the sign stand on, the lamps, the bumpers, the wheels.
 
 The bus's cream frames and the paper bumpers are drawn by the renderer from that table (`SceneObjectRenderer.drawCar`):
@@ -63,7 +65,7 @@ PX = 3  # SpriteBlitter.SPRITE_PIXELS_PER_UNIT
 
 #: The road under the wheels, in the vehicle's units (`SceneObjectRenderer.VEHICLE_GROUND_Y_UNITS`).
 GROUND = 37.0
-#: The share of a pedestrian a seated person is drawn at (decision 122): the maintainer's 90 %.
+#: The share of a pedestrian a seated person is drawn at: 90 % (decision 122).
 SEATED_SHARE = 0.9
 #: The full-size occupant's seats and sill (`SceneObjectRenderer.CAR_HEAD_X_UNITS`, `CAR_PASSENGER_X_UNITS`,
 #: `CAR_SILL_Y_UNITS`): the seated people are scaled about their centre and moved down by [SILL_DROP].
@@ -72,7 +74,7 @@ DRIVER_X, PASSENGER_X, SILL = -7.75, 13.75, 13.0
 SILL_DROP = 3.5
 #: How much further back the estate's side pane reaches than the cars' rear corner, in units.
 ESTATE_SIDE_PANE_EXTRA = 3.6
-#: The wheels' radius (the maintainer's *«Vanno bene (consigliata)»*, 2026-11-26).
+#: The wheels' radius (decision 121).
 WHEEL_R = 9.0
 
 WHITE = "#FFFFFF"
@@ -351,6 +353,103 @@ def build():
     return out, rows
 
 
+# ---- the ambulance (decision 121): a high-roof van drawn by the renderer from these shapes, in the cars' units ----
+AMB_NOSE, AMB_TAIL, AMB_ROOF = -60.0, 60.0, -22.0
+AMB_CAB = (-29.0, -13.0)  # the cab's pane, left and right
+AMB_WHEELS = (-39.0, 38.0)  # front and rear wheel centres
+AMB_SHADOW_SHARE = 0.42  # the shadow's half length, a share of the van's length (the cars': about the same)
+#: The paper, nose to tail round the roof: a short bonnet, a raked windscreen, the high box.
+AMB_BODY = [(AMB_NOSE, 29.0), (AMB_NOSE, 13.0), (AMB_NOSE + 6, 9.0), (-45.0, 6.5), (-35.0, AMB_ROOF + 3),
+            (-31.0, AMB_ROOF), (AMB_TAIL - 2, AMB_ROOF), (AMB_TAIL, AMB_ROOF + 2), (AMB_TAIL, 29.0)]
+#: The under-paper: the same outline moved (1.4, 1.4), as every paper's.
+AMB_UNDER_SHIFT = 1.4
+#: The windscreen, a quad along the rake.
+AMB_SCREEN = [(-43.5, 6.0), (-34.0, AMB_ROOF + 5), (-30.5, AMB_ROOF + 5), (-39.0, 6.0)]
+#: The colour roles of [AMB_PARTS]' rectangles, in the renderer's order (`SceneObjectRenderer.AMBULANCE_COLOURS`).
+AMB_ROLES = ("glass", "white", "frame", "frost", "under", "slab", "rocker", "red")
+#: The rectangles drawn after the driver, (role, left, top, right, bottom), in drawing order: the door's paper over the
+#: shoulders, the cream frame round the cab's pane, the box's frosted window and the sliding door's seams, the slab and
+#: the rocker under the band, the red band, the thin band under the roof, the cross on the box.
+AMB_PARTS = [
+    ("white", AMB_CAB[0] - 1, 12.9, AMB_CAB[1] + 1, 22.0),
+    ("frame", AMB_CAB[0] - 1, AMB_ROOF + 5, AMB_CAB[1] + 1, AMB_ROOF + 6.6),
+    ("frame", AMB_CAB[0] - 1, 11.9, AMB_CAB[1] + 1, 13.5),
+    ("frame", AMB_CAB[0] - 1, AMB_ROOF + 5, AMB_CAB[0] + 0.6, 13.5),
+    ("frame", AMB_CAB[1] - 0.6, AMB_ROOF + 5, AMB_CAB[1] + 1, 13.5),
+    ("frost", -4.0, AMB_ROOF + 7, 12.0, 3.0),
+    ("frame", -5.0, AMB_ROOF + 6, 13.0, AMB_ROOF + 7.4),
+    ("frame", -5.0, 2.2, 13.0, 3.6),
+    ("under", -10.0, AMB_ROOF + 3, -9.0, 27.0),
+    ("under", 18.0, AMB_ROOF + 3, 19.0, 27.0),
+    ("under", AMB_TAIL - 3, AMB_ROOF + 3, AMB_TAIL - 2.2, 27.0),
+    ("slab", AMB_NOSE + 1, 22.0, AMB_TAIL, 27.5),
+    ("rocker", AMB_NOSE + 4, 27.5, AMB_TAIL - 1, 29.0),
+    ("red", AMB_NOSE, 15.5, AMB_TAIL, 20.5),
+    ("red", -28.0, AMB_ROOF + 2.2, AMB_TAIL - 1, AMB_ROOF + 4.2),
+    ("red", 36.0, -13.0, 42.0, 5.0),
+    ("red", 30.0, -7.0, 48.0, -1.0),
+]
+#: The cab's glass behind the driver: (left, top, right, bottom).
+AMB_CAB_GLASS = (AMB_CAB[0], AMB_ROOF + 6, AMB_CAB[1], 12.9)
+#: The bar over the cab (two blue lamps on a dark base), left and right, and the rear corner lamp's box.
+AMB_BAR = (-30.0, -10.0)
+AMB_REAR_LAMP = (AMB_TAIL - 9.0, AMB_TAIL - 2.0)
+#: The lamps' seats, as the cars' lenses: front (x, y) and rear (x, y).
+AMB_LAMP_FRONT = (AMB_NOSE - 0.8, 11.0)
+AMB_LAMP_REAR = (AMB_TAIL - 3.0, 10.5)
+#: The snow on its roof under the winter palette: left and right.
+AMB_SNOW = (-32.0, AMB_TAIL - 1.0)
+#: The paper bumpers' top and bottom (the van's stand a unit higher than the cars').
+AMB_BUMPER = (22.5, 28.5)
+
+
+def ambulance_lines() -> list:
+    """The ambulance's rows of the table."""
+    def pts(points):
+        return "floatArrayOf(" + ", ".join(f"{f(x)}, {f(y)}" for x, y in points) + ")"
+    under = [(x + AMB_UNDER_SHIFT, y + AMB_UNDER_SHIFT) for x, y in AMB_BODY]
+    parts = ", ".join(f"{f(float(AMB_ROLES.index(r)))}, {f(l)}, {f(t)}, {f(rr)}, {f(b)}" for r, l, t, rr, b in AMB_PARTS)
+    return [
+        "",
+        "    /**",
+        "     * The ambulance (decision 121): a high-roof white van drawn by the renderer from these flat shapes, no drawing of",
+        "     * its own; in the cars' units, nose at -x, the road at y 37.",
+        "     */",
+        f"    const val AMBULANCE_NOSE_X_UNITS = {f(AMB_NOSE)}",
+        f"    const val AMBULANCE_TAIL_X_UNITS = {f(AMB_TAIL)}",
+        f"    const val AMBULANCE_LENGTH_UNITS = {f(AMB_TAIL - AMB_NOSE)}",
+        f"    const val AMBULANCE_ROOF_Y_UNITS = {f(AMB_ROOF)}",
+        f"    const val AMBULANCE_UNITS_TALL = {f(GROUND - AMB_ROOF)}",
+        f"    const val AMBULANCE_WHEEL_FRONT_X_UNITS = {f(AMB_WHEELS[0])}",
+        f"    const val AMBULANCE_WHEEL_REAR_X_UNITS = {f(AMB_WHEELS[1])}",
+        f"    const val AMBULANCE_SHADOW_HALF_LENGTH_UNITS = {f(round(AMB_SHADOW_SHARE * (AMB_TAIL - AMB_NOSE), 4))}",
+        f"    const val AMBULANCE_CAB_LEFT_X_UNITS = {f(AMB_CAB[0])}",
+        f"    const val AMBULANCE_CAB_RIGHT_X_UNITS = {f(AMB_CAB[1])}",
+        f"    const val AMBULANCE_BAR_LEFT_X_UNITS = {f(AMB_BAR[0])}",
+        f"    const val AMBULANCE_BAR_RIGHT_X_UNITS = {f(AMB_BAR[1])}",
+        f"    const val AMBULANCE_REAR_LAMP_LEFT_X_UNITS = {f(AMB_REAR_LAMP[0])}",
+        f"    const val AMBULANCE_REAR_LAMP_RIGHT_X_UNITS = {f(AMB_REAR_LAMP[1])}",
+        f"    const val AMBULANCE_SNOW_LEFT_X_UNITS = {f(AMB_SNOW[0])}",
+        f"    const val AMBULANCE_SNOW_RIGHT_X_UNITS = {f(AMB_SNOW[1])}",
+        f"    const val AMBULANCE_BUMPER_TOP_Y_UNITS = {f(AMB_BUMPER[0])}",
+        f"    const val AMBULANCE_BUMPER_BOTTOM_Y_UNITS = {f(AMB_BUMPER[1])}",
+        "    /** The lamps' seats: front x, y, rear x, y. */",
+        f"    val AMBULANCE_LAMPS = floatArrayOf({f(AMB_LAMP_FRONT[0])}, {f(AMB_LAMP_FRONT[1])}, {f(AMB_LAMP_REAR[0])}, {f(AMB_LAMP_REAR[1])})",
+        "    /** The cab's glass behind the driver: left, top, right, bottom. */",
+        "    val AMBULANCE_CAB_GLASS = floatArrayOf(" + ", ".join(f(v) for v in AMB_CAB_GLASS) + ")",
+        "    /** The paper's outline, x, y pairs, and its under-paper's. */",
+        f"    val AMBULANCE_BODY = {pts(AMB_BODY)}",
+        f"    val AMBULANCE_UNDER = {pts(under)}",
+        "    /** The windscreen, x, y pairs. */",
+        f"    val AMBULANCE_SCREEN = {pts(AMB_SCREEN)}",
+        "    /**",
+        "     * The rectangles drawn after the driver, five floats each: the colour's role (" + ", ".join(f"{i} {r}" for i, r in enumerate(AMB_ROLES)) + "),",
+        "     * left, top, right, bottom.",
+        "     */",
+        f"    val AMBULANCE_PARTS = floatArrayOf({parts})",
+    ]
+
+
 def kotlin_table(rows) -> str:
     def arr(key):
         return "floatArrayOf(" + ", ".join(f(v) for v in key) + ")"
@@ -413,6 +512,7 @@ def kotlin_table(rows) -> str:
         panes = ", ".join("floatArrayOf(" + ", ".join(f"{f(x)}, {f(y)}" for x, y in p) + ")" for p in g["panes"])
         lines.append(f"        arrayOf({panes}),")
     lines.append("    )")
+    lines.extend(ambulance_lines())
     lines.append("}")
     return "\n".join(lines) + "\n"
 

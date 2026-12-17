@@ -52,6 +52,19 @@ class ScreenLinesTellTheTruthTest {
     }
 
     /**
+     * The line says the hidden hour (decision 99): the short sentence, kept short although a sleeping phone can make
+     * the request wait, not "while PaperScrape is on screen".
+     */
+    @Test
+    fun `the Live Weather line says the weather is refreshed with the screen off too`() {
+        val strings = repoFile("app/src/main/res/values/strings.xml").readText()
+        val line = Regex("""<string name="live_weather_desc">([^<]*)</string>""").find(strings)!!.groupValues[1]
+        assertTrue(line.startsWith("Real current conditions replace each theme\\'s manual rain/snow/cloud settings automatically, " +
+            "refreshed once an hour, also while the screen is off, and again as soon as the place changes: "))
+        assertTrue(!line.contains("on screen"))
+    }
+
+    /**
      * The lines of the app's source file [path], trimmed, without comments: a line comment cut off, a KDoc or block comment
      * line dropped. A screen's use of a line is a whole line of it, so a comment that quotes the call, or a call that says
      * more than it, is not one.

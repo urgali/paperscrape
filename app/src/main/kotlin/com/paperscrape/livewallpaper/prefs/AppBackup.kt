@@ -95,6 +95,7 @@ data class AppBackup(
         val parallaxStrength: Float,
         val scrollBackground: Boolean,
         val swipeScroll: Boolean,
+        val paperGrain: Boolean,
         val scrollSpeed: Float,
         val autoThemeByDate: Boolean,
         /**
@@ -128,7 +129,7 @@ data class AppBackup(
                 "automaticUpdateCheckEnabled=$automaticUpdateCheckEnabled, " +
                 "updateNotificationsEnabled=$updateNotificationsEnabled, fixedHour=$fixedHour, " +
                 "parallaxStrength=$parallaxStrength, scrollBackground=$scrollBackground, " +
-                "swipeScroll=$swipeScroll, scrollSpeed=$scrollSpeed, autoThemeByDate=$autoThemeByDate, " +
+                "swipeScroll=$swipeScroll, paperGrain=$paperGrain, scrollSpeed=$scrollSpeed, autoThemeByDate=$autoThemeByDate, " +
                 "seasonalCalendarJson=$seasonalCalendarJson, clothesCalendar=$clothesCalendar)"
 
         private fun redacted(key: String): String = if (key.isEmpty()) "<none>" else "<${key.length} characters, hidden>"
@@ -192,6 +193,7 @@ data class AppBackup(
                 parallaxStrength = settings.parallaxStrength,
                 scrollBackground = settings.scrollBackground,
                 swipeScroll = settings.swipeScroll,
+                paperGrain = settings.paperGrain,
                 scrollSpeed = settings.scrollSpeed,
                 autoThemeByDate = settings.autoThemeByDate,
                 seasonalCalendarJson =
@@ -292,6 +294,7 @@ fun AppBackup.toJsonString(): String = JSONObject().apply {
             put("parallaxStrength", settings.parallaxStrength.toDouble())
             put("scrollBackground", settings.scrollBackground)
             put("swipeScroll", settings.swipeScroll)
+            put("paperGrain", settings.paperGrain)
             put("scrollSpeed", settings.scrollSpeed.toDouble())
             put("autoThemeByDate", settings.autoThemeByDate)
             if (settings.seasonalCalendarJson.isNotEmpty()) {
@@ -452,6 +455,8 @@ fun parseAppBackup(raw: String?, defaults: WallpaperSettings = WallpaperSettings
                 parallaxStrength = s.optFinite("parallaxStrength", defaults.parallaxStrength),
                 scrollBackground = s.optBoolean("scrollBackground", defaults.scrollBackground),
                 swipeScroll = s.optBoolean("swipeScroll", defaults.swipeScroll),
+                // Absent in a backup written without it: on, as the setting is for whoever has never touched it.
+                paperGrain = s.optBoolean("paperGrain", defaults.paperGrain),
                 scrollSpeed = s.optFinite("scrollSpeed", defaults.scrollSpeed),
                 autoThemeByDate = s.optBoolean("autoThemeByDate", defaults.autoThemeByDate),
                 // Absent means the factory calendar, which is also what a backup written without

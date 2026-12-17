@@ -13,8 +13,8 @@ import org.junit.runner.RunWith
 /**
  * **The merged manifest, as the permanent record of a decision not to add anything.**
  *
- * v4.6 asked whether a live wallpaper needs `ACCESS_BACKGROUND_LOCATION`, or a foreground service
- * of type `location`, to keep following the weather while the app's UI is closed. Measured on a
+ * Does a live wallpaper need `ACCESS_BACKGROUND_LOCATION`, or a foreground service of type
+ * `location`, to keep following the weather while the app's UI is closed? Measured on a
  * Pixel 9 / Android 17 emulator: **no**. While PaperScrape is the active wallpaper the system binds
  * its service and the process holds `PROCESS_CAPABILITY_FOREGROUND_LOCATION` in every state that
  * matters -- `BOUND_FOREGROUND_SERVICE` with the screen on, `IMPORTANT_FOREGROUND` with it off --
@@ -82,10 +82,11 @@ class BackgroundLocationManifestTest {
      * And no foreground service of any type, which is the other way the same capability is usually
      * bought.
      *
-     * Checked as "no services but the wallpaper and the update check's job, and neither declares a
-     * foreground service type", because a `location` type is only reachable through a service. The
-     * job (v5.15, `UpdateCheckJobService`) is the phone's scheduler's to start, never the app's: not
-     * exported, bound only with `BIND_JOB_SERVICE`, and it asks for no position. The
+     * Checked as "no services but the wallpaper and two jobs, and none declares a foreground service
+     * type", because a `location` type is only reachable through a service. The two jobs -- the update
+     * check's (`UpdateCheckJobService`) and the hidden hour's weather (`HiddenWeatherJobService`, decision
+     * 99) -- are the phone's scheduler's to start, never the app's: not exported, bound only with
+     * `BIND_JOB_SERVICE`, and neither asks for a position (the weather's reads the last one known). The
      * `FOREGROUND_SERVICE*` permissions are checked too: they are what a type would require, so their
      * absence is the same statement made from the other end.
      */
@@ -104,8 +105,8 @@ class BackgroundLocationManifestTest {
             PackageManager.GET_SERVICES,
         ).services.orEmpty()
         assertEquals(
-            "the app declares services other than the wallpaper and the update check's job",
-            setOf(WALLPAPER_SERVICE, UPDATE_JOB_SERVICE),
+            "the app declares services other than the wallpaper and its two jobs",
+            setOf(WALLPAPER_SERVICE, UPDATE_JOB_SERVICE, HIDDEN_WEATHER_JOB_SERVICE),
             services.map { it.name }.toSet(),
         )
         for (service in services) {
@@ -115,9 +116,11 @@ class BackgroundLocationManifestTest {
                 service.foregroundServiceType,
             )
         }
-        val job = services.single { it.name == UPDATE_JOB_SERVICE }
-        assertEquals("the update check's job is the scheduler's to bind", "android.permission.BIND_JOB_SERVICE", job.permission)
-        assertFalse("the update check's job is exported", job.exported)
+        for (name in listOf(UPDATE_JOB_SERVICE, HIDDEN_WEATHER_JOB_SERVICE)) {
+            val job = services.single { it.name == name }
+            assertEquals("$name is the scheduler's to bind", "android.permission.BIND_JOB_SERVICE", job.permission)
+            assertFalse("$name is exported", job.exported)
+        }
     }
 
     /**
@@ -143,5 +146,6 @@ class BackgroundLocationManifestTest {
         const val BACKGROUND_LOCATION = "android.permission.ACCESS_BACKGROUND_LOCATION"
         const val WALLPAPER_SERVICE = "com.paperscrape.livewallpaper.engine.PaperWallpaperService"
         const val UPDATE_JOB_SERVICE = "com.paperscrape.livewallpaper.update.UpdateCheckJobService"
+        const val HIDDEN_WEATHER_JOB_SERVICE = "com.paperscrape.livewallpaper.weather.HiddenWeatherJobService"
     }
 }

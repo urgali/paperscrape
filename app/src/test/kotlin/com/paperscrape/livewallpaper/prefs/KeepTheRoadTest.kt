@@ -33,9 +33,8 @@ import org.junit.Test
 import java.io.File
 
 /**
- * **0 % is no car, and *Keep the road* decides the road while no car drives** (`DESIGN_NOTES.md` §12, decision 104): the
- * maintainer's *«per la strada mettiamo un interruttore che, se le auto sono impostate a 0%, l'utente può decidere se
- * rimuovere la strada o lasciarla ma con 0 auto»* and *«Sì, 0 % = zero»* (2026-11-07).
+ * **0 % is no car, and *Keep the road* decides the road while no car drives** (`DESIGN_NOTES.md` §12, decision 104): with
+ * the cars at 0 %, a switch decides whether the road is taken away or stays with no car on it.
  *
  * The rule ([SceneObjectRenderer.drawsRoad]) in every case; the lines of the Cars page; *Show Cars* reading off with both
  * densities at 0 %; a random theme born without cars given the built-in streets' cars, off, and no road, as it was drawn;

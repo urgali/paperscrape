@@ -74,7 +74,7 @@ class UnitFrameTest {
         "rainbow" to "1/3 px of rainbow",
         "lightning" to "1/3 px of lightning_bolt",
         "splash" to "1/3 px of the dolphin's splash",
-        "santaSleigh" to "1/3 px of the sleigh group's sprites (santa_sleigh, santa_reindeer_*): the group's units",
+        "santaSleigh" to "1/3 px of the sleigh group's sprites (santa_sleigh_body, santa_arm, santa_head, santa_reindeer_*): the group's units",
         "horseman" to "1/3 px of the Headless Horseman's sprites (horseman_*): the group's units",
         "scarecrow" to "1/3 px of scarecrow and scarecrow_light",
         "dolphin" to "1/3 px of dolphin_body",
@@ -102,6 +102,8 @@ class UnitFrameTest {
         "CAR_" to setOf("car"),
         "TAXI_SIGN_" to setOf("car"),
         "POLICE_" to setOf("car"),
+        // The ambulance (decision 121) is drawn from shapes in the cars' units, inside the car's transform.
+        "AMBULANCE_" to setOf("car"),
         "ESTATE_CABIN_" to setOf("car"),
         "ESTATE_GLAZING_" to setOf("car"),
         "LIVERY_" to setOf("car"),
@@ -179,6 +181,9 @@ class UnitFrameTest {
             "an upper bound over every scene object measured in its own local units, multiplied " +
             "by that category's own scale at the cull site. It is not a length of any one family, " +
             "so it is comparable with none of them"),
+        "DICE_INK_MARGIN_UNITS" to (setOf("building") to
+            "what can stand on a house's or a building's paper past its walls -- snow, lights, a chimney's first smoke -- in " +
+            "the building's own units, added to the widest half width its dice can give it where a copy is culled"),
         "OCCUPANT_BOX_UNITS" to (setOf("building") to
             "renamed nothing: this is a house window's own width, the building frame, which is " +
             "why the restaurant passes it instead of its own 10.7-unit pane. It reads like a bust " +

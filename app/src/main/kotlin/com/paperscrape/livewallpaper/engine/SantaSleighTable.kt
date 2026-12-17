@@ -8,10 +8,33 @@ import com.paperscrape.livewallpaper.R
  * by `tools/assets/sleigh/build_sleigh.py` from the geometry it draws the SVGs with; edit that script, not this file.
  */
 internal object SantaSleighTable {
-    /** The sleigh with Santa and the presents, and where it blits. */
-    val SLEIGH_RES = R.drawable.santa_sleigh
+    /** The sleigh with Santa less his waving arm and his head, and his sack, and where it blits. */
+    val SLEIGH_RES = R.drawable.santa_sleigh_body
     const val SLEIGH_X = -11.00f
-    const val SLEIGH_Y = -50.00f
+    const val SLEIGH_Y = -45.00f
+
+    /** Santa's waving arm, where it blits, and the shoulder it turns round. */
+    val ARM_RES = R.drawable.santa_arm
+    const val ARM_X = 30.00f
+    const val ARM_Y = -37.00f
+    const val SHOULDER_X = 33.40f
+    const val SHOULDER_Y = -20.40f
+
+    /** Santa's head, where it blits, and the neck it turns round. */
+    val HEAD_RES = R.drawable.santa_head
+    const val HEAD_X = 13.00f
+    const val HEAD_Y = -50.00f
+    const val NECK_X = 24.00f
+    const val NECK_Y = -24.00f
+
+    /**
+     * How far the renderer turns them, in degrees: the arm from its rest by its swing each way, the head and the sleigh
+     * (round its front, [FRONT_X], [FRONT_Y]) by theirs. The drawing keeps 2 px through every swing.
+     */
+    const val ARM_REST_DEGREES = 3.00f
+    const val ARM_SWING_DEGREES = 17.00f
+    const val HEAD_SWING_DEGREES = 5.00f
+    const val ROCK_SWING_DEGREES = 3.50f
 
     /** The reindeer's four poses, the same series for both; where each blits from the reindeer's middle. */
     val DEER_RES = intArrayOf(R.drawable.santa_reindeer_0, R.drawable.santa_reindeer_1, R.drawable.santa_reindeer_2, R.drawable.santa_reindeer_3)
@@ -38,15 +61,18 @@ internal object SantaSleighTable {
     const val RUDOLPH_NOSE_RADIUS = 2.90f
     const val RUDOLPH_NOSE_COLOUR = 0xFFE33A2E.toInt()
 
-    /** Where the reins leave Santa's fist, and the front of the sleigh where the second reindeer's trace ends. */
+    /**
+     * Where the reins leave Santa's fist (on the sleigh's piece, rocking with it), and the front of the sleigh where the
+     * second reindeer's trace ends and the sleigh rocks round.
+     */
     const val HAND_X = 5.00f
     const val HAND_Y = -16.60f
     const val FRONT_X = -2.00f
     const val FRONT_Y = 2.00f
 
-    /** Where a gift leaves the pile behind Santa. */
-    const val SACK_X = 48.00f
-    const val SACK_Y = -20.00f
+    /** Where a gift leaves the sack behind Santa: inside its open mouth. */
+    const val SACK_X = 50.00f
+    const val SACK_Y = -31.00f
 
     /** The group's extent across, its middle drawn on the flight point. */
     const val LEFT = -102.00f

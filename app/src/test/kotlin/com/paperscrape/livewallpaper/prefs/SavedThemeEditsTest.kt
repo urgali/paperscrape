@@ -28,14 +28,11 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * **A theme saved in the gallery keeps its look when it is edited from the menus** (v5.10E, inventory
- * I-295, found by the read-only review of the round and confirmed on the phone; the maintainer,
- * 2026-10-04: *«Ripararlo (consigliato)»*), and **"Replace with current" is not hidden by the replaced
- * theme's own edits** (the review's D1, inside I-215).
+ * **A theme saved in the gallery keeps its look when it is edited from the menus** (decision 43), and
+ * **"Replace with current" is not hidden by the replaced theme's own edits**.
  *
- * Until v5.10E the first touch of any control on a saved theme -- the moon turned off and on again --
- * started the edit from the theme's factory values, and an edit wins over a saved version, so the theme
- * went back to how it ships. On the app's own store, read back as the wallpaper and the gallery read it.
+ * An edit wins over a saved version, so an edit started from the theme's factory values would send the
+ * theme back to how it ships at the first touch of any control -- the moon turned off and on again. On the app's own store, read back as the wallpaper and the gallery read it.
  */
 class SavedThemeEditsTest {
 
@@ -94,7 +91,7 @@ class SavedThemeEditsTest {
         val saved = savedBeach()
         save(CustomThemeData(overrides = mapOf("beach" to saved)))
         assertEquals(saved.customization, customizationOf("beach"))
-        // The moon off and on again: the photograph of the question.
+        // The moon off and on again: the first touch of a control.
         prefs.setMoonVisible(false, "beach")
         prefs.setMoonVisible(true, "beach")
         assertEquals("the saved look went back to the factory one", saved.customization, customizationOf("beach"))
@@ -137,7 +134,7 @@ class SavedThemeEditsTest {
 
     @Test
     fun `a theme edited before keeps its edits, not the saved look`() = runBlocking {
-        // The archive is the more recent of the two, as it always was.
+        // The archive is the more recent of the two.
         prefs.setCategoryDensity(ObjectCategory.HOUSES, 0.3f, "beach")
         prefs.setStarsVisible(false, "winter") // archives Beach's edit
         save(CustomThemeData(overrides = mapOf("beach" to savedBeach())))
@@ -147,7 +144,7 @@ class SavedThemeEditsTest {
         assertEquals("the archive is factory Beach plus the edit", defaultCustomizationFor("beach").lake, after.lake)
     }
 
-    // ------------------------------------------------------------ "Replace with current" (I-215, D1)
+    // ------------------------------------------------------------ "Replace with current"
 
     @Test
     fun `Replace with current is not hidden by the replaced theme's own edits`() = runBlocking {

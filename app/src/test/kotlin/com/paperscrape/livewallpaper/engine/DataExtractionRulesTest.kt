@@ -8,22 +8,21 @@ import org.junit.Test
 import org.w3c.dom.Element
 
 /**
- * **Nothing of the app's is copied off the phone by Android, on any phone** (inventory I-99, the
- * maintainer's decision of 2026-09-28, the option "copy nothing, on any phone").
+ * **Nothing of the app's is copied off the phone by Android, on any phone.**
  *
  * `android:allowBackup="false"` said so up to Android 11 (and `android:fullBackupContent` now says it in
  * that format too, which lint asks for while `minSdk` is below 31). From Android 12, for an app that
  * targets 31 or more, `allowBackup` still stops the cloud backup but, on devices from some manufacturers, not the
  * transfer to a new phone (Android 12 behaviour changes, "D2D transfer functionality changes"), so
- * a phone change copied the settings, the saved themes, the weather keys and the last location on
+ * without the rules a phone change copies the settings, the saved themes, the weather keys and the last location on
  * some brands and nothing on others. What governs there is `android:dataExtractionRules`, and **a
  * section it leaves out means that kind of transfer copies everything** (Android's own
  * documentation, "Control backup on Android 12 or higher"): so the rules must carry every section,
- * and every section must leave out every domain. Lint's `DataExtractionRules` warning, which v5.9C
- * declared as this very question, is gone with it.
+ * and every section must leave out every domain; lint's `DataExtractionRules` warning asks this
+ * very question, and has nothing to say while the rules answer it.
  *
  * Read from the manifest and the resource as files: neither is Kotlin, and both are declared inputs
- * of the unit tests (`app/build.gradle.kts`, v5.9C), so an edit to either runs this.
+ * of the unit tests (`app/build.gradle.kts`), so an edit to either runs this.
  */
 class DataExtractionRulesTest {
 

@@ -328,13 +328,15 @@ data class AmountSwitchUiState(
  * Which of a theme's categories of the street would stand at least one object at the amount a customization gives it,
  * its switch on -- `keepCandidate` over the layout the theme draws ([com.paperscrape.livewallpaper.engine.standsAny]), the
  * wallpaper's own rule: the houses, the towers (the buildings' candidates that are not places among the houses), the trees
- * and palms, the parasols, and the seven decorations. What [SettingsUiModel.amountSwitch] is given; whether the switch is
- * on is its own question, so a category switched off still says whether a tap would show one.
+ * and palms, and the seven decorations; and [parasols], whether a parasol stands on the lake's shore at the amount
+ * ([com.paperscrape.livewallpaper.engine.LakeParasols.count]). What [SettingsUiModel.amountSwitch] is given; whether the
+ * switch is on is its own question, so a category switched off still says whether a tap would show one.
  *
- * [themeHasHouses], [themeHasTowers], [themeHasTrees] and [themeHasParasols] say whether the street has one at all: one
- * stands at 100 %. [themeHasPlaces] says whether it has a place among the houses, where the six buildings -- the shops
- * and the public buildings -- take turns. Every street the app lays has all five (decision 102); a street made by hand
- * can have none, and then no amount brings one. The
+ * [themeHasHouses], [themeHasTowers] and [themeHasTrees] say whether the street has one at all: one stands at 100 %.
+ * [themeHasPlaces] says whether it has a place among the houses, where the seven buildings -- the shops and the public
+ * buildings -- are rolled by the dice. Every street the app lays has all four (decision 102); a street made by hand can
+ * have none, and then no amount brings one. Whether the lake gives the parasols a shore is not the street's but the
+ * lake's and the theme's hills' (`LakeParasols.shoreOf`, decision 137), which the World & scene screen asks itself. The
  * seven decorations are not asked: every street the catalogue lays has all their candidates (`SceneObjectCatalog.layoutFor`).
  * [onlyFirsEvenAtFull]: with the Palms switch on, every tree the street keeps at 100 % would stand as a Christmas fir, so
  * no density puts a palm anywhere ([com.paperscrape.livewallpaper.engine.keepsOnlyFirsUnderPalms]).
@@ -359,7 +361,6 @@ data class StandingObjects(
     val themeHasHouses: Boolean = true,
     val themeHasTowers: Boolean = true,
     val themeHasTrees: Boolean = true,
-    val themeHasParasols: Boolean = true,
     val themeHasPlaces: Boolean = true,
     val onlyFirsEvenAtFull: Boolean = false,
 )
@@ -846,6 +847,25 @@ object SettingsUiModel {
         needsSomethingToHangOn = false, needsLine = null,
     )
 
+    /**
+     * *Turn rain to snow* (decision 140): its stored value, greyed while *Blood rain* is on and it is off
+     * ([com.paperscrape.livewallpaper.engine.RainToSnow.allowed]: the first on stays), its line then [BLOOD_RAIN_ALREADY_ON_LINE].
+     */
+    fun rainToSnow(c: com.paperscrape.livewallpaper.engine.SceneCustomization): ExclusiveSwitchUiState =
+        exclusive(c.rainToSnowEnabled, com.paperscrape.livewallpaper.engine.RainToSnow.allowed(c))
+
+    /** *Blood rain*, greyed while *Turn rain to snow* is on and it is off, its line then [RAIN_TO_SNOW_ALREADY_ON_LINE]. */
+    fun bloodRain(c: com.paperscrape.livewallpaper.engine.SceneCustomization): ExclusiveSwitchUiState =
+        exclusive(c.bloodRainEnabled, com.paperscrape.livewallpaper.engine.RainToSnow.bloodRainAllowed(c))
+
+    /** The line under *Turn rain to snow* while *Blood rain* is on ([rainToSnow]). */
+    const val BLOOD_RAIN_ALREADY_ON_LINE =
+        "Off while Blood rain is on (Halloween): only one of the two. Your choice is kept until then."
+
+    /** The line under *Blood rain* while *Turn rain to snow* is on ([bloodRain]). */
+    const val RAIN_TO_SNOW_ALREADY_ON_LINE =
+        "Off while Turn rain to snow is on (Winter): only one of the two. Your choice is kept until then."
+
     /** The line under *Halloween decorations* while a Christmas decoration is on ([halloweenDecorations]). */
     const val CHRISTMAS_ALREADY_ON_LINE =
         "Christmas decorations are already on. Turn them off in Christmas to hang these."
@@ -916,6 +936,29 @@ object SettingsUiModel {
      */
     fun noneOnThisThemeLine(things: String): String = "This theme has no $things."
 
+    /**
+     * The line under *Show Parasols* when the lake gives them nowhere to stand (decision 137), or null where it has a
+     * shore: the switch then reads off and greyed ([parasolsShownOn]), its *Density* with it ([parasolsDensityEnabled]),
+     * and a tap goes to the Lake page, where *Show Lake* and the lake's height are; the stored choice is not written.
+     */
+    fun parasolsShoreLine(shore: com.paperscrape.livewallpaper.engine.LakeParasols.Shore): String? = when (shore) {
+        com.paperscrape.livewallpaper.engine.LakeParasols.Shore.NO_LAKE -> "They stand on the lake's shore: turn on Show Lake."
+        com.paperscrape.livewallpaper.engine.LakeParasols.Shore.TOO_LOW -> "The lake is too low to have a shore: raise its height."
+        com.paperscrape.livewallpaper.engine.LakeParasols.Shore.SHORE -> null
+    }
+
+    /**
+     * *Show Parasols* (decision 137: off and grey without a shore): on only
+     * while it is stored on and the lake gives the parasols a shore. With no shore it reads off, whatever is stored, and
+     * the stored choice comes back by itself once the lake has one.
+     */
+    fun parasolsShownOn(storedVisible: Boolean, shore: com.paperscrape.livewallpaper.engine.LakeParasols.Shore): Boolean =
+        storedVisible && shore == com.paperscrape.livewallpaper.engine.LakeParasols.Shore.SHORE
+
+    /** The parasols' *Density*: live while their switch reads on ([parasolsShownOn]), locked with it (decision 45). */
+    fun parasolsDensityEnabled(storedVisible: Boolean, shore: com.paperscrape.livewallpaper.engine.LakeParasols.Shore): Boolean =
+        amountSliderEnabled(storedVisible) && shore == com.paperscrape.livewallpaper.engine.LakeParasols.Shore.SHORE
+
     /** [noneOnThisThemeLine] as a row of World & scene says it: with no full stop, like the rows' other states. */
     fun noneOnThisThemeSummary(things: String): String = "This theme has no $things"
 
@@ -981,12 +1024,44 @@ object SettingsUiModel {
         precipitationVisible: Boolean,
         precipitationIsRain: Boolean,
         skyHasClouds: Boolean,
+        rainToSnow: Boolean = false,
     ): DependentSwitchUiState =
-        dependentSwitch(storedThunderstorm, available = skyHasClouds && precipitationVisible && precipitationIsRain)
+        dependentSwitch(storedThunderstorm, available = skyHasClouds && precipitationVisible && precipitationIsRain && !rainToSnow)
 
-    /** The line under *Thunderstorm* while it is locked: by the clouds ([skyHasClouds] false), or by *Show Rain/Snow*. */
-    fun thunderstormLockLine(skyHasClouds: Boolean): String =
-        if (skyHasClouds) THUNDERSTORM_NEEDS_RAIN_LINE else THUNDERSTORM_NEEDS_CLOUDS_LINE
+    /**
+     * The line under *Thunderstorm* while it is locked: by the clouds ([skyHasClouds] false), by *Turn rain to snow* while the
+     * rain would fall ([rainFalls], [rainToSnow]: its lightning goes, decision 140), or by *Show Rain/Snow*.
+     */
+    fun thunderstormLockLine(skyHasClouds: Boolean, rainFalls: Boolean = false, rainToSnow: Boolean = false): String = when {
+        !skyHasClouds -> THUNDERSTORM_NEEDS_CLOUDS_LINE
+        rainFalls && rainToSnow -> THUNDERSTORM_RAIN_TO_SNOW_LINE
+        else -> THUNDERSTORM_NEEDS_RAIN_LINE
+    }
+
+    /** The line under *Thunderstorm* while *Turn rain to snow* turns its rain to snow (decision 140). */
+    const val THUNDERSTORM_RAIN_TO_SNOW_LINE =
+        "Occasional lightning flashes (only while Rain is selected), no lightning while Turn rain to snow is on."
+
+    /**
+     * What the *Rain and snow* page says under the choice of Rain or Snow while *Turn rain to snow* is on (decision 140), or
+     * null: the scene's rain falls as snow.
+     */
+    fun rainToSnowNote(c: com.paperscrape.livewallpaper.engine.SceneCustomization): String? =
+        if (c.rainToSnowEnabled) RAIN_FALLS_AS_SNOW_LINE else null
+
+    /** [rainToSnowNote]'s line. */
+    const val RAIN_FALLS_AS_SNOW_LINE = "Turn rain to snow is on (Seasons & decorations, Winter): rain falls as snow."
+
+    /**
+     * What Live Weather's lines add while *Turn rain to snow* is on (decision 140), or null: the forecast's rain falls as
+     * snow, with no lightning -- Live Weather's banner in *Weather & time*, and the *Rain and snow* page while the forecast
+     * owns it.
+     */
+    fun liveWeatherRainToSnowNote(c: com.paperscrape.livewallpaper.engine.SceneCustomization): String? =
+        if (c.rainToSnowEnabled) LIVE_WEATHER_RAIN_TO_SNOW_LINE else null
+
+    /** [liveWeatherRainToSnowNote]'s line. */
+    const val LIVE_WEATHER_RAIN_TO_SNOW_LINE = "With Turn rain to snow on, its rain falls as snow, with no lightning."
 
     /**
      * Whether the theme's own sky has a cloud to rain or snow from: *Show Clouds* on above 0 %. Without one nothing falls
@@ -1350,10 +1425,10 @@ object SettingsUiModel {
 
     /**
      * The line under the group's switch at the top of the Shops and the Public buildings pages: which buildings the group
-     * is, that the six take turns in the street's places and that the colours are the group's -- or, with the group's
+     * is, that the dice chooses one of the seven for each place that comes on the screen and that the colours are the group's -- or, with the group's
      * switch ([groupVisible]: *Show Shops*, *Show Public buildings*) off, that it is, and that what is below is kept
      * (decision 40). On a street with no place among the houses ([placesOnTheme], [StandingObjects.themeHasPlaces]) none
-     * of the six stands at any setting, and the line says so.
+     * of the seven stands at any setting, and the line says so.
      */
     fun storefrontGroupLine(group: StorefrontGroup, placesOnTheme: Boolean, groupVisible: Boolean): String =
         if (!placesOnTheme) {
@@ -1361,9 +1436,9 @@ object SettingsUiModel {
         } else if (!groupVisible) {
             GROUP_OFF_LINE
         } else {
-            "${groupBuildings(group)}. Along the street the six buildings among the houses take turns in its " +
-                "places as the scenery scrolls. Each randomly uses Color 1 or Color 2, and blends into " +
-                "its night version as it gets dark."
+            "${groupBuildings(group)}. Each time a place among the houses comes on the screen, one of the seven " +
+                "buildings is chosen at random for it, never one already on the screen. Each randomly uses Color 1 " +
+                "or Color 2, and blends into its night version as it gets dark."
         }
 
     /** [storefrontGroupLine] with the group's switch off. */
@@ -1375,12 +1450,14 @@ object SettingsUiModel {
         StorefrontGroup.PUBLIC -> "Show Public buildings"
     }
 
-    /** The line under [groupSwitchTitle]: what the switch shows, and what stands in its turns while it is off. */
+    /** The line under [groupSwitchTitle]: what the switch shows, and that a place that gets one of its buildings stays empty while it is off. */
     fun groupSwitchLine(group: StorefrontGroup): String = when (group) {
-        StorefrontGroup.SHOPS -> "The restaurant, the bar and the shop take turns with the public buildings among the houses, " +
-            "below the road too. Off, their turns stay empty."
-        StorefrontGroup.PUBLIC -> "The school, the fire station and the police station take turns with the shops among the " +
-            "houses, below the road too. Off, their turns stay empty."
+        StorefrontGroup.SHOPS -> "The restaurant, the bar and the shop stand among the houses with the public buildings, " +
+            "below the road too, chosen at random as each place comes on the screen. Bars put tables outside; people sit there " +
+            "while the bar is open, unless it rains or snows. Off, a place that gets one of them stays empty."
+        StorefrontGroup.PUBLIC -> "The school, the fire station, the police station and the hospital stand among the houses " +
+            "with the shops, below the road too, chosen at random as each place comes on the screen. Off, a place that gets " +
+            "one of them stays empty."
     }
 
     /** The line under a group's opening hours while its switch is off: the switch is above them, on the same page. */
@@ -1390,7 +1467,7 @@ object SettingsUiModel {
     /** Who a group of the buildings among the houses is, as its page and its row say it. */
     fun groupBuildings(group: StorefrontGroup): String = when (group) {
         StorefrontGroup.SHOPS -> "The restaurant, the bar and the shop"
-        StorefrontGroup.PUBLIC -> "The school, the fire station and the police station"
+        StorefrontGroup.PUBLIC -> "The school, the fire station, the police station and the hospital"
     }
 
     /** A group, as a line that says a theme has none of it says it: "shops", "public buildings". */
@@ -1465,11 +1542,11 @@ object SettingsUiModel {
         } else {
             when (group) {
                 StorefrontGroup.SHOPS -> "Restaurant, bar and shop, ${hoursSummary(hoursEnabled, open, close)}"
-                // The hours are the school's; the fire and the police station never close.
+                // The hours are the school's; the fire and the police station and the hospital never close.
                 StorefrontGroup.PUBLIC -> if (!hoursEnabled || open == close) {
-                    "School, fire and police station, always open"
+                    "School, fire and police station and hospital, always open"
                 } else {
-                    "School ${hoursSummary(true, open, close)}, fire and police station always open"
+                    "School ${hoursSummary(true, open, close)}, fire and police station and hospital always open"
                 }
             }
         }
@@ -1530,14 +1607,14 @@ object SettingsUiModel {
     /**
      * What [layout] -- the street the theme draws -- would stand at the amounts [c] gives, category by category, each
      * switch on (`keepCandidate`, the wallpaper's rule, [com.paperscrape.livewallpaper.engine.standsAny]), and which of
-     * the houses, towers, trees, parasols and places it has at all ([themeHas], [hasPlaces]).
+     * the houses, towers, trees and places it has at all ([themeHas], [hasPlaces]); and whether a parasol stands on the
+     * lake's shore at its amount and the lake has one (decision 137).
      */
     fun standing(layout: SceneObjectLayout, c: com.paperscrape.livewallpaper.engine.SceneCustomization): StandingObjects {
         val on = c.copy(
             houses = c.houses.copy(visible = true),
             buildings = c.buildings.copy(visible = true),
             trees = c.trees.copy(visible = true),
-            parasols = c.parasols.copy(visible = true),
             snowmen = c.snowmen.copy(visible = true),
             gifts = c.gifts.copy(visible = true),
             penguins = c.penguins.copy(visible = true),
@@ -1550,7 +1627,7 @@ object SettingsUiModel {
             houses = on.standsAny(layout, DecorationExclusion.HOUSE_TYPES),
             towers = on.standsAny(layout, setOf(SceneObjectType.SKYSCRAPER)),
             trees = on.standsAny(layout, DecorationExclusion.TREE_TYPES),
-            parasols = on.standsAny(layout, setOf(SceneObjectType.PARASOL)),
+            parasols = com.paperscrape.livewallpaper.engine.LakeParasols.count(c.parasols.density) > 0,
             snowmen = on.standsAny(layout, setOf(SceneObjectType.SNOWMAN)),
             gifts = on.standsAny(layout, setOf(SceneObjectType.GIFT)),
             penguins = on.standsAny(layout, setOf(SceneObjectType.PENGUIN)),
@@ -1561,15 +1638,14 @@ object SettingsUiModel {
             themeHasHouses = themeHas(layout, c, DecorationExclusion.HOUSE_TYPES),
             themeHasTowers = themeHas(layout, c, setOf(SceneObjectType.SKYSCRAPER)),
             themeHasTrees = themeHas(layout, c, DecorationExclusion.TREE_TYPES),
-            themeHasParasols = themeHas(layout, c, setOf(SceneObjectType.PARASOL)),
             themeHasPlaces = hasPlaces(layout),
             onlyFirsEvenAtFull = layout.keepsOnlyFirsUnderPalms(c.copy(trees = c.trees.copy(visible = true, density = 1f))),
         )
     }
 
     /**
-     * Whether [layout] has one of [types] at all: one stands with the houses, the buildings, the trees and the parasols on
-     * and at 100 % -- `keepCandidate` itself, so what no amount can change. Not the places among the houses, which
+     * Whether [layout] has one of [types] at all: one stands with the houses, the buildings and the trees on and at
+     * 100 % -- `keepCandidate` itself, so what no amount can change. Not the places among the houses, which
      * [com.paperscrape.livewallpaper.engine.standsAny] leaves out: for the buildings this asks after the towers.
      */
     private fun themeHas(
@@ -1580,12 +1656,11 @@ object SettingsUiModel {
         houses = c.houses.copy(visible = true, density = 1f),
         buildings = c.buildings.copy(visible = true, density = 1f),
         trees = c.trees.copy(visible = true, density = 1f),
-        parasols = c.parasols.copy(visible = true, density = 1f),
     ).standsAny(layout, types)
 
     /**
-     * Whether [layout] has a place among the houses ([StorefrontStreet.isPlace]), where the six buildings take turns --
-     * the three shops among them. The places stand at every amount while *Show Shops* or *Show Public buildings* is on
+     * Whether [layout] has a place among the houses ([StorefrontStreet.isPlace]), where the dice rolls the seven buildings
+     * -- the three shops among them. The places stand at every amount while *Show Shops* or *Show Public buildings* is on
      * (`keepCandidate`), so this is whether a shop can stand at all.
      */
     private fun hasPlaces(layout: SceneObjectLayout): Boolean = layout.staticObjects.any { StorefrontStreet.isPlace(it) }
@@ -1750,6 +1825,7 @@ object SettingsUiModel {
             stillMoon(c).shownOn,
             halloweenDecorations(c, layout).shownOn,
             c.bloodRainEnabled,
+            c.rainToSnowEnabled,
             c.headlessHorsemanEnabled,
             c.horrorSkyEnabled,
             c.flowersEnabled,
@@ -1934,6 +2010,13 @@ object SettingsUiModel {
      */
     fun sceneScrolls(scrollSpeed: Float, swipeScroll: DependentSwitchUiState): Boolean =
         scrollSpeed > 0f || swipeScroll.shownOn
+
+    /**
+     * The sentence under *Paper grain* (decision 2's words): true of what the switch does, the paper's
+     * mean being exactly the colour without it over every whole tile ([com.paperscrape.livewallpaper.engine.PaperGrain]).
+     */
+    const val PAPER_GRAIN_SENTENCE =
+        "A crinkled-paper texture over the whole scene. Colours stay the ones you chose on average"
 
     /**
      * Whether an amount slider accepts a touch (decision 45): **only while its own switch is on, as stored** -- not "at

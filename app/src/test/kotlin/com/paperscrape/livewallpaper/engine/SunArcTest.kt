@@ -5,9 +5,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * ***Sun/Cloud Height* spread over the sky the screen has** (`DESIGN_NOTES.md` §12, decision 106; the maintainer: *«B»*,
- * 2026-11-07, and shown, *«Sì, così (consigliata)»*, 2026-11-08): from 0 to 100 % the arc rises from 0.1 of the screen to
- * where the sun stays whole with its ring under the status bar, on every screen, in line.
+ * ***Sun/Cloud Height* spread over the sky the screen has** (`DESIGN_NOTES.md` §12, decision 106): from 0 to 100 % the
+ * arc rises from 0.1 of the screen to where the sun stays whole with its ring under the status bar, on every screen, in
+ * line.
  */
 class SunArcTest {
 

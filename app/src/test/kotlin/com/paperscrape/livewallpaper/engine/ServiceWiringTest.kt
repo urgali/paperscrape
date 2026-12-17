@@ -58,10 +58,50 @@ class ServiceWiringTest {
         assertTrue("the request is asked for any of the three reasons, each alone: another place, the timer, a showing", ask >= 0)
         assertEquals(
             "what the request is asked under",
-            listOf("lastWeatherFetchElapsed = SystemClock.elapsedRealtime()", "lastWeatherFetchLocation = fix", "result = WeatherRepository.fetchCurrentConditions("),
+            listOf("lastWeatherFetchElapsed = SystemClock.elapsedRealtime()", "lastWeatherFetchLocation = fix", "val fetched = WeatherRepository.fetchCurrentConditions("),
             lines.subList(ask + 1, ask + 4),
         )
         assertEquals("one request in the loop", 1, lines.count { it.contains("WeatherRepository.fetchCurrentConditions(") })
+    }
+
+    /**
+     * **A request the user asked for asks the provider** (decision 111): *Update weather now*, and a new key or provider,
+     * set the loop's [weatherAskAnew][PaperWallpaperService] where they make a request due, and the request passes it, so the
+     * answer the hidden hour's job kept (`HeldWeatherStore`, maybe the old key's) is not handed back; any other request may
+     * take it, an engine's first request too (its first settings "turn on" Live Weather from the defaults). The age of a held
+     * answer comes back with it, the request's own, never a value shared by the engines.
+     */
+    @Test
+    fun `update weather now and a new key ask the provider, not the hidden hour's answer`() {
+        val lines = codeLines(engine)
+        val due = lines.indices.filter { lines[it] == "lastWeatherFetchElapsed = Long.MIN_VALUE / 4" && lines.getOrNull(it + 1)?.startsWith("weatherAskAnew = ") == true }
+        assertEquals("set where a new key or provider, and where Update weather now, make a request due", 2, due.size)
+        assertTrue("after a new key or provider", lines.subList(maxOf(0, due[0] - 3), due[0]).contains("if (LiveWeatherInputs.changed(previousSettings, newSettings)) {"))
+        // The engine's own start "turns on" Live Weather from the defaults: its first request may take the held answer.
+        assertEquals("a new key or provider, once the engine's first settings are applied", "weatherAskAnew = settingsApplied", lines[due[0] + 1])
+        assertTrue("after Update weather now", lines.subList(maxOf(0, due[1] - 8), due[1]).contains("if (settingsApplied && newSettings.refreshAskedAtMillis != previousSettings.refreshAskedAtMillis) {"))
+        assertEquals("Update weather now", "weatherAskAnew = true", lines[due[1] + 1])
+        assertEquals("set nowhere else", 2, lines.count { it.startsWith("weatherAskAnew = ") })
+        assertTrue("the request passes it, once", "mayTakeHeld = !weatherAskAnew.also { weatherAskAnew = false }," in lines)
+        assertTrue("its own answer's age", "lastWeatherFetchElapsed -= fetched.heldAgeMillis" in lines)
+        val repository = codeLines(source("weather/WeatherRepository.kt"))
+        val held = repository.indexOfFirst { it.startsWith("HeldWeatherStore.takenFor(") }
+        assertEquals("the held answer only with mayTakeHeld", "if (mayTakeHeld) {", repository[held - 2])
+        assertFalse("no age kept in the store", source("weather/HeldWeatherStore.kt").contains("takenAge"))
+    }
+
+    /**
+     * **The scene's day is queued before the first frame's gate opens** (decision 139's day): the first settings set the
+     * renderer's day before `firstFrameGate.settingsArrived()`, as the theme is, so the first frame drawn is the day's,
+     * never day 0's street and sky changed a frame later under the eyes.
+     */
+    @Test
+    fun `the scene's day reaches the renderer before the first frame is let through`() {
+        val lines = codeLines(engine)
+        val day = lines.indexOf("if (engineDay == null) refreshSceneDay(allowTurn = visible)")
+        val gate = lines.indexOf("firstFrameGate.settingsArrived()")
+        assertTrue("both are there", day >= 0 && gate >= 0)
+        assertTrue("the day before the gate", day < gate)
     }
 
     /** A refresh is a reason to ask the phone only if it would be sent. */
@@ -140,6 +180,18 @@ class ServiceWiringTest {
         assertFalse("one run for the whole service", job.contains("running?.cancel()"))
         assertTrue(body(job, "override fun onStopJob(").contains("running.stop(params.jobId)"))
         assertTrue(body(job, "override fun onStartJob(").contains("running.started(jobId, run)"))
+    }
+
+    /**
+     * **The showing reads and keeps the hidden hour's answer from its process's start** (decision 99): the wallpaper's service
+     * gives `HeldWeatherStore` its context when it is created, before any engine asks, so a process the job has not run in
+     * takes an answer under an hour old instead of asking again, and keeps its own answers for the job.
+     */
+    @Test
+    fun `the wallpaper's service gives the held weather its context when it starts`() {
+        val created = codeLines(body(engine, "override fun onCreate()"))
+        assertTrue("attached in onCreate", "HeldWeatherStore.attach(applicationContext)" in created)
+        assertTrue("before the job is put back", created.indexOf("HeldWeatherStore.attach(applicationContext)") < created.indexOf("HiddenWeatherJobService.reconcile(applicationContext)"))
     }
 
     /** [text]'s lines, trimmed, without comments: a line comment cut off, a KDoc or block comment line dropped. */

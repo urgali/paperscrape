@@ -9,8 +9,8 @@ import org.junit.Test
 import java.io.File
 
 /**
- * **Halloween's night sky by day and the laughing moon** (v5.16): the maintainer's *«va bene 3 ma deve diventare il nuovo
- * default del tema halloween»* and *«2 risata (consigliata)»* (2026-10-21).
+ * **Halloween's night sky by day and the laughing moon** (decisions 82 and 81): the night by day on as the Halloween
+ * theme ships, and the moon's laugh.
  *
  * The night by day in every combination of what it needs -- *Halloween*, *Moon*, its own switch -- and of what it lives
  * beside -- *Show Sun*, *Horror sky*, the real hour or a fixed one, the dawn and the dusk --: in force exactly when its
@@ -44,7 +44,7 @@ class HalloweenNightAndMoonTest {
     }
 
     /**
-     * *Show Birds* and *Night Birds* under the night by day never wait for each other (v5.16B's final review): *Show Birds*
+     * *Show Birds* and *Night Birds* under the night by day never wait for each other: *Show Birds*
      * is locked only while the birds are on and *Night Birds* off, and then *Night Birds* -- available while the birds are on
      * (`WorldSceneScreen`) -- is the way out; with the birds off *Show Birds* stays a switch.
      */
@@ -110,8 +110,7 @@ class HalloweenNightAndMoonTest {
         val card = ThemePreviewScenes.forTheme(ThemeCatalog.byId("autumn"), autumn)
         val day = ThemePreviewScenes.forTheme(ThemeCatalog.byId("autumn"), defaultCustomizationFor("autumn"))
         assertTrue("the night card's sky is darker than the day's", luma(card.skyTop) < luma(day.skyTop))
-        // And the World & scene strip's "Day" with it in force is the night too: the wallpaper never shows that day
-        // (until the mid-round review of v5.16B it drew one).
+        // And the World & scene strip's "Day" with it in force is the night too: the wallpaper never shows that day.
         val halloween = ThemeCatalog.byId("halloween")
         val shipped = defaultCustomizationFor("halloween")
         assertEquals(ThemePreviewScenes.forTheme(halloween, shipped, forceNight = true).skyTop, ThemePreviewScenes.forTheme(halloween, shipped, forceNight = false).skyTop)

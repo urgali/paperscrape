@@ -7,9 +7,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * BCK-06: a process kill at any point of an import leaves a consistent pair of stores.
+ * A process kill at any point of an import leaves a consistent pair of stores.
  *
- * An import writes two DataStores and nothing spans them, so a kill between the two writes left the
+ * An import writes two DataStores and nothing spans them, so a kill between the two writes could leave the
  * preferences new and the saved themes old — and unlike a cancellation, `NonCancellable` cannot help,
  * because the process is simply gone.
  *
@@ -19,7 +19,7 @@ import org.junit.Test
  * at every point there is and requires the state afterwards to be consistent, either before or after
  * — never half.
  *
- * No new test dependency: `runBlocking` from the coroutines library the app already uses.
+ * No extra test dependency: `runBlocking` from the coroutines library the app already uses.
  *
  * The two stores are modelled here, because a test cannot kill a real `DataStore` mid-write. What is
  * *not* modelled is the sequence: [ImportStaging] is the code the app runs, driven directly.
@@ -57,7 +57,7 @@ class AtomicImportTest {
     private class ProcessKill : RuntimeException("process killed")
 
     private suspend fun runImport(stores: Stores) {
-        runCatching {
+        val _ = runCatching {
             ImportStaging.apply(
                 payload = "NEW",
                 stagePrefs = { stores.stagePrefs(it) },
@@ -79,7 +79,7 @@ class AtomicImportTest {
     @Test
     fun `a kill at every point recovers to a consistent pair`() = runBlocking {
         // Every point there is: before the first write, between the two, and between the second and
-        // the clear. The one that used to be broken is 2 — the old code had nothing pending there.
+        // the clear. The one that needs the pending payload is 2: without it nothing would be left to finish.
         for (killAfter in 1..3) {
             val stores = Stores()
             stores.killAfter = killAfter
@@ -95,8 +95,8 @@ class AtomicImportTest {
 
     @Test
     fun `a kill right after the first write leaves the payload on disk`() = runBlocking {
-        // The case the old code could not survive: the preferences are new, the themes are still
-        // old, and before this fix there was nothing anywhere that said so.
+        // The case the pending payload is for: the preferences are new, the themes are still
+        // old, and without it there would be nothing anywhere that said so.
         val stores = Stores()
         stores.killAfter = 1
         runImport(stores)
@@ -135,7 +135,7 @@ class AtomicImportTest {
         val payload = """{"schemaVersion":3,"overrides":{},"customThemes":[]}"""
         val stores = Stores()
         stores.killAfter = 2
-        runCatching {
+        val _ = runCatching {
             ImportStaging.apply(payload, { stores.stagePrefs(it) }, { stores.writeThemes(it) }, { stores.clearPending() })
         }
         stores.recover()

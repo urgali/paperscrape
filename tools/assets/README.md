@@ -107,6 +107,8 @@ build_occluder_table.py   writes engine/SpriteOccluderTable.kt (above)
 buildings/                the neighbourhood generator and its budget report
 fir/                      the Christmas fir's generator
 sleigh/                   Santa's sleigh and reindeer's generator
+birds/                    the swallows' generator and the Birds icon's (build_birds.py)
+paper/                    the paper grain's tile (build_paper_grain.py; writes engine/PaperGrainTile.kt)
 moon/                     the Halloween moon's generator and its laughing face's
 notification/             the update notification's small icon's generator
 horseman/                 the Headless Horseman's generator
@@ -136,10 +138,10 @@ notification's icon into `drawable`):
   the card's baubles) and the fir of `res/drawable/ic_launcher_christmas_foreground.xml` between its two
   markers; `--check` writes nothing and fails unless every committed output is what it draws
   (`tests/test_fir.py` makes the same comparison).
-- **Santa's sleigh.** From `tools/assets`, `python3 sleigh/build_sleigh.py --res` draws the sleigh with Santa and the
-  presents and the reindeer in four poses into `sources/svg/santa_sleigh.svg` and `santa_reindeer_0..3.svg`, renders them
-  into the runtime directory and writes `engine/SantaSleighTable.kt` (where each piece stands, the cords' points, Rudolph's
-  nose, the size the maintainer chose against the people); `--check` writes nothing and fails unless every committed output
+- **Santa's sleigh.** From `tools/assets`, `python3 sleigh/build_sleigh.py --res` draws the sleigh with Santa less his
+  waving arm and his head (`santa_sleigh_body`), the arm (`santa_arm`), the head (`santa_head`) and the reindeer in four poses into `sources/svg/`, renders them into the runtime directory and writes
+  `engine/SantaSleighTable.kt` (where each piece stands, the shoulder and the neck the renderer turns the arm and the head
+  round, the cords' points, Rudolph's nose, the size the maintainer chose against the people); `--check` writes nothing and fails unless every committed output
   is what it draws, and `tests/test_sleigh.py` also erodes every colour of the group as the renderer draws it -- its cords
   included, in the drawer's own order, at every moment of the gallop -- for the 2 px rule on the BV6600 (every piece 2 px
   somewhere), and measures the buckle's four bars and its hole everywhere they show.
@@ -148,7 +150,7 @@ notification's icon into `drawable`):
   face, its orange rim a band of `RIM` all along every cut); `--check` as above, `tests/test_jack_moon.py`, which measures
   the rim everywhere -- no yellow nearer a cut's edge than 2 px of the BV6600's wallpaper --, every piece and cut and the
   paper between two cuts 2 px or more on the gallery card; the grin's teeth no test measures (the generator's docstring says how
-  long they are: the first, 1.8 to 2.1 px on the card, is the maintainer's choice of 2026-10-20).
+  long they are: the first is 1.8 to 2.1 px on the card).
 - **The laughing Halloween moon.** `python3 moon/build_jack_moon_laugh.py --res` draws, on `build_jack_moon.py`'s moon and
   with its rules, the face the moon shows for a moment when it laughs -- its eyes squeezed into two arches, the grin thrown
   open, the moon's own nose -- as `moon_jack_o_lantern_laugh` (a mask) and `moon_jack_o_lantern_laugh_light` (fixed art,
@@ -208,6 +210,12 @@ notification's icon into `drawable`):
   decision 120) and the cloud cut as the sun and the moon (`cloud_body`, decision 129); it retires the
   drawings these replace. `--check`; `tests/test_scene.py`. Run `build_occluder_table.py` after it: the crowns are the
   shop fronts' occluders.
+- **The swallows.** `python3 birds/build_birds.py --res --registry` draws the swallow in six poses on a 57 x 54 px
+  canvas (`sources/svg/bird_swallow_<pose>.svg`, tintable masks, facing right), renders them, writes the *Birds* icon
+  `app/.../ui/icons/Swallow.kt` from one pose and their rows of `sources/sprites.json`; `--check`, `tests/test_birds.py`.
+- **The paper grain.** `python3 paper/build_paper_grain.py` writes `engine/PaperGrainTile.kt`, the 240 x 240 tile of the
+  crumpled paper laid over the scene, made from numbers (no SVG, no PNG): its mean is exactly 128; `--check`, `--png
+  <file>` to look at it, `tests/test_paper_grain.py`.
 - **The update notification's small icon.** `python3 notification/build_glyph.py` writes `res/drawable/ic_stat_update.xml`,
   a vector drawable -- not a PNG, so it has no entry in `sources/sprites.json` -- with every gap and band 2 px or more at
   17 and 24 dp on the BV6600 (density 2); `--check`, `--preview DIR`, `tests/test_glyph.py`.
@@ -215,6 +223,8 @@ notification's icon into `drawable`):
   `tools/`, run from the repository root in this order: `tools/generate_people_layers.py` writes
   every figure as fixed art plus up to four region masks, and `engine/PeopleLayerTable.kt`;
   `tools/update_people_registry.py` then rewrites the person entries of `sources/sprites.json`.
+  The people seated at the bar's tables, those on the lake's shore in swimsuits and those walking on the dune in them are
+  drawn by `concepts/people/build_seated_people.py` from the walkers' drawings and written by the same two scripts.
   `concepts/people/README.md` has the rest.
 
 `concepts/people/`, `concepts/skywater/` and `concepts/rainbird/` hold the scripts that drew the
@@ -410,8 +420,7 @@ Three parts of the rule look like details and are not:
 - **Rounded to the sprite grid even for a raw-pixel sprite.** `unit` governs the
   compensation, not the grid: a `CANVAS_PIXELS` sprite writes its origin in
   pixels, but `SpriteGeometryTest` still requires its canvas to be a whole
-  multiple of `SPRITE_PIXELS_PER_UNIT`. Rounding `bird_body` to its own pixel
-  produced 88x21, off the grid on both axes.
+  multiple of `SPRITE_PIXELS_PER_UNIT` (the swallows' 57 x 54 is 19 x 18 units).
 - **The union covers a group, not a sprite.** Sprites chosen from a lookup table
   at draw time share one origin literal, so they must share one crop. Cropping
   each walk frame to its own box would need an origin per frame where there is one

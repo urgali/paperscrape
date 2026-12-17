@@ -11,13 +11,13 @@ import java.net.InetSocketAddress
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * **GitHub's refusal read as what it is, and nothing asked before it lifts** (v5.15, inventory I-909; the maintainer's
- * *«D sì, con la riga»* of 2026-10-19), and **one line in the log for every check** (I-910).
+ * **GitHub's refusal read as what it is, and nothing asked before it lifts** (decision 72), and
+ * **one line in the log for every check**.
  *
  * Without credentials GitHub answers 60 requests an hour for the network's public address, which the phone shares with
  * every device behind it; it refuses the rest with 403 and `X-RateLimit-Remaining: 0` and `X-RateLimit-Reset`, or with
- * 429 or 403 and `Retry-After`. Until v5.15 every one of those read as "GitHub didn't answer", was asked again after 2, 4,
- * 8 minutes -- refused each time -- and the button said "Try again in a few minutes". Against a real `HttpServer` on a
+ * 429 or 403 and `Retry-After`. Read as "GitHub didn't answer", every one of those would be asked again after 2, 4,
+ * 8 minutes -- refused each time -- and the button would say "Try again in a few minutes". Against a real `HttpServer` on a
  * loopback port, as `UpdateCheckOutcomeTest`, because what is pinned is which reply becomes which outcome, what the store
  * keeps, and how many requests reach the server.
  */
@@ -77,7 +77,7 @@ class UpdateCheckRateLimitTest {
 
     @Test
     fun `403 with no requests left and no reset is the limit, with no moment, and the one run waits GitHub's hour`() {
-        // GitHub sends the reset with every refusal; this is the case it did not (v5.15C2, inventory I-975).
+        // GitHub sends the reset with every refusal; this is the case it does not.
         val result = check(serve(403, mapOf("X-RateLimit-Remaining" to "0")))
         assertEquals(UpdateCheckResult.Unreachable(UpdateCheckResult.Unreachable.Reason.RATE_LIMITED, 0L), result)
         assertEquals(UpdateCheckSchedule.Next.AFTER_LIMIT, UpdateCheckSchedule.afterCheck(result))

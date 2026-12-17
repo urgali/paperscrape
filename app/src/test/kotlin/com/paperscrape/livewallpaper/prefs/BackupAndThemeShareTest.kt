@@ -63,6 +63,7 @@ class BackupAndThemeShareTest {
         parallaxStrength = 1.7f,
         scrollBackground = true,
         swipeScroll = false,
+        paperGrain = false, // not the default, so the round trip proves it is carried
         scrollSpeed = 0.42f,
         autoThemeByDate = true,
         seasonalCalendar = SeasonalCalendar.DEFAULT
@@ -100,15 +101,15 @@ class BackupAndThemeShareTest {
 
     private fun backup() = AppBackup.from(busySettings, savedThemes, "4.3", 1_700_000_000_000L)
 
-    // ------------------------------------------------------------------ BCK-07: embedded schema
+    // -------------------------------------------------------------------------- embedded schema
 
     /**
      * A backup records which theme schema its entries are in, and honours it on the way back.
      *
      * The embedded entries are `CustomThemeEntry.toJson` documents -- the theme store's own shape --
-     * but the import path parsed them directly and never ran the store's migrations. Harmless while
-     * no breaking step exists after the backup format shipped; silently wrong the first time one
-     * does, because a version 2 payload restored into a version 4 app would be read as version 4.
+     * so the import runs the store's migrations on them. Parsed directly, they would be silently wrong
+     * as soon as a breaking step exists: a version 2 payload restored into a version 4 app would be read
+     * as version 4.
      */
     @Test
     fun `a backup records the theme schema its entries are written in`() {
@@ -356,10 +357,14 @@ class BackupAndThemeShareTest {
         val stripped = JSONObject(backup().toJsonString()).apply {
             getJSONObject("settings").remove("scrollSpeed")
             getJSONObject("settings").remove("swipeScroll")
+            // a backup written before 6.0 has no *Paper grain*: it comes back on, the setting's default
+            getJSONObject("settings").remove("paperGrain")
         }.toString()
         val parsed = (parseAppBackup(stripped) as BackupParseResult.Ok).backup
         assertEquals(WallpaperSettings().scrollSpeed, parsed.settings.scrollSpeed, 0.0001f)
         assertEquals(WallpaperSettings().swipeScroll, parsed.settings.swipeScroll)
+        assertTrue(WallpaperSettings().paperGrain)
+        assertEquals(true, parsed.settings.paperGrain)
         // and everything present is still exactly what the file said
         assertEquals(0.42f, backup().settings.scrollSpeed, 0.0001f)
         assertEquals("Rome", parsed.settings.customLocationLabel)
@@ -426,16 +431,22 @@ class BackupAndThemeShareTest {
         val back = (parseThemeShare(share.toJsonString()) as ThemeParseResult.Ok).share
         // Every boolean moved puts the Halloween and the Christmas decorations on together, and the houses and the buildings
         // off: with no house or shop to hang on, the Halloween decorations hold nothing (decisions 77 and 83), so the
-        // reader keeps every field as written.
-        assertEquals("fields that did not survive: ${leavesDiffering(everything, back.customization, "customization")}", everything, back.customization)
+        // reader keeps them as written. It puts *Blood rain* and *Turn rain to snow* on together too, which no reader keeps
+        // (decision 140): Beach ships neither, so Turn rain to snow stays and Blood rain comes back off.
+        val expectedBack = everything.copy(bloodRainEnabled = false)
+        assertEquals("fields that did not survive: ${leavesDiffering(expectedBack, back.customization, "customization")}", expectedBack, back.customization)
+        // And Blood rain's own field survives where Turn rain to snow is off.
+        val bloodSide = everything.copy(rainToSnowEnabled = false)
+        val backBlood = (parseThemeShare(ThemeShare.of("beach", "Everything", bloodSide, "4.3", 0L).toJsonString()) as ThemeParseResult.Ok).share
+        assertEquals("fields that did not survive: ${leavesDiffering(bloodSide, backBlood.customization, "customization")}", bloodSide, backBlood.customization)
         // With the houses back, both hang, and no reader keeps the two on together (decision 77): Beach ships neither, so the
         // Christmas ones stay and the Halloween ones come back off.
         val withHouses = everything.copy(houses = everything.houses.copy(visible = true))
         val backWithHouses = (parseThemeShare(ThemeShare.of("beach", "Everything", withHouses, "4.3", 0L).toJsonString()) as ThemeParseResult.Ok).share
-        val expected = withHouses.copy(halloweenDecorationsEnabled = false)
+        val expected = withHouses.copy(halloweenDecorationsEnabled = false, bloodRainEnabled = false)
         assertEquals("fields that did not survive: ${leavesDiffering(expected, backWithHouses.customization, "customization")}", expected, backWithHouses.customization)
         // And the Halloween decorations' own field survives where the Christmas ones are off.
-        val halloweenSide = everything.withChristmasLights(false)
+        val halloweenSide = everything.withChristmasLights(false).copy(bloodRainEnabled = false)
         val backHalloween = (parseThemeShare(ThemeShare.of("beach", "Everything", halloweenSide, "4.3", 0L).toJsonString()) as ThemeParseResult.Ok).share
         assertEquals("fields that did not survive: ${leavesDiffering(halloweenSide, backHalloween.customization, "customization")}", halloweenSide, backHalloween.customization)
     }
@@ -484,7 +495,7 @@ class BackupAndThemeShareTest {
         val json = ThemeShare.of("beach", "Seaside", defaultCustomizationFor("beach"), "4.3", 0L).toJsonString()
         for (forbidden in listOf(
             "ApiKey", "apiKey", "customLocation", "Latitude", "Longitude",
-            "scrollSpeed", "swipeScroll", "parallax", "autoThemeByDate",
+            "scrollSpeed", "swipeScroll", "paperGrain", "parallax", "autoThemeByDate",
             "automaticUpdateCheck", "liveWeather", "syncWithRealTime",
         )) {
             assertFalse("a shared theme must not carry $forbidden", json.contains(forbidden))
@@ -573,7 +584,7 @@ class BackupAndThemeShareTest {
     /**
      * A theme saved at a low car density must not arrive somewhere else with an empty road.
      *
-     * The defect this guards was in the *save* path, not in either file format — but both formats
+     * A thinned car list comes from the *save* path, not from either file format — but both formats
      * carry a `SceneObjectLayout`, so both are places a thinned car list could be laundered into
      * looking canonical. The assertion is the same on each side: the inventory is whole, the
      * customization still says 10%, and `hasRoad` is true.

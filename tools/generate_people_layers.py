@@ -3,7 +3,7 @@
 
 Run from the repo root with the pinned venv:
 
-    /home/bober/.venvs/paperscrape-assets/bin/python tools/generate_people_layers.py
+    python tools/generate_people_layers.py
 
 For every shape it writes, into ``app/src/main/res/drawable-nodpi``:
 
@@ -74,6 +74,7 @@ sys.path.insert(0, str(PEOPLE))
 
 import build_people_concepts as bpc  # noqa: E402
 import build_carry_sprites as carry  # noqa: E402
+import build_seated_people as seated  # noqa: E402
 from paperscrape_assets import raster  # noqa: E402
 
 STYLE = "relief_eyes"
@@ -111,15 +112,32 @@ def all_sprites() -> list:
 
     **All four families carry.** The loop runs over ``bpc.KINDS``, the table's own family list, so
     which families carry is decided by the artwork and is not remembered a second time here.
+
+    The seated, the lying and the swimsuit walkers come from ``build_seated_people``; the walkers in a swimsuit are trimmed
+    with the walkers (one canvas, one box, one anchor), the seated and the lying on their own canvases.
     """
-    sprites = list(bpc.family(STYLE))
+    sitting, swimmers = seated.shapes(STYLE)
+    sprites = list(bpc.family(STYLE)) + swimmers
     bpc.trim_to_content(sprites, STYLE)
+    before = [s.parts[0].points[0] for s in sitting]
+    bpc.trim_to_content(sitting, STYLE)
+    # Where the chair and the towel are once trimmed: the drawing's own anchors less the trim of its canvas.
+    for sprite, (x0, y0) in zip(sitting, before):
+        dx, dy = x0 - sprite.parts[0].points[0][0], y0 - sprite.parts[0].points[0][1]
+        lying = sprite.name.endswith("_seat2")
+        ax, ay = seated.LIE_ANCHOR if lying else seated.SEAT_ANCHOR
+        ANCHOR["LIE" if lying else "SEAT"] = (ax - dx, ay - dy)
+    sprites += sitting
     for kind in bpc.KINDS:
         for season in ("summer", "winter"):
             for frame in range(3):
                 s, _ = carry.walker(kind, season, frame, carrying=True)
                 sprites.append(bpc.faced(carry.trimmed(s), STYLE))
     return sprites
+
+
+#: The seated and the lying drawings' anchors once trimmed, in their own units (filled by [all_sprites]).
+ANCHOR: dict = {}
 
 
 def render_rgba(svg: str) -> np.ndarray:
@@ -138,7 +156,7 @@ def build(write: bool = True) -> dict:
         if sprite.name in RETIRED:
             continue
         kind, season = shape_parts(sprite.name)
-        bases = bpc.region_bases(kind, season)
+        bases = seated.region_bases(kind, season)
         art = render_rgba(bpc.emit_svg(sprite, STYLE)).astype(np.float64)
         alpha = art[:, :, 3]
         premul = art[:, :, :3] * (alpha / 255.0)[:, :, None]
@@ -299,6 +317,30 @@ def write_table(report: dict) -> None:
                 f"            {_slots(n, present[n], alias)},\n" for n in names) + "        ),")
         return "\n".join(out)
 
+    def seat_rows() -> str:
+        out = []
+        for kind in bpc.KINDS:
+            seasons = []
+            for season in ("summer", "winter"):
+                poses = [f"person_{kind}_{season}_seat{p}" for p in (0, 1)]
+                seasons.append("arrayOf(\n" + "".join(
+                    f"                {_slots(n, present[n], alias)},\n" for n in poses) + "            )")
+            out.append("        arrayOf(\n            " + ",\n            ".join(seasons) + ",\n        ),")
+        return "\n".join(out)
+
+    def one_rows(shape: str) -> str:
+        return "\n".join(
+            f"        {_slots(n, present[n], alias)},"
+            for n in (shape.format(k) for k in bpc.KINDS))
+
+    def swim_walk_rows() -> str:
+        out = []
+        for kind in bpc.KINDS:
+            frames = [f"person_{kind}_swim_walk{f}" for f in (0, 1, 2, 1)]
+            out.append("        arrayOf(\n" + "".join(
+                f"            {_slots(n, present[n], alias)},\n" for n in frames) + "        ),")
+        return "\n".join(out)
+
     def worn_rows() -> str:
         out = []
         for kind in bpc.KINDS:
@@ -341,6 +383,14 @@ internal object PeopleLayerTable {{
     /** How many drawables a shape carries: the fixed layer plus one slot per region. */
     const val SLOTS = 5
 
+    /** Where a seated figure's chair is and its feet stand ([SEAT], [SWIM_SEAT]), in the drawing's own units (3 px). */
+    const val SEAT_X = {ANCHOR["SEAT"][0]:g}f
+    const val SEAT_GROUND_Y = {ANCHOR["SEAT"][1]:g}f
+
+    /** Where a lying figure's middle is and the towel under it ([SWIM_LIE]), in the drawing's own units. */
+    const val LIE_X = {ANCHOR["LIE"][0]:g}f
+    const val LIE_GROUND_Y = {ANCHOR["LIE"][1]:g}f
+
     /** The walkers: `[kind][season][frame]`. */
     val WALK = arrayOf(
 {walk_rows()}
@@ -371,6 +421,29 @@ internal object PeopleLayerTable {{
     /** The seated busts: `[kind][season]`. */
     val CAR = arrayOf(
 {car_rows()}
+    )
+
+    /**
+     * The people at the bar's tables, sitting side on: `[kind][season][pose]`, pose 0 a hand on the table, 1 the cup at the
+     * mouth. The chair is at ([SEAT_X], [SEAT_GROUND_Y]) of the drawing's own units, where the feet stand.
+     */
+    val SEAT = arrayOf(
+{seat_rows()}
+    )
+
+    /** On a deckchair under a parasol on the lake's shore, in a swimsuit: `[kind]`, anchored as [SEAT]. */
+    val SWIM_SEAT = arrayOf(
+{one_rows("person_{}_swim_seat0")}
+    )
+
+    /** Lying on a towel under a parasol, in a swimsuit, head to the left: `[kind]`, its middle at ([LIE_X], [LIE_GROUND_Y]). */
+    val SWIM_LIE = arrayOf(
+{one_rows("person_{}_swim_seat2")}
+    )
+
+    /** The walkers on the dune in a swimsuit: `[kind][frame]`, frame 3 the passing pose again, on the walkers' canvas and anchor. */
+    val SWIM_WALK = arrayOf(
+{swim_walk_rows()}
     )
 
     /**

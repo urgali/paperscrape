@@ -65,4 +65,41 @@ internal object VehicleShapeTable {
         arrayOf(floatArrayOf(-30.18f, 12.9f, -14.18f, -6.0f, 2.0f, -6.0f, 2.0f, 12.9f), floatArrayOf(5.0f, -6.0f, 25.78f, -6.0f, 25.78f, 12.9f, 5.0f, 12.9f), floatArrayOf(28.78f, -6.0f, 49.0f, -6.0f, 54.0f, 8.9f, 54.0f, 12.9f, 28.78f, 12.9f)),
         arrayOf(floatArrayOf(-103.5f, 12.9f, -98.0f, -17.0f, -80.0f, -17.0f, -80.0f, 12.9f), floatArrayOf(-72.0f, -6.0f, -46.0f, -6.0f, -46.0f, 12.9f, -72.0f, 12.9f), floatArrayOf(-40.0f, -6.0f, -14.0f, -6.0f, -14.0f, 12.9f, -40.0f, 12.9f), floatArrayOf(-8.0f, -6.0f, 18.0f, -6.0f, 18.0f, 12.9f, -8.0f, 12.9f), floatArrayOf(24.0f, -6.0f, 50.0f, -6.0f, 50.0f, 12.9f, 24.0f, 12.9f), floatArrayOf(56.0f, -6.0f, 82.0f, -6.0f, 82.0f, 12.9f, 56.0f, 12.9f)),
     )
+
+    /**
+     * The ambulance (decision 121): a high-roof white van drawn by the renderer from these flat shapes, no drawing of
+     * its own; in the cars' units, nose at -x, the road at y 37.
+     */
+    const val AMBULANCE_NOSE_X_UNITS = -60.0f
+    const val AMBULANCE_TAIL_X_UNITS = 60.0f
+    const val AMBULANCE_LENGTH_UNITS = 120.0f
+    const val AMBULANCE_ROOF_Y_UNITS = -22.0f
+    const val AMBULANCE_UNITS_TALL = 59.0f
+    const val AMBULANCE_WHEEL_FRONT_X_UNITS = -39.0f
+    const val AMBULANCE_WHEEL_REAR_X_UNITS = 38.0f
+    const val AMBULANCE_SHADOW_HALF_LENGTH_UNITS = 50.4f
+    const val AMBULANCE_CAB_LEFT_X_UNITS = -29.0f
+    const val AMBULANCE_CAB_RIGHT_X_UNITS = -13.0f
+    const val AMBULANCE_BAR_LEFT_X_UNITS = -30.0f
+    const val AMBULANCE_BAR_RIGHT_X_UNITS = -10.0f
+    const val AMBULANCE_REAR_LAMP_LEFT_X_UNITS = 51.0f
+    const val AMBULANCE_REAR_LAMP_RIGHT_X_UNITS = 58.0f
+    const val AMBULANCE_SNOW_LEFT_X_UNITS = -32.0f
+    const val AMBULANCE_SNOW_RIGHT_X_UNITS = 59.0f
+    const val AMBULANCE_BUMPER_TOP_Y_UNITS = 22.5f
+    const val AMBULANCE_BUMPER_BOTTOM_Y_UNITS = 28.5f
+    /** The lamps' seats: front x, y, rear x, y. */
+    val AMBULANCE_LAMPS = floatArrayOf(-60.8f, 11.0f, 57.0f, 10.5f)
+    /** The cab's glass behind the driver: left, top, right, bottom. */
+    val AMBULANCE_CAB_GLASS = floatArrayOf(-29.0f, -16.0f, -13.0f, 12.9f)
+    /** The paper's outline, x, y pairs, and its under-paper's. */
+    val AMBULANCE_BODY = floatArrayOf(-60.0f, 29.0f, -60.0f, 13.0f, -54.0f, 9.0f, -45.0f, 6.5f, -35.0f, -19.0f, -31.0f, -22.0f, 58.0f, -22.0f, 60.0f, -20.0f, 60.0f, 29.0f)
+    val AMBULANCE_UNDER = floatArrayOf(-58.6f, 30.4f, -58.6f, 14.4f, -52.6f, 10.4f, -43.6f, 7.9f, -33.6f, -17.6f, -29.6f, -20.6f, 59.4f, -20.6f, 61.4f, -18.6f, 61.4f, 30.4f)
+    /** The windscreen, x, y pairs. */
+    val AMBULANCE_SCREEN = floatArrayOf(-43.5f, 6.0f, -34.0f, -17.0f, -30.5f, -17.0f, -39.0f, 6.0f)
+    /**
+     * The rectangles drawn after the driver, five floats each: the colour's role (0 glass, 1 white, 2 frame, 3 frost, 4 under, 5 slab, 6 rocker, 7 red),
+     * left, top, right, bottom.
+     */
+    val AMBULANCE_PARTS = floatArrayOf(1.0f, -30.0f, 12.9f, -12.0f, 22.0f, 2.0f, -30.0f, -17.0f, -12.0f, -15.4f, 2.0f, -30.0f, 11.9f, -12.0f, 13.5f, 2.0f, -30.0f, -17.0f, -28.4f, 13.5f, 2.0f, -13.6f, -17.0f, -12.0f, 13.5f, 3.0f, -4.0f, -15.0f, 12.0f, 3.0f, 2.0f, -5.0f, -16.0f, 13.0f, -14.6f, 2.0f, -5.0f, 2.2f, 13.0f, 3.6f, 4.0f, -10.0f, -19.0f, -9.0f, 27.0f, 4.0f, 18.0f, -19.0f, 19.0f, 27.0f, 4.0f, 57.0f, -19.0f, 57.8f, 27.0f, 5.0f, -59.0f, 22.0f, 60.0f, 27.5f, 6.0f, -56.0f, 27.5f, 59.0f, 29.0f, 7.0f, -60.0f, 15.5f, 60.0f, 20.5f, 7.0f, -28.0f, -19.8f, 59.0f, -17.8f, 7.0f, 36.0f, -13.0f, 42.0f, 5.0f, 7.0f, 30.0f, -7.0f, 48.0f, -1.0f)
 }

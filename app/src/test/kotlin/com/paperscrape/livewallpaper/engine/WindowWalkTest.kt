@@ -7,9 +7,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * **Nobody at a window appears or disappears from one frame to the next: they walk** (v5.12, the
- * maintainer's *«le persone devono "camminare" e uscire dalla visuale finestre, non sparire»* and *«va
- * fatto anche per la chiusura, non solo per finestre accese/spente»*, 2026-10-09; [WindowWalk]).
+ * **Nobody at a window appears or disappears from one frame to the next: they walk** (decision
+ * 59, at the closing too, not only as windows light and go dark; [WindowWalk]).
  *
  * Asked of every building of the twelve built-in streets -- the houses, the towers and the six buildings
  * among the houses (the restaurant, the bar, the shop, the school, the fire and the police station) -- frame by frame at thirty frames a second, across the roster's changes and across a
@@ -31,8 +30,8 @@ class WindowWalkTest {
 
     /**
      * Every house and tower of the twelve streets, its roster and its windows as `SceneObjectRenderer.giveRoster`
-     * makes them, and the six buildings among the houses of every street as the renderer has made them since
-     * v5.13 (`SceneObjectRenderer.storefronts`: each from its identity, dealt by `dealStorefront`); a place
+     * makes them, and the six buildings among the houses of every street as the renderer makes them
+     * (`SceneObjectRenderer.storefronts`: each from its identity, dealt by `dealStorefront`); a place
      * itself has no roster.
      */
     private val buildings: List<Building> by lazy {
@@ -53,12 +52,11 @@ class WindowWalkTest {
                     NeighbourhoodComposer.deal(family, spec, deal)
                 }
                 val buildingSeed = SceneObjectRenderer.buildingSeedOf(spec)
-                val people = WindowOccupants.occupantCount(seed, buildingSeed, deal.peopleWindows, family.kind)
-                val house = family.kind == WindowBuildingKind.HOUSE
-                val plan = WindowRoster.plan(
-                    seed, buildingSeed, deal.windowCount, deal.paneCount, people,
-                    house = house, moves = family.kind != WindowBuildingKind.SKYSCRAPER,
+                val people = WindowRoster.neverEmpty(
+                    WindowOccupants.occupantCount(seed, buildingSeed, deal.peopleWindows, family.kind), deal.peopleWindows, family.kind,
                 )
+                val house = family.kind == WindowBuildingKind.HOUSE
+                val plan = WindowRoster.plan(seed, buildingSeed, deal.windowCount, deal.paneCount, people, house = house)
                 out += Building(theme.id, family.kind, buildingSeed, deal, plan, WindowWalk.layoutOf(deal, open = !house))
             }
         }
@@ -121,10 +119,11 @@ class WindowWalkTest {
         val kinds = buildings.groupingBy { it.kind }.eachCount()
         val streets = ThemeCatalog.ALL.size
         assertTrue("$kinds", (kinds[WindowBuildingKind.HOUSE] ?: 0) > 60)
-        // The six among the houses of every street: the restaurant, the bar and the shop, the school, the two stations.
+        // The seven among the houses of every street: the restaurant, the bar and the shop, the school, the two stations and
+        // the hospital (a station's windows, decision 62).
         assertEquals("$kinds", 3 * streets, kinds[WindowBuildingKind.COMMERCIAL] ?: 0)
         assertEquals("$kinds", streets, kinds[WindowBuildingKind.SCHOOL] ?: 0)
-        assertEquals("$kinds", 2 * streets, kinds[WindowBuildingKind.STATION] ?: 0)
+        assertEquals("$kinds", 3 * streets, kinds[WindowBuildingKind.STATION] ?: 0)
         assertTrue("$kinds", (kinds[WindowBuildingKind.SKYSCRAPER] ?: 0) >= 24)
     }
 
@@ -138,15 +137,15 @@ class WindowWalkTest {
             if (p.people == 0) continue
             val before = FloatArray(p.people)
             val now = FloatArray(p.people)
-            // Every change forward and the turn back, from just before it for thirty seconds (the longest
-            // walk is under that, and the next change at least a hundred seconds away).
+            // Every change forward and the turn back, from just before it until the next (the longest walk is under that:
+            // the next change is at least half a minute away), into the room and back too.
             for (tick in 1L..(WindowRoster.STEPS + 3L)) {
                 val t0 = WindowRoster.tickTime(p, tick)
                 var t = t0 - 0.5
                 WindowWalk.figuresAt(p, b.layout, SceneTime(t), null, figures)
                 inSight(b, figures, before)
                 var walked = false
-                while (t < t0 + 30.0) {
+                while (t < t0 + p.period - 0.5) {
                     t += frame
                     WindowWalk.figuresAt(p, b.layout, SceneTime(t), null, figures)
                     inSight(b, figures, now)
@@ -162,9 +161,9 @@ class WindowWalkTest {
                 }
                 if (walked) walksSeen++
             }
-            // Between changes everybody stands, and every one of them is whole in sight.
+            // Between changes everybody stands, and every one of them not in the room is whole in sight.
             WindowWalk.figuresAt(p, b.layout, SceneTime(WindowRoster.tickTime(p, 2) - 1.0), null, figures)
-            assertEquals("${b.theme}: all of them at their windows", p.people, figures.count)
+            assertEquals("${b.theme}: all of them at their windows", (0 until p.people).count { p.seat(1, it) >= 0 }, figures.count)
             assertTrue("${b.theme}: all standing", (0 until figures.count).all { figures.still[it] >= 0 })
         }
         assertTrue("walks seen: $walksSeen, frames walking: $framesWalking", walksSeen > 500 && framesWalking > 50_000)
@@ -196,7 +195,7 @@ class WindowWalkTest {
                 var t = t0
                 WindowWalk.figuresAt(p, b.layout, SceneTime(t - frame), null, figures)
                 inSight(b, figures, before)
-                while (t < t0 + 30.0) {
+                while (t < t0 + p.period - frame) {
                     WindowWalk.figuresAt(p, b.layout, SceneTime(t), null, figures)
                     inSight(b, figures, now)
                     for (person in 0 until p.people) {
@@ -228,6 +227,7 @@ class WindowWalkTest {
                     if (mover < 0) continue
                     val from = p.seat(before, mover)
                     val to = p.seat(after, mover)
+                    if (from < 0 || to < 0) continue // into the room or back: the light stays as it is
                     val litBefore = WindowRoster.litMask(p.states[before])
                     val litAfter = WindowRoster.litMask(p.states[after])
                     if (litBefore and (1 shl to) != 0) continue // not carried: the window they go to was lit already
@@ -265,7 +265,9 @@ class WindowWalkTest {
         var longestMove = 0.0
         for (b in buildings) for (s in 1..WindowRoster.STEPS) {
             val mover = WindowRoster.moverBetween(b.plan, s - 1, s)
-            if (mover >= 0) longestMove = maxOf(longestMove, WindowWalk.moveTime(b.layout, b.plan.seat(s - 1, mover), b.plan.seat(s, mover)))
+            if (mover >= 0 && b.plan.seat(s - 1, mover) >= 0 && b.plan.seat(s, mover) >= 0) {
+                longestMove = maxOf(longestMove, WindowWalk.moveTime(b.layout, b.plan.seat(s - 1, mover), b.plan.seat(s, mover)))
+            }
         }
         assertTrue("the longest move takes $longestMove s", longestMove in 4.0..25.0)
         // To another floor a person is out of sight on the stairs a while: they do not leave one window and
@@ -275,19 +277,20 @@ class WindowWalkTest {
             val mover = WindowRoster.moverBetween(b.plan, s - 1, s)
             if (mover < 0) continue
             val from = b.plan.seat(s - 1, mover); val to = b.plan.seat(s, mover)
-            if (b.layout.row[from] == b.layout.row[to]) continue
+            if (from < 0 || to < 0 || b.layout.row[from] == b.layout.row[to]) continue
             stairsSeen++
             val hidden = WindowWalk.inSightOfTime(b.layout, from, to) - WindowWalk.exitTime(b.layout, from, WindowWalk.exitDirection(b.layout, from, to))
             assertTrue("${b.theme}: $from -> $to out of sight for $hidden s", hidden >= 2.0)
         }
         assertTrue("moves to another floor: $stairsSeen", stairsSeen > 50)
-        assertTrue("and is over well before the next change", longestMove < WindowRoster.TICK_MIN_SECONDS / 4)
+        println("WindowWalkTest: the longest move takes $longestMove s")
+        assertTrue("and is over before the next change", longestMove + WindowWalk.ROOM_WALK_MARGIN_SECONDS < WindowRoster.TICK_MIN_SECONDS)
     }
 
     // ---------------------------------------------------------------- the hours
 
     /**
-     * The hours at the minute (v5.14, [BusinessHours]) around one closing and the next opening, [start] the
+     * The hours at the minute ([BusinessHours]) around one closing and the next opening, [start] the
      * start of the closing's last minute: everybody in and open before it; nobody due in, still open, through it;
      * shut and nobody due for [shut] seconds; then open with everybody due in again.
      */
@@ -302,10 +305,10 @@ class WindowWalkTest {
     }
 
     /**
-     * **At the hours they walk, one at a time, in the order of before, and nobody is ever behind unlit glass**
-     * (v5.12; at the minute since v5.14): in the minute before the closing the people walk out, the last in the
+     * **At the hours they walk, one at a time, in the order of before, and nobody is ever behind unlit glass**:
+     * in the minute before the closing the people walk out, the last in the
      * order first -- **every one of them out before the closing minute**, on every business of the twelve streets
-     * (the maintainer was told: in the last minute they walk out, at 20:00 the glass goes dark) -- and the glass
+     * (in the last minute they walk out, at 20:00 the glass goes dark) -- and the glass
      * goes dark at the closing minute, over two seconds, once nobody is in; at the opening minute it lights over
      * two seconds and only then do they walk in, the first first. No walker jumps a frame's step, and the glass is
      * below lit only while nobody is in or on the way.
@@ -432,7 +435,7 @@ class WindowWalkTest {
     }
 
     /**
-     * **Nobody behind glass that is not lit, whatever the hours say** (the 5.12's rule): told to shut while
+     * **Nobody behind glass that is not lit, whatever the hours say**: told to shut while
      * somebody is still in -- which the hours never do, their people walking out in the minute before, but a
      * caller could -- the glass stays lit until the last is out, and only then goes dark over its two seconds.
      */
@@ -546,7 +549,7 @@ class WindowWalkTest {
         }
     }
 
-    /** Open, everybody in; shut, nobody: the rule the first state is ([WindowOccupants.isOccupied]) since v5.14. */
+    /** Open, everybody in; shut, nobody: the rule the first state is ([WindowOccupants.isOccupied]). */
     @Test
     fun `open is everybody at the windows, shut nobody`() {
         for (b in buildings.filter { it.kind != WindowBuildingKind.HOUSE && it.plan.people > 1 }.take(20)) {
@@ -621,9 +624,10 @@ class WindowWalkTest {
             assertEquals("${b.theme}: person $person stood first at the window ranked $person", person, b.plan.ranks[b.plan.origin(person)])
             assertEquals(b.plan.origin(person), b.plan.seat(0, person))
         }
-        // A tower's people, who never move, stand where the rule of before puts them (`WindowRosterTest`
-        // holds the houses, the shops and the school to it).
+        // A tower's people stand first where the first state's rule puts them (`WindowRosterTest` holds the houses, the shops and
+        // the school to it), and move from there, in the towers too (decision 55).
         var towers = 0
+        var towersMoving = 0
         for (b in buildings.filter { it.kind == WindowBuildingKind.SKYSCRAPER }) {
             towers++
             val seed = b.theme.hashCode()
@@ -631,9 +635,10 @@ class WindowWalkTest {
             for (w in 0 until b.plan.windows) {
                 assertEquals("${b.theme} tower window $w", WindowOccupants.isOccupied(seed, b.buildingSeed, w, b.deal.windowCount, b.kind, 1f, b.deal.peopleWindows), people and (1 shl w) != 0)
             }
-            assertTrue("${b.theme}: a tower's people never move", b.plan.states.all { it == b.plan.states[0] })
+            if (b.plan.states.any { it != b.plan.states[0] }) towersMoving++
         }
         assertTrue("towers: $towers", towers >= 24)
+        assertTrue("towers whose people move: $towersMoving of $towers", towersMoving >= towers / 2)
     }
 
     @Test
@@ -663,7 +668,7 @@ class WindowWalkTest {
     }
 
     /**
-     * **A building stops asking who walked once its longest walk is over** (v5.12C, the cost of the walk):
+     * **A building stops asking who walked once its longest walk is over** (the cost of the walk):
      * [WindowWalk.figuresAt] looks for the roster's walker only while the seconds since the last change are
      * under [WindowWalk.Layout.longestMove]. That is a shortcut and not a rule only if no move of the building
      * lasts longer: every pair of windows is asked here, and the longest of them is the number.
@@ -686,7 +691,7 @@ class WindowWalkTest {
             assertEquals("${b.theme} ${b.kind}: the longest move", longest, layout.longestMove, 0.0)
             // And a frame past it the figures are those of a building whose walker has arrived: everybody
             // standing. (At the very instant the longest walk ends, its walker may still be a hair short of the
-            // end in floating point, flagged walking at the window they arrive at, as before v5.12C.)
+            // end in floating point, flagged walking at the window they arrive at.)
             val p = b.plan
             if (p.people == 0 || layout.windows < 2) continue
             val figures = WindowWalk.Figures()
@@ -699,7 +704,7 @@ class WindowWalkTest {
     }
 
     /**
-     * **The renderer reads a house's lights on the clock its figures were filled at** (v5.12C): once for the
+     * **The renderer reads a house's lights on the clock its figures were filled at**: once for the
      * building, [WindowWalk.litAmount] with the [WindowWalk.Figures], not once a pane. The two forms must give
      * the same light to the bit at every frame across the changes -- the crowded houses too, where a walker
      * takes the light along.
