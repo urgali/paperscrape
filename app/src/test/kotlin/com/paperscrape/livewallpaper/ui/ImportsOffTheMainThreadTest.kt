@@ -20,9 +20,9 @@ class ImportsOffTheMainThreadTest {
     private val calls = mapOf(
         "ui/AdvancedScreen.kt" to listOf(
             "BoundedImport.readText(", "backupRepository.preview(", "backupRepository.import(", "backupRepository.export()",
-            "openOutputStream(",
+            "WholeFileExport.write(",
         ),
-        "ui/ThemeGalleryScreen.kt" to listOf("BoundedImport.readText(", "parseThemeShare(", "openOutputStream(", ".toJsonString()"),
+        "ui/ThemeGalleryScreen.kt" to listOf("BoundedImport.readText(", "parseThemeShare(", "WholeFileExport.write(", ".toJsonString()"),
     )
 
     @Test

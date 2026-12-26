@@ -80,7 +80,7 @@ class ProviderLimitMessageTest {
             LiveWeatherStatus.of(
                 enabled = true,
                 hasLocation = true,
-                result = WeatherFetchResult.Failed((keyRefused as HttpOutcome.Error).failure, WeatherProviderId.OPEN_METEO),
+                result = WeatherFetchResult.Failed((keyRefused as HttpOutcome.Error).failure),
                 hasSnapshotInEffect = false,
                 previous = LiveWeatherStatus.OK,
             ),
@@ -100,7 +100,7 @@ class ProviderLimitMessageTest {
 
     @Test
     fun `a provider's limit is not said to be a provider that could not be reached`() {
-        val limited = WeatherFetchResult.Failed(WeatherFailure.RATE_LIMITED, WeatherProviderId.OPEN_WEATHER)
+        val limited = WeatherFetchResult.Failed(WeatherFailure.RATE_LIMITED)
         for (previous in LiveWeatherStatus.entries) {
             val alone = LiveWeatherStatus.of(enabled = true, hasLocation = true, result = limited, hasSnapshotInEffect = false, previous = previous)
             val withConditions = LiveWeatherStatus.of(enabled = true, hasLocation = true, result = limited, hasSnapshotInEffect = true, previous = previous)

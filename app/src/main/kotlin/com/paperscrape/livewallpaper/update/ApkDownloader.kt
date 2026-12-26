@@ -12,6 +12,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
+import androidx.core.net.toUri
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -39,7 +40,7 @@ sealed interface DownloadPhase {
     data object Verifying : DownloadPhase
 }
 
-/** How far a download has got, or how it ended. */
+/** How a download ended. */
 sealed interface UpdateDownloadResult {
 
     /** Downloaded, hashed, and the hash matched the release's own checksum file. */
@@ -57,7 +58,7 @@ sealed interface UpdateDownloadResult {
     data object NoChecksumAsset : UpdateDownloadResult
 
     /** The bytes that arrived are not the bytes the release published. */
-    data class ChecksumMismatch(val expected: String, val actual: String) : UpdateDownloadResult
+    data object ChecksumMismatch : UpdateDownloadResult
 
     /** Offline, timed out, an error response, a truncated transfer. */
     data object Failed : UpdateDownloadResult
@@ -79,7 +80,7 @@ object ApkDownloader {
     private const val BUFFER_BYTES = 64 * 1024
 
     /** Where downloads live. One file, replaced each time, so old attempts cannot accumulate. */
-    fun apkFileFor(context: Context, tagName: String): File =
+    private fun apkFileFor(context: Context, tagName: String): File =
         File(updateCacheDir(context), ReleaseAssets.apkNameFor(tagName))
 
     private fun updateCacheDir(context: Context): File =
@@ -90,7 +91,7 @@ object ApkDownloader {
      * rejected; the file handed to the installer stays until it is installed ([pruneInstalled]) or
      * the next download.
      */
-    fun clearCache(context: Context) {
+    private fun clearCache(context: Context) {
         updateCacheDir(context).listFiles()?.forEach { it.delete() }
     }
 
@@ -159,8 +160,9 @@ object ApkDownloader {
      * be tested on the JVM against a local HTTP server: an error response, a truncated body, a
      * checksum that does not match, a server that sends no `Content-Length`, and cancellation.
      *
-     * The Context-taking overload above exists only to decide *where* the file goes; everything
-     * that can fail lives here.
+     * [downloadAndVerify], with the `Context`, picks the release's two files ([UpdateDownloadResult.NoApkAsset],
+     * [UpdateDownloadResult.NoChecksumAsset]), clears the folder and decides where the file goes; the network and
+     * the comparison are here.
      */
     internal suspend fun downloadAndVerifyTo(
         apkUrl: String,
@@ -184,7 +186,7 @@ object ApkDownloader {
             // A file that failed verification is deleted rather than left on disk: nothing should
             // be able to reach the installer by pointing at a leftover.
             target.delete()
-            return@withContext UpdateDownloadResult.ChecksumMismatch(expected, actual)
+            return@withContext UpdateDownloadResult.ChecksumMismatch
         }
         UpdateDownloadResult.Verified(target)
     }
@@ -322,7 +324,7 @@ object ApkInstaller {
     }
 
     /** What the downloaded file claims to be, read without installing it. */
-    fun identify(context: Context, apk: File): ApkIdentity? {
+    private fun identify(context: Context, apk: File): ApkIdentity? {
         val info = context.packageManager.getPackageArchiveInfo(apk.absolutePath, 0) ?: return null
         val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             info.longVersionCode
@@ -330,7 +332,7 @@ object ApkInstaller {
             @Suppress("DEPRECATION")
             info.versionCode.toLong()
         }
-        return ApkIdentity(info.packageName, versionCode, info.versionName)
+        return ApkIdentity(info.packageName, versionCode)
     }
 
     /**
@@ -381,7 +383,7 @@ object ApkInstaller {
     }
 
     /** This app's own installed version code, to compare a download against. */
-    fun installedVersionCode(context: Context): Long {
+    private fun installedVersionCode(context: Context): Long {
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             info.longVersionCode
@@ -411,6 +413,4 @@ object ApkInstaller {
         }
         context.startActivityOrSay(intent, MissingApp.INSTALLER)
     }
-
-    private fun String.toUri(): Uri = Uri.parse(this)
 }

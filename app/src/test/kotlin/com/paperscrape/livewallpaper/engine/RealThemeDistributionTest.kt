@@ -5,19 +5,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The street each **shipped theme** actually shows, measured on that theme's own seed.
+ * The crowd each **shipped theme's** street pavement shows, measured on that theme's own seed.
  *
  * ### Why this class exists next to `PedestrianPopulationTest`
  *
  * That class sweeps hundreds of synthetic seeds and asserts on the aggregate, which is the right
  * way to test a generator and is not enough: a generator can pass every one of those tests and
  * still give a theme six pedestrians who are five girls and a boy, all on one tone, with no adult
- * of either sex -- because a wallpaper does not draw hundreds of seeds. It draws **one**, for as
- * long as the user keeps the theme, and if that one seed's sample is lumpy the lump is what the
- * user sees for ever.
+ * of either sex -- because the street pavement does not walk hundreds of seeds. It walks **one**,
+ * `themeId.hashCode()` on every stretch, for as long as the user keeps the theme, and if that one
+ * seed's sample is lumpy the lump is what the user sees for ever.
  *
- * So every assertion here is made **per theme id**, over exactly the seeds the shipped app uses.
- * A property that holds on average across the catalogue but fails on one theme fails here.
+ * So every assertion here is made **per theme id**, on the street pavement's seed. A property that
+ * holds on average across the catalogue but fails on one theme fails here. The near pavement walks a
+ * crowd of its own on the seed with its salt (`NEAR_PAVEMENT_SEED_SALT`), which only
+ * `PedestrianPopulationTest`'s sweep covers.
  *
  * ### What "no pathological bias" is taken to mean
  *

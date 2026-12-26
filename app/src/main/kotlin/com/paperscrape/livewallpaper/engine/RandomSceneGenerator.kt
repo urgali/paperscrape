@@ -5,7 +5,7 @@ import kotlin.random.Random
 
 /**
  * Generates brand-new, never-preset color themes and object layouts on demand — this is what
- * powers the "Randomize" button in settings, mirroring the classic live-wallpaper feature of
+ * powers *Shuffle a random theme* in settings, mirroring the classic live-wallpaper feature of
  * producing an unlimited number of fresh combinations instead of just cycling fixed presets.
  *
  * Design: a randomized theme's [SceneTheme.id] is the string `"random:<seed>"`. Everything is
@@ -21,13 +21,13 @@ object RandomSceneGenerator {
 
     fun isRandomThemeId(id: String): Boolean = id.startsWith(PREFIX)
 
-    /** Call this from the "Randomize" button — produces a fresh, never-seen-before theme id. */
+    /** The theme id *Shuffle a random theme* in settings picks: a new seed, drawn at random. */
     fun newThemeId(): String = PREFIX + Random.nextInt(0, Int.MAX_VALUE)
 
     private fun seedOf(themeId: String): Int = themeId.removePrefix(PREFIX).toIntOrNull() ?: 0
 
-    private fun hsv(h: Float, s: Float, v: Float, alpha: Int = 0xFF): Int =
-        Color.HSVToColor(alpha, floatArrayOf(((h % 360f) + 360f) % 360f, s.coerceIn(0f, 1f), v.coerceIn(0f, 1f)))
+    private fun hsv(h: Float, s: Float, v: Float): Int =
+        Color.HSVToColor(floatArrayOf(((h % 360f) + 360f) % 360f, s.coerceIn(0f, 1f), v.coerceIn(0f, 1f)))
 
     fun generateTheme(themeId: String): SceneTheme {
         val rnd = Random(seedOf(themeId))
@@ -72,7 +72,7 @@ object RandomSceneGenerator {
             accentColor = accentColor,
             hasFireworks = rnd.nextFloat() < 0.2f,
             // One of the built-in themes' night skies (decision 120), picked by the id: no draw from `rnd`, so
-            // every colour above stays what it was.
+            // it moves none of the colours above.
             starSky = StarSky.forRandom(themeId, ThemeCatalog.ALL),
         )
     }
@@ -91,8 +91,8 @@ object RandomSceneGenerator {
      * scaled into the towers' band. The street never puts a building twice in four places in a row, so a tile
      * of four places or fewer never shows two alike on a screen; a random theme rolls up to six objects, and five
      * places in one tile -- about three random themes in a million, the first of them `random:23018`
-     * (`StorefrontStreetTest`) -- is what this rules out rather than leaves to chance. The random sequence is
-     * untouched: everything else about the theme is what it always was.
+     * (`StorefrontStreetTest`) -- is what this rules out rather than leaves to chance. It draws nothing from the
+     * random sequence, so everything else about the theme is as the sequence makes it.
      */
     internal fun atMostFourPlaces(objects: List<StaticSceneObject>): List<StaticSceneObject> {
         var places = 0
@@ -113,8 +113,8 @@ object RandomSceneGenerator {
     internal class Born(val staticObjects: List<StaticSceneObject>, val carCount: Int, internal val rnd: Random)
 
     /**
-     * The street [themeId] is born with ([Born]), or with the month's [salt] ([SceneDay.monthSalt]) the street it is made
-     * again with that month; the random sequence is [generateLayout]'s, which goes on from it.
+     * The street [themeId] is born with ([Born]), or with a stretch's [salt] ([EndlessStreets.randomStreet]) that stretch's
+     * objects; with salt 0 the random sequence is [generateLayout]'s, which goes on from it.
      */
     internal fun born(themeId: String, salt: Int = 0): Born {
         // XOR a constant so the layout's random sequence diverges from the theme's, even though
@@ -140,14 +140,10 @@ object RandomSceneGenerator {
         return Born(atMostFourPlaces(staticObjects), carCount, rnd)
     }
 
-    /**
-     * [themeId]'s street: with the month's [salt] ([SceneDay.monthSalt]) its static objects are the month's ([born]); its
-     * cars are always those it was born with, rolled on from the sequence of salt 0.
-     */
-    fun generateLayout(themeId: String, accentColor: Int, salt: Int = 0): SceneObjectLayout {
+    /** The street [themeId] is born with: its static objects ([born]) and its cars, rolled on from the same sequence. */
+    fun generateLayout(themeId: String, accentColor: Int): SceneObjectLayout {
         val born = born(themeId)
         val rnd = born.rnd
-        val placed = if (salt == 0) born.staticObjects else born(themeId, salt).staticObjects
         val rolled = (0 until born.carCount).map { index ->
             // Lane, speed and direction are the canonical ones, not rolls of their own. A random
             // lane y would put chaos-theme cars on a band of their own that the road would then be
@@ -168,12 +164,12 @@ object RandomSceneGenerator {
 
         // The per-type cap is applied *after* the roll rather than in place of it, so the random
         // sequence this generator consumes is the same as without it and a chaos theme keeps its
-        // colours. Two fire engines in a two-car theme is the same defect the catalogue's own
-        // cap closes, and a chaos theme is where it would read worst.
+        // colours. The cap keeps a random theme's stored types to at most one of each special type,
+        // as the catalogue's are; what drives on the road is the deck's card (decision 123).
         // See `SceneObjectCatalog.capSpecialsToOnePerType`.
         val capped = SceneObjectCatalog.capSpecialsToOnePerType(rolled.map { it.type })
         val cars = rolled.mapIndexed { index, car -> car.copy(type = capped[index]) }
 
-        return SceneObjectLayout(staticObjects = placed, cars = cars)
+        return SceneObjectLayout(staticObjects = born.staticObjects, cars = cars)
     }
 }

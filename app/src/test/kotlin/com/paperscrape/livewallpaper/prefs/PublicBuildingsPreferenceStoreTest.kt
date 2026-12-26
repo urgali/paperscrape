@@ -8,10 +8,15 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.paperscrape.livewallpaper.engine.CustomThemeData
+import com.paperscrape.livewallpaper.engine.CustomThemeEntry
+import com.paperscrape.livewallpaper.engine.CustomThemeRegistry
 import com.paperscrape.livewallpaper.engine.DEFAULT_BUSINESS_CLOSE_HOUR
 import com.paperscrape.livewallpaper.engine.DEFAULT_BUSINESS_OPEN_HOUR
 import com.paperscrape.livewallpaper.engine.ObjectVariantConfig
 import com.paperscrape.livewallpaper.engine.SceneCustomization
+import com.paperscrape.livewallpaper.engine.SceneObjectCatalog
+import com.paperscrape.livewallpaper.engine.ThemeCatalog
 import com.paperscrape.livewallpaper.engine.defaultCustomizationFor
 import com.paperscrape.livewallpaper.engine.toJson
 import java.io.File
@@ -19,9 +24,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -85,6 +93,11 @@ class PublicBuildingsPreferenceStoreTest {
 
     private fun colours(c: ObjectVariantConfig) = intArrayOf(c.colorDay1, c.colorNight1, c.colorDay2, c.colorNight2).toList()
 
+    /** A theme's archive as the 5.12 wrote it: without the public buildings' four keys. */
+    private fun JSONObject.asWrittenBy512(): JSONObject = apply {
+        remove("publics"); remove("publicHoursEnabled"); remove("publicOpenHour"); remove("publicCloseHour")
+    }
+
     @Test
     fun `shops' colours changed by hand are found on the public buildings, with the shops' hours`() = runBlocking {
         plantLiveEditBy512("autumn", mine, Triple(true, 10.5f, 18.75f))
@@ -116,12 +129,8 @@ class PublicBuildingsPreferenceStoreTest {
                 shops = it.shops.copy(colorDay1 = mine[0], colorNight1 = mine[1], colorDay2 = mine[2], colorNight2 = mine[3]),
                 shopHoursEnabled = true, shopOpenHour = 7f, shopCloseHour = 13.5f,
             )
-        }.toJson().apply {
-            remove("publics"); remove("publicHoursEnabled"); remove("publicOpenHour"); remove("publicCloseHour")
-        }
-        val untouched = defaultCustomizationFor("beach").toJson().apply {
-            remove("publics"); remove("publicHoursEnabled"); remove("publicOpenHour"); remove("publicCloseHour")
-        }
+        }.toJson().asWrittenBy512()
+        val untouched = defaultCustomizationFor("beach").toJson().asWrittenBy512()
         store.edit {
             it[stringPreferencesKey("theme_customization_christmas")] = changed.toString()
             it[stringPreferencesKey("theme_customization_beach")] = untouched.toString()
@@ -181,38 +190,36 @@ class PublicBuildingsPreferenceStoreTest {
     @Test
     fun `a theme of the user's own read before the saved themes arrive is read again when they do`() = runBlocking {
         val id = "custom:copy-of-autumn"
-        val autumn = com.paperscrape.livewallpaper.engine.ThemeCatalog.byId("autumn")
-        val untouched = defaultCustomizationFor("autumn").toJson().apply {
-            remove("publics"); remove("publicHoursEnabled"); remove("publicOpenHour"); remove("publicCloseHour")
-        }
-        com.paperscrape.livewallpaper.engine.CustomThemeRegistry.update(com.paperscrape.livewallpaper.engine.CustomThemeData.EMPTY)
+        val autumn = ThemeCatalog.byId("autumn")
+        val untouched = defaultCustomizationFor("autumn").toJson().asWrittenBy512()
+        CustomThemeRegistry.update(CustomThemeData.EMPTY)
         try {
             store.edit { it[stringPreferencesKey("theme_customization_$id")] = untouched.toString() }
             // One collector that lives across the arrival, as the wallpaper's and the settings screen's do: a
             // fresh `first()` would read the store again and see the registry as it is by then.
-            val latest = kotlinx.coroutines.flow.MutableStateFlow<WallpaperSettings?>(null)
+            val latest = MutableStateFlow<WallpaperSettings?>(null)
             val collector = scope.launch { prefs.settingsFlow.collect { latest.value = it } }
-            val before = kotlinx.coroutines.withTimeout(5_000) { latest.first { it != null }!! }.themeCustomizations.getValue(id)
+            val before = withTimeout(5_000) { latest.first { it != null }!! }.themeCustomizations.getValue(id)
             assertEquals("not known yet: the shops' colours, the look the school had", colours(before.shops), colours(before.publics))
-            com.paperscrape.livewallpaper.engine.CustomThemeRegistry.update(
-                com.paperscrape.livewallpaper.engine.CustomThemeData(
+            CustomThemeRegistry.update(
+                CustomThemeData(
                     customThemes = listOf(
-                        com.paperscrape.livewallpaper.engine.CustomThemeEntry(
+                        CustomThemeEntry(
                             id, "Copy", autumn.copy(id = id, displayName = "Copy"),
-                            com.paperscrape.livewallpaper.engine.SceneObjectCatalog.layoutFor("autumn", autumn.accentColor),
+                            SceneObjectCatalog.layoutFor("autumn", autumn.accentColor),
                             defaultCustomizationFor("autumn"),
                         ),
                     ),
                 ),
             )
             val wanted = colours(defaultCustomizationFor("autumn").publics)
-            val after = kotlinx.coroutines.withTimeout(5_000) {
+            val after = withTimeout(5_000) {
                 latest.first { it != null && colours(it.themeCustomizations.getValue(id).publics) == wanted }!!
             }
             collector.cancel()
             assertEquals("known: shops never changed, so the theme's new pair", wanted, colours(after.themeCustomizations.getValue(id).publics))
         } finally {
-            com.paperscrape.livewallpaper.engine.CustomThemeRegistry.update(com.paperscrape.livewallpaper.engine.CustomThemeData.EMPTY)
+            CustomThemeRegistry.update(CustomThemeData.EMPTY)
         }
     }
 

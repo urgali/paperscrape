@@ -173,12 +173,16 @@ class UpdateLocationNowTest {
             "private suspend fun deviceFix(kind: DeviceLocationKind, force: () -> Boolean): DeviceFixAnswer =",
             "LocationRequestLock.withLock { locationProvider().currentFix(kind, forceRequest = force()) }",
         )
-        val ask = engine.indexOf("val answer = deviceFix(kind) { userChoseDeviceSource }")
+        val ask = engine.indexOf("val answer = deviceFix(kind) { DeviceSourceChoice.pending }")
         assertTrue("the collector's search hands the choice in as that function", ask >= 0)
-        val spend = engine.indexOf("if (answer.consulted) userChoseDeviceSource = false")
+        val spend = engine.indexOf("if (answer.consulted) DeviceSourceChoice.pending = false")
         assertTrue("and spends it only once the phone was consulted, after the answer", spend > ask)
         assertEquals("every ask of the engine goes through deviceFix", 1, engine.count { ".currentFix(" in it })
         val page = codeLines(source("ui/WeatherTimeScreen.kt"))
+        assertTrue(
+            "the wait after a failed place name is counted on the clock nobody sets",
+            page.contains("nowMillis = SystemClock.elapsedRealtime(),") && page.none { it.contains("nowMillis = System.currentTimeMillis()") },
+        )
         assertTrue("val found = DeviceLocationProvider(context.applicationContext).positionNow(kind)" in page)
         assertTrue("the page asks only through positionNow", page.none { ".currentFix(" in it })
         val provider = codeLines(source("location/DeviceLocationProvider.kt"))
@@ -189,7 +193,7 @@ class UpdateLocationNowTest {
      * **The engine's side of a refresh ask** (decision 111): when the page's ask changes, after the engine's first
      * settings, the saved position is taken for the sun times, the last request's place and time are forgotten -- so
      * the weather is asked at the next pass on screen whatever the distance (decision 101's 3 km rule not applied), of the
-     * provider and not from the answer the hidden hour's job kept (`weatherAskAnew`, decision 99) -- and the loop is woken.
+     * provider and not from the answer the hidden hour's job kept before it (`weatherKeptSince`, decision 99) -- and the loop is woken.
      */
     @Test
     fun `a refresh ask makes the engine forget the last request's place and time`() {
@@ -201,13 +205,20 @@ class UpdateLocationNowTest {
             "val kind = requestedSource.deviceKind",
             "if (kind != null && newSettings.syncWithRealTime && deviceAccess(kind).mayUsePosition) {",
             "savedDeviceFix()?.let { updateSunTimesFromLocation(it) }",
+            "positionFoundOffScreen()",
             "}",
             "lastWeatherFetchLocation = null",
             "lastWeatherFetchElapsed = Long.MIN_VALUE / 4",
-            "weatherAskAnew = true",
+            "weatherKeptSince = System.currentTimeMillis()",
             "weatherWakeUp.trySend(Unit)",
             "}",
             "settingsApplied = true",
+        )
+        assertLinesInARow(
+            "off screen alone, and only the answer that no position came",
+            engine,
+            "private fun positionFoundOffScreen() {",
+            "if (!onScreen && lastLocationFix != null && publishedWeatherStatus == LiveWeatherStatus.NO_LOCATION) forgetPublishedWeatherStatus()",
         )
     }
 

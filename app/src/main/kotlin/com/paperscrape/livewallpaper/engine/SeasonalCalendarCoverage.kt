@@ -5,74 +5,57 @@ import java.time.MonthDay
 /**
  * What a calendar looks like when you walk every day of the year through it.
  *
- * Both the settings screen and the tests ask the same two questions — *does anything claim this day
- * twice* and *does anything claim it at all* — and they ask them the same way, by enumeration over
- * [CalendarSpan.ALL_DAYS]. Endpoint arithmetic is the other way to answer, and it is how the
- * pre-v4 table came to have Christmas and New Year both claiming 30 and 31 December with only list
- * ordering deciding between them.
+ * Two questions are asked of a calendar — *does anything claim this day twice* ([conflictsFor]) and *does anything
+ * claim it at all* ([coverage]) — and both are answered by enumeration over [CalendarSpan.ALL_DAYS]. Endpoint
+ * arithmetic on wrapping spans is the other way to answer, and it can let two windows claim one day with only list
+ * order deciding between them.
  */
 data class CalendarCoverage(
     /** Days no season covers. Occasions are not consulted: an occasion is not a floor. */
     val uncoveredDays: List<MonthDay>,
-    /** Days claimed by more than one window of the same tier, with the windows that claim them. */
-    val conflicts: List<CalendarConflict>,
 ) {
     val hasGaps: Boolean get() = uncoveredDays.isNotEmpty()
-    val hasConflicts: Boolean get() = conflicts.isNotEmpty()
-    val isSound: Boolean get() = !hasGaps && !hasConflicts
 
     /** Uncovered days collapsed into contiguous runs, for a sentence a person can read. */
     val uncoveredRuns: List<ClosedRange<MonthDay>> get() = runsOf(uncoveredDays)
 }
 
-data class CalendarConflict(val day: MonthDay, val windows: List<CalendarWindow>)
-
 /**
- * Walks the year and reports gaps and same-tier overlaps.
+ * Walks the year and reports the days no season covers.
  *
- * **Easter is excluded from the conflict check, deliberately.** It is first in precedence and wins
- * wherever it lands, and it moves by up to five weeks between years — so "does Easter overlap
- * Halloween" has no year-free answer, and a validator that produced one would be inventing it.
- * Because Easter wins anyway, a collision resolves itself: the day comes back Easter, which is what
- * the precedence says it should. Nothing is being tolerated here that could surprise anybody.
- *
- * **Gaps are reported, not forbidden.** [SeasonalThemeRules.themeForDate] answers `null` for an
- * uncovered day and the caller falls back to the theme the user picked by hand, so a gap costs the
- * automatic setting a day rather than breaking anything. The screen lets a user make one (the
- * maintainer's decision, v5.1) and says so; this function only says where they are.
+ * **Gaps are reported, not forbidden.** [SeasonalThemeRules.themeForDate] answers `null` for a day
+ * no window covers and the caller falls back to the theme the user picked by hand, so a gap costs
+ * the automatic setting a day rather than breaking anything. The screen lets a user make one and
+ * says so; this function only says where they are.
  */
-fun SeasonalCalendar.coverage(): CalendarCoverage {
-    val uncovered = ArrayList<MonthDay>()
-    val conflicts = ArrayList<CalendarConflict>()
-
-    for (day in CalendarSpan.ALL_DAYS) {
-        val seasons = CalendarWindow.SEASONS.filter { day in spanFor(it) }
-        if (seasons.isEmpty()) uncovered += day
-        if (seasons.size > 1) conflicts += CalendarConflict(day, seasons)
-
-        val occasions = CalendarWindow.OCCASIONS.filter { !it.isComputed && day in spanFor(it) }
-        if (occasions.size > 1) conflicts += CalendarConflict(day, occasions)
-    }
-    return CalendarCoverage(uncoveredDays = uncovered, conflicts = conflicts)
-}
+fun SeasonalCalendar.coverage(): CalendarCoverage =
+    CalendarCoverage(uncoveredDays = CalendarSpan.ALL_DAYS.filter { day -> CalendarWindow.SEASONS.none { day in spanFor(it) } })
 
 /**
  * The windows [proposed] would collide with if [window] were moved there — same tier only.
  *
  * This is the settings screen's gate: it is asked **before** an edit is committed, so the
  * overlapping state is never reachable rather than being detected and corrected afterwards.
- * Returns empty for Easter, which has no span and is exempt (see [coverage]).
+ *
+ * **Easter is exempt, deliberately**: it has no span, it is first in precedence and wins wherever it lands, and it moves
+ * by up to five weeks between years — so "does Easter overlap Halloween" has no year-free answer, and a validator that
+ * produced one would be inventing it. A collision resolves itself: the day comes back Easter.
  */
 fun SeasonalCalendar.conflictsFor(window: CalendarWindow, proposed: CalendarSpan): List<CalendarWindow> {
     if (window.isComputed) return emptyList()
     val siblings = CalendarWindow.entries.filter {
         it != window && !it.isComputed && it.tier == window.tier
     }
-    return siblings.filter { other ->
-        val otherSpan = spanFor(other)
-        CalendarSpan.ALL_DAYS.any { it in proposed && it in otherSpan }
-    }
+    return siblings.filter { ClothesCalendar.overlapping(proposed, spanFor(it)) }
 }
+
+/**
+ * Whether the settings screen would refuse this calendar: a moved window sharing a day with another of its tier, which
+ * [conflictsFor] keeps any edit from reaching. A stored or imported calendar like that reads as no calendar the page could
+ * write (extends decision 162); every calendar the page wrote is not refused.
+ */
+val SeasonalCalendar.refusedBySettings: Boolean
+    get() = spans.any { (window, span) -> conflictsFor(window, span).isNotEmpty() }
 
 /** Days a move would leave with no season under them, for the screen to warn about. */
 fun SeasonalCalendar.gapsAfter(window: CalendarWindow, proposed: CalendarSpan): List<MonthDay> =

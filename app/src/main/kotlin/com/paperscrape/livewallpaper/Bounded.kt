@@ -5,15 +5,13 @@ import java.io.Reader
 /**
  * Reads at most [limit] characters, or returns `null` if the source has more.
  *
- * **The shared helper for how much of somebody else's data this app will hold.** Five callers
- * used `readText()` with no bound at all: the two document importers on a `Uri` the user picks from
- * any provider on the device (BCK-04), and the three HTTP bodies — the release list, the geocoder
- * and the weather providers (SEC-03). None of them is ever legitimately large, and none of them
- * checked. A wrong file picked from a downloads folder, or a server answering with something other
- * than JSON, is an `OutOfMemoryError` on the settings screen or in the wallpaper process.
- * Two reads bypassed it until v5.8C (found by the v5.8B comment audit): the backup Restore step,
- * which re-opened the file and read it again unbounded -- it now imports the text the preview
- * read -- and `ApkDownloader.fetchText` for the release checksum file, now capped like the rest.
+ * **The shared helper for how much of a document or an answer this app will hold.** It reads the
+ * documents the two importers open from a `Uri` the user picks from any provider on the device and the
+ * scene's own file (both through `prefs.BoundedImport`), and the HTTP bodies: the release list, the
+ * release checksum file, the geocoder's places, the weather providers' conditions and, with a cap of
+ * its own, a weather provider's error body. None of them is ever legitimately large. A wrong file
+ * picked from a downloads folder, or a server answering with something other than JSON, would otherwise
+ * be an `OutOfMemoryError` on the settings screen or in the wallpaper process.
  *
  * Returning `null` rather than truncating is deliberate: a truncated JSON document is a *parse*
  * failure whose message would blame the syntax, and every caller already has a "this is not
@@ -33,16 +31,12 @@ internal fun Reader.readAtMost(limit: Int): String? {
 }
 
 /**
- * The cap for the HTTP responses this app reads into memory through [readAtMost] (SEC-03).
+ * The cap for the HTTP bodies this app reads into memory through [readAtMost]: the release list, the
+ * release checksum file, the geocoder's places and the weather providers' conditions.
  *
- * The three bodies are a GitHub releases page, a geocoder's few candidate places, and a weather
- * provider's current conditions. The largest is the releases page: GitHub's thirty releases a page
- * read 252 KB on 2026-10-03 (v5.10D; this line said "tens of kilobytes"), and a release adds about
- * eight. A megabyte is past any of them and far below a problem; the update check reads the list a
+ * The largest is the releases page: GitHub's thirty releases a page read 252 KB, and a release adds
+ * about 8 KB. A megabyte is past any of them and far below a problem; the update check reads the list a
  * page at a time, and a page that ever outgrew it would read as "GitHub didn't answer", not as a
  * crash.
- *
- * A fourth body, the release checksum file (`ApkDownloader.fetchText`), reads through the same
- * cap since v5.8C.
  */
 internal const val MAX_HTTP_BODY_CHARS = 1_000_000

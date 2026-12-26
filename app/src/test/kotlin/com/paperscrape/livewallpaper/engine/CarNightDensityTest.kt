@@ -9,7 +9,7 @@ import org.junit.Test
 /**
  * The cars' night density: the pedestrians' model, replicated exactly.
  *
- * Three halves are pinned. The **blend**: the density in force crossfades linearly on `dayBlend`
+ * Three things are pinned. The **blend**: the density in force crossfades linearly on `dayBlend`
  * through the same [PeopleDensity.at] the pedestrians use, and feeds the count — there is no
  * parallel threshold. The **upgrade rule**: a payload or preference store with no night key
  * resolves the night density to its own daytime value, so an update keeps the scene the stored
@@ -91,27 +91,16 @@ class CarNightDensityTest {
         assertFalse("and the towers'", loaded.towerHoursEnabled)
     }
 
+    /** The opening hours' round trip is `OpeningHoursGroupsTest`'s. */
     @Test
-    fun `a payload round-trips the night density and both groups of opening hours`() {
+    fun `a payload round-trips the night density`() {
         val defaults = SceneCustomization.DEFAULT
         val set = defaults.copy(
             cars = defaults.cars.copy(density = 0.9f),
             carsNightDensity = 0.15f,
-            shopHoursEnabled = true,
-            shopOpenHour = 8.25f,
-            shopCloseHour = 1.75f,
-            towerHoursEnabled = false,
-            towerOpenHour = 7.5f,
-            towerCloseHour = 19f,
         )
         val loaded = sceneCustomizationFromJson(JSONObject(set.toJson().toString()))
         assertEquals(0.15f, loaded.carsNightDensity, 1e-6f)
-        assertTrue(loaded.shopHoursEnabled)
-        assertEquals(8.25f, loaded.shopOpenHour, 1e-6f)
-        assertEquals(1.75f, loaded.shopCloseHour, 1e-6f)
-        assertFalse(loaded.towerHoursEnabled)
-        assertEquals(7.5f, loaded.towerOpenHour, 1e-6f)
-        assertEquals(19f, loaded.towerCloseHour, 1e-6f)
     }
 
     // ---------------------------------------------------------------- structural consequence

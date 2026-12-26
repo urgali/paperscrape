@@ -8,9 +8,9 @@ package com.paperscrape.livewallpaper.engine
  *
  * The render loop reads its inputs -- the surface, the visibility, the queued events, a trim -- with
  * no lock held, decides there is nothing to draw, and then parks. A wake that lands between the read
- * and the park would find nobody waiting, and the thread would sleep through it. Until v5.10B the
- * park therefore had a 200 ms timeout, which bounded the loss and cost five wake-ups a second for as
- * long as the wallpaper stayed hidden (v5.10A: 5.1 a second with the screen off, 0.145 % of a core).
+ * and the park would find nobody waiting, and the thread would sleep through it. A timeout on the
+ * park would only bound the loss, at a cost: with 200 ms, five wake-ups a second for as long as the
+ * wallpaper stays hidden.
  *
  * Here every [wake] adds one to [generation] under [lock]. The loop reads [generation] **before** it
  * reads its inputs, and [parkLocked] waits only if the count has not moved since: a wake that came

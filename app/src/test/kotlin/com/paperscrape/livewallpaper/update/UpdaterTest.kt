@@ -122,27 +122,27 @@ class ApkSafetyTest {
 
     @Test
     fun `a newer build of this app is allowed`() {
-        val verdict = ApkSafety.verdict(app, 14, ApkIdentity(app, 15, "2.11"), signedByThisApp = true)
+        val verdict = ApkSafety.verdict(app, 14, ApkIdentity(app, 15), signedByThisApp = true)
         assertSame(InstallVerdict.Allowed, verdict)
     }
 
     @Test
     fun `another app is refused, however well it verified`() {
-        val verdict = ApkSafety.verdict(app, 14, ApkIdentity("com.example.other", 99, "9.9"), signedByThisApp = true)
+        val verdict = ApkSafety.verdict(app, 14, ApkIdentity("com.example.other", 99), signedByThisApp = true)
         assertTrue(verdict is InstallVerdict.WrongPackage)
         assertEquals(app, (verdict as InstallVerdict.WrongPackage).expected)
     }
 
     @Test
     fun `an older build is refused`() {
-        val verdict = ApkSafety.verdict(app, 14, ApkIdentity(app, 13, "2.9"), signedByThisApp = true)
+        val verdict = ApkSafety.verdict(app, 14, ApkIdentity(app, 13), signedByThisApp = true)
         assertTrue(verdict is InstallVerdict.NotNewer)
         assertEquals(13L, (verdict as InstallVerdict.NotNewer).found)
     }
 
     @Test
     fun `the same build is refused - it is not an update`() {
-        assertTrue(ApkSafety.verdict(app, 14, ApkIdentity(app, 14, "2.10"), signedByThisApp = true) is InstallVerdict.NotNewer)
+        assertTrue(ApkSafety.verdict(app, 14, ApkIdentity(app, 14), signedByThisApp = true) is InstallVerdict.NotNewer)
     }
 
     @Test
@@ -156,31 +156,30 @@ class ApkSafetyTest {
      */
     @Test
     fun `a release apk is not an update to the debug build`() {
-        val verdict = ApkSafety.verdict("$app.debug", 14, ApkIdentity(app, 15, "2.11"), signedByThisApp = true)
+        val verdict = ApkSafety.verdict("$app.debug", 14, ApkIdentity(app, 15), signedByThisApp = true)
         assertTrue(verdict is InstallVerdict.WrongPackage)
     }
-    // ------------------------------------------------------------------ SEC-01: signature
+    // ------------------------------------------------------------------ the signature
 
     /**
      * A correctly named, newer build that somebody else signed is refused before the prompt.
      *
      * The SHA-256 the download is checked against is published on the same release the file comes
-     * from, so it proves the bytes arrived intact and nothing about who produced them. A repository
-     * or CI in the wrong hands serves a matching pair and reached the user's install prompt with the
-     * app calling it verified. Android refuses a differently-signed update at install time, so the
-     * outcome was a confusing failure rather than a silent compromise -- but the app was the one
-     * making the claim, and now the app is the one checking it.
+     * from, so it proves the bytes arrived intact and nothing about who produced them: a repository
+     * or CI in the wrong hands serves a matching pair. Android refuses a differently-signed update at
+     * install time, but only after the app has called the file verified; the app makes that claim,
+     * so the app checks the signature before the prompt.
      */
     @Test
     fun `a differently signed build is refused`() {
-        val verdict = ApkSafety.verdict(app, 14, ApkIdentity(app, 15, "2.11"), signedByThisApp = false)
+        val verdict = ApkSafety.verdict(app, 14, ApkIdentity(app, 15), signedByThisApp = false)
         assertSame(InstallVerdict.WrongSignature, verdict)
     }
 
     @Test
     fun `a signature that cannot be read is refused, not waved through`() {
         // `null` is "could not verify", and the one thing not to do with that is treat it as a pass.
-        val verdict = ApkSafety.verdict(app, 14, ApkIdentity(app, 15, "2.11"), signedByThisApp = null)
+        val verdict = ApkSafety.verdict(app, 14, ApkIdentity(app, 15), signedByThisApp = null)
         assertSame(InstallVerdict.WrongSignature, verdict)
     }
 
@@ -189,74 +188,25 @@ class ApkSafetyTest {
         // Ordering: a user can understand "that is a different app" and act on it. A signature
         // mismatch on an otherwise correct build means something is wrong upstream, so it is the
         // last thing checked and the last thing reported.
-        val verdict = ApkSafety.verdict(app, 14, ApkIdentity("com.example.other", 99, "9.9"), signedByThisApp = false)
+        val verdict = ApkSafety.verdict(app, 14, ApkIdentity("com.example.other", 99), signedByThisApp = false)
         assertTrue(verdict is InstallVerdict.WrongPackage)
     }
 
     @Test
     fun `an older build still wins over the signature`() {
-        val verdict = ApkSafety.verdict(app, 14, ApkIdentity(app, 13, "2.9"), signedByThisApp = false)
+        val verdict = ApkSafety.verdict(app, 14, ApkIdentity(app, 13), signedByThisApp = false)
         assertTrue(verdict is InstallVerdict.NotNewer)
-    }
-}
-
-/** Version comparison, at the point where it decides whether to offer an update at all. */
-class UpdateVersionComparisonTest {
-
-    private fun newer(latest: String, current: String): Boolean {
-        val a = AppVersion.parse(latest) ?: return false
-        val b = AppVersion.parse(current) ?: return false
-        return a > b
-    }
-
-    @Test
-    fun `a newer minor is offered`() {
-        assertTrue(newer("v2.11", "2.10"))
-        assertTrue(newer("v2.10", "2.9"))
-    }
-
-    @Test
-    fun `a newer major is offered`() {
-        assertTrue(newer("v3.0", "2.11"))
-    }
-
-    @Test
-    fun `the same version is not an update`() {
-        assertTrue(!newer("v2.11", "2.11"))
-    }
-
-    @Test
-    fun `an older release is not an update`() {
-        assertTrue(!newer("v2.9", "2.11"))
-    }
-
-    /** The pre-release tags. Read as major 73, one of these would "update" every user backwards. */
-    @Test
-    fun `legacy integer tags are unreadable and therefore invisible`() {
-        assertNull(AppVersion.parse("v73"))
-        assertNull(AppVersion.parse("74"))
-        assertTrue(!newer("v73", "2.11"))
-    }
-
-    @Test
-    fun `a malformed tag is unreadable`() {
-        assertNull(AppVersion.parse("v2.11.3"))
-        assertNull(AppVersion.parse("release-2.11"))
-        assertNull(AppVersion.parse("v2.x"))
-        assertNull(AppVersion.parse(""))
     }
 }
 
 /** Whether a release can be installed from inside the app at all. */
 class UpdateInfoInstallabilityTest {
 
-    private val version = AppVersion.parse("2.11")!!
     private val apk = ReleaseAsset("PaperScrape-v2.11.apk", "https://example.test/a.apk")
     private val checksum = ReleaseAsset("PaperScrape-v2.11.apk.sha256", "https://example.test/a.sha256")
 
     private fun info(apk: ReleaseAsset?, checksum: ReleaseAsset?) = UpdateInfo(
         tagName = "v2.11",
-        version = version,
         releasePageUrl = "https://github.com/urgali/paperscrape/releases/tag/v2.11",
         releaseNotes = null,
         apkAsset = apk,

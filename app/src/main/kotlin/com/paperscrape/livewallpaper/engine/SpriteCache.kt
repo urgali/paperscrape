@@ -6,14 +6,10 @@ import android.graphics.BitmapFactory
 import androidx.annotation.DrawableRes
 
 /**
- * Decodes each sprite resource once and caches the result, releasing it again under memory
- * pressure or once the GPU backend has uploaded it ([release]) --
- * this is the whole point of the pilot sprite-rendering conversion aa asked for (houses,
- * buildings, trees, palm trees so far): decode the pixels once at asset-prep time (this app's own
- * `gen_sprites.py`, not committed -- only the resulting PNGs under `res/drawable-nodpi/` are),
- * cache the resulting [Bitmap] once here, and every frame after that is just `canvas.drawBitmap`
- * (a blit) instead of re-walking a `Path` with antialiasing on every single frame like the
- * previous vector-drawn version did.
+ * Decodes each sprite resource once and keeps the [Bitmap], releasing it again under memory
+ * pressure or once the GPU backend has uploaded it ([release]). The sprites are PNGs under
+ * `res/drawable-nodpi/`, so drawing one is a blit of pixels decoded once, not a `Path` walked with
+ * antialiasing every frame.
  *
  * A plain object rather than something tied to a particular renderer instance's lifecycle:
  * [Bitmap]s decoded from resources are immutable and resource IDs are stable for the whole
@@ -26,8 +22,9 @@ import androidx.annotation.DrawableRes
  *
  * Every sprite here is re-decodable from resources, so nothing needs to be kept: the only cost of
  * dropping one is decoding it again the next time it is drawn. That makes the cache a good citizen
- * under pressure, and holding ~32 MB of it unconditionally made this process a preferred victim of
- * the low-memory killer -- which for a live wallpaper means the user's home screen goes black.
+ * under pressure; holding every decoded sprite unconditionally (`SpriteGeometryTest.decodedByteBudget`
+ * measures what the set decodes to) would make this process a preferred victim of the low-memory
+ * killer -- which for a live wallpaper means the user's home screen goes black.
  *
  * [onTrimMemory] applies [MemoryPressurePolicy], evicting least-recently-drawn sprites down to a
  * fraction of current usage, or everything when the process is a kill candidate. Sprites are
@@ -37,13 +34,10 @@ import androidx.annotation.DrawableRes
  *
  * ## Synchronisation
  *
- * Every mutating path is guarded by the cache's own monitor. This used to be unsynchronised, and
- * that was correct while the only caller was a render loop on the main looper, where `onTrimMemory`
- * is delivered too — a trim could not interleave with a draw. The GPU renderer moved drawing onto a
- * per-engine render thread, and a process can host two engines at once, so there are now up to three
- * threads reaching this object: two render threads decoding sprites and the main thread delivering
- * memory-pressure signals. The lock is the direct consequence of that change, taken with it rather
- * than after it.
+ * Every mutating path is guarded by the cache's own monitor, because several threads reach this
+ * object: each GPU engine's render thread decodes sprites (a process can host two engines at once),
+ * and the main thread delivers the memory-pressure signals and draws the `Canvas` fallback and the
+ * settings previews. A trim can therefore come in the middle of another thread's draw.
  *
  * Locking here is cheap in the case that matters. A steady frame is all cache *hits*, and an
  * uncontended monitor on a hit costs a biased/thin-lock acquire and no allocation; the expensive
@@ -52,7 +46,7 @@ import androidx.annotation.DrawableRes
  *
  * `drawable-nodpi` (not a density-specific bucket like `drawable-xxhdpi`) is deliberate -- these
  * sprites are drawn at a fixed "sprite pixels per unit" scale via an explicit `canvas.scale()` at
- * draw time (the single `canvas.scale()` in [SpriteBlitter]'s `blit`, for
+ * draw time (the `canvas.scale()` [SpriteBlitter]'s `blit` makes for
  * [SpriteScale.SCENE_UNITS]). Keeping the assets out of a density bucket avoids Android's automatic
  * density upscaling working against that explicit scale.
  */
@@ -110,10 +104,9 @@ object SpriteCache {
      * Drops the decoded pixels for [resId], which the caller has finished with.
      *
      * The GPU renderer calls this once it has uploaded a sprite into a texture: from then on the
-     * pixels live on the GPU and the CPU copy is a duplicate, and holding both was costing up to
-     * ~17 MB of heap for no benefit. Re-decoding is always available — that is the same property
-     * that makes memory-pressure eviction safe — so the only cost of being wrong here is one
-     * decode.
+     * pixels live on the GPU and the CPU copy is a duplicate, heap held for no benefit. Re-decoding
+     * is always available — that is the same property that makes memory-pressure eviction safe — so
+     * the only cost of being wrong here is one decode.
      *
      * Deliberately *not* folded into [get]: the `Canvas` backend, which the settings preview and
      * the EGL fallback both use, needs the bitmap on every single frame and must not release it.

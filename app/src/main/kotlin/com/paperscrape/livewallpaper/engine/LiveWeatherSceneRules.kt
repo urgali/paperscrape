@@ -10,9 +10,9 @@ package com.paperscrape.livewallpaper.engine
  * forecast, would give a user who had switched clouds off rain from the forecast and no clouds from
  * it, which reads as rain falling out of a clear sky.
  *
- * The settings screen states the contract: *"Real current conditions replace each theme's manual
- * rain/snow/cloud settings automatically, … While the forecast drives the sky, this theme's own Clouds
- * and Rain and snow screens leave those to it"*. Both layers, or neither.
+ * The settings screen states the contract (`live_weather_desc`): *"Real current conditions replace each theme's manual
+ * rain/snow/cloud settings automatically, … While Live Weather is on, this theme's own Clouds and Rain and snow screens
+ * leave those to it"*. Both layers, or neither.
  *
  * **Nothing falls from a sky with no cloud** (`DESIGN_NOTES.md` §12, decision 98): the theme's rain,
  * snow and storm need its clouds ([cloudlessSky]), and a forecast that reports something falling under

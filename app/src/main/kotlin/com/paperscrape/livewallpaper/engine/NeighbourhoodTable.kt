@@ -689,8 +689,8 @@ internal object NeighbourhoodTable {
     )
 
     // **The shop, the two stations and the hospital.** No place of their own in the street: each of
-    // the seven buildings among the houses stands in whichever of the places [StorefrontStreet]
-    // deals it, drawn at that place's metre, so these four have no [SceneSpace.SceneVariant] row
+    // the seven buildings among the houses stands in whichever of the places [BuildingDice]
+    // gives it, drawn at that place's metre, so these four have no [SceneSpace.SceneVariant] row
     // and their `unitsTall` is their own drawing's height (the hospital's the police station's).
     // The stations and the hospital are `WindowBuildingKind.STATION`: street glass, adults only.
     private val SHOP_FAMILY = BuildingFamily(
@@ -734,7 +734,7 @@ internal object NeighbourhoodTable {
     /**
      * The seven buildings that stand among the houses, by what they are: the restaurant, the
      * school and the bar are their size-table rows' families above, the shop, the two stations and the
-     * hospital have none -- each of the seven is drawn in whichever of the places [StorefrontStreet] deals it.
+     * hospital have none -- each of the seven is drawn in whichever of the places [BuildingDice] gives it.
      */
     val STOREFRONTS: Map<Storefront, BuildingFamily> = mapOf(
         Storefront.RESTAURANT to RESTAURANT_FAMILY,

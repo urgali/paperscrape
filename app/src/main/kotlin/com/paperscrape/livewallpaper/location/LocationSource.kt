@@ -5,13 +5,13 @@ import com.paperscrape.livewallpaper.prefs.WallpaperSettings
 /**
  * Where the coordinates currently in use came from.
  *
- * The sources are mutually exclusive by preference, but until this existed nothing at runtime knew
- * *which* one a held fix belonged to -- only that one was held. That is what let a custom location
- * survive a switch to device location: the device path saw "a fix already exists", never started
- * the provider, and kept fetching the other place's weather. A fix is only valid for the source
+ * The sources are mutually exclusive by preference, and at runtime this says *which* one a held
+ * fix belongs to, not only that one is held. Knowing only that, a custom location would survive a
+ * switch to device location: the device path would see "a fix already exists", never start the
+ * provider, and keep fetching the other place's weather. A fix is only valid for the source
  * that produced it, and this is what says so.
  *
- * [GPS] and [NETWORK] were one value until v3.0. Splitting them is not cosmetic: they cost
+ * [GPS] and [NETWORK] are two values, and not for cosmetic reasons: they cost
  * different amounts of battery, need different permissions, and a fix from one is not
  * interchangeable with a fix from the other for the purposes of "has the source changed, and must
  * everything held be thrown away".
@@ -44,9 +44,10 @@ enum class LocationSource {
         /**
          * Pure, so the exclusivity rule is pinned by a test rather than by reading the collector.
          *
-         * Custom wins when both flags are somehow set. `WallpaperPrefs` already enforces that they
-         * cannot be, but a stored pair from an older install is not worth crashing over, and
-         * picking the explicit choice over the inferred one is the answer that surprises least.
+         * No read gives both flags set: the setters write one at a time, and the store and a backup
+         * are read with the device's winning a stored pair ([WallpaperSettings.keptCustomLocation],
+         * extends decision 162). Settings built in code with both on are not worth crashing over:
+         * Custom wins, the explicit choice over the inferred one.
          */
         fun of(settings: WallpaperSettings): LocationSource = when {
             settings.useCustomLocation -> CUSTOM

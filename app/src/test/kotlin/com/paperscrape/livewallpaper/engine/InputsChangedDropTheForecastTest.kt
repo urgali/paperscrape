@@ -69,14 +69,27 @@ class InputsChangedDropTheForecastTest {
 
     @Test
     fun `a pass whose request was in flight keeps, draws and publishes nothing of it`() {
-        val keep = code.indexOf("if (generationAtStart == weatherInputsGeneration) {")
+        val take = function("private fun takeWeather(fetched: WeatherRepository.Fetched, fix: DeviceLocationFix, forShowing: Boolean, generation: Int) {")
+        val keep = take.indexOf("if (generation == weatherInputsGeneration) {")
         assertTrue(keep >= 0)
-        assertTrue("the snapshot kept only for the inputs still in force",
-            code[keep + 1].startsWith("val (held, heldFor) = LiveWeatherSchedule.heldAfterFetch("))
-        val last = code.lastIndexOf("if (generationAtStart == weatherInputsGeneration) {")
-        assertTrue(last > keep)
-        assertEquals("applyLiveWeather(decision.snapshotForScene, decision.lapsed)", code[last + 1])
-        assertEquals("publishWeatherStatus(decision.status)", code[last + 2])
+        val kept = take.subList(keep, take.indexOf("}").also { assertTrue(it > keep) })
+        for (line in listOf("val (held, heldFor) = LiveWeatherSchedule.heldAfterFetch(", "lastWeatherSnapshot = held", "lastWeatherSnapshotLocation = heldFor")) {
+            assertEquals("only for the inputs still in force: $line", 1, kept.count { it == line })
+            assertEquals("kept nowhere else: $line", 1, code.count { it == line })
+        }
+        assertEquals("both answers of a pass carry the inputs they were asked with", 2,
+            code.count { it.startsWith("takeWeather(") && it.endsWith(", forShowing, generationAtStart)") })
+        assertEquals(2, code.count { it.startsWith("takeWeather(") })
+        // Drawn and told by one function, called twice: before the pass waits for anything, and at its end for the inputs still in force.
+        val settle = function("private fun settleWeather(runs: Boolean, hasLocation: Boolean, result: WeatherFetchResult?) {")
+        val draws = settle.indexOf("applyLiveWeather(decision.snapshotForScene, decision.lapsed)")
+        assertTrue(draws > 0)
+        assertEquals("publishWeatherStatus(decision.status)", settle[draws + 1])
+        val calls = code.withIndex().filter { "settleWeather(" in it.value && !it.value.startsWith("private fun") }.map { it.index }
+        assertEquals(2, calls.size)
+        val wait = code.indexOf("SolarDaySchedule.Action.ASK_DEVICE -> refreshDeviceFix(source)")
+        assertTrue("before the wait", code.indexOf("val generationAtStart = weatherInputsGeneration") < calls[0] && calls[0] < wait)
+        assertEquals("if (generationAtStart == weatherInputsGeneration) settleWeather(liveWeatherRuns, hasLocation = fix != null, result = result)", code[calls[1]])
         assertEquals("the scene is told nowhere else but the forgetting", 2, code.count { it.startsWith("applyLiveWeather(") })
     }
 
@@ -95,12 +108,12 @@ class InputsChangedDropTheForecastTest {
         val unchanged = code.indexOf("val inputsUnchanged = generationAtStart == weatherInputsGeneration")
         assertTrue("checked after the wait", unchanged > wait)
         assertEquals(
-            "if (liveWeatherRuns && inputsUnchanged && fix != null && (movedSinceLastFetch || timerExpired || forShowing)) {",
+            "if (liveWeatherRuns && inputsUnchanged && fix != null && (movedSinceLastFetch || timerExpired || (forShowing && result == null))) {",
             code[unchanged + 1],
         )
         // The phone's answer for a source left while it was asked is not kept: the line right after the request.
         val refresh = function("private suspend fun refreshDeviceFix(source: LocationSource) {")
-        val ask = refresh.indexOf("val answer = deviceFix(kind) { userChoseDeviceSource }")
+        val ask = refresh.indexOf("val answer = deviceFix(kind) { DeviceSourceChoice.pending }")
         assertTrue("the request", ask > 0)
         assertEquals("if (LocationSource.of(settings) != source) return", refresh[ask + 1])
     }

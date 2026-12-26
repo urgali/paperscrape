@@ -5,61 +5,74 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * REN-06: a vehicle leaves the screen only once it has actually left the screen.
+ * A vehicle leaves the screen only once it has left the screen.
  *
- * The entry and exit margin was a flat `120f` canvas pixels while a vehicle's width scales with the
- * viewport, so the two cross at a tall enough screen: the fire engine's scaled half-width passes
- * 120 px at about 3900 px of screen height, and beyond that the far end of a vehicle is still on
- * screen when its copy is declared gone. Nothing shipping is that tall -- the OnePlus 6T is 2340
- * and the tallest flagships are near 3200 -- so nothing was visibly wrong, and a bound expressed in
- * the wrong unit is one device away from being wrong.
+ * [SceneObjectRenderer.vehicleEdgeMarginPx] is the widest vehicle's half at the near lane, the bus
+ * or the fire engine (decision 123), plus a tenth, so it scales with the viewport; 120 canvas pixels
+ * ([SceneObjectRenderer.LEGACY_EDGE_MARGIN_PX]) is its floor. A flat 120 alone would be crossed by
+ * the bus's scaled half-width from about 1860 px of screen height, and by the fire engine's from about
+ * 2770 px, and the far end of a vehicle would still be on screen when its copy is declared gone.
  */
 class VehicleEdgeMarginTest {
 
-    private fun halfWidthPx(screenHeight: Float): Float =
+    private fun fireTruckHalfPx(screenHeight: Float): Float =
         SceneObjectRenderer.FIRE_TRUCK_HALF_WIDTH_UNITS *
             SceneSpace.FIRE_TRUCK_BASE_SCALE *
             SceneSpace.perspectiveScaleAt(SceneSpace.ROAD_LANE_NEAR_Y_FRACTION) *
             SceneSpace.sceneScale(screenHeight)
 
-    private fun margin(screenHeight: Float): Float =
-        maxOf(SceneObjectRenderer.LEGACY_EDGE_MARGIN_PX, halfWidthPx(screenHeight) * 1.1f)
+    private fun busHalfPx(screenHeight: Float): Float =
+        CarShell.BUS.lengthUnits / 2f *
+            SceneSpace.CAR_BASE_SCALE *
+            SceneSpace.perspectiveScaleAt(SceneSpace.ROAD_LANE_NEAR_Y_FRACTION) *
+            SceneSpace.sceneScale(screenHeight)
 
     @Test
-    fun `the margin clears the widest vehicle at every plausible viewport`() {
+    fun `the margin clears the widest vehicle, the bus or the fire engine, at every plausible viewport`() {
         // Including two nobody sells, because that is the point: the rule holds rather than the
         // number happening to be big enough.
         for (height in listOf(800f, 1920f, 2340f, 2400f, 3200f, 3900f, 4800f)) {
+            val margin = SceneObjectRenderer.vehicleEdgeMarginPx(height)
+            val widestHalf = maxOf(fireTruckHalfPx(height), busHalfPx(height))
             assertTrue(
-                "at ${height}px the margin ${margin(height)} does not clear a " +
-                    "${halfWidthPx(height)}px half-width",
-                margin(height) > halfWidthPx(height),
+                "at ${height}px the margin $margin does not clear a ${widestHalf}px half-width",
+                margin > widestHalf,
             )
         }
     }
 
     @Test
-    fun `the flat 120 does not clear it, which is the finding`() {
-        // The defect, stated as the measurement that found it. If this ever stops failing, the
-        // vehicle artwork or the scale table changed and the margin should be revisited.
+    fun `the flat 120 does not clear the fire engine at 3900 px`() {
+        // Why the margin scales: at 3900 px the fire engine's half-width alone is past the floor. If
+        // this fails, the vehicle artwork or the scale table changed and the margin should be revisited.
         assertTrue(
-            "a flat 120px margin should be too small at 3900px -- half-width is ${halfWidthPx(3900f)}",
-            halfWidthPx(3900f) > SceneObjectRenderer.LEGACY_EDGE_MARGIN_PX,
+            "a flat 120px margin should be too small at 3900px -- half-width is ${fireTruckHalfPx(3900f)}",
+            fireTruckHalfPx(3900f) > SceneObjectRenderer.LEGACY_EDGE_MARGIN_PX,
         )
     }
 
     @Test
-    fun `nothing moves at the viewports that exist today`() {
-        // The compatibility half: on real screens the derived value is below the old floor, so the
-        // floor is what is used and every vehicle enters and leaves exactly where it always has.
+    fun `at 2340 and 2400 px the bus decides the margin, at 1440 px the floor does`() {
+        // At 2340 and 2400 px the bus's half at the near lane is past the floor, so the margin every vehicle enters and
+        // leaves at is the bus's half plus a tenth; on a 720 x 1440 screen the derived value is under the floor.
         for (height in listOf(2340f, 2400f)) {
+            assertTrue(
+                "at ${height}px the bus's half ${busHalfPx(height)} must be past the floor",
+                busHalfPx(height) > SceneObjectRenderer.LEGACY_EDGE_MARGIN_PX,
+            )
             assertEquals(
-                "the margin at ${height}px must still be the old 120",
-                SceneObjectRenderer.LEGACY_EDGE_MARGIN_PX,
-                margin(height),
+                "the margin at ${height}px must be the bus's half plus a tenth",
+                busHalfPx(height) * 1.1f,
+                SceneObjectRenderer.vehicleEdgeMarginPx(height),
                 0.001f,
             )
         }
+        assertEquals(
+            "the margin at 1440px must be the floor, 120",
+            SceneObjectRenderer.LEGACY_EDGE_MARGIN_PX,
+            SceneObjectRenderer.vehicleEdgeMarginPx(1440f),
+            0.001f,
+        )
     }
 
     @Test

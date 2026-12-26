@@ -10,7 +10,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The render thread's park loses no wake-up, so it can wait without a deadline (v5.10B).
+ * The render thread's park loses no wake-up, so it can wait without a deadline.
  *
  * The three cases of [WakeLatch], each with real threads: a wake that lands after the loop looked
  * at its inputs and before it parked must stop the park; a wake that lands while it is parked must

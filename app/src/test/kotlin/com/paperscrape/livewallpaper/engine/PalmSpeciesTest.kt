@@ -1,18 +1,23 @@
 package com.paperscrape.livewallpaper.engine
 
 import com.paperscrape.livewallpaper.R
+import com.paperscrape.livewallpaper.prefs.AppBackup
+import com.paperscrape.livewallpaper.prefs.BackupParseResult
+import com.paperscrape.livewallpaper.prefs.WallpaperSettings
+import com.paperscrape.livewallpaper.prefs.parseAppBackup
+import com.paperscrape.livewallpaper.prefs.toJsonString
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.json.JSONObject
 
 /**
  * The palms switch: which species the two summer themes' tree slots are drawn as.
  *
- * **Before v5.1 there was no way to have one without the other.** `SceneCustomization.configFor`
- * maps TREE and PALM_TREE to the same TREES category, so turning trees off on the Beach took the
- * palms with it and left the shore bare, and nothing turned the palms off on their own.
+ * **Trees and palms share one category.** `SceneCustomization.configFor` maps TREE and PALM_TREE to
+ * the same TREES category, so the trees switch alone would take the palms with it on the Beach and
+ * leave the shore bare, and nothing would turn the palms off on their own: this switch chooses the
+ * species instead.
  *
  * What is worth pinning is that the switch is resolved **once**, on the way from the layout to the
  * renderer's object list, rather than at the blit. Five separate things ask a slot what type it is
@@ -31,8 +36,8 @@ class PalmSpeciesTest {
     @Test
     fun `on by default, because a saved Beach theme must not come back planted with oaks`() {
         // `sceneCustomizationFromJson` fills an absent field from DEFAULT rather than from the
-        // theme's own defaults, so this value is what every theme saved before v5.1 will be read
-        // back with. It is the one switch in its group that starts on, and this is the reason.
+        // theme's own defaults, so this value is what every theme saved by a release without the
+        // field is read back with. It is the one switch in its group that starts on, and this is the reason.
         assertTrue(SceneCustomization.DEFAULT.palmsEnabled)
     }
 
@@ -86,7 +91,6 @@ class PalmSpeciesTest {
         val swapped = off.palmSpeciesApplied(palm(), layoutPlantsPalms = true)
         val variant = SceneObjectRenderer.variantFor(swapped)
         assertEquals(SceneSpace.SceneVariant.TREE, variant)
-        assertEquals(SceneSpace.SceneVariant.TREE.spriteUnitsTall, variant.spriteUnitsTall, 0f)
         assertEquals(SceneSpace.SceneVariant.PALM_TREE, SceneObjectRenderer.variantFor(on.palmSpeciesApplied(palm(), layoutPlantsPalms = true)))
     }
 
@@ -108,9 +112,9 @@ class PalmSpeciesTest {
     }
 
     /**
-     * The old field, on the ten themes that plant no palm: still inert. Since v5.10C the Palms switch
-     * does reach those themes, through `palmsInsteadOfTrees` (`PalmsOnEveryThemeTest`), and this is
-     * the half that keeps a `true` the app wrote there before v5.10 from planting anything.
+     * The old field, on the ten themes that plant no palm: inert. The Palms switch reaches those
+     * themes through `palmsInsteadOfTrees` (`PalmsOnEveryThemeTest`), and this is the half that
+     * keeps a `true` an older release wrote there from planting anything.
      */
     @Test
     fun `the old field is inert on every theme that has no palms`() {
@@ -130,29 +134,31 @@ class PalmSpeciesTest {
         val saved = SceneCustomization.DEFAULT.copy(palmsEnabled = false)
         assertFalse(sceneCustomizationFromJson(saved.toJson()).palmsEnabled)
         assertTrue(sceneCustomizationFromJson(SceneCustomization.DEFAULT.toJson()).palmsEnabled)
-        // What a theme saved before v5.1 looks like: the field is simply absent.
+        // What a theme saved by a release without the switch looks like: the field is simply absent.
         val older = SceneCustomization.DEFAULT.toJson().apply { remove("palmsEnabled") }
         assertFalse("the field should be gone for this to mean anything", older.has("palmsEnabled"))
-        assertTrue("a pre-v5.1 theme lost its palms on upgrade", sceneCustomizationFromJson(older).palmsEnabled)
+        assertTrue("a theme saved without the field lost its palms on upgrade", sceneCustomizationFromJson(older).palmsEnabled)
     }
 
     @Test
     fun `a backup carries it, so it is not lost with the phone`() {
         // The whole customization goes into the backup document, so this needs no field of its
         // own in `AppBackup` -- but "it needs no field" and "it is carried" are different claims
-        // and only one of them is worth a test.
-        val customizations = mapOf("beach" to SceneCustomization.DEFAULT.copy(palmsEnabled = false))
-        val document = JSONObject().apply {
-            for ((id, c) in customizations) put(id, c.toJson())
-        }
-        val read = sceneCustomizationFromJson(document.getJSONObject("beach"))
-        assertFalse(read.palmsEnabled)
+        // and only one of them is worth a test: written by `AppBackup`, read by `parseAppBackup`.
+        val written = AppBackup.from(
+            WallpaperSettings(themeCustomizations = mapOf("beach" to SceneCustomization.DEFAULT.copy(palmsEnabled = false))),
+            CustomThemeData(), appVersionName = "test", nowMillis = 0L,
+        ).toJsonString()
+        val parsed = parseAppBackup(written)
+        assertTrue("read: $parsed", parsed is BackupParseResult.Ok)
+        assertFalse((parsed as BackupParseResult.Ok).backup.themeCustomizations.getValue("beach").palmsEnabled)
     }
 
     @Test
     fun `exactly the two summer themes plant palms of their own`() {
-        // `SeasonsScreen` reads `hasPalmSlots` off the same layout the wallpaper draws, to know which
-        // half of the switch a theme reads (`palmsShown`): only these two read `palmsEnabled`.
+        // The settings screen (`SettingsScreen`) reads `hasPalmSlots` off the same layout the wallpaper
+        // draws and hands it to the Trees page, to know which half of the switch a theme reads
+        // (`palmsShown`): only these two read `palmsEnabled`.
         val withPalms = ThemeCatalog.ALL
             .filter { SceneObjectCatalog.layoutFor(it.id, it.accentColor).hasPalmSlots() }
             .map { it.id }
@@ -163,7 +169,7 @@ class PalmSpeciesTest {
     @Test
     fun `a theme saved from Beach keeps its palms, so the question is asked of the layout`() {
         // A list of theme ids would say "no palms" about a saved Beach, which the wallpaper draws
-        // with palms -- photographed in the v5.7 assessment as "MiaSpiaggia" (foto 532).
+        // with palms.
         val beach = ThemeCatalog.byId("beach")
         val saved = com.paperscrape.livewallpaper.ui.snapshotEntry(
             targetId = "custom:palm-test",

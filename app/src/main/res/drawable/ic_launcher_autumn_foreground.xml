@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Adaptive-icon foreground for the Autumn alias: the same five buildings, tree and taxi as the
      shipped icon, in this season's dress. The geometry of the row is the shipped geometry; what
-     this season changes is the oak in leaf_pile's rust, with the pile at its foot.
+     this season changes is the oak in leaf_pile's rust; the pile at its foot is in the background.
 
      Containment: the farthest point from the centre is the outer edge of the paper shadows, at
      30.70 dp against a safe radius of 33 dp, so 2.30 dp of margin; the tightest mask the system

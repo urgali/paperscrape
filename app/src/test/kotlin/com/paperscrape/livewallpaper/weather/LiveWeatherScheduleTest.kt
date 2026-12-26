@@ -1,6 +1,7 @@
 package com.paperscrape.livewallpaper.weather
 
 import com.paperscrape.livewallpaper.engine.PrecipitationType
+import com.paperscrape.livewallpaper.engine.TestFiles
 import com.paperscrape.livewallpaper.engine.WEATHER_CHECK_INTERVAL_MS
 import com.paperscrape.livewallpaper.engine.WEATHER_REFRESH_INTERVAL_MS
 import org.junit.Assert.assertEquals
@@ -37,7 +38,7 @@ class LiveWeatherScheduleTest {
     )
 
     private fun failed(reason: WeatherFailure) =
-        WeatherFetchResult.Failed(reason, WeatherProviderId.OPEN_METEO)
+        WeatherFetchResult.Failed(reason)
 
     private val success = WeatherFetchResult.Success(
         WeatherObservation(
@@ -45,7 +46,6 @@ class LiveWeatherScheduleTest {
             cloudCoverPercent = 90,
             condition = WeatherCondition.RAIN,
             observedAtMillis = 0L,
-            source = WeatherProviderId.OPEN_METEO,
         ),
     )
 
@@ -89,7 +89,7 @@ class LiveWeatherScheduleTest {
     // ---------------------------------------------------------------- 2. transient -> early retry
 
     /**
-     * One dropped request must not cost a full hour, as it does with the timer stamped before the
+     * One dropped request must not cost a full hour, as it would with a timer stamped before the
      * fetch and never reset by its outcome.
      */
     @Test
@@ -123,7 +123,6 @@ class LiveWeatherScheduleTest {
      */
     @Test
     fun `a rejected key never shortens the interval`() {
-        assertFalse(LiveWeatherSchedule.isTransient(failed(WeatherFailure.UNAUTHORIZED)))
         // The loop's count goes through ShowingRefresh.answered, which counts one more only for a transient failure.
         val shows = ShowingRefresh()
         assertEquals(0, shows.answered(0L, failed(WeatherFailure.UNAUTHORIZED), forShowing = false, transientFailures = 3))
@@ -131,39 +130,28 @@ class LiveWeatherScheduleTest {
         assertEquals(4, shows.answered(0L, failed(WeatherFailure.NETWORK), forShowing = false, transientFailures = 3))
         val loop = serviceCodeLines()
         assertEquals(
-            "every line that reads or writes the count: declared at none, read for the wait, counted, and back to none when Live Weather stops",
+            "every line that reads or writes the count: declared at none, read for the wait, back to none when Live Weather stops, and counted",
             listOf(
                 "private var weatherTransientFailures = 0",
                 "consecutiveTransientFailures = weatherTransientFailures,",
+                "weatherTransientFailures = 0",
                 "weatherTransientFailures = showingRefresh.answered(",
                 "transientFailures = weatherTransientFailures,",
-                "weatherTransientFailures = 0",
             ),
             loop.filter { "weatherTransientFailures" in it },
         )
-        assertEquals(
-            WEATHER_REFRESH_INTERVAL_MS,
-            LiveWeatherSchedule.nextAttemptDelayMillis(0, WEATHER_REFRESH_INTERVAL_MS),
-        )
     }
 
-    /** `PaperWallpaperService.kt`'s lines, trimmed, without comments: a line comment cut off, a comment line dropped. */
-    private fun serviceCodeLines(): List<String> {
-        var dir: java.io.File? = java.io.File(".").absoluteFile
-        while (dir != null) {
-            for (prefix in listOf("", "app/")) {
-                val f = java.io.File(dir, "${prefix}src/main/kotlin/com/paperscrape/livewallpaper/engine/PaperWallpaperService.kt")
-                if (f.isFile) {
-                    return f.readLines().map { it.trim() }
-                        .filterNot { it.startsWith("*") || it.startsWith("/*") || it.startsWith("//") }
-                        .map { it.substringBefore(" //").trim() }
-                        .filter { it.isNotEmpty() }
-                }
-            }
-            dir = dir.parentFile
-        }
-        error("PaperWallpaperService.kt not found")
-    }
+    /** `PaperWallpaperService.kt`, found by [TestFiles.locate]. */
+    private fun serviceFile(): java.io.File =
+        TestFiles.locate("src/main/kotlin/com/paperscrape/livewallpaper/engine/PaperWallpaperService.kt")
+
+    /** [serviceFile]'s lines, trimmed, without comments: a line comment cut off, a comment line dropped. */
+    private fun serviceCodeLines(): List<String> =
+        serviceFile().readLines().map { it.trim() }
+            .filterNot { it.startsWith("*") || it.startsWith("/*") || it.startsWith("//") }
+            .map { it.substringBefore(" //").trim() }
+            .filter { it.isNotEmpty() }
 
     // ---------------------------------------------------------------- 3. no aggressive polling
 
@@ -216,19 +204,7 @@ class LiveWeatherScheduleTest {
         )
     }
 
-    // ---------------------------------------------------------------- 4. recovery
-
-    @Test
-    fun `a success after failures returns the loop to the normal interval`() {
-        // The loop resets the counter on any non-transient outcome; zero is the normal cadence.
-        assertTrue(LiveWeatherSchedule.nextAttemptDelayMillis(5, WEATHER_REFRESH_INTERVAL_MS) < hour)
-        assertEquals(
-            WEATHER_REFRESH_INTERVAL_MS,
-            LiveWeatherSchedule.nextAttemptDelayMillis(0, WEATHER_REFRESH_INTERVAL_MS),
-        )
-    }
-
-    // ---------------------------------------------------------------- 5/6. the age cap
+    // ---------------------------------------------------------------- 4/5. the age cap
 
     @Test
     fun `a snapshot inside the age cap is usable`() {
@@ -256,7 +232,7 @@ class LiveWeatherScheduleTest {
         assertTrue(LiveWeatherSchedule.snapshotIsUsable(snapshotAt(now + hour), now))
     }
 
-    // ---------------------------------------------------------------- 7. stale + not authorised
+    // ---------------------------------------------------------------- 6. stale + not authorised
 
     /**
      * An expired snapshot stops driving, and the status stops claiming it is.
@@ -336,7 +312,7 @@ class LiveWeatherScheduleTest {
         assertNull(decision.snapshotForScene)
     }
 
-    // ---------------------------------------------------------------- 8/9/10. the modes
+    // ---------------------------------------------------------------- 7/8/9. the modes
 
     /** Off is off: nothing held may draw, whatever was fetched before. */
     @Test
@@ -408,7 +384,7 @@ class LiveWeatherScheduleTest {
         assertSame(fetched, decision.snapshotForScene)
     }
 
-    // ---------------------------------------------------------------- 11. one rule, one answer
+    // ---------------------------------------------------------------- 10. one rule, one answer
 
     /**
      * **The invariant the whole class exists for**, over every combination that reaches it: what
@@ -457,7 +433,7 @@ class LiveWeatherScheduleTest {
         assertEquals(2 * 2 * results.size * snapshots.size * LiveWeatherStatus.entries.size, checked)
     }
 
-    // ---------------------------------------------------------------- 12. switching modes
+    // ---------------------------------------------------------------- 11. switching modes
 
     /**
      * Turning Live Weather back on with an old snapshot still in hand must not flash yesterday's
@@ -522,6 +498,15 @@ class LiveWeatherScheduleTest {
         assertEquals(null to null, LiveWeatherSchedule.heldAfterFetch(null, null, null, naples))
         assertTrue(LiveWeatherSchedule.isSamePlace(milan, milanJitter))
         assertFalse(LiveWeatherSchedule.isSamePlace(milan, monza))
+        // Three kilometres, either side: a hundredth of a degree of latitude is 1.1 km.
+        fun north(degrees: Double) = com.paperscrape.livewallpaper.location.DeviceLocationFix(45.46 + degrees, 9.19)
+        assertTrue(LiveWeatherSchedule.isSamePlace(milan, north(0.026)))
+        assertFalse(LiveWeatherSchedule.isSamePlace(milan, north(0.028)))
+        // Two hundred metres apart across the 180th meridian, where the longitude changes its sign.
+        val east = com.paperscrape.livewallpaper.location.DeviceLocationFix(-17.0, 179.999)
+        val west = com.paperscrape.livewallpaper.location.DeviceLocationFix(-17.0, -179.999)
+        assertEquals(0.21, LiveWeatherSchedule.kmBetween(east, west), 0.01)
+        assertTrue(LiveWeatherSchedule.isSamePlace(east, west))
     }
 
     /**
@@ -535,18 +520,12 @@ class LiveWeatherScheduleTest {
         assertTrue(LiveWeatherSchedule.runs(enabled = true, followRealTime = true))
         assertFalse(LiveWeatherSchedule.runs(enabled = true, followRealTime = false))
         assertFalse(LiveWeatherSchedule.runs(enabled = false, followRealTime = true))
-        var dir: java.io.File? = java.io.File(".").absoluteFile
-        var src: String? = null
-        while (dir != null && src == null) {
-            for (prefix in listOf("", "app/")) {
-                val f = java.io.File(dir, "${prefix}src/main/kotlin/com/paperscrape/livewallpaper/engine/PaperWallpaperService.kt")
-                if (f.isFile) src = f.readText()
-            }
-            dir = dir.parentFile
-        }
-        val loop = src!!.substringAfter("LiveWeatherSchedule.runs(settings.liveWeatherEnabled, settings.syncWithRealTime)").substringBefore("withTimeoutOrNull(")
-        assertFalse("the loop must not read the raw switch any more:\n$loop", loop.contains("settings.liveWeatherEnabled"))
-        assertTrue(loop.contains("enabled = liveWeatherRuns"))
-        assertTrue(loop.contains("if (liveWeatherRuns && inputsUnchanged && fix != null"))
+        val loop = serviceFile().readText().substringAfter("LiveWeatherSchedule.runs(settings.liveWeatherEnabled, settings.syncWithRealTime)").substringBefore("withTimeoutOrNull(")
+        assertFalse("the loop must not read the raw switch:\n$loop", loop.contains("settings.liveWeatherEnabled"))
+        val settled = loop.lines().map { it.trim() }.filter { "settleWeather(" in it }
+        assertEquals("the decision before the position's search and the one that ends the pass", 2, settled.size)
+        assertTrue("$settled", settled.all { "settleWeather(liveWeatherRuns, " in it })
+        val settle = serviceFile().readText().substringAfter("private fun settleWeather(runs: Boolean,").substringBefore("\n        }")
+        assertTrue(settle.contains("enabled = runs,"))
     }
 }

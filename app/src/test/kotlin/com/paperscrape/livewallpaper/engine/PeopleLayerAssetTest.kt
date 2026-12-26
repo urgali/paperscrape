@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The people ship as fixed art plus one weight mask per colourable region (v4.30), and this is what
+ * The people ship as fixed art plus one weight mask per colourable region, and this is what
  * checks the files really are that.
  *
  * ### The claim
@@ -32,22 +32,26 @@ import org.junit.Test
  * than being handed the right answer: a mask that claimed a pixel it does not own, or a fixed layer
  * that kept a share it should have given up, fails it.
  *
- * The 28 shapes that still ship an un-suffixed base are the ones that can be checked this way, and
- * they are the walkers and the window busts. The other 20 have no base to compare against -- the
- * seated busts' were retired in v4.19 and v4.20, the carrying pose never shipped one -- so for them
- * the structural invariants below are what holds, and the generator's own end-to-end check
- * (`tools/generate_people_layers.py`, which refuses to write a set that recomposes worse than two
- * levels) is what covers the rest.
+ * The shapes that ship an un-suffixed base are the ones that can be checked this way: the summer and
+ * winter walkers, the summer window busts and the girl's two car busts (`there is a shape to check`
+ * counts them). The others -- the seated, carrying and swimming poses and the other car busts --
+ * have no base to compare against, so for them the structural invariants below are what
+ * holds, and the generator's own end-to-end check (`tools/generate_people_layers.py`, which refuses
+ * to write a set that recomposes worse than two levels) is what covers the rest.
  */
 class PeopleLayerAssetTest {
 
-    /** The shapes that still ship the drawing itself, so the sum can be checked against it. */
+    /** The shapes that ship the drawing itself, so the sum can be checked against it. */
     private fun shapesWithBase(): List<String> =
         drawableDir.listFiles { f -> f.name.endsWith("_fx.png") }
             .orEmpty()
             .map { it.name.removeSuffix("_fx.png") }
             .filter { File(drawableDir, "$it.png").isFile }
             .sorted()
+
+    /** Every shape drawn in layers, with a base drawing or without. */
+    private fun allShapes(): List<String> =
+        drawableDir.listFiles { f -> f.name.matches(Regex("""person_.*_fx\.png""")) }.orEmpty().map { it.name.removeSuffix("_fx.png") }.sorted()
 
     private fun masksOf(shape: String): List<Pair<String, BufferedImage>> =
         listOf("ms", "mh", "mt", "mb").mapNotNull { suffix ->
@@ -162,19 +166,23 @@ class PeopleLayerAssetTest {
     @Test
     fun `the masks never claim more of a pixel than the figure covers`() {
         val offenders = mutableListOf<String>()
-        for (shape in shapesWithBase()) {
+        val exact = shapesWithBase().toSet()
+        for (shape in allShapes()) {
             val fixed = ImageIO.read(File(drawableDir, "${shape}_fx.png"))
             val masks = masksOf(shape)
+            // One level of slack where each layer was rounded on its own; none on the shapes with a base.
+            val slack = if (shape in exact) 0 else 1
             for (y in 0 until fixed.height) {
                 for (x in 0 until fixed.width) {
                     val cover = fixed.getRGB(x, y) ushr 24
                     val claimed = masks.sumOf { it.second.getRGB(x, y) ushr 24 }
-                    if (claimed > cover) {
+                    if (claimed > cover + slack) {
                         offenders += "$shape at ($x,$y): $claimed claimed of $cover covered"
                     }
                 }
             }
         }
+        assertTrue("no shape read", allShapes().size > 90)
         assertTrue("masks claiming coverage the figure does not have: ${offenders.take(8)}", offenders.isEmpty())
     }
 
@@ -204,7 +212,7 @@ class PeopleLayerAssetTest {
         assertTrue("these masks carry colour instead of pure weight: $offenders", offenders.isEmpty())
     }
 
-    /** Every layer the engine's table names must exist and share its shape's canvas. */
+    /** Every `person_` layer in `drawable-nodpi` shares the canvas of its shape. */
     @Test
     fun `every layer shares the canvas of the shape it belongs to`() {
         val offenders = mutableListOf<String>()
@@ -215,11 +223,9 @@ class PeopleLayerAssetTest {
             val shape = name.removeSuffix(suffix)
             val base = File(drawableDir, "$shape.png").takeIf { it.isFile }
                 ?: File(drawableDir, "${shape}_fx.png")
-            val a = ImageIO.read(file)
-            val b = ImageIO.read(base)
-            if (a.width != b.width || a.height != b.height) {
-                offenders += "${file.name} is ${a.width}x${a.height} against ${b.width}x${b.height}"
-            }
+            val a = TestFiles.pngSize(name)
+            val b = TestFiles.pngSize(base.name.removeSuffix(".png"))
+            if (a != b) offenders += "${file.name} is $a against $b"
         }
         assertTrue(
             "a layer on a different canvas from its shape would slide against the others: $offenders",

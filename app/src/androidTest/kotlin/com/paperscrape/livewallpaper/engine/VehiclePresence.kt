@@ -12,6 +12,28 @@ import android.graphics.Bitmap
  */
 object VehiclePresence {
 
+    /**
+     * [c] with nothing standing on the street or below the road -- trees, houses, buildings, parasols, shops and public
+     * places off -- so the road band holds the road and its vehicles: the near row below the road (decisions 96 and 105)
+     * reaches over the road's lower edge and the near lane, and [measure] would read it as vehicles standing still.
+     */
+    fun carsOnly(c: SceneCustomization): SceneCustomization = c.copy(
+        trees = c.trees.copy(visible = false),
+        houses = c.houses.copy(visible = false),
+        buildings = c.buildings.copy(visible = false),
+        parasols = c.parasols.copy(visible = false),
+        shopsVisible = false,
+        publicsVisible = false,
+    )
+
+    /** [scene] with [carsOnly] over its settings, named `<name>-cars-only`: the same clock, warm-up, theme and weather. */
+    fun carsOnly(scene: GoldenScene): GoldenScene = GoldenScene(
+        name = "${scene.name}-cars-only", dayPhase = scene.dayPhase, sceneSeconds = scene.sceneSeconds,
+        warmUpFrames = scene.warmUpFrames, warmUpDeltaSeconds = scene.warmUpDeltaSeconds,
+        themeId = scene.themeId, weather = scene.weather,
+        customise = { carsOnly(scene.customise(it)) },
+    )
+
     data class Result(
         val bandTop: Int,
         val bandBottom: Int,
@@ -35,7 +57,7 @@ object VehiclePresence {
      * of columns a vehicle fills.
      *
      * The band is read in one `getPixels` and its colours counted on a sorted copy, with nothing boxed:
-     * `CarNightCrossfadeTest`, the suite's slowest test, measures some four thousand frames, and a
+     * `CarNightCrossfadeTest` measures some four thousand frames, and a
      * `getPixel` and a `HashMap<Int, Int>` entry per pixel would cost each of them some 35 000 calls
      * through JNI and some 17 000 boxed counts. The decisions are the ones of a pixel-by-pixel read
      * into that map, to the pixel (`VehiclePresenceTest` holds them against it), down to a tie for the
@@ -45,12 +67,10 @@ object VehiclePresence {
     fun measure(bitmap: Bitmap): Result {
         val h = bitmap.height
         val w = bitmap.width
-        val spacing = SceneSpace.CANONICAL_LANE_SPACING_FRACTION
         val margin = SceneSpace.roadEdgeMarginFraction(
             SceneSpace.ROAD_LANE_FAR_Y_FRACTION,
             SceneSpace.ROAD_LANE_NEAR_Y_FRACTION,
         )
-        require(spacing > 0f)
         val top = ((SceneSpace.ROAD_LANE_FAR_Y_FRACTION - margin) * h).toInt()
         val bottom = ((SceneSpace.ROAD_LANE_NEAR_Y_FRACTION + margin) * h).toInt()
 

@@ -184,25 +184,27 @@ internal class CloudCoverFade(poolSize: Int) {
     }
 
     /**
-     * Whether any candidate is still drawn at all -- fully opaque or mid-fade.
-     *
-     * The cloud layer can only be declared absent -- which is what switches the rain's coverage
-     * field to uniform -- once the last cloud of the previous sky has actually gone.
+     * Whether any candidate is still drawn at all -- fully opaque or mid-fade. While one is, `PaperRenderer.drawClouds`
+     * goes on placing clouds (a cover easing to nothing would otherwise cut their fade), and outside a lapse the sky still
+     * has a cloud for the rain ([LiveWeatherSceneRules.cloudlessSky], decision 98): the rain stops with the last cloud.
      */
     fun anythingVisible(): Boolean {
         for (value in opacity) if (value != UNSET && value > 0f) return true
         return false
     }
 
-    /** Moves [from] toward [to] by at most [step], landing exactly on [to]. */
-    private fun approach(from: Float, to: Float, step: Float): Float {
-        if (step <= 0f) return from
-        val gap = to - from
-        if (gap <= step && gap >= -step) return to
-        return if (gap > 0f) from + step else from - step
-    }
-
     companion object {
+
+        /**
+         * Moves [from] toward [to] by at most [step], landing exactly on [to]: the linear ease of the cover, of each
+         * candidate's opacity and of the rainbow ([RainbowFade]).
+         */
+        internal fun approach(from: Float, to: Float, step: Float): Float {
+            if (step <= 0f) return from
+            val gap = to - from
+            if (gap <= step && gap >= -step) return to
+            return if (gap > 0f) from + step else from - step
+        }
 
         /** Neither a cover nor an opacity: "this has never been drawn". Negative, so no real value collides. */
         private const val UNSET = -1f

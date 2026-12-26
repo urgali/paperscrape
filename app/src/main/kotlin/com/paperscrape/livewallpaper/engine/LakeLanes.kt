@@ -41,19 +41,15 @@ internal object LakeLanes {
     fun laneIndex(candidate: Int, isDolphin: Boolean): Int = candidate * 2 + if (isDolphin) 1 else 0
 
     /**
-     * The value [orderByDepth] sorts on: how far down the screen a thing's own base is drawn.
+     * A thing's lane less its climb ([heightAboveLane]): the part of [visibleWaterline] that moves a dolphin in mid-leap
+     * back.
      *
-     * For everything that stays on the water that is just its lane, and [heightAboveLane] is zero.
-     * It is not zero for a dolphin in mid-leap: sorting an airborne animal by the lane it left
-     * reads its depth from a point its body is no longer at. A sail stands several lane widths
-     * above its own waterline (roughly seven to nine with the lake's geometry) while lanes are one
-     * lane width apart, so a dolphin a single lane nearer than a sailboat -- painted after it,
-     * correctly, by lane -- would cross the sail in mid-air.
-     *
-     * Ordering by the base makes one rule cover both: a dolphin recedes as it rises, drops
-     * behind the boat whose waterline it has climbed past, and comes back in front as it lands.
-     * Boats keep their lane, so two overlapping hulls read far to near, and because
-     * [heightAboveLane] is never negative nothing is ever pulled *forward* of where its lane put it.
+     * Sorting an airborne animal by the lane it left reads its depth from a point its body is no longer at. A sail
+     * stands several lane widths above its own waterline (roughly seven to nine with the lake's geometry) while lanes are
+     * one lane width apart, so a dolphin a single lane nearer than a sailboat -- painted after it, by lane -- would cross
+     * the sail in mid-air. With the climb taken off, a dolphin recedes as it rises, drops behind the boat whose waterline
+     * it has climbed past, and comes back in front as it lands; and because [heightAboveLane] is never negative nothing is
+     * ever pulled *forward* of where its lane put it.
      */
     fun depthOf(laneY: Float, heightAboveLane: Float): Float = laneY - heightAboveLane
 

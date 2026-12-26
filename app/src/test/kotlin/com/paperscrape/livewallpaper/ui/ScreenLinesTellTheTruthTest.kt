@@ -3,7 +3,6 @@ package com.paperscrape.livewallpaper.ui
 import com.paperscrape.livewallpaper.engine.SeasonalCalendar
 import com.paperscrape.livewallpaper.engine.coverage
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -14,9 +13,8 @@ import org.junit.Test
  *    calendar's scene, with a random theme picked and *Automatic theme by date* showing another today;
  *  - the first line of the Holiday calendar, "The calendar picks a theme for each day", only over a calendar with no
  *    day that no season covers; over one with such days, which the red line under it names, it says a holiday or a season;
- *  - under *Live Weather*, that this theme's own Clouds and Rain and snow screens leave those to the forecast only while
- *    the forecast drives the sky: with the switch on and no forecast yet or none to be had, the theme's own weather
- *    shows, and so do its controls.
+ *  - under *Live Weather*, that this theme's own Clouds and Rain and snow screens leave those to the forecast
+ *    while Live Weather is on; the colours stay the user's.
  */
 class ScreenLinesTellTheTruthTest {
 
@@ -25,7 +23,7 @@ class ScreenLinesTellTheTruthTest {
         assertEquals("Random theme active - tap again to generate another one", SettingsUiModel.shuffleLine("random:42", calendarThemeId = null))
         assertEquals("Builds a new theme from scratch and selects it", SettingsUiModel.shuffleLine("random:42", calendarThemeId = "halloween"))
         assertEquals("Builds a new theme from scratch and selects it", SettingsUiModel.shuffleLine("autumn", calendarThemeId = null))
-        assertTrue(codeLines("ui/SettingsScreen.kt").contains("supporting = SettingsUiModel.shuffleLine(settings.themeId, calendarThemeId),"))
+        assertTrue(codeLines("ui/SettingsScreen.kt").contains("supporting = SettingsUiModel.shuffleLine(pickedThemeId, calendarThemeId),"))
     }
 
     @Test
@@ -45,8 +43,7 @@ class ScreenLinesTellTheTruthTest {
 
     @Test
     fun `the Live Weather line leaves the screens to the forecast while it is on, the colours the user's`() {
-        val strings = repoFile("app/src/main/res/values/strings.xml").readText()
-        val line = Regex("""<string name="live_weather_desc">([^<]*)</string>""").find(strings)!!.groupValues[1]
+        val line = liveWeatherLine()
         // As soon as the switch reads on (decision 108): the pages hide their controls whether the forecast draws or is awaited.
         assertTrue(line.endsWith("While Live Weather is on, this theme\\'s own Clouds and Rain and snow screens leave those to it; their colours stay yours."))
     }
@@ -57,11 +54,16 @@ class ScreenLinesTellTheTruthTest {
      */
     @Test
     fun `the Live Weather line says the weather is refreshed with the screen off too`() {
-        val strings = repoFile("app/src/main/res/values/strings.xml").readText()
-        val line = Regex("""<string name="live_weather_desc">([^<]*)</string>""").find(strings)!!.groupValues[1]
+        val line = liveWeatherLine()
         assertTrue(line.startsWith("Real current conditions replace each theme\\'s manual rain/snow/cloud settings automatically, " +
             "refreshed once an hour, also while the screen is off, and again as soon as the place changes: "))
         assertTrue(!line.contains("on screen"))
+    }
+
+    /** The text of `live_weather_desc` in `strings.xml`, as written there. */
+    private fun liveWeatherLine(): String {
+        val strings = repoFile("app/src/main/res/values/strings.xml").readText()
+        return Regex("""<string name="live_weather_desc">([^<]*)</string>""").find(strings)!!.groupValues[1]
     }
 
     /**

@@ -18171,7 +18171,7 @@
     "kind": "svg",
     "file": "water_splash0.svg"
    },
-   "notes": "Dolphin re-entry, first frame: the crown thrown up at the instant the body meets the surface. Shares a canvas with water_splash1 so one origin serves both frames."
+   "notes": "The dolphin's splash, as it leaves the water and as it meets it again, first frame: the crown thrown up at the instant the body crosses the surface. Shares a canvas with water_splash1 so one origin serves both frames."
   },
   {
    "name": "water_splash1",
@@ -18197,7 +18197,7 @@
     "kind": "svg",
     "file": "water_splash1.svg"
    },
-   "notes": "Dolphin re-entry, second frame: the crown collapsed to a low mound with the droplets thrown wider and higher. Same canvas as water_splash0."
+   "notes": "The dolphin's splash, as it leaves the water and as it meets it again, second frame: the crown collapsed to a low mound with the droplets thrown wider and higher. Same canvas as water_splash0."
   },
   {
    "name": "wave_crest_body",

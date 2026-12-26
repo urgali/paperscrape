@@ -73,7 +73,7 @@ internal object SpriteOccluderTable {
         ),
     )
 
-    /** The leafy tree's crown, in its four drawings: the oak, the drop, the poplar and Halloween's bare branches. Stated at (TreeSpriteLayout.FLAT_CANOPY_X, TreeSpriteLayout.FLAT_CANOPY_Y). */
+    /** The leafy tree's crown, in its seven drawings: the oak, the drop, the poplar, Halloween's bare branches, then the oak's, the drop's and the poplar's snow caps. Stated at (TreeSpriteLayout.FLAT_CANOPY_X, TreeSpriteLayout.FLAT_CANOPY_Y). */
     val TREE_CROWN: List<InkBox> = listOf(
         // tree_canopy_oak
         // coverage 0.6799 of the box, for the record; the model reads the two below

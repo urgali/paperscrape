@@ -21,7 +21,8 @@ import org.junit.Test
  * **A generated number that nothing checks is a number that is eventually wrong**, and the
  * occluder table is worse than a report in that respect, because the layout pass acts on it.
  * So it is re-measured here, in Kotlin, straight from the PNG, without the generator -- and it is
- * re-measured in CI, which runs `./gradlew test` on every push.
+ * re-measured in CI, which runs `./gradlew test --no-build-cache` on every push to main, every `v*` tag, every pull
+ * request to main and every run started by hand.
  *
  * ### What makes this an independent measurement
  *
@@ -36,7 +37,7 @@ import org.junit.Test
  * ### The decode
  *
  * `ImageIO` rather than the IHDR-only reader `SpriteGeometryTest` and `SkySpriteAnchoringTest`
- * share: those two need width and height, and this needs every pixel's alpha. It is a plain JVM
+ * use (`TestFiles.pngSize`): those two need width and height, and this needs every pixel's alpha. It is a plain JVM
  * unit test, so `java.desktop` is on the classpath; nothing Android is touched.
  */
 class SpriteOccluderTableFreshnessTest {

@@ -5,8 +5,7 @@ Run from ``tools/assets`` with the pinned venv:
 
     python concepts/people/build_carry_sprites.py
 
-This is the production half of ``build_carry_concepts.py``, which draws three candidate poses. The
-pose that ships is P1 -- the forearm raised, the hand at cheek height ahead of the face, **fixed on
+The pose is P1 -- the forearm raised, the hand at cheek height ahead of the face, **fixed on
 all three walk frames**, with the far arm still swinging -- and only that pose is drawn here; what
 ships is ``person_<kind>_<season>_carry<frame>`` as fixed art and region masks, written by
 ``tools/generate_people_layers.py`` (see below).
@@ -41,7 +40,7 @@ of the adults'. Four families here, three frames a season each, and ``PeopleLaye
 holds all four.
 
 The hand's centre and the crown of the handle go, **per family**, to ``carry/hands.json``;
-``SceneObjectRenderer`` reads them to hang the handle, which is a rectangle drawn in code so that
+``SceneObjectRenderer`` holds them, copied by hand, to hang the handle, which is a rectangle drawn in code so that
 the same pose can carry any object later without new artwork.
 """
 from __future__ import annotations
@@ -58,7 +57,7 @@ sys.path.insert(0, str(HERE))
 
 import build_people_concepts as bpc  # noqa: E402
 from build_people_concepts import (Sprite, cut, oval, quad, shade, ground_shadow, ADULT, ADULT_TOP,  # noqa: E402
-                                   CHILD_TOP, SUMMER, WINTER, SKIN, HAIR, CREAM, UNIT,
+                                   SUMMER, WINTER, SKIN, HAIR, CREAM, UNIT,
                                    CHILD_GEOMETRY, CHILD_OF_ADULT, ADULT_BOX_UNITS,
                                    CHILD_SUMMER_RISE, CHILD_GROUND)
 from paperscrape_assets import raster  # noqa: E402
@@ -182,34 +181,33 @@ def walker(kind: str, season: str, frame: int, carrying: bool) -> tuple[Sprite, 
     name = f"person_{kind}_{season}_walk{frame}" if not carrying else f"person_{kind}_{season}_carry{frame}"
     s = Sprite(name, 41, 85)
     seed = f"person_{kind}_{season}_walk{frame}"   # the same wobble as the shipped frame
-    adult = ADULT[kind]
-    top = ADULT_TOP if adult else CHILD_TOP
+    top = ADULT_TOP
     gar = (SUMMER if season == "summer" else WINTER)[kind]
     skin, hair = SKIN[kind], HAIR[kind]
     cx = 20.0
-    head_ry = 11.5 if adult else 9.5
-    head_rx = 10.5 if adult else 9.0
+    head_ry = 11.5
+    head_rx = 10.5
     head_cy = top + head_ry + 1.5
     chin = head_cy + head_ry
     shoulder = chin + 2
-    hip = 56 if adult else 62
+    hip = 56
     stride = (6.5, 0.0, -6.5)[frame]
     swing = (-5.0, 0.0, 5.0)[frame]
     bob = 1.0 if frame == 1 else 0.0
-    ground_shadow(s, cx=cx, rx=13 if adult else 11)
-    leg_w = 6.5 if adult else 5.5
+    ground_shadow(s, cx=cx, rx=13)
+    leg_w = 6.5
     leg_col = gar["bottom"] or skin
     s.add(cut(quad(cx - 3, hip - 2, leg_w, cx - 3 - stride, 81 - bob, leg_w - 0.5), seed + "L1"), shade(leg_col, 0.14))
     s.add(cut(quad(cx + 3, hip - 2, leg_w, cx + 3 + stride, 81 - bob, leg_w - 0.5), seed + "L2"), leg_col)
     for i, fx in enumerate((cx - 3 - stride, cx + 3 + stride)):
         s.add(cut(oval(fx + 1, 81.5 - bob, 5.0, 2.6, 10), seed + f"F{i}", 0.25), gar["shoe"] if i else shade(gar["shoe"], 0.14))
-    hem = hip + (8 if season == "winter" else (3 if kind in ("woman", "girl") else 0))
-    sw = 11.5 if adult else 9.5
-    hw = (14.5 if season == "summer" and kind in ("woman", "girl") else 10.0) if adult else (11.0 if kind == "girl" else 8.5)
+    hem = hip + (8 if season == "winter" else (3 if kind == "woman" else 0))
+    sw = 11.5
+    hw = 14.5 if season == "summer" and kind == "woman" else 10.0
     body = [(cx - sw + 2, shoulder), (cx + sw - 2, shoulder), (cx + sw, shoulder + 3), (cx + hw, hem - 2), (cx + hw - 2, hem), (cx - hw + 2, hem), (cx - hw, hem - 2), (cx - sw, shoulder + 3)]
     s.add(cut(body, seed + "B"), gar["top"])
-    arm_len = 22 if adult else 16
-    arm_w = 5.5 if adult else 4.5
+    arm_len = 22
+    arm_w = 5.5
     sleeve = gar["top"]
     hands = {}
     carry_parts = []
@@ -237,33 +235,20 @@ def walker(kind: str, season: str, frame: int, carrying: bool) -> tuple[Sprite, 
     hx, hy = cx + 0.5, head_cy
     if season == "winter" and kind == "woman":
         s.add(cut(oval(hx - head_rx + 1, hy + 4, 4.5, 9.5, 10), seed + "hairw", 0.3), hair)
-    if season == "winter" and kind == "boy":
-        s.add(cut(oval(hx - 3, hy + 0.5, head_rx + 4.5, head_ry + 4.5, 14), seed + "hood", 0.3), gar["top"])
-        s.add(cut(oval(hx - 1.5, hy + 0.5, head_rx + 1.5, head_ry + 1.5, 14), seed + "hoodin", 0.25), CREAM, relief=False)
     s.add(cut(oval(cx + 0.5, head_cy, head_rx, head_ry, 14), seed + "H", 0.3), skin)
     s.head = (hx, hy, head_rx, head_ry)
     if season == "summer":
         lobes = {
             "man": [(hx - 5, hy - head_ry + 3, 6.5, 4.5), (hx + 2.5, hy - head_ry + 1.5, 6.5, 4.5), (hx - head_rx + 1.5, hy - 4, 3.5, 6.5)],
             "woman": [(hx - 4, hy - head_ry + 2.5, 7.5, 5), (hx + 4, hy - head_ry + 2, 6, 4.5), (hx - head_rx - 1, hy + 1, 4.5, 11), (hx - head_rx + 3, hy + 7, 4, 6)],
-            "boy": [(hx - 3, hy - head_ry + 3, 7, 4.5), (hx + 3.5, hy - head_ry + 2.5, 6, 4.5)],
-            "girl": [(hx - 3, hy - head_ry + 2.5, 7.5, 5), (hx + 3.5, hy - head_ry + 2, 6, 4.5), (hx - head_rx - 2, hy + 3, 4, 6), (hx + head_rx + 2, hy + 3, 4, 6)],
         }[kind]
         for i, (lx, ly, rx, ry) in enumerate(lobes):
-            s.add(cut(oval(lx, ly, rx, ry, 10), seed + f"lobe{i}", 0.3), hair if not (kind == "boy") else gar["cap"])
-        if kind == "boy":
-            s.add(cut([(hx + 2, hy - head_ry + 3), (hx + head_rx + 5.5, hy - head_ry + 3.5), (hx + head_rx + 5.5, hy - head_ry + 6.5), (hx + 2, hy - head_ry + 6.5)], seed + "brim"), gar["cap"])
+            s.add(cut(oval(lx, ly, rx, ry, 10), seed + f"lobe{i}", 0.3), hair)
         if kind == "woman":
             s.add(cut([(hx - head_rx + 1, hy - head_ry + 4), (hx + head_rx - 2, hy - head_ry + 3), (hx + head_rx - 1.5, hy - head_ry + 6), (hx - head_rx + 1.5, hy - head_ry + 7)], seed + "band"), gar["belt"])
-        if kind == "girl":
-            for i, bx in enumerate((hx - head_rx - 2, hx + head_rx + 2)):
-                s.add(cut(oval(bx, hy - 2.5, 2.4, 2.2, 8), seed + f"bow{i}", 0.2), gar["bow"], relief=False)
     else:
-        if kind != "boy":
-            s.add(cut(oval(hx, hy - head_ry + 1.5, head_rx + 1.5, 5.5, 12), seed + "hat", 0.3), gar["hat"])
-            s.add(cut([(hx - head_rx - 2, hy - head_ry + 1.5), (hx + head_rx + 2, hy - head_ry + 1.5), (hx + head_rx + 2, hy - head_ry + 5), (hx - head_rx - 2, hy - head_ry + 5)], seed + "hatband"), gar["belt"] if kind != "girl" else CREAM)
-            if kind == "girl":
-                s.add(cut(oval(hx, hy - head_ry - 4, 3.2, 3.0, 10), seed + "pom", 0.25), CREAM)
+        s.add(cut(oval(hx, hy - head_ry + 1.5, head_rx + 1.5, 5.5, 12), seed + "hat", 0.3), gar["hat"])
+        s.add(cut([(hx - head_rx - 2, hy - head_ry + 1.5), (hx + head_rx + 2, hy - head_ry + 1.5), (hx + head_rx + 2, hy - head_ry + 5), (hx - head_rx - 2, hy - head_ry + 5)], seed + "hatband"), gar["belt"])
     for points, fill, kw in carry_parts:
         s.add(points, fill, **kw)
     return s, hands
@@ -352,7 +337,7 @@ def build() -> None:
     ### hands.json
 
     ``<kind>/<frame>`` is the hand's centre on the 39x84 canvas and ``<kind>/crown`` the top of the
-    handle, both in trimmed units, both read by ``SceneObjectRenderer``. Per **family**, because the
+    handle, both in trimmed units, both copied by hand into ``SceneObjectRenderer``. Per **family**, because the
     child's grip is not the adult's and the girl's is not the boy's -- ``CHILD_SUMMER_RISE`` puts her
     head a unit higher, so her shoulder, and with it her hand, is a unit lower on the canvas.
     """

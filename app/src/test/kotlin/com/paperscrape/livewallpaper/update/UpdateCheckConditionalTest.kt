@@ -8,6 +8,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.json.JSONObject
 import org.junit.Test
 import java.net.InetSocketAddress
 import java.util.concurrent.CopyOnWriteArrayList
@@ -220,7 +221,6 @@ class UpdateCheckConditionalTest {
     fun `the kept reply survives its own serialisation, and nonsense reads as nothing kept`() {
         val info = UpdateInfo(
             tagName = "v5.10",
-            version = AppVersion(5, 10),
             releasePageUrl = "https://github.com/urgali/paperscrape/releases/tag/v5.10",
             releaseNotes = "v5.10\nline one\n\nv5.9\nline two \"quoted\"",
             apkAsset = ReleaseAsset("PaperScrape-v5.10.apk", "https://github.com/a.apk", 3_000_000),
@@ -235,6 +235,51 @@ class UpdateCheckConditionalTest {
         assertNull(SavedUpdateReply.fromJson("{}"))
         assertNull("an unanswered check is never kept", SavedUpdateReply.fromJson("""{"etag":"x","forVersionName":"5.9","apiUrl":"u"}"""))
     }
+
+    /**
+     * The kept reply is written key for key as [SavedUpdateReply.toJson] writes it: the reply's tag, page, notes and two
+     * files, each file as its name, address and size. A kept reply naming a tag that is not `vMAJOR.MINOR` reads as
+     * nothing kept, as the release list ignores such a tag ([AppVersion.parse]).
+     */
+    @Test
+    fun `the kept reply is written key for key, and one naming a tag outside the release scheme reads as nothing kept`() {
+        val info = UpdateInfo(
+            tagName = "v6.1",
+            releasePageUrl = "https://github.com/urgali/paperscrape/releases/tag/v6.1",
+            releaseNotes = "v6.1\nline one",
+            apkAsset = ReleaseAsset("PaperScrape-v6.1.apk", "https://github.com/a.apk", 3_000_000),
+            checksumAsset = ReleaseAsset("PaperScrape-v6.1.apk.sha256", "https://github.com/a.sha256", 87),
+        )
+        val api = "https://api.github.com/repos/urgali/paperscrape/releases"
+        val written = JSONObject(SavedUpdateReply("W/\"t\"", "6.0", api, UpdateCheckResult.Available(info)).toJson())
+        assertEquals(setOf("etag", "forVersionName", "apiUrl", "available"), written.keyNames())
+        assertEquals("W/\"t\"", written.getString("etag"))
+        assertEquals("6.0", written.getString("forVersionName"))
+        assertEquals(api, written.getString("apiUrl"))
+        val available = written.getJSONObject("available")
+        assertEquals(setOf("tagName", "releasePageUrl", "releaseNotes", "apk", "checksum"), available.keyNames())
+        assertEquals("v6.1", available.getString("tagName"))
+        assertEquals("https://github.com/urgali/paperscrape/releases/tag/v6.1", available.getString("releasePageUrl"))
+        assertEquals("v6.1\nline one", available.getString("releaseNotes"))
+        for ((key, asset) in listOf("apk" to info.apkAsset!!, "checksum" to info.checksumAsset!!)) {
+            val file = available.getJSONObject(key)
+            assertEquals(setOf("name", "url", "size"), file.keyNames())
+            assertEquals(asset.name, file.getString("name"))
+            assertEquals(asset.downloadUrl, file.getString("url"))
+            assertEquals(asset.sizeBytes, file.getLong("size"))
+        }
+        val upToDate = JSONObject(SavedUpdateReply("W/\"t\"", "6.0", api, UpdateCheckResult.UpToDate).toJson())
+        assertEquals(setOf("etag", "forVersionName", "apiUrl", "upToDate"), upToDate.keyNames())
+        assertTrue(upToDate.getBoolean("upToDate"))
+
+        assertNotNull("the reply as written reads back", SavedUpdateReply.fromJson(written.toString()))
+        for (tag in listOf("nightly", "v6", "v6.1.2", "6.1-beta")) {
+            available.put("tagName", tag)
+            assertNull("a kept reply naming $tag is nothing kept", SavedUpdateReply.fromJson(written.toString()))
+        }
+    }
+
+    private fun JSONObject.keyNames(): Set<String> = keys().asSequence().toSet()
 
     /**
      * The three callers -- the update job of the phone's scheduler, the settings screen's check and the

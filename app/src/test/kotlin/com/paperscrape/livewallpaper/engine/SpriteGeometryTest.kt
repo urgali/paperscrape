@@ -50,15 +50,15 @@ class SpriteGeometryTest {
      * different grid from the canvas and the layers drift apart across the sprite.
      *
      * No line of shipped code reads either limit; they are build gates. What the GPU path really has
-     * is one 2048x2048 atlas page, 16 MiB of RGBA (`GlAtlasOccupancyTest`: 583 rows of 2048 occupied
-     * by a walk of all twelve themes in one process, measured on the BV6600).
+     * is one atlas page (`GlTextureAtlas.TALL_HEIGHT`), and whether the themes fit it is measured on the
+     * device by `GlAtlasOccupancyTest`.
      *
      * The sprites declared `usage: "orphan"` in the registry cost this budget and the `Canvas`
      * path's decode peak, and nothing in the APK: resource shrinking leaves them out of the release
      * build.
      *
      * **A grid of 2 is not a way under it.** Redrawing the set on a grid of 2 would *magnify* every
-     * sprite whose headroom is below 1.5. `SpriteDrawScaleTest` prints the headroom of every sprite;
+     * sprite whose headroom is below 1.5. `SpriteDrawScaleTest` prints the headroom of every draw path;
      * read it before reopening that road.
      *
      * **The ceiling sits just above the measured set**, not at a round figure, so a change that adds
@@ -143,7 +143,7 @@ class SpriteGeometryTest {
      * Each co-registered sprite family shares one canvas, and the single anchor that serves the
      * family is that canvas's own height.
      *
-     * `tools/assets/paperscrape_assets/normalize.py` defines these three families and refuses a
+     * `tools/assets/paperscrape_assets/normalize.py` defines these three among its five groups and refuses a
      * set whose "members must share a canvas", because one origin serves them all. The Kotlin side
      * of that rule is here: `drawPersonLayers` blits whichever member the lookup picked -- for the
      * walker, for `drawWindowOccupant` and for `drawSeatedOccupant` -- through one `*_ANCHOR_Y_UNITS`, and that constant is the
@@ -201,9 +201,7 @@ class SpriteGeometryTest {
     }
 
     /** The drawable's file name, from its generated `R` id. */
-    private fun drawableName(res: Int): String =
-        com.paperscrape.livewallpaper.R.drawable::class.java.fields
-            .first { it.type == Int::class.javaPrimitiveType && it.getInt(null) == res }.name
+    private fun drawableName(res: Int): String = TestFiles.drawableNames.getValue(res)
 
     private fun spriteNames(): List<String> {
         val names = drawableDir.listFiles { file -> file.name.endsWith(".png") }
@@ -214,40 +212,9 @@ class SpriteGeometryTest {
         return names
     }
 
-    /**
-     * Width and height straight out of the PNG's IHDR chunk, the same way
-     * `SkySpriteAnchoringTest` reads them: no image library, so this runs as a plain JVM test.
-     */
-    private fun pngSize(name: String): Pair<Int, Int> {
-        val file = File(drawableDir, "$name.png")
-        assertTrue("${file.path} does not exist", file.isFile)
-        val header = file.inputStream().use { input ->
-            val buffer = ByteArray(24)
-            assertEquals("${file.name} is too short to be a PNG", 24, input.read(buffer))
-            buffer
-        }
-        fun intAt(offset: Int) = (0 until 4).fold(0) { acc, i ->
-            (acc shl 8) or (header[offset + i].toInt() and 0xFF)
-        }
-        assertEquals("${file.name} is not a PNG", 0x89504E47.toInt(), intAt(0))
-        return intAt(16) to intAt(20)
-    }
+    private fun pngSize(name: String): Pair<Int, Int> = TestFiles.pngSize(name)
 
     private companion object {
-        /** Same walk-up as `SkySpriteAnchoringTest`: the working directory is a default, not a
-         * guarantee. */
-        val drawableDir: File by lazy {
-            var dir: File? = File(".").absoluteFile
-            while (dir != null) {
-                for (prefix in listOf("", "app/")) {
-                    val candidate = File(dir, "${prefix}src/main/res/drawable-nodpi")
-                    if (candidate.isDirectory) return@lazy candidate
-                }
-                dir = dir.parentFile
-            }
-            throw AssertionError(
-                "could not locate src/main/res/drawable-nodpi from ${File(".").absolutePath}",
-            )
-        }
+        val drawableDir: File get() = TestFiles.drawableDir
     }
 }

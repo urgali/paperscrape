@@ -1,9 +1,7 @@
 package com.paperscrape.livewallpaper.engine
 
-import com.paperscrape.livewallpaper.R
 import java.io.File
 import javax.imageio.ImageIO
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -205,13 +203,14 @@ class SpriteDrawScaleTest {
             "tree_canopy_oak_snowcap", "tree_canopy_drop_snowcap", "tree_canopy_poplar_snowcap",
             "tree_fir", "tree_fir_snow", "tree_fir_star",
         )
-        // The white disc of `SpriteBlitter.drawDisc`, drawn wherever a dot is -- the fir's ten lights and every
+        // The white disc of `SpriteBlitter.drawDisc`, measured at the largest of these draws: the fir's ten lights and every
         // tree's and palm's at the tree lights' radius (inside the TREE's or the PALM_TREE's scale), the roof strings at a
         // building's piece metre (half as large again on a tower), the sill strings at it, every falling snowflake at
         // `SNOW_DIAMETER_MAX_METRES` of the viewport's metre, and every point star at most `StarField.STAR_DOT_MAX_UNITS` of
-        // the 720-px unit -- so its largest draw is the largest of those diameters. The distant houses' are
-        // `PaperRenderer.DISTANT_BULB_PX`, smaller than any. A disc is drawn by its diameter, not by a canvas scale: the "scale" here is the diameter over
-        // the disc's own units, which makes the headroom the disc's texels over the diameter's pixels.
+        // the 720-px unit. The distant houses' are `PaperRenderer.DISTANT_BULB_PX`, smaller than any; the fireworks' sparks,
+        // the shooting stars' trails and Rudolph's nose are not in this measure. A disc is drawn by its diameter, not by a
+        // canvas scale: the "scale" here is the diameter over the disc's own units, which makes the headroom the disc's texels
+        // over the diameter's pixels.
         put(
             DrawPath("disc: bulbs, snow, stars", SpriteScale.SCENE_UNITS) { v ->
                 val trees = listOf(SceneSpace.SceneVariant.TREE, SceneSpace.SceneVariant.PALM_TREE)
@@ -272,10 +271,6 @@ class SpriteDrawScaleTest {
             "restaurant_pavilion_fx", "restaurant_pavilion_mg", "restaurant_pavilion_mw",
             "restaurant_pavilion_snow_fx",
         )
-        // `tower_row_tier3_*` is drawn by the school too and is declared once, under the tower:
-        // the two families are drawn at the same metres per unit, `metresTall / unitsTall`, to
-        // within 0.02 %, so which of the two owns the declaration cannot change the level it
-        // resolves to.
         neighbourhood(
             "school", SceneSpace.SceneVariant.SCHOOL,
             "school_fx", "school_mg", "school_mw", "school_snow_fx",
@@ -286,8 +281,8 @@ class SpriteDrawScaleTest {
             "bar_signboard_fx", "bar_signboard_mg", "bar_signboard_mw",
             "bar_signboard_snow_fx",
         )
-        // The shop and the two stations. Each of the six buildings among the houses can stand in
-        // each of the places, drawn at that place's metre ([SceneObjectRenderer]'s
+        // The shop, the two stations and the hospital. Each of the seven buildings among the houses
+        // can stand in each of the places, drawn at that place's metre ([SceneObjectRenderer]'s
         // `variant.spriteUnitsTall / placeFamily.unitsTall`) -- one metre a unit for every piece, so the
         // same px per unit in all three rows of the size table -- and [staticPath] takes the nearest depth
         // any object stands at: the place a path is declared under, here the bar's, cannot change the
@@ -436,7 +431,7 @@ class SpriteDrawScaleTest {
         // The paper stars, turned and sized by the star field: the largest cross, 9.2 of the 720-px units, its drawing ten units
         // to the star's radius.
         put(
-            DrawPath("paper stars", SpriteScale.SCENE_UNITS) { v -> 9.2f * (v.widthPx / 720f) * StarField.SPRITE_PER_RADIUS },
+            DrawPath("paper stars", SpriteScale.SCENE_UNITS) { v -> StarField.STAR_REACH_MAX_UNITS * (v.widthPx / 720f) * StarField.SPRITE_PER_RADIUS },
             "star_paper_cross", "star_paper_five",
         )
         put(
@@ -573,11 +568,8 @@ class SpriteDrawScaleTest {
         return byResId.mapNotNull { (resId, scale) -> names[resId]?.let { it to scale } }.toMap()
     }
 
-    /** name -> id for every `R.drawable`, so a preview part can be reported by its file name. */
-    private fun drawableNamesByResId(): Map<Int, String> =
-        R.drawable::class.java.fields
-            .filter { it.type == Int::class.javaPrimitiveType }
-            .associate { it.getInt(null) to it.name }
+    /** id -> name for every `R.drawable`, so a preview part can be reported by its file name. */
+    private fun drawableNamesByResId(): Map<Int, String> = TestFiles.drawableNames
 
     private fun previewPath(itemScale: Float) = DrawPath("gallery preview", SpriteScale.SCENE_UNITS) { v ->
         itemScale * ThemePreviewGeometry.scaleFor(v.widthPx)
@@ -625,27 +617,6 @@ class SpriteDrawScaleTest {
                     "   under %.1f: %d of %d".format(
                         threshold, rows.count { it.second < threshold }, rows.size,
                     ),
-                )
-            }
-            // What a *selective* reduction would be worth: the decoded set if only the families
-            // that still hold `keep` of headroom after the change were redrawn at two thirds of
-            // their present linear size, and everything tighter than that left alone.
-            val total = sprites.sumOf { decodedBytes(it) }
-            for (keep in listOf(1.5f, 2f, 2.5f, 3f)) {
-                var moved = 0
-                var after = 0L
-                for ((name, headroom, _) in rows) {
-                    val bytes = decodedBytes(name)
-                    if (headroom >= keep) {
-                        moved++
-                        after += bytes * 4L / 9L
-                    } else {
-                        after += bytes
-                    }
-                }
-                println(
-                    "   redraw only sprites with headroom >= %.2f: %d of %d sprites, set %d B -> %d B (%.1f MiB -> %.1f MiB)"
-                        .format(keep, moved, rows.size, total, after, total / 1048576.0, after / 1048576.0),
                 )
             }
         }
@@ -701,21 +672,10 @@ class SpriteDrawScaleTest {
         intArrayOf(left, top, right, bottom)
     }
 
-    /** One decode per sprite per run: this is read by the budget and by the sweep below. */
+    /** Each sprite's content box, decoded once per test: [uploadedCropped] reads it. */
     private val contentBoxes = mutableMapOf<String, IntArray?>()
 
-    private fun pngSize(name: String): Pair<Int, Int> {
-        val file = File(drawableDir, "$name.png")
-        val header = file.inputStream().use { input ->
-            val buffer = ByteArray(24)
-            assertEquals("${file.name} is too short to be a PNG", 24, input.read(buffer))
-            buffer
-        }
-        fun intAt(offset: Int) = (0 until 4).fold(0) { acc, i ->
-            (acc shl 8) or (header[offset + i].toInt() and 0xFF)
-        }
-        return intAt(16) to intAt(20)
-    }
+    private fun pngSize(name: String): Pair<Int, Int> = TestFiles.pngSize(name)
 
     /**
      * The gate a grid of 2 has to pass, recorded as an assertion so the answer cannot be mislaid.
@@ -724,15 +684,15 @@ class SpriteDrawScaleTest {
      * hold it *with margin* before the change could be called invisible. The set does not: the
      * measurement below is the reason `SPRITE_PIXELS_PER_UNIT` is 3.
      *
-     * The assertion is written as "the set still fails the gate" rather than as a target to reach.
-     * If an artwork pass ever does clear it, this test fails and whoever made it clear comes here
-     * and says so -- which is the same shape `SpriteGeometryTest`'s budget uses.
+     * The assertion is written as "the set still fails the gate" rather than as a target to reach, over the sprites drawn
+     * in scene units, the only ones the grid touches (the birds go straight through at 1:1). If an artwork pass ever does
+     * clear it, this test fails and whoever made it clear comes here and says so.
      */
     @Test
     fun `the set does not clear the headroom a grid of 2 would need`() {
         val sprites = spriteNames()
         val previewScales = previewMaxItemScale()
-        val short = sprites.filter { name ->
+        val short = sprites.filter { pathFor(it).convention == SpriteScale.SCENE_UNITS }.filter { name ->
             val scene = pathFor(name).headroom(reference)
             val preview = previewScales[name]?.let { previewPath(it).headroom(reference) } ?: Float.MAX_VALUE
             minOf(scene, preview) < GRID_TWO_BREAK_EVEN
@@ -796,7 +756,7 @@ class SpriteDrawScaleTest {
      *
      * **Nothing in the shipped app reads this constant**: it is a build gate, like
      * `SpriteGeometryTest.decodedByteBudget`. The device's real limit is the atlas page this budget
-     * is modelled on and is not the same as -- 2048x2048 RGBA, 16 MiB, allocated once -- and whether
+     * is modelled on and is not the same as (`GlTextureAtlas.TALL_HEIGHT`), and whether
      * a set fits it is a packing question this number cannot answer, measured on the device by
      * `GlAtlasOccupancyTest`.
      */
@@ -842,20 +802,6 @@ class SpriteDrawScaleTest {
 
     // ---------------------------------------------------------------- shipped set
 
-    /** ARGB_8888 bytes this sprite decodes to, straight out of the PNG's IHDR. */
-    private fun decodedBytes(name: String): Long {
-        val file = File(drawableDir, "$name.png")
-        val header = file.inputStream().use { input ->
-            val buffer = ByteArray(24)
-            assertEquals("${file.name} is too short to be a PNG", 24, input.read(buffer))
-            buffer
-        }
-        fun intAt(offset: Int) = (0 until 4).fold(0) { acc, i ->
-            (acc shl 8) or (header[offset + i].toInt() and 0xFF)
-        }
-        return intAt(16).toLong() * intAt(20).toLong() * 4L
-    }
-
     private fun spriteNames(): List<String> =
         drawableDir.listFiles { file -> file.name.endsWith(".png") }
             .orEmpty()
@@ -867,15 +813,5 @@ class SpriteDrawScaleTest {
         ImageIO.read(File(drawableDir, "deco_bulb.png")).width / SpriteBlitter.SPRITE_PIXELS_PER_UNIT
     }
 
-    private val drawableDir: File by lazy {
-        var dir: File? = File(".").absoluteFile
-        while (dir != null) {
-            for (prefix in listOf("", "app/")) {
-                val candidate = File(dir, "${prefix}src/main/res/drawable-nodpi")
-                if (candidate.isDirectory) return@lazy candidate
-            }
-            dir = dir.parentFile
-        }
-        throw AssertionError("could not locate src/main/res/drawable-nodpi from ${File(".").absolutePath}")
-    }
+    private val drawableDir: File get() = TestFiles.drawableDir
 }

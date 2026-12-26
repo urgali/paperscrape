@@ -7,7 +7,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.paperscrape.livewallpaper.update.ApkDownloader
 import com.paperscrape.livewallpaper.update.ApkInstaller
-import com.paperscrape.livewallpaper.update.AppVersion
 import com.paperscrape.livewallpaper.update.InstallVerdict
 import com.paperscrape.livewallpaper.update.ReleaseAsset
 import com.paperscrape.livewallpaper.update.UpdateDownloadResult
@@ -73,7 +72,6 @@ class ApkVerificationThreadTest {
         val context = context
         val info = UpdateInfo(
             tagName = "v99.0",
-            version = AppVersion.parse("99.0")!!,
             releasePageUrl = "http://127.0.0.1:1/release",
             releaseNotes = null,
             apkAsset = ReleaseAsset("PaperScrape-v99.0.apk", "http://127.0.0.1:1/apk"),

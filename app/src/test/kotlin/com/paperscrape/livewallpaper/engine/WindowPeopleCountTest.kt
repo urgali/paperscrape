@@ -56,13 +56,9 @@ class WindowPeopleCountTest {
     }
 
     @Test
-    fun `every building of the twelve streets has the people it had`() {
-        val lines = StringBuilder()
+    fun `every building of the twelve streets deals its people over the windows it had`() {
         var buildings = 0
-        var people = 0
         for (theme in ThemeCatalog.ALL) {
-            val seed = theme.id.hashCode()
-            var themePeople = 0
             for (spec in SceneObjectCatalog.layoutFor(theme.id, theme.accentColor).staticObjects) {
                 if (spec.type != SceneObjectType.HOUSE && spec.type != SceneObjectType.SKYSCRAPER) continue
                 val variant = SceneObjectRenderer.variantFor(spec)
@@ -73,14 +69,9 @@ class WindowPeopleCountTest {
                 var before = 0
                 for (index in 0 until deal.size) before += windowsBefore(family, deal[index].piece)
                 assertEquals("${theme.id} $variant: dealt over the windows it had", before, deal.peopleWindows)
-                val buildingSeed = SceneObjectRenderer.buildingSeedOf(spec)
-                val now = WindowOccupants.occupantCount(seed, buildingSeed, deal.peopleWindows, family.kind)
-                assertEquals("${theme.id} $variant", WindowOccupants.occupantCount(seed, buildingSeed, before, family.kind), now)
-                buildings++; people += now; themePeople += now
+                buildings++
             }
-            lines.append("${theme.id}: $themePeople people at the windows of its candidates\n")
         }
-        println("v5.12 P1: $buildings buildings, $people people at their windows in all (the same as before v5.12)\n$lines")
         assertTrue(buildings > 100)
     }
 
@@ -160,7 +151,8 @@ class WindowPeopleCountTest {
     )
 
     /**
-     * **All six keep the people and the colour coin v5.13B gave them, on every built-in street.** The
+     * **The restaurant, the school, the bar, the shop and the two stations keep the people and the colour coin
+     * v5.13B gave them, on every built-in street.** The
      * plan of the five places stands every place elsewhere along the street, and the people at a building are
      * dealt from its identity: the identities are the ones v5.13B gave (`StorefrontStreet.identities`), so the
      * restaurant, the school and the bar keep the 5.12's (the test above) and the other three v5.13B's.

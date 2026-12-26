@@ -32,12 +32,14 @@ import org.junit.Test
  *
  * ### What it does
  *
- * From one valid document per format, 20 000 mutations each: values replaced by NULL, empty
- * strings, lone surrogates, `NaN`, `Infinity`, `1e300`, integers past the `Int` range, arrays where
- * objects belong, 200 nested brackets, random truncations and a random character flipped -- and
- * then, deterministically, **every number in the document** replaced in turn by `NaN`, `Infinity`
- * and ±`1e300`. Every escaping `Throwable` is counted and its first signature recorded under
- * `build/reports/fuzz/`.
+ * From one valid document per format, three passes. 12 000 rounds of one to four structural
+ * mutations: values replaced by NULL, empty strings, lone surrogates, `NaN`, `Infinity`, `1e300`,
+ * integers past the `Int` range, arrays where objects belong; only a mutation that descends below
+ * the top level changes the document, about one round in seven. 8 000 byte-level rounds: random
+ * truncations and a random character flipped, and 200 nested brackets spliced in. And then,
+ * deterministically, **every number in the document** replaced in turn by `NaN`, `Infinity` and
+ * ±`1e300`. A document met again unchanged is parsed once. Every escaping `Throwable` is counted,
+ * pass by pass, and its first signature recorded under `build/reports/fuzz/`.
  *
  * ### Accepted means writable
  *
@@ -55,14 +57,14 @@ import org.junit.Test
  * ### The mutation control is not optional
  *
  * A green at the first run proves nothing on its own -- "zero exceptions" and "the fuzzer never
- * reached the parser" look identical from here. [fuzzerItselfCanGoRed] runs the same harness
- * against a deliberately unguarded parser and requires it to go **red**. If that one ever passes
- * silently, the two above are worthless.
+ * reached the parser" look identical from here. `the fuzzer itself can go red` runs the same harness
+ * against a deliberately unguarded parser and requires each of the three passes to go **red** on it.
+ * If that one ever passes silently, the two above are worthless.
  *
  * A note on the classpath: `org.json:json` is a unit-test-only dependency (see
  * `app/build.gradle.kts`) and Android's own implementation is Harmony-derived, not identical. For
- * the general "never throws" shape the two implementations agree, and the JVM is where 60 000
- * parses in a few seconds are affordable.
+ * the general "never throws" shape the two implementations agree, and the JVM is where some 17 000
+ * parses in under twenty seconds are affordable.
  */
 class ImportParserFuzzTest {
 
@@ -113,74 +115,80 @@ class ImportParserFuzzTest {
         }
     }
 
+    /** How many `Throwable`s escaped each of the three passes. */
+    private data class Escapes(val structural: Int, val bytes: Int, val numeric: Int) {
+        val total: Int get() = structural + bytes + numeric
+    }
+
     /**
-     * Throws [mutations] at [parse] and returns how many `Throwable`s escaped.
+     * Throws the three passes of mutations at [parse] and returns how many `Throwable`s escaped each.
+     * With [stopAtFirstEscape] each pass ends at its first escape, all the mutation control needs.
      *
      * The seed is fixed so a failure is reproducible: a run that reports an escape can be replayed
-     * exactly, and its document minimised.
+     * exactly, and its document minimised. A document met again unchanged -- the valid one, which most
+     * structural rounds hand back as it was, and the deeply nested one -- is parsed once: the parsers
+     * keep no state, so the same text ends the same way every time.
      */
-    private fun fuzz(name: String, valid: String, parse: (String) -> Any): Int {
+    private fun fuzz(name: String, valid: String, stopAtFirstEscape: Boolean = false, parse: (String) -> Any): Escapes {
         val rnd = Random(SEED)
         val log = StringBuilder()
-        log.append("# import parser fuzz: $name\n# seed=$SEED iterations=20000\n")
+        log.append("# import parser fuzz: $name\n# seed=$SEED structural rounds=$STRUCTURAL_ROUNDS byte rounds=$BYTE_ROUNDS\n")
         log.append("# valid document parses to: ${parse(valid)::class.java.simpleName}\n")
-        var crashes = 0
         val seen = HashSet<String>()
+        var parsed = 0
 
-        // 1. structural mutations of a valid document
-        repeat(12_000) {
-            val root = JSONObject(valid)
-            repeat(1 + rnd.nextInt(4)) { mutate(root, rnd) }
-            val doc = root.toString()
+        /** Parses [doc]; an escape's signature is logged the first time it is seen, with [where] it came from. */
+        fun escapes(doc: String, pass: String, where: (Throwable) -> String): Boolean {
+            parsed++
             try {
                 val _ = parse(doc)
+                return false
             } catch (t: Throwable) {
-                crashes++
-                val sig = "${t::class.java.name}: ${t.message}"
-                if (seen.add(sig)) {
-                    log.append("\nESCAPED #$crashes  $sig\n")
-                    log.append("  at ${t.stackTrace.take(4).joinToString("\n     ")}\n")
-                    log.append("  document (first 600 chars): ${doc.take(600)}\n")
-                }
+                val sig = "$pass ${t::class.java.name}: ${t.message}"
+                if (seen.add(sig)) log.append("\nESCAPED $sig\n  ${where(t)}\n")
+                return true
             }
         }
 
-        // 2. byte-level truncation and corruption of the valid document
-        repeat(8_000) {
+        // 1. structural mutations of a valid document. `mutate` at the top level hands back a replacement,
+        // which the round drops, so only a mutation that descends changes the document: the rounds that change
+        // nothing give the valid document's own text, parsed once here.
+        val unchanged = JSONObject(valid).toString()
+        var structural = if (escapes(unchanged, "STRUCT") { "the valid document as JSONObject writes it" }) 1 else 0
+        var changed = 0
+        for (round in 0 until STRUCTURAL_ROUNDS) {
+            if (stopAtFirstEscape && structural > 0) break
+            val root = JSONObject(valid)
+            repeat(1 + rnd.nextInt(4)) { mutate(root, rnd) }
+            val doc = root.toString()
+            if (doc == unchanged) continue
+            changed++
+            val escaped = escapes(doc, "STRUCT") { t ->
+                "at ${t.stackTrace.take(4).joinToString("\n     ")}\n  document (first 600 chars): ${doc.take(600)}"
+            }
+            if (escaped) structural++
+        }
+        log.append("\n# structural pass: $changed rounds changed the document\n")
+
+        // 2. byte-level truncation and corruption of the valid document, and deep nesting spliced in: the
+        // same text every time its draw comes up, so it is parsed once here, and the draw stays so the
+        // truncations and the flips get the same random numbers.
+        val deep = valid.dropLast(1) + ",\"deep\":" + "[".repeat(200) + "]".repeat(200) + "}"
+        var bytes = if (escapes(deep, "DEEP") { "200 nested brackets under \"deep\"" }) 1 else 0
+        for (round in 0 until BYTE_ROUNDS) {
+            if (stopAtFirstEscape && bytes > 0) break
             val chars = valid.toCharArray()
             when (rnd.nextInt(3)) {
                 0 -> { // truncate
                     val cut = rnd.nextInt(chars.size)
-                    val doc = String(chars, 0, cut)
-                    try {
-                        val _ = parse(doc)
-                    } catch (t: Throwable) {
-                        crashes++
-                        val sig = "TRUNC ${t::class.java.name}: ${t.message}"
-                        if (seen.add(sig)) log.append("\nESCAPED(trunc) $sig\n  cut=$cut\n")
-                    }
+                    if (escapes(String(chars, 0, cut), "TRUNC") { "cut=$cut" }) bytes++
                 }
                 1 -> { // flip one character -- what a corrupted download looks like
                     val i = rnd.nextInt(chars.size)
                     chars[i] = rnd.nextInt(0x110000).toChar()
-                    try {
-                        val _ = parse(String(chars))
-                    } catch (t: Throwable) {
-                        crashes++
-                        val sig = "FLIP ${t::class.java.name}: ${t.message}"
-                        if (seen.add(sig)) log.append("\nESCAPED(flip) $sig\n  index=$i\n")
-                    }
+                    if (escapes(String(chars), "FLIP") { "index=$i" }) bytes++
                 }
-                else -> { // splice in deep nesting
-                    val doc = valid.dropLast(1) + ",\"deep\":" + "[".repeat(200) + "]".repeat(200) + "}"
-                    try {
-                        val _ = parse(doc)
-                    } catch (t: Throwable) {
-                        crashes++
-                        val sig = "DEEP ${t::class.java.name}: ${t.message}"
-                        if (seen.add(sig)) log.append("\nESCAPED(deep) $sig\n")
-                    }
-                }
+                else -> Unit // the deep nesting, parsed above
             }
         }
 
@@ -190,28 +198,36 @@ class ImportParserFuzzTest {
         // a number three objects deep -- a house's density in a theme's customization -- is reached
         // about once in fifty thousand mutations. Walking the leaves makes reaching every number
         // certain rather than likely.
+        var numeric = 0
         var numbers = 0
-        for (path in numericLeaves(JSONObject(valid))) {
+        leaves@ for (path in numericLeaves(JSONObject(valid))) {
             for (hostile in HOSTILE_NUMBERS) {
+                if (stopAtFirstEscape && numeric > 0) break@leaves
                 numbers++
                 val root = JSONObject(valid)
                 replaceAt(root, path, hostile)
-                val doc = root.toString()
-                try {
-                    val _ = parse(doc)
-                } catch (t: Throwable) {
-                    crashes++
-                    val sig = "NUMBER ${t::class.java.name}: ${t.message}"
-                    if (seen.add(sig)) log.append("\nESCAPED(number) $sig\n  at ${path.joinToString(".")} = $hostile\n")
-                }
+                if (escapes(root.toString(), "NUMBER") { "at ${path.joinToString(".")} = $hostile" }) numeric++
             }
         }
         log.append("\n# numeric pass: $numbers documents, one hostile number each\n")
 
-        log.append("\n# TOTAL escaping throwables: $crashes  (distinct signatures: ${seen.size})\n")
+        log.append("\n# documents parsed: $parsed\n")
+        log.append("# escaping throwables: structural $structural, byte-level $bytes, numeric $numeric (distinct signatures: ${seen.size})\n")
         outDir.mkdirs()
         File(outDir, "fuzz_$name.txt").writeText(log.toString())
-        return crashes
+        return Escapes(structural, bytes, numeric)
+    }
+
+    /**
+     * Every number in [node] put into a JSON object as the `Float` an import reads it as, with no fallback: org.json
+     * refuses a `Float` that is not finite, as the import's staging copy would refuse the 173-byte backup's `1e300`.
+     */
+    private fun writeNumbersAsFloats(node: Any?) {
+        when (node) {
+            is JSONObject -> node.keys().forEach { writeNumbersAsFloats(node.opt(it)) }
+            is JSONArray -> for (i in 0 until node.length()) writeNumbersAsFloats(node.opt(i))
+            is Number -> { val _ = JSONObject().put("n", node.toFloat()) }
+        }
     }
 
     /** The path, key by key or index by index, to every number in [node]. */
@@ -344,12 +360,12 @@ class ImportParserFuzzTest {
     fun `a mutated backup is refused, never thrown on`() {
         val valid = validBackup()
         assertTrue("the fixture itself must parse, or the fuzzer starts from nothing", parseAppBackup(valid) is BackupParseResult.Ok)
-        val crashes = fuzz("backup", valid) { parseAndWriteBackBackup(it) }
+        val escapes = fuzz("backup", valid) { parseAndWriteBackBackup(it) }
         assertEquals(
             "parseAppBackup let a Throwable escape -- its call site has no catch, so this closes the " +
-                "settings screen while the user is restoring a backup. See build/reports/fuzz/fuzz_backup.txt",
+                "settings screen while the user is restoring a backup. $escapes. See build/reports/fuzz/fuzz_backup.txt",
             0,
-            crashes,
+            escapes.total,
         )
     }
 
@@ -357,39 +373,49 @@ class ImportParserFuzzTest {
     fun `a mutated shared theme is refused, never thrown on`() {
         val valid = validThemeShare()
         assertTrue("the fixture itself must parse, or the fuzzer starts from nothing", parseThemeShare(valid) is ThemeParseResult.Ok)
-        val crashes = fuzz("themeshare", valid) { parseAndWriteBackThemeShare(it) }
+        val escapes = fuzz("themeshare", valid) { parseAndWriteBackThemeShare(it) }
         assertEquals(
             "parseThemeShare let a Throwable escape -- its call site has no catch, so this closes the " +
-                "theme gallery. See build/reports/fuzz/fuzz_themeshare.txt",
+                "theme gallery. $escapes. See build/reports/fuzz/fuzz_themeshare.txt",
             0,
-            crashes,
+            escapes.total,
         )
     }
 
     /**
-     * The two tests above are only worth their green if this harness can go red.
+     * The two tests above are only worth their green if this harness can go red, pass by pass.
      *
-     * Same fuzzer, pointed at a deliberately unguarded parser: the raw `JSONObject(...)`
-     * constructor plus a `getString` of a field the mutations delete. A zero here means the fuzzer
-     * is not reaching its target and the greens above prove nothing.
+     * Same fuzzer, pointed at a deliberately unguarded parser: the raw `JSONObject(...)` constructor,
+     * which a truncation breaks; a `getString` of a field the structural mutations replace; and every
+     * number written back as a `Float` with no fallback, which the numeric pass's `1e300` breaks. A zero
+     * in a pass means that pass is not reaching its target and the greens above prove nothing about it.
+     * Each pass stops at its first escape.
      */
     @Test
     fun `the fuzzer itself can go red`() {
         val valid = validBackup()
-        val crashes = fuzz("mutation_control", valid) { raw ->
+        val escapes = fuzz("mutation_control", valid, stopAtFirstEscape = true) { raw ->
             // No runCatching, and `getString` throws where `optString` would not.
-            JSONObject(raw).getString("kind")
+            val root = JSONObject(raw)
+            writeNumbersAsFloats(root)
+            root.getString("kind")
         }
-        assertTrue(
-            "MUTATION CONTROL FAILED: the fuzzer found no escapes even against an unguarded parser, " +
-                "so every green in this class proves nothing. crashes=$crashes",
-            crashes > 0,
-        )
+        for ((pass, count) in listOf("structural" to escapes.structural, "byte-level" to escapes.bytes, "numeric" to escapes.numeric)) {
+            assertTrue(
+                "MUTATION CONTROL FAILED: the $pass pass found no escape even against an unguarded parser, " +
+                    "so the greens in this class prove nothing about it. $escapes",
+                count > 0,
+            )
+        }
     }
 
     private companion object {
         /** Fixed, so a failing run is replayable character for character. */
         const val SEED = 20260916L
+
+        /** The structural pass's rounds and the byte-level pass's. */
+        const val STRUCTURAL_ROUNDS = 12_000
+        const val BYTE_ROUNDS = 8_000
 
         /**
          * What the numeric pass puts in place of each number: the two non-finite strings Android's

@@ -2,16 +2,19 @@
 """K2 "Profile" -- the silhouette is the subject.
 
 Each figure is ONE card (front plus roof cut out together) with its shadow; on top of it, the
-ground floor is a second, darker card, and the windows are a rhythm of small panes; the sign is
+ground floor of the bars is a second, darker card (the tower's hall a lighter one), and the windows are a rhythm of small panes; the sign is
 a plaque with an emblem. This module draws the tower (the stepped body and its two crowns, spire
-and dome), the restaurant's pavilion and the bar's two figures, which build_neighbourhood.py picks
-and colours, and nothing else.
+and dome), the restaurant's pavilion and the bar's two figures, which `build_neighbourhood.families()`
+takes, and nothing else.
 """
-from core import (Group, Piece, W, WALL, CREAM, DARK, YELLOW, RED, rect, chamfered, disc, half_disc)
-W_TIER2 = None
-from vocab import (BASE_DARK, BASE_LIGHT, TRIM, ROOF_SLATE, DOOR, GLASS,
-                   wall_face, bay_window, door, glass_door, steps, awning, sign_plate, lantern,
+from core import (Group, Piece, W, WALL, CREAM, DARK, WHITE, YELLOW, RED, rect, chamfered, disc, half_disc)
+from vocab import (BASE_DARK, BASE_LIGHT, TRIM, ROOF_SLATE,
+                   bay_window, door, glass_door, steps, awning, sign_plate, lantern,
                    snow_cap, row_stamp, rows, bay_glass)
+
+#: The tower's second tier: the wall 10 % towards white, a step lighter than the plain wall of the first tier
+#: (and of the third, on the mid and tall bodies).
+W_TIER2 = W(0.90, WHITE)
 
 T = dict(amp=1.1, relief=(2.4, 3.2))
 R = dict(amp=0.9, relief=(1.9, 2.6))
@@ -88,7 +91,7 @@ def tower_body(shape="mid"):
     p.place(g)
     g2 = Group("k2_t_gradini_2" + ("_tall" if k["tier2_rows"] else ""))
     g2.face("t2", t2)
-    g2.add(t2, W_TIER2 or W(0.92, CREAM), relief=T["relief"], amp=T["amp"])
+    g2.add(t2, W_TIER2, relief=T["relief"], amp=T["amp"])
     ys2 = [top1 - 10 - 12 * r for r in range(3 + k["tier2_rows"])][::-1]
     rows(p, g2, "t2", row_stamp("k2_t_row4", 4, 6, 7, 12, T["amp"]), 4, 6, 7, 12, -22, ys2)
     p.place(g2)

@@ -18,7 +18,7 @@ import org.junit.Test
 class RefusedRequestStatusTest {
 
     private val hour = WEATHER_REFRESH_INTERVAL_MS
-    private val refused = WeatherFetchResult.Failed(WeatherFailure.REQUEST_REFUSED, WeatherProviderId.WEATHER_API_COM)
+    private val refused = WeatherFetchResult.Failed(WeatherFailure.REQUEST_REFUSED)
 
     private fun snapshotAt(millis: Long) = LiveWeatherSnapshot(
         precipitationType = PrecipitationType.RAIN,
@@ -53,11 +53,8 @@ class RefusedRequestStatusTest {
     }
 
     @Test
-    fun `the two statuses are stored and read back`() {
+    fun `the two statuses are stored under fixed ids`() {
         assertEquals("refused", LiveWeatherStatus.REFUSED.storageId)
         assertEquals("refused_stale", LiveWeatherStatus.REFUSED_STALE.storageId)
-        for (status in listOf(LiveWeatherStatus.REFUSED, LiveWeatherStatus.REFUSED_STALE)) {
-            assertEquals(status, LiveWeatherStatus.fromStorageId(status.storageId))
-        }
     }
 }

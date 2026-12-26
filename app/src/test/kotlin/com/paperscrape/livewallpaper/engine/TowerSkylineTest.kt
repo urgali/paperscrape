@@ -91,67 +91,122 @@ class TowerSkylineTest {
         }
     }
 
-    /**
-     * **The crest rule** ([SceneSpace.towerDrawnDepth]): only a tower whose foot stands within the
-     * clearance of the crest is drawn forward, never past 0.29, never back; the stored depth -- what the
-     * density, the coin, the deal and the shop plan read -- is untouched.
-     */
-    @Test
-    fun `only the towers on the crest are drawn forward, and not past the shops`() {
-        val moved = mutableMapOf<String, Int>()
-        for (theme in ThemeCatalog.ALL) {
-            val c = defaultCustomizationFor(theme.id)
-            val phase = SceneSpace.hillCrestPhase(theme.id)
-            var n = 0
-            for (t in towersOf(theme.id)) {
-                val drawn = SceneSpace.towerDrawnDepth(t.depthFraction, t.tileFractionX, c.hillsVariation, phase)
-                assertTrue("${theme.id}: drawn behind where it stands", drawn >= t.depthFraction)
-                assertTrue("${theme.id}: drawn in front of the shops' band", drawn <= SceneSpace.TOWER_PLANTED_MAX_DEPTH)
-                val crest = SceneSpace.hillCrestYFraction(t.tileFractionX, c.hillsVariation, phase)
-                val foot = SceneSpace.groundYFraction(t.depthFraction)
-                if (drawn > t.depthFraction) {
-                    n++
-                    assertTrue("${theme.id}: moved a tower that stood clear", foot - crest < SceneSpace.TOWER_CREST_CLEARANCE_FRACTION)
-                    val newFoot = SceneSpace.groundYFraction(drawn)
-                    assertTrue(
-                        "${theme.id}: brought forward and still on the crest",
-                        newFoot - crest >= SceneSpace.TOWER_CREST_CLEARANCE_FRACTION - 1e-4f ||
-                            drawn == SceneSpace.TOWER_PLANTED_MAX_DEPTH,
-                    )
-                } else {
-                    assertTrue("${theme.id}: left a tower on the crest", foot - crest >= SceneSpace.TOWER_CREST_CLEARANCE_FRACTION - 1e-4f)
-                }
-            }
-            moved[theme.id] = n
+    /** The towers of stretch [copy] of the endless street of [themeId], scene seed [seed], kept at the theme's amounts. */
+    private fun stretchTowers(themeId: String, seed: Int, copy: Int): List<StaticSceneObject> {
+        val theme = ThemeCatalog.byId(themeId)
+        val layout = EndlessStreets.layoutFor(theme.id, theme.accentColor, SceneSalt.stretchSalt(seed, SceneSalt.LAYER_STREET, copy))
+        val c = defaultCustomizationFor(theme.id)
+        return layout.staticObjects.filter {
+            it.type == SceneObjectType.SKYSCRAPER && it.depthFraction < SceneSpace.BUILDING_TOWER_MAX_DEPTH &&
+                c.keepCandidate(it, layout.densityScheme)
         }
-        // None or one a theme on decision 139's hills, seven on the twelve, the same every day (decision 49): the two
-        // candidates that are places among the houses (decision 60) stand no tower, so none is brought forward there.
-        assertEquals(
-            mapOf(
-                "sunset" to 1, "autumn" to 0, "winter" to 0, "desert" to 1, "christmas" to 0, "new_year" to 1,
-                "beach" to 1, "city" to 1, "tundra" to 1, "easter" to 1, "halloween" to 0, "spring" to 0,
-            ),
-            moved,
-        )
     }
 
     /**
-     * Under the crest's lowest point, too -- at full variation 0.597 to 0.602 of the screen on decision 139's hills,
-     * whatever the phase, where a tower would be wanted past the shops' band: what stands from
-     * [SceneSpace.BUILDING_TOWER_MAX_DEPTH] on is drawn where it stands, and the cap stays behind every shop.
+     * **The crest rule** ([EndlessHills.towerDrawnDepth]), on every stretch of the endless crest: only a tower whose foot stands
+     * within the clearance of its own stretch's crest is drawn forward, never past 0.29, never back; the stored depth -- what
+     * the density, the coin and the deal read -- is untouched; and none is drawn farther than
+     * [SceneSpace.TOWER_DRAWN_MIN_DEPTH], the 2 px of its decorations, which every tower of a built-in's stretches is large
+     * enough for (so the floor of its size is that one). The floor is that one at [SceneSpace.TOWER_SMALLEST_BUILT_IN_SCALE]
+     * itself too, the smallest size a built-in street gives a tower, not only at the sizes the stretches below happen to
+     * draw. Twenty stretches of each built-in.
+     */
+    @Test
+    fun `only the towers on the crest are drawn forward, and not past the shops`() {
+        assertEquals(
+            "the floor of the built-ins' smallest tower size",
+            SceneSpace.TOWER_DRAWN_MIN_DEPTH,
+            SceneSpace.towerDrawnMinDepth(SceneSpace.TOWER_SMALLEST_BUILT_IN_SCALE),
+            0f,
+        )
+        var moved = 0
+        var floored = 0
+        var all = 0
+        for (theme in ThemeCatalog.ALL) {
+            val c = defaultCustomizationFor(theme.id)
+            for (copy in -10 until 10) {
+                for (t in stretchTowers(theme.id, SEED, copy)) {
+                    all++
+                    assertEquals("${theme.id} $copy: the floor of a built-in's size", SceneSpace.TOWER_DRAWN_MIN_DEPTH, SceneSpace.towerDrawnMinDepth(t.scale), 0f)
+                    val drawn = EndlessHills.towerDrawnDepth(SEED, copy, t.depthFraction, t.tileFractionX, c.hillsVariation, t.scale)
+                    assertTrue("${theme.id} $copy: drawn behind where it stands", drawn >= t.depthFraction)
+                    assertTrue("${theme.id} $copy: drawn in front of the shops' band", drawn <= SceneSpace.TOWER_PLANTED_MAX_DEPTH)
+                    val crest = EndlessHills.crestYFraction(SEED, copy, t.tileFractionX, c.hillsVariation)
+                    val foot = SceneSpace.groundYFraction(t.depthFraction)
+                    assertTrue("${theme.id} $copy: drawn farther than the floor", drawn >= SceneSpace.towerDrawnMinDepth(t.scale))
+                    if (drawn > t.depthFraction && drawn == SceneSpace.towerDrawnMinDepth(t.scale) && foot - crest >= SceneSpace.TOWER_CREST_CLEARANCE_FRACTION) {
+                        // Clear of the crest, only brought to the floor.
+                        floored++
+                    } else if (drawn > t.depthFraction) {
+                        moved++
+                        assertTrue("${theme.id} $copy: moved a tower that stood clear", foot - crest < SceneSpace.TOWER_CREST_CLEARANCE_FRACTION)
+                        val newFoot = SceneSpace.groundYFraction(drawn)
+                        assertTrue(
+                            "${theme.id} $copy: brought forward and still on the crest",
+                            newFoot - crest >= SceneSpace.TOWER_CREST_CLEARANCE_FRACTION - 1e-4f ||
+                                drawn == SceneSpace.TOWER_PLANTED_MAX_DEPTH,
+                        )
+                    } else {
+                        assertTrue("${theme.id} $copy: left a tower on the crest", foot - crest >= SceneSpace.TOWER_CREST_CLEARANCE_FRACTION - 1e-4f)
+                    }
+                }
+            }
+        }
+        // The rule is exercised: some towers on some stretches stand on the crest and are brought forward, most do not.
+        assertTrue("moved $moved of $all", moved in 1 until all / 2)
+        // And the floor is exercised: some tower clear of the crest stands behind it and is brought to it.
+        assertTrue("no tower was brought to the floor", floored > 0)
+        println("TOWER_CREST moved $moved, brought to the floor $floored, of $all")
+    }
+
+    /**
+     * **A random theme's towers** (sizes down to 0.82, `RandomSceneGenerator.born`), on their own stretches: never drawn
+     * behind where they stand nor brought past the cap, and none farther than the floor of its size
+     * ([SceneSpace.towerDrawnMinDepth]), where it is as large as the built-ins' smallest tower at theirs (decision 152). A
+     * tower smaller than the built-ins' smallest, clear of the crest and behind that floor, is brought to it.
+     */
+    @Test
+    fun `a random theme's smaller towers are drawn no farther than the floor of their size`() {
+        var read = 0
+        var raised = 0
+        for (n in 1..60) {
+            val id = "random:$n"
+            for (copy in -10 until 10) {
+                val layout = runCatching { EndlessStreets.layoutFor(id, 0xFF8899AA.toInt(), SceneSalt.stretchSalt(SEED, SceneSalt.LAYER_STREET, copy)) }
+                    .getOrNull() ?: continue
+                read++
+                for (t in layout.staticObjects) {
+                    if (t.type != SceneObjectType.SKYSCRAPER || t.depthFraction >= SceneSpace.BUILDING_TOWER_MAX_DEPTH) continue
+                    val floor = SceneSpace.towerDrawnMinDepth(t.scale)
+                    val drawn = EndlessHills.towerDrawnDepth(SEED, copy, t.depthFraction, t.tileFractionX, 1f, t.scale)
+                    assertTrue("$id $copy: drawn behind where it stands", drawn >= t.depthFraction)
+                    // A random tower can stand between the cap and the shops' band: there it is drawn where it stands.
+                    assertTrue("$id $copy: brought in front of the cap", drawn <= maxOf(t.depthFraction, SceneSpace.TOWER_PLANTED_MAX_DEPTH))
+                    assertTrue("$id $copy: size ${t.scale} drawn at $drawn, farther than $floor", drawn >= floor)
+                    val asLarge = t.scale * SceneSpace.depthScale(drawn)
+                    val smallestBuiltIn = SceneSpace.TOWER_SMALLEST_BUILT_IN_SCALE * SceneSpace.depthScale(SceneSpace.TOWER_DRAWN_MIN_DEPTH)
+                    assertTrue("$id $copy: size ${t.scale} drawn at $drawn is smaller than the built-ins' smallest", asLarge >= smallestBuiltIn * (1f - 1e-4f))
+                    if (t.scale < SceneSpace.TOWER_SMALLEST_BUILT_IN_SCALE && drawn == floor && t.depthFraction < floor) raised++
+                }
+            }
+        }
+        assertTrue("random themes' stretches read: $read", read > 400)
+        assertTrue("no smaller tower was brought to the floor of its size", raised > 0)
+        println("TOWER_RANDOM_FLOOR stretches $read, smaller towers brought to the floor of their size $raised")
+    }
+
+    /**
+     * Under the endless crest's lowest point too ([EndlessHills.VALLEY_WAVE_BOUND]), where a tower would be wanted past the
+     * shops' band: what stands from [SceneSpace.BUILDING_TOWER_MAX_DEPTH] on is drawn where it stands, on every stretch, and
+     * the cap stays behind every shop.
      */
     @Test
     fun `a shop or anything else is drawn where it stands`() {
-        for (p in -627..627 step 3) {
-            val phase = p / 100f
-            val crest = SceneSpace.hillCrestShape(phase)
-            val valleyY = SceneSpace.HILL_LAYER_TOP_FRACTION + SceneSpace.HILL_LAYER_HEIGHT_FRACTION *
-                (SceneSpace.HILL_CREST_CENTRE_FRACTION + SceneSpace.HILL_CREST_MAX_AMPLITUDE_FRACTION * crest.valleyWave)
-            assertTrue("phase $phase: the valley at $valleyY", valleyY in 0.597f..0.602f)
-            val underTheLowestCrest = (0 until 512).map { it / 512f }.maxBy { SceneSpace.hillCrestYFraction(it, 1f, phase) }
+        for (copy in -50 until 50) {
+            val underTheLowestCrest = (0 until 512).map { it / 512f }.maxBy { EndlessHills.crestYFraction(SEED, copy, it, 1f) }
             for (depth in listOf(0.30f, 0.356f, 0.5f, 0.8f)) {
-                assertEquals(depth, SceneSpace.towerDrawnDepth(depth, 0.3f, 1f, phase), 0f)
-                assertEquals(depth, SceneSpace.towerDrawnDepth(depth, underTheLowestCrest, 1f, phase), 0f)
+                assertEquals(depth, EndlessHills.towerDrawnDepth(SEED, copy, depth, 0.3f, 1f, 0.82f), 0f)
+                assertEquals(depth, EndlessHills.towerDrawnDepth(SEED, copy, depth, underTheLowestCrest, 1f, 0.82f), 0f)
             }
         }
         assertTrue(
@@ -160,44 +215,58 @@ class TowerSkylineTest {
         )
     }
 
-    /** One crest: the hills are drawn with the function the towers are planted by. */
+    /**
+     * The renderer plants every tower with its own size, so a smaller tower gets the floor of its size (decision 152): the
+     * call is read whole.
+     */
+    @Test
+    fun `the renderer plants every tower by its own size`() {
+        val lines = File(sourceRoot(), "engine/SceneObjectRenderer.kt").readLines().map { it.trim() }
+        assertEquals(
+            1,
+            lines.count {
+                it == "EndlessHills.towerDrawnDepth(seed, copy, r.spec.depthFraction, r.spec.tileFractionX, customization.hillsVariation, r.spec.scale)"
+            },
+        )
+        assertEquals(1, lines.count { it.contains("EndlessHills.towerDrawnDepth(") })
+    }
+
+    /** One crest: the hills are drawn with the function the towers are planted by, stretch by stretch. */
     @Test
     fun `the hills are drawn with the crest the towers are planted by`() {
         val renderer = File(sourceRoot(), "engine/PaperRenderer.kt").readText()
-        val path = renderer.substring(renderer.indexOf("private fun buildBaseHillPath("))
-        assertTrue(path.contains("SceneSpace.hillCrestFraction(f, hillsVariation, phase)"))
-        // The whole line, so that nothing joins the theme's phase (the day, say).
-        assertTrue(path.lines().map { it.trim() }.contains("val phase = SceneSpace.hillCrestPhase(theme.id, layer)"))
+        val path = renderer.substring(renderer.indexOf("private fun endlessHillPath("))
+        assertTrue(path.substring(0, path.indexOf("\n    }\n")).contains("EndlessHills.buildPath("))
+        val hills = File(sourceRoot(), "engine/EndlessHills.kt").readText()
+        val build = hills.substring(hills.indexOf("fun buildPath("))
+        assertTrue(build.substring(0, build.indexOf("\n    }\n")).contains("crestFraction(seed, h, f, hillsVariation)"))
+        val planted = hills.substring(hills.indexOf("fun towerDrawnDepth("))
+        assertTrue(planted.substring(0, planted.indexOf("\n    }\n")).contains("crestYFraction(seed, copy, tileFractionX, hillsVariation)"))
     }
 
     /**
-     * The crest of decision 139: three waves inside `0.13 +/- 0.09` of the layer at every phase an id can give, flat at
-     * *Hills variation* 0, whole at the tile's end, its highest hump 0.84 to 0.90 of the swing, and the same every day
-     * (the phase reads the theme alone, and the hill path is not rebuilt for a new day).
+     * The endless crest (decision 143): inside `0.13 +/- 0.09` of the layer on every stretch, flat at *Hills variation* 0,
+     * continuous where two stretches meet, a stretch unlike its neighbours, and the same whatever the date (it reads the
+     * scene's seed and the stretch alone, and the hill path is built from nothing else).
      */
     @Test
-    fun `the crest is three waves, inside the derived range, the same every day`() {
-        var highest = 0f
-        var lowestHump = 1f
-        for (p in -627..627) {
-            val phase = p / 100f
-            var hump = 0f
-            for (i in 0..2000) {
-                val c = SceneSpace.hillCrestFraction(i / 2000f, 1f, phase)
-                assertTrue("phase $phase, f ${i / 2000f}: $c", c >= 0.04f - 1e-6f && c <= 0.22f + 1e-6f)
-                hump = maxOf(hump, (0.13f - c) / 0.09f)
+    fun `the crest stays inside the derived range, meets itself at the seams, and reads no date`() {
+        for (copy in -200 until 200) {
+            for (i in 0..400) {
+                val c = EndlessHills.crestFraction(SEED, copy, i / 400f, 1f)
+                assertTrue("stretch $copy, f ${i / 400f}: $c", c >= 0.04f - 1e-6f && c <= 0.22f + 1e-6f)
             }
-            assertEquals(SceneSpace.hillCrestFraction(0f, 1f, phase), SceneSpace.hillCrestFraction(1f, 1f, phase), 1e-5f)
-            assertEquals(0.13f, SceneSpace.hillCrestFraction(0.3f, 0f, phase), 1e-6f)
-            highest = maxOf(highest, hump)
-            lowestHump = minOf(lowestHump, hump)
+            assertEquals(
+                "the seam after stretch $copy",
+                EndlessHills.crestFraction(SEED, copy, 1f, 1f), EndlessHills.crestFraction(SEED, copy + 1, 0f, 1f), 1e-5f,
+            )
+            assertEquals(0.13f, EndlessHills.crestFraction(SEED, copy, 0.3f, 0f), 1e-6f)
+            assertTrue(EndlessHills.phaseOf(SEED, copy) != EndlessHills.phaseOf(SEED, copy + 1))
         }
-        assertTrue("highest hump $lowestHump..$highest", lowestHump > 0.83f && highest < 0.91f)
-        // Not a single sine: at phase 0 the crest is off the centre where a single sine would cross it.
-        assertTrue(kotlin.math.abs(SceneSpace.hillCrestFraction(0f, 1f, 0f) - 0.13f) > 0.01f)
         val renderer = File(sourceRoot(), "engine/PaperRenderer.kt").readText()
-        val rebuild = renderer.substring(renderer.indexOf("private fun rebuildHillPathsIfNeeded("))
-        assertFalse(rebuild.substring(0, rebuild.indexOf("for (layer")).contains("sceneDay"))
+        val path = renderer.substring(renderer.indexOf("private fun endlessHillPath("))
+        val body = path.substring(0, path.indexOf("\n    }\n"))
+        for (word in listOf("day", "Day", "month", "Month", "date", "Date")) assertFalse("the hill path reads $word", body.contains(word))
     }
 
     private fun sourceRoot(): File {
@@ -206,5 +275,9 @@ class TowerSkylineTest {
             File("app/src/main/kotlin/com/paperscrape/livewallpaper"),
         )
         return candidates.first { it.isDirectory }
+    }
+
+    private companion object {
+        const val SEED = 0x7A11
     }
 }

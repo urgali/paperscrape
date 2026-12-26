@@ -2,7 +2,6 @@ package com.paperscrape.livewallpaper.engine
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -10,12 +9,12 @@ import org.junit.Test
  * BCK-03: a number that is not a number cannot get into the scene, or into the store.
  *
  * `org.json` coerces strings to numbers, so a theme or backup file containing `"depthFraction":
- * "NaN"` used to read back as [Double.NaN] and go straight into the layout. Every comparison against
- * NaN is false, so the object stopped being drawn or was drawn nowhere — and the value was
- * *persisted*, so it survived restarts and re-exports until somebody edited the key by hand.
+ * "NaN"` reads back from it as [Double.NaN]. In the layout, every comparison against NaN is false,
+ * so the object would stop being drawn or be drawn nowhere — and the value would be *persisted*,
+ * so it would survive restarts and re-exports until somebody edited the key by hand.
  *
  * The first test here proves the premise rather than assuming it: `org.json` really does hand back
- * NaN for that string. The rest pin the two readers that now stand in the way.
+ * NaN for that string. The rest pin the two readers that stand in the way.
  */
 class HostileNumberImportTest {
 
@@ -48,22 +47,12 @@ class HostileNumberImportTest {
         assertEquals(-2.5f, json.requireFinite("negative"), 1e-6f)
     }
 
-    @Test
-    fun `an optional field that is not finite falls back instead of poisoning the value`() {
-        for (poison in listOf("NaN", "Infinity", "-Infinity")) {
-            val json = JSONObject("""{"density":"$poison"}""")
-            val read = json.optFinite("density", 0.5f)
-            assertFalse("a $poison density must not survive as $read", read.isNaN())
-            assertEquals("and must take the default", 0.5f, read, 1e-6f)
-        }
-    }
-
     /**
-     * The value BCK-03 let through (v5.8): finite as a Double, infinite as the Float it is stored as.
+     * A value finite as a Double and infinite as the Float it is stored as.
      *
-     * Both readers checked the Double and then narrowed it, so `1e300` passed and became Infinity,
-     * and the next `JSONObject.put` of it threw -- a 173-byte backup closed the app on the BV6600
-     * (assessment v5.7). A real JSON number on purpose: this classpath's reference org.json reads
+     * A reader that checked the Double and then narrowed it would pass `1e300` as Infinity, and the
+     * next `JSONObject.put` of it would throw -- a 173-byte backup would close the app.
+     * A real JSON number on purpose: this classpath's reference org.json reads
      * the *string* "NaN" as absent in `optDouble` (Android's reads it as NaN), so the optional-field
      * test above falls back here even without the check, and only a number reaches the check itself.
      */

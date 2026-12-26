@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""The scene's cut-paper drawings chosen on 2026-11-26 to 2026-11-28: the sea's crests, the three trees and the cloud
-(`DESIGN_NOTES.md` §12, decisions 125 to 127 and 129).
-
-Every drawing is cut with `papercut.py` -- the scissors' wobble, the under-paper -- on the 3-px grid, `SCENE_UNITS`:
+"""The scene's cut-paper drawings: the sea's crests, the three trees, the paper stars and the cloud
+(`DESIGN_NOTES.md` §12, decisions 120, 125 to 127 and 129), on the 3-px grid, `SCENE_UNITS`. The crests and the trees
+are cut with `papercut.py` -- the scissors' wobble, the under-paper --, the cloud with the wobble over a shadow, and the
+paper stars are exact shapes:
 
 * **the crests** (decision 125): ``wave_crest_body``, a low wavelet leaning forward, 40 x 14 units, and ``wave_crest_foam``,
   the cream cap on its crest, on the same canvas; white masks with their under-paper at 78 % and 86 %, tinted by the
@@ -11,22 +11,22 @@ Every drawing is cut with `papercut.py` -- the scissors' wobble, the under-paper
   first so no inner seam shows -- ``tree_canopy_oak``, three big lobes with a gap at the bottom where the limbs show;
   ``tree_canopy_drop``, an oval with a pointed top; ``tree_canopy_poplar``, tall and narrow -- tintable masks; the snow on
   each one's top under the winter palette, ``tree_canopy_<kind>_snowcap``, fixed art; and ``tree_trunk_limbs``, a tapered
-  trunk whose three limbs rise into the oak's gap, fixed art. The bare tree of Halloween stays the drawing it was
-  (``tree_trunk`` and ``tree_dead_branches``, not drawn here);
+  trunk whose three limbs rise into the oak's gap, fixed art. The bare tree of Halloween (``tree_trunk`` and
+  ``tree_dead_branches``) is not drawn here;
 * **the paper stars** (decision 120): ``star_paper_cross`` and ``star_paper_five``, a four-pointed cross and a five-pointed
   star ten units to the tip about the centre of a canvas 22 units across, white masks the renderer tints with each star's
   colour;
 * **the cloud** (decision 129): ``cloud_body``, as the sun and the moon are cut -- one piece of paper by hand, the outline
-  of the cloud it replaces taken as a profile of the lobes' top edge and the base's bottom edge in facets 11 units wide,
-  nudged by the scissors, two flat tones (the lighter an inner cut toward the upper left) and under it the paper's shadow
-  lifted off the sky, the same outline moved (+6, +8), black at 13 %. Drawn at 93 % of the old cloud about its centre so
-  the shadow stays on the old canvas (266 x 132 units), a tintable mask.
+  of [OLD_CLOUD] taken as a profile of the lobes' top edge and the base's bottom edge in facets 11 units wide, nudged by
+  the scissors, two flat tones (the lighter an inner cut toward the upper left) and under it the paper's shadow lifted
+  off the sky, the same outline moved (+6, +8), black at 13 %. Drawn at 93 % of [OLD_CLOUD] about its centre and 3 units
+  higher, so the shadow stays on the canvas (266 x 132 units), a tintable mask.
 
-It writes, from one run (and, with ``--res``, the PNGs rendered from the SVGs) the SVGs into ``sources/svg/``; with
-``--registry`` it rewrites their rows of ``sources/sprites.json`` (`registry_rows.py`) and takes out the rows of the
-drawings they replace (``wave_tube_body``, ``wave_tube_crest``, ``tree_canopy``, ``tree_canopy_snowcap``).
-``--check`` writes nothing and fails, naming every stale file, unless every file this writes is what it draws
-(``tests/test_scene.py`` makes the same comparison).
+It writes, from one run (and, with ``--res``, the PNGs rendered from the SVGs, deleting the retired drawings' files) the
+SVGs into ``sources/svg/``; with ``--registry`` it rewrites their rows of ``sources/sprites.json`` (`registry_rows.py`)
+and takes out the rows of the retired drawings ([RETIRED]: ``wave_tube_body``, ``wave_tube_crest``, ``tree_canopy``,
+``tree_canopy_snowcap``). ``--check`` writes nothing and fails, naming every stale file, unless every file this writes is
+what it draws and no retired drawing's SVG or PNG is left (``tests/test_scene.py`` makes the same comparison).
 
 Usage, from ``tools/assets`` with the venv's interpreter:
 
@@ -55,10 +55,11 @@ G236, G247, G220 = "#ECECEC", "#F7F7F7", "#DCDCDC"
 BARK, BARK_DARK, BARK_MID = "#8C5A38", "#533217", "#6B4326"
 SNOW, SNOW_UNDER = "#FFFFFF", "#9FB0BD"
 
-#: The drawings these replace: their files and their registry rows go.
+#: The retired drawings: ``--check`` fails while their files are there, ``--res`` deletes them, ``--registry`` takes out
+#: their rows.
 RETIRED = ["wave_tube_body", "wave_tube_crest", "tree_canopy", "tree_canopy_snowcap"]
 
-#: The cloud it replaces, as that cloud was drawn: one wide ellipse for the base and five round lobes (cx, cy, rx, ry).
+#: The silhouette the cloud's outline is taken from: one wide ellipse for the base and five round lobes (cx, cy, rx, ry).
 OLD_CLOUD = [(134, 108, 118, 22), (62, 82, 42, 42), (124, 58, 56, 56), (190, 74, 48, 48), (238, 98, 30, 30), (30, 104, 26, 26)]
 
 
@@ -77,27 +78,27 @@ def smooth(points, n=6):
     return out
 
 
-def leafy(cx, cy, rx, ry, n, inner, seed, top_narrow=0.0, start=0.0):
+def leafy(cx, cy, rx, ry, n, inner, seed, top_narrow=0.0):
     """A crown cut as one leaf: n points out and n in (a serrated paper edge), narrower toward the top by top_narrow."""
     pts = []
     for k in range(2 * n):
-        a = 2 * math.pi * k / (2 * n) + math.radians(start)
+        a = 2 * math.pi * k / (2 * n) + math.radians(-90)
         r = 1.0 if k % 2 == 0 else inner
         squeeze = 1.0 - top_narrow * max(0.0, -math.sin(a))
         pts.append((cx + rx * math.cos(a) * r * squeeze, cy + ry * math.sin(a) * r))
     return pc.cut(pts, seed, 0.35)
 
 
-def leafy_edge(outline, seed, every=2, depth=1.6):
-    """A smooth outline given a serrated leaf-cut edge: every other point pulled in by depth toward the centre."""
+def leafy_edge(outline, seed):
+    """A smooth outline given a serrated leaf-cut edge: every other point pulled in by 1.6 units toward the centre."""
     cx = sum(p[0] for p in outline) / len(outline)
     cy = sum(p[1] for p in outline) / len(outline)
     out = []
     for i, (x, y) in enumerate(outline):
-        if i % every:
+        if i % 2:
             dx, dy = cx - x, cy - y
             n = math.hypot(dx, dy) or 1.0
-            out.append((x + dx / n * depth, y + dy / n * depth))
+            out.append((x + dx / n * 1.6, y + dy / n * 1.6))
         else:
             out.append((x, y))
     return pc.cut(out, seed, 0.3)
@@ -146,16 +147,16 @@ def trunk(sheet, base_w, top_w, height_top, forks, seed):
 
 def trees():
     out = []
-    lobes = [leafy(30, 50, 26, 21, 12, 0.95, "oak_lobe1", start=-90),
-             leafy(55, 30, 32, 26, 14, 0.95, "oak_lobe2", top_narrow=0.1, start=-90),
-             leafy(76, 47, 25, 22, 12, 0.95, "oak_lobe3", start=-90)]
+    lobes = [leafy(30, 50, 26, 21, 12, 0.95, "oak_lobe1"),
+             leafy(55, 30, 32, 26, 14, 0.95, "oak_lobe2", top_narrow=0.1),
+             leafy(76, 47, 25, 22, 12, 0.95, "oak_lobe3")]
     oak = pc.Sheet()
     for o in lobes:
         oak.add(pc.move(o, 1.6, 2.2), G220)
     for o in lobes:
         oak.add(o, G236)
-    oak.add(leafy(46, 22, 18, 11, 9, 0.93, "oak_light", start=-90), G247)
-    oak.add(leafy(20, 46, 9, 7, 6, 0.92, "oak_light2", start=-90), G247)
+    oak.add(leafy(46, 22, 18, 11, 9, 0.93, "oak_light"), G247)
+    oak.add(leafy(20, 46, 9, 7, 6, 0.92, "oak_light2"), G247)
     out.append(("tree_canopy_oak", oak.body(), (2, 0, 101, 78), "vegetation", "TINTABLE", "all",
                 "the oak: three big lobes of one paper with a leaf-cut edge, a gap at the bottom where the limbs show, a tintable mask"))
     cap = pc.Sheet()

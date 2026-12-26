@@ -102,7 +102,7 @@ class GoldenScene(
     val pinLightning: Boolean = false,
     /**
      * The seed `SceneRandom.source` is given for this scene, or null to leave the source alone. [configure] seeds it,
-     * so it is seeded afresh before **every** render a harness makes -- `SceneGolden.render` draws a scene twice, the
+     * so it is seeded afresh before **every** render a harness makes -- `SceneGolden.assertMatches` renders a scene twice, the
      * compared frame and the reproducibility check's -- and a scene with a sky visitor in it (the fireworks) draws the
      * same visitor each time. The source stays seeded after the render: a test that sets this puts it back itself.
      */

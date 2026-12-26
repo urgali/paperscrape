@@ -166,7 +166,7 @@ LIGHT_COMMENT = ("The light inside the Halloween moon's carved face (DESIGN_NOTE
 def light_svg(cuts=None, comment: str = LIGHT_COMMENT) -> str:
     """The light inside [cuts] ([face]'s by default), trimmed to them; [comment] is formatted with its origin."""
     x, y, w, h = light_box(cuts)
-    ox, oy = light_origin(cuts)
+    ox, oy = x - int(C), y - int(C)
     return "\n".join([
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="{x} {y} {w} {h}">',
         f"  <!-- {comment.format(ox=ox, oy=oy)} -->",
@@ -198,7 +198,7 @@ def main(argv) -> int:
         p.write_bytes(data)
         print(f"wrote {p.relative_to(REPO)} ({len(data)} B)")
     x, y, w, h = light_box()
-    print(f"the light: {w}x{h} px at {light_origin()} from the moon's centre, decoded {w * h * 4} B (the whole frame: {W * W * 4} B)")
+    print(f"the light: {w}x{h} px at {(x - int(C), y - int(C))} from the moon's centre, decoded {w * h * 4} B (the whole frame: {W * W * 4} B)")
     return 0
 
 

@@ -36,18 +36,6 @@ KOTLIN_SOURCES = REPO_ROOT / "app/src"
 REGISTRY_PATH = TOOL_ROOT / "sources/sprites.json"
 
 
-#: Sprites excused from the anchor-to-origin comparison. Empty, and meant to stay so.
-#:
-#: A sprite blitted one local unit above the ground line its content bottom implies has
-#: one of two causes behind one symptom. Either it floats, and its call site is what to
-#: correct, a whole drawing at a time so the parts keep their registration; or it is a
-#: part that is *supposed* to sit above the ground -- `penguin_body` stands on
-#: `penguin_feet`, blitted separately at the ground, and `bunny_body` too, with a
-#: deliberate horizontal offset that puts its ears over its head -- and the fault is
-#: declaring it `CONTENT_BOTTOM_CENTRE` when it is a part.
-KNOWN_ONE_UNIT_SINKS: tuple[str, ...] = ()
-
-
 def _reached_only_by_lookup(name: str) -> bool:
     """Sprites a static resolver cannot reach, and the reason each one cannot.
 
@@ -62,8 +50,8 @@ def _reached_only_by_lookup(name: str) -> bool:
     (decision 120): the card places it by its ink's centre on the fir's and the palm's points
     (`ThemePreviewScenes.SPARKLE_INK_X/Y`), from its lists of parts, and the wallpaper never blits it.
 
-    A sprite nothing blits at all is not excused here: an orphan excused by a predicate
-    is an orphan nobody is going to wire up. `SpriteReachabilityTest` fails on any.
+    `SpriteReachabilityTest` fails on a sprite nothing blits, unless the registry declares it an orphan with a note; the
+    ones it declares are people's drawings, which the `person_` prefix here excuses too.
     """
     return (
         name.startswith("person_")
@@ -126,16 +114,9 @@ class AnchorDerivationTest(unittest.TestCase):
         # the ground, which is exactly the class of error the declared box exists
         # to remove.
         anchor = registry.derive_anchor(
-            "CONTENT_BOTTOM_CENTRE", (3, 3, 99, 141), (102, 144), 1 / 3
+            "CONTENT_BOTTOM_CENTRE", (3, 3, 99, 141), (102, 144)
         )
-        self.assertEqual(anchor, (17.0, 47.0))
-
-    def test_scale_convention_changes_the_anchor_by_the_oversample(self):
-        box, size = (0, 0, 210, 210), (210, 210)
-        scene = registry.derive_anchor("CONTENT_BOTTOM_CENTRE", box, size, 1 / 3)
-        canvas = registry.derive_anchor("CONTENT_BOTTOM_CENTRE", box, size, 1.0)
-        self.assertEqual(scene, (35.0, 70.0))
-        self.assertEqual(canvas, (105.0, 210.0))
+        self.assertEqual(anchor, (51.0, 141.0))
 
     def test_sprite_centre_is_the_bitmap_centre_whatever_the_content_does(self):
         # Not None when the content is off the bitmap's centre: that would conflate
@@ -165,7 +146,7 @@ class AnchorDerivationTest(unittest.TestCase):
 
     def test_undetermined_derives_nothing(self):
         self.assertIsNone(
-            registry.derive_anchor("UNDETERMINED", (0, 0, 10, 10), (10, 10), 1.0)
+            registry.derive_anchor("UNDETERMINED", (0, 0, 10, 10), (10, 10))
         )
 
 
@@ -216,9 +197,13 @@ class RuntimeComparisonTest(unittest.TestCase):
         )
         self.assertEqual(problems, [])
 
+    def test_a_png_exported_blank_fails(self):
+        problems = self.check([entry()], {"test_sprite": (210, 210)}, {"test_sprite": None})
+        self.assertEqual(["test_sprite: registry declares contentBox [0, 0, 210, 210], PNG has no ink"], problems)
+
     def test_an_anchor_off_by_one_unit_fails(self):
         problems = self.check(
-            [entry(anchor=[35.0, 71.0])],
+            [entry(anchor=[105.0, 213.0])],
             {"test_sprite": (210, 210)},
             {"test_sprite": (0, 0, 210, 210)},
         )
@@ -352,7 +337,6 @@ class ResolverTest(unittest.TestCase):
         )
         self.assertEqual(len(sites), 1)
         self.assertIsNone(sites[0].origin)
-        self.assertEqual(sites[0].unresolved_fields, ("origin",))
 
     def test_a_named_constant_origin_is_resolved(self):
         sites, _ = self.resolve(
@@ -410,9 +394,11 @@ class ShippedSourcesTest(unittest.TestCase):
     opposite of a check.
     """
 
-    def setUp(self):
-        self.sites, self.unattributed = callsites.scan_sources(KOTLIN_SOURCES)
-        self.specs = registry.load(REGISTRY_PATH)
+    @classmethod
+    def setUpClass(cls):
+        # Read once for the class: no test changes the sites or the specs.
+        cls.sites, cls.unattributed = callsites.scan_sources(KOTLIN_SOURCES)
+        cls.specs = registry.load(REGISTRY_PATH)
 
     def test_the_only_unreadable_blits_are_the_known_runtime_lookups(self):
         # Every unreadable blit passes a sprite chosen at runtime rather than named
@@ -460,77 +446,28 @@ class ShippedSourcesTest(unittest.TestCase):
                 # resources its caller passes it (`res`: the pose's legs and horse, the rider). Named by a table, as above.
                 or site.expression.startswith(("HorsemanTable.", "ScarecrowTable.", "HalloweenDecorationTable."))
                 or (site.expression == "res" and site.file.endswith("HeadlessHorsemanDrawer.kt"))
-                or site.expression == "drawable"
                 or "R.drawable." in site.expression
                 or "[" in site.expression,
                 f"unreadable blit that is not a runtime lookup: {site.expression}",
             )
 
-    def test_every_sprite_placed_by_its_own_anchor_is_blitted_where_that_anchor_says(self):
+    def test_every_sprite_placed_by_its_own_anchor_is_blitted(self):
         # Only the sprites whose anchor predicts an origin. A PART_LOCAL sprite sits
         # wherever the drawing that contains it puts it, and a DECLARED_ATTACHMENT is
         # positioned by the joint it attaches to; comparing either against its own
         # anchor would compare unrelated numbers.
-        #
-        # A sprite known to disagree by exactly one local unit would be excused in
-        # `KNOWN_ONE_UNIT_SINKS` rather than silently tolerated; that list is empty,
-        # so every such sprite is held to its anchor.
+        # That the origin is the anchor's is the next test's (`validate_against_callsites`).
         for spec in self.specs:
-            if not spec.predicts_origin:
-                continue
-            sites = self.sites.get(spec.name, [])
-            if not sites:
+            if spec.predicts_origin and not self.sites.get(spec.name):
                 self.assertTrue(
                     _reached_only_by_lookup(spec.name),
                     f"{spec.name} declares an anchor and nothing blits it",
                 )
-                continue
-            if spec.name in KNOWN_ONE_UNIT_SINKS:
-                continue
-            for site in sites:
-                if site.origin is None:
-                    continue
-                expected = (
-                    -spec.anchor[0] * spec.units_per_pixel,
-                    -spec.anchor[1] * spec.units_per_pixel,
-                )
-                for actual, want in zip(site.origin, expected):
-                    self.assertAlmostEqual(
-                        actual,
-                        want,
-                        delta=registry.ORIGIN_TOLERANCE,
-                        msg=f"{spec.name} is blitted at an origin its anchor does not imply",
-                    )
 
-    def test_the_registry_agrees_with_the_sources_on_scale_and_tint(self):
+    def test_the_registry_agrees_with_the_sources_on_scale_tint_and_origin(self):
         problems, _ = registry.validate_against_callsites(self.specs, self.sites)
-        unexpected = [
-            p for p in problems if not any(name in p for name in KNOWN_ONE_UNIT_SINKS)
-        ]
-        self.assertEqual(unexpected, [])
+        self.assertEqual(problems, [])
 
-    def test_nothing_is_excused_from_the_anchor_comparison(self):
-        """The excuse list is empty and adding to it needs a reason in writing."""
-        self.assertEqual((), KNOWN_ONE_UNIT_SINKS)
-
-    def test_the_one_unit_sinks_are_still_exactly_that(self):
-        # `KNOWN_ONE_UNIT_SINKS` is empty, so today this checks nothing, and it stays as
-        # the guard for an excuse added later: an excused sprite must sink by exactly one
-        # unit -- blitted one local unit above the ground line its own content bottom puts
-        # it on -- and anything else fails here rather than being waved through.
-        problems, _ = registry.validate_against_callsites(self.specs, self.sites)
-        sinking = [p for p in problems if any(n in p for n in KNOWN_ONE_UNIT_SINKS)]
-        self.assertEqual(len(KNOWN_ONE_UNIT_SINKS), len(sinking), sinking)
-        for spec in self.specs:
-            if spec.name not in KNOWN_ONE_UNIT_SINKS:
-                continue
-            for site in self.sites.get(spec.name, []):
-                self.assertAlmostEqual(
-                    site.origin[1],
-                    -spec.anchor[1] * spec.units_per_pixel - 1.0,
-                    delta=registry.ORIGIN_TOLERANCE,
-                    msg=f"{spec.name} no longer sinks by exactly one unit",
-                )
 
 
 if __name__ == "__main__":

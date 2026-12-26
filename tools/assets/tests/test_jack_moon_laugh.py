@@ -15,12 +15,10 @@ Run from `tools/assets/`: python3 -m unittest discover -s tests
 """
 from __future__ import annotations
 
-import io
 import math
 import re
 import sys
 import unittest
-from collections import deque
 from pathlib import Path
 
 import numpy as np
@@ -29,10 +27,12 @@ from PIL import Image, ImageDraw
 TOOL_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(TOOL_ROOT))
 sys.path.insert(0, str(TOOL_ROOT / "moon"))
+sys.path.insert(0, str(TOOL_ROOT / "tests"))
 
 import build_jack_moon  # noqa: E402
 import build_jack_moon_laugh as laugh  # noqa: E402
-from paperscrape_assets.raster import render_svg, same_output  # noqa: E402
+from _two_px import crisp_image, erode, erode_disc, pieces  # noqa: E402
+from paperscrape_assets.raster import same_output  # noqa: E402
 
 RENDERER = TOOL_ROOT.parent.parent / "app" / "src" / "main" / "kotlin" / "com" / "paperscrape" / "livewallpaper" / "engine" / "PaperRenderer.kt"
 
@@ -41,47 +41,13 @@ CARD_PX, PHONE_PX = 44.0, 158.0
 W = build_jack_moon.W
 
 
-def erode(m, r):
-    out = m.copy()
-    for _ in range(r):
-        p = np.pad(out, 1, constant_values=False)
-        out = (p[1:-1, 1:-1] & p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:]
-               & p[:-2, :-2] & p[2:, 2:] & p[:-2, 2:] & p[2:, :-2])
-    return out
-
-
-def pieces(m):
-    seen = np.zeros_like(m)
-    H, W_ = m.shape
-    out = []
-    for y, x in zip(*(a.tolist() for a in np.nonzero(m))):
-        if seen[y, x]:
-            continue
-        q = deque([(y, x)])
-        seen[y, x] = True
-        pts = []
-        while q:
-            a, b = q.popleft()
-            pts.append((a, b))
-            for c, d in ((a + 1, b), (a - 1, b), (a, b + 1), (a, b - 1)):
-                if 0 <= c < H and 0 <= d < W_ and m[c, d] and not seen[c, d]:
-                    seen[c, d] = True
-                    q.append((c, d))
-        out.append(pts)
-    return out
-
-
-def crisp(svg: str) -> np.ndarray:
-    return np.array(Image.open(io.BytesIO(render_svg(svg.replace("<svg ", '<svg shape-rendering="crispEdges" ', 1)).png_bytes)).convert("RGBA"))
-
-
 class LaughingMoonTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
         cls.out = laugh.build()
-        cls.moon = crisp(cls.out[laugh.SVG_DIR / "moon_jack_o_lantern_laugh.svg"].decode())
-        cls.light = crisp(cls.out[laugh.SVG_DIR / "moon_jack_o_lantern_laugh_light.svg"].decode())
+        cls.moon = np.array(crisp_image(cls.out[laugh.SVG_DIR / "moon_jack_o_lantern_laugh.svg"].decode()))
+        cls.light = np.array(crisp_image(cls.out[laugh.SVG_DIR / "moon_jack_o_lantern_laugh_light.svg"].decode()))
         disc = Image.new("L", (W, W), 0)
         ImageDraw.Draw(disc).polygon(build_jack_moon.disc(), fill=255)
         cls.inside = np.array(disc) == 255
@@ -153,19 +119,12 @@ class LaughingMoonTest(unittest.TestCase):
         k = 4
         _, _, w4, h4 = laugh.light_box()
         big = re.sub(r'width="\d+" height="\d+"', f'width="{w4 * k}" height="{h4 * k}"', laugh.light_svg(), count=1)
-        a = crisp(big).astype(int)
+        a = np.array(crisp_image(big)).astype(int)
         light = a[:, :, 3] == 255
         yellow = light & (np.abs(a[:, :, :3] - np.array([0xFF, 0xD5, 0x4F])).sum(axis=2) == 0)
         self.assertGreater(int(yellow.sum()), 1000, "no yellow found")
         width = 2.0 / (PHONE_PX / W) * k
-        reach = int(math.ceil(width))
-        far = light.copy()
-        padded = np.pad(light, reach, constant_values=False)
-        H4, W4 = light.shape
-        for dy in range(-reach, reach + 1):
-            for dx in range(-reach, reach + 1):
-                if dx * dx + dy * dy <= width * width:
-                    far &= padded[reach + dy:reach + dy + H4, reach + dx:reach + dx + W4]
+        far = erode_disc(light, 2 * width)
         self.assertEqual(0, int((yellow & ~far).sum()), "yellow nearer a cut's edge than 2 px of the wallpaper")
         orange = light & (np.abs(a[:, :, :3] - np.array([0xF3, 0x9C, 0x2E])).sum(axis=2) == 0)
         self.assertGreater(int(orange.sum()), 1000)

@@ -11,7 +11,7 @@ import org.junit.Test
  * Every test here is seeded, so the suite is reproducible; the variety claims are made by sweeping
  * *many* seeds and asserting on the distribution, which is the only honest way to test a generator
  * -- a single seed can be lucky, and a system that hard-codes one lucky answer would pass a
- * single-seed test while shipping the exact defect v4.1 exists to remove.
+ * single-seed test while shipping a street whose people never vary.
  */
 class PedestrianPopulationTest {
 
@@ -27,39 +27,10 @@ class PedestrianPopulationTest {
     // ---------------------------------------------------------------- depth
 
     /**
-     * The reported defect, as a test.
-     *
-     * v4.0 drew candidates in index order while the rows alternated with the index, so candidate 1
-     * -- on the **far** row -- was drawn after candidate 0 on the near row and covered it. This
-     * reproduces that ordering and asserts the new one differs from it.
+     * Depth must come from the baseline, so a nearer figure always sorts later: the far figure is
+     * drawn before the near one, and the members of one group among themselves too, since the sort
+     * sees a flat list and consults `groupIndex` only as a tie-break.
      */
-    @Test
-    fun `the far figure is drawn before the near one, which v4-0's index order got backwards`() {
-        var checked = 0
-        for (seed in seeds(200)) {
-            val people = build(seed)
-            // The v4.0 order: creation order, which is group then member.
-            val v40Order = people.sortedWith(compareBy({ it.groupIndex }, { it.memberIndex }))
-            for (i in people.indices) {
-                for (j in i + 1 until people.size) {
-                    val first = people[i]
-                    val second = people[j]
-                    if (first.depth == second.depth) continue
-                    // In the shipped order the earlier-drawn figure is never the nearer one.
-                    assertTrue(
-                        "seed $seed: drew depth ${first.depth} before ${second.depth}",
-                        first.depth <= second.depth,
-                    )
-                    checked++
-                }
-            }
-            // Sanity: the two orders are genuinely different systems, not the same list renamed.
-            if (people.size > 1 && people != v40Order) checked++
-        }
-        assertTrue("no pairs were compared", checked > 0)
-    }
-
-    /** Depth must come from the baseline, so a nearer figure always sorts later. */
     @Test
     fun `a nearer figure is always drawn after a farther one`() {
         for (seed in seeds(200)) {
@@ -73,68 +44,10 @@ class PedestrianPopulationTest {
         }
     }
 
-    /**
-     * Depth ordering holds *within* a group, not only between groups.
-     *
-     * The sort sees a flat list and never consults `groupIndex` except as a tie-break, so a group
-     * of three is ordered far-to-near among itself by construction.
-     */
-    @Test
-    fun `members of one group are ordered far to near among themselves`() {
-        var groupsOfThree = 0
-        for (seed in seeds(400)) {
-            val people = build(seed)
-            for (g in 0 until PedestrianPopulation.GROUP_COUNT) {
-                val members = people.filter { it.groupIndex == g }
-                if (members.size < 2) continue
-                if (members.size == 3) groupsOfThree++
-                // Their order inside the drawn list must already be far-to-near.
-                for (i in 1 until members.size) {
-                    assertTrue(
-                        "seed $seed group $g: member depth went backwards",
-                        members[i - 1].depth <= members[i].depth,
-                    )
-                }
-            }
-        }
-        assertTrue("never produced a group of three to check", groupsOfThree > 0)
-    }
-
-    /** Equal depths must resolve deterministically rather than by creation accident. */
-    @Test
-    fun `ties break deterministically`() {
-        val a = build("tie-seed".hashCode())
-        val b = build("tie-seed".hashCode())
-        assertEquals(a, b)
-    }
-
     // ---------------------------------------------------------------- groups
 
-    @Test
-    fun `groups of one, two and three all occur`() {
-        val sizes = mutableSetOf<Int>()
-        for (seed in seeds(300)) {
-            val people = build(seed)
-            for (g in 0 until PedestrianPopulation.GROUP_COUNT) {
-                val n = people.count { it.groupIndex == g }
-                if (n > 0) sizes += n
-            }
-        }
-        assertEquals("group sizes produced: $sizes", setOf(1, 2, 3), sizes)
-    }
-
-    /** Age and sex must vary freely, so all four combinations appear. */
-    @Test
-    fun `every age and sex combination occurs`() {
-        val seen = mutableSetOf<Pair<PersonAge, PersonSex>>()
-        for (seed in seeds(200)) {
-            for (p in build(seed)) seen += p.age to p.sex
-        }
-        assertEquals(4, seen.size)
-    }
-
     /**
-     * The v4.0 pattern, named and forbidden.
+     * A pairing locked to one sex, named and forbidden.
      *
      * Pairs of an adult and a child must not be same-sex-locked: an adult male with a girl, and an
      * adult female with a boy, both have to be reachable.
@@ -162,31 +75,14 @@ class PedestrianPopulationTest {
         assertTrue("never produced a woman with a boy", femaleAdultWithBoy)
     }
 
-    /** Mixed-sex and mixed-age groups must both be reachable. */
-    @Test
-    fun `groups mix sexes and ages`() {
-        var mixedSex = false
-        var mixedAge = false
-        for (seed in seeds(300)) {
-            val people = build(seed)
-            for (g in 0 until PedestrianPopulation.GROUP_COUNT) {
-                val members = people.filter { it.groupIndex == g }
-                if (members.size < 2) continue
-                if (members.map { it.sex }.distinct().size > 1) mixedSex = true
-                if (members.map { it.age }.distinct().size > 1) mixedAge = true
-            }
-        }
-        assertTrue("no mixed-sex group", mixedSex)
-        assertTrue("no mixed-age group", mixedAge)
-    }
-
     // ------------------------------------------------- direction independence
 
     /**
      * `direction != composition`, measured.
      *
-     * Every one of the four age/sex combinations has to appear walking both ways. This is the
-     * test that fails outright against v4.0, where one direction could only ever be man-or-boy.
+     * Every one of the four age/sex combinations has to appear walking both ways: a generator that
+     * tied the kind to the direction, so that one direction could only ever be man-or-boy, fails it
+     * outright.
      */
     @Test
     fun `every kind of person walks in both directions`() {
@@ -298,14 +194,12 @@ class PedestrianPopulationTest {
 
     /**
      * Nothing may read the clock. Proved by the file naming none ([ClockFreeSource]) rather than
-     * by two calls 5 ms apart, which a rule reading the clock by the second passes (v5.8B); and
-     * the same arguments give the same street.
+     * by two calls 5 ms apart, which a rule reading the clock by the second passes; that the same
+     * arguments give the same street is `the same seed gives the same street`.
      */
     @Test
     fun `the population does not depend on anything but its arguments`() {
         assertEquals(emptyList<String>(), ClockFreeSource.clockReadsIn("engine/PedestrianPopulation.kt"))
-        val first = build(12345)
-        assertEquals(first, build(12345))
     }
 
     // ---------------------------------------------------------------- density
@@ -349,7 +243,7 @@ class PedestrianPopulationTest {
     /**
      * A surviving group keeps its identity as density changes.
      *
-     * This is [CandidateThreshold]'s stability contract, which the people system now shares with
+     * This is [CandidateThreshold]'s stability contract, which the people system shares with
      * every other category: lowering the slider removes particular groups and leaves the rest
      * exactly as they were, rather than reshuffling the street.
      */
@@ -364,7 +258,7 @@ class PedestrianPopulationTest {
         }
     }
 
-    /** Pedestrians must no longer share `MOUNTAINS_BACK`'s threshold offset. */
+    /** Pedestrians share no other category's threshold offset, `MOUNTAINS_BACK`'s among them. */
     @Test
     fun `the threshold offset does not collide with another category's`() {
         for (ordinal in 0 until EffectId.COUNT) {
@@ -381,7 +275,7 @@ class PedestrianPopulationTest {
     /**
      * [PedestrianPopulation.presentMask] names exactly the groups [PedestrianPopulation.build]
      * puts on the street, at every density -- the renderer rebuilds the crowd only when the mask
-     * changes (v5.10B), so a mask that disagreed would leave a group on the street or off it.
+     * changes, so a mask that disagreed would leave a group on the street or off it.
      */
     @Test
     fun `the mask of present groups is the groups the population holds, at every density`() {

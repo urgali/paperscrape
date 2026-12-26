@@ -50,23 +50,24 @@ object SceneSpace {
     // ---- The hill layer the ground belongs to -------------------------------------------
 
     /**
-     * Top of the single hill layer, as a fraction of screen height: 0.08 of the screen above where the
-     * ground band's shape puts it, so the whole ground -- the rainbow, the mountains, the lake, the hills,
-     * the village, the road, the people and the cars -- stands that much higher and the space under the
-     * road holds the near row (`DESIGN_NOTES.md` §12, decision 96).
+     * Top of the single hill layer, as a fraction of screen height: the crest is shaped in the band below
+     * it ([HILL_LAYER_HEIGHT_FRACTION]) and the hill's guaranteed-solid line derives from it
+     * ([GROUND_SOLID_TOP_Y_FRACTION]). It stands with the ground's other lines (the horizon, the object
+     * band's bottom, the road and the pavements, each a constant of its own) high enough that the space
+     * under the road holds the near row (`DESIGN_NOTES.md` §12, decision 96).
      */
     const val HILL_LAYER_TOP_FRACTION = 0.52f
 
     /**
-     * Height of the band the hill's crest is shaped in ([hillCrestFraction]), as a fraction of screen
+     * Height of the band the hill's crest is shaped in ([EndlessHills.crestFraction]), as a fraction of screen
      * height. The hill's paper goes on below it to the screen's bottom edge
-     * (`PaperRenderer.buildBaseHillPath`): the band shapes the crest, the paper covers the ground.
+     * ([EndlessHills.buildPath]): the band shapes the crest, the paper covers the ground.
      */
     const val HILL_LAYER_HEIGHT_FRACTION = 0.40f
 
     /**
      * How far down its own band the hill is solid paper at every x. The crest runs within
-     * `0.13 +/- 0.09` of the layer ([hillCrestFraction]), so 0.22 is the lowest it can reach and 0.26
+     * `0.13 +/- 0.09` of the layer ([EndlessHills.crestFraction]), so 0.22 is the lowest it can reach and 0.26
      * keeps a margin: anything placed above this line can stand in open sky. Mountains, the lake's lower edge
      * and the rainbow's base anchor here too, so they meet the hills at every x. Re-derive it if the
      * crest's amplitude changes.
@@ -86,98 +87,18 @@ object SceneSpace {
     const val HILL_CREST_MAX_AMPLITUDE_FRACTION = 0.09f
 
     /**
-     * How far down the hill layer its crest stands at [f] across the hill's tile (0..1, two screen
-     * widths), at [hillsVariation] and the theme's [phase]: three sines of 2, 3 and 5 waves a tile, weighted
-     * 0.55, 0.30 and 0.15, so the humps along the tile differ in height and width and the line comes round
-     * whole at the tile's end. The weights sum to 1, so the crest stays within `0.13 +/- 0.09 x variation`;
-     * its highest hump, over every phase [hillCrestPhase] can give, reaches 0.84 to 0.90 of that swing
-     * (decision 139). **The one statement of the crest**: `PaperRenderer.buildBaseHillPath` draws the hills
-     * with it and [towerDrawnDepth] plants the towers by it, so the two cannot drift.
+     * The crest's wave at [f] across a hill stretch (0..1, two screen widths) for [phase], within -1..1: three sines of 2, 3
+     * and 5 waves a stretch, weighted 0.55, 0.30 and 0.15, so the humps along it differ in height and width. The weights sum
+     * to 1, so the crest stays within `0.13 +/- 0.09 x variation` of the band. **The one statement of the crest's waves**:
+     * [EndlessHills] blends two of them across each stretch, and draws the hills, plants the towers and stands the parasols
+     * by that blend, so none of them can drift.
      */
-    fun hillCrestFraction(f: Float, hillsVariation: Float, phase: Float): Float {
-        val amp = HILL_CREST_MAX_AMPLITUDE_FRACTION * hillsVariation.coerceIn(0f, 1f)
-        return HILL_CREST_CENTRE_FRACTION + amp * hillCrestWave(f, phase)
-    }
-
-    /** The crest's wave at [f] across the tile for [phase], within -1..1: [hillCrestFraction] before its amplitude. */
     fun hillCrestWave(f: Float, phase: Float): Float {
         val w = f * 2f * kotlin.math.PI.toFloat()
         return 0.55f * kotlin.math.sin(2f * w + phase) +
             0.30f * kotlin.math.sin(3f * w + phase * 1.618f + 2.0f) +
             0.15f * kotlin.math.sin(5f * w + phase * 2.414f + 4.0f)
     }
-
-    /** How many points across the tile [hillCrestShape] reads the crest at. */
-    const val HILL_SHAPE_SAMPLES = 2048
-
-    /**
-     * What the crest of one [phase] is like, for whoever stands on it (decision 139): [valleyWave], the wave at its lowest
-     * point; [highTileX0] and [highTileX1], its two highest humps -- every built-in theme's crest has two big humps a tile
-     * and one or two small ones -- the left one first; and [humpTileX], every hump of the tile, the big and the small, left to
-     * right (the lake's parasols stand a group on each, decision 137). All as a ground object's tile fraction
-     * ([hillCrestYFraction]'s); a big hump's value in [humpTileX] is the same float as [highTileX0] or [highTileX1].
-     */
-    class HillCrestShape(
-        val phase: Float, val valleyWave: Float, val highTileX0: Float, val highTileX1: Float, val humpTileX: FloatArray,
-    )
-
-    /**
-     * [HillCrestShape] of the crest at [phase], read at [HILL_SHAPE_SAMPLES] points: new objects each call, so its caller
-     * keeps it while the phase stays (the renderer, once a theme).
-     */
-    fun hillCrestShape(phase: Float): HillCrestShape {
-        val n = HILL_SHAPE_SAMPLES
-        var valley = -2f
-        var best0 = 2f
-        var at0 = 0
-        var best1 = 2f
-        var at1 = 0
-        val humps = ArrayList<Float>(6)
-        var prev = hillCrestWave((n - 1) / n.toFloat(), phase)
-        var cur = hillCrestWave(0f, phase)
-        for (i in 0 until n) {
-            val next = hillCrestWave(((i + 1) % n) / n.toFloat(), phase)
-            if (cur > valley) valley = cur
-            // A hump: the crest stands highest, its wave lowest, between its two neighbours.
-            if (cur < prev && cur <= next) {
-                humps.add(tileXOfCrest(i / n.toFloat()))
-                if (cur < best0) {
-                    best1 = best0; at1 = at0; best0 = cur; at0 = i
-                } else if (cur < best1) {
-                    best1 = cur; at1 = i
-                }
-            }
-            prev = cur
-            cur = next
-        }
-        val x0 = tileXOfCrest(at0 / n.toFloat())
-        val x1 = tileXOfCrest(at1 / n.toFloat())
-        return HillCrestShape(phase, valley, minOf(x0, x1), maxOf(x0, x1), humps.sorted().toFloatArray())
-    }
-
-    /** The ground object's tile fraction standing under the crest's point [f] ([hillCrestYFraction]'s `+ 0.25` undone). */
-    private fun tileXOfCrest(f: Float): Float {
-        val x = f - 0.25f
-        return x - kotlin.math.floor(x)
-    }
-
-    /**
-     * A theme's crest phase: the hills' own shift, from the theme's seed alone, for hill layer [layer], of which the
-     * scene draws one. The same every day (decision 139): the hills change only as the screen scrolls along their
-     * tile, and the towers are planted by the same crest. Integer arithmetic on the id's hash, which the Java language
-     * specifies exactly, so every device draws the same crest.
-     */
-    fun hillCrestPhase(themeId: String, layer: Int = 0): Float =
-        ((themeId.hashCode().toLong() * 31 + layer) % 628L) / 100f
-
-    /**
-     * The crest's height on screen above a ground object at [tileFractionX], as a fraction of screen
-     * height. An object at `tileFractionX` stands a quarter of the hill's tile from the hill path's
-     * left edge (the path is built from half a screen left of the tile's origin, and the two scroll on
-     * one shift), hence the `+ 0.25`.
-     */
-    fun hillCrestYFraction(tileFractionX: Float, hillsVariation: Float, phase: Float): Float =
-        HILL_LAYER_TOP_FRACTION + HILL_LAYER_HEIGHT_FRACTION * hillCrestFraction(tileFractionX + 0.25f, hillsVariation, phase)
 
     /**
      * How far below the crest a tower's foot has to stand not to look set on top of it: 0.045 of
@@ -192,21 +113,26 @@ object SceneSpace {
     const val TOWER_PLANTED_MAX_DEPTH = 0.29f
 
     /**
-     * The depth a tower at [depthFraction] and [tileFractionX] is *drawn* at. A tower whose foot
-     * stands within [TOWER_CREST_CLEARANCE_FRACTION] of the crest above it reads as set on the
-     * crest, so it is drawn just far enough forward to clear it, never past
-     * [TOWER_PLANTED_MAX_DEPTH]; every other tower is drawn where it stands.
-     *
-     * Only the foot and, through the projection, the size move. The density threshold, the colour
-     * coin, the deal, the height coin and the shop plan read the stored depth, so no tower appears,
-     * goes or changes, and no shop moves. *Hills variation* moves the crest and these towers with it.
+     * The farthest a tower is drawn: on the endless crest (decision 143) a tower of the band's back row can stand in front of
+     * a hump, where nothing brings it forward, and at depth 0 the smallest of its Christmas decorations, a blind's rail,
+     * measured 1.98 px on the BV6600 (`ChristmasDecorationsTest`, the 2 px rule). The smallest tower the built-ins make
+     * holds it from 0.012; 0.02 keeps a margin (2.03 px): a tower standing at 0 is drawn 3.5 % larger, its foot 2.5 px lower
+     * on the BV6600. A smaller tower is drawn farther forward ([towerDrawnMinDepth]).
      */
-    fun towerDrawnDepth(depthFraction: Float, tileFractionX: Float, hillsVariation: Float, phase: Float): Float {
-        if (depthFraction >= BUILDING_TOWER_MAX_DEPTH) return depthFraction
-        val crest = hillCrestYFraction(tileFractionX, hillsVariation, phase)
-        val wanted = (crest + TOWER_CREST_CLEARANCE_FRACTION - OBJECT_BAND_TOP_Y_FRACTION) /
-            (OBJECT_BAND_BOTTOM_Y_FRACTION - OBJECT_BAND_TOP_Y_FRACTION)
-        return maxOf(depthFraction, minOf(wanted, TOWER_PLANTED_MAX_DEPTH))
+    const val TOWER_DRAWN_MIN_DEPTH = 0.02f
+
+    /**
+     * The farthest a tower of size variation [scale] is drawn: [TOWER_DRAWN_MIN_DEPTH] from [TOWER_SMALLEST_BUILT_IN_SCALE]
+     * up, and a smaller tower -- a random theme's, down to 0.82 (`RandomSceneGenerator.born`), or a street saved with smaller
+     * ones -- where it is drawn as large as that one is there, so its decorations keep the same 2 px (decision 152): 0.092 at
+     * 0.82, 12 % larger and its foot 9 px lower on the BV6600. Never past [TOWER_PLANTED_MAX_DEPTH], behind every shop.
+     */
+    fun towerDrawnMinDepth(scale: Float): Float {
+        if (scale >= TOWER_SMALLEST_BUILT_IN_SCALE) return TOWER_DRAWN_MIN_DEPTH
+        val wanted = depthScale(TOWER_DRAWN_MIN_DEPTH) * TOWER_SMALLEST_BUILT_IN_SCALE / scale
+        val y = HORIZON_Y_FRACTION + wanted * (REFERENCE_Y_FRACTION - HORIZON_Y_FRACTION)
+        val depth = (y - OBJECT_BAND_TOP_Y_FRACTION) / (OBJECT_BAND_BOTTOM_Y_FRACTION - OBJECT_BAND_TOP_Y_FRACTION)
+        return depth.coerceIn(TOWER_DRAWN_MIN_DEPTH, TOWER_PLANTED_MAX_DEPTH)
     }
 
     // ---- Stage 3: the ground plane and its perspective ----------------------------------
@@ -299,10 +225,13 @@ object SceneSpace {
     const val DISTANT_HOUSE_FLOOR_Y_FRACTION = 0.5922f
 
     /**
-     * How many pixels tall a distant house stands with its foot at [footYFraction]: a small house
+     * **The reference the distant village's size is held to** (decision 52, by its test); the drawing reads
+     * [DistantVillage.UNIT_PX]. How many pixels tall a distant house stands with its foot at [footYFraction]: a small house
      * ([SceneVariant.HOUSE_SMALL]'s metres) at the projection of that point, never smaller than at
      * [DISTANT_HOUSE_FLOOR_Y_FRACTION], so on the mountains every house is the floor's size. A
-     * village house is about 40 px on the BV6600, so a distant house is smaller than anything in town.
+     * built-in street's houses stand at depth 0.28 or nearer (`SceneObjectCatalog`), where a small one
+     * is about 60 px tall on the BV6600; a random theme's can stand at depth 0, about 40 px; so a
+     * distant house is smaller than anything in town.
      */
     fun distantHousePixelsTall(footYFraction: Float, screenHeightPx: Float): Float =
         SceneVariant.HOUSE_SMALL.metresTall * pixelsPerMetre(screenHeightPx) *
@@ -415,8 +344,8 @@ object SceneSpace {
     const val NEAR_ROW_SIZE_TOP = 0.48f
 
     /**
-     * The near row's size at [NEAR_ROW_FEET_BOTTOM_Y_FRACTION]: the largest a near-row object is drawn, its houses a
-     * little taller than the village's nearest (about 0.71). No larger: at 0.74 the houses, shops and towers still have a
+     * The near row's size at [NEAR_ROW_FEET_BOTTOM_Y_FRACTION]: the largest a near-row object is drawn, a little larger
+     * than the street's near edge (depth 1), drawn at 0.71. No larger: at 0.74 the houses, shops and towers still have a
      * pixel of their files for every pixel of the reference 1080 x 2340 screen (`SpriteDrawScaleTest`, headroom 1.001;
      * 0.950 at 0.78).
      */
@@ -480,10 +409,10 @@ object SceneSpace {
 
     /*
      * The heights below are what each object reads as, anchored to real sizes and moved off them only
-     * for legibility: a person 1.75 m and a car body 1.60 m, physical; a tower 15.6 m, short enough
+     * for legibility: a person 1.75 m and a saloon 1.41 m, physical; a tower 15.6 m, short enough
      * not to dominate the foreground; a tree 9.479 m, a gift 0.905 m and a parasol 2.9 m, nudged up
      * for presence; a rabbit 0.89 m and an Easter egg 1.0 m, well past life size, or the Easter
-     * theme's two subjects could not be made out. What must hold is the hierarchy, person < car <
+     * theme's two subjects could not be made out. What must hold is the hierarchy, car < person <
      * house < tree < larger building; the numbers serve it.
      */
 
@@ -517,10 +446,10 @@ object SceneSpace {
         HOUSE_LARGE(7.6f, 145f),
 
         /**
-         * Trunk to crown; the trunk is 53 % of it. 118 units: `tree_canopy` stands at
-         * `TreeSpriteLayout.CANOPY_Y` (-80) inside the canopy's `translate(0,-38)`, so the crown
-         * tops out at -118. 9.479 m is those 118 units at the metre the tree is drawn at, a size
-         * chosen by eye for presence beside the houses.
+         * Trunk to crown; the trunk is 53 % of it. 118 units: the three crowns' canvases hang from
+         * `TreeSpriteLayout.CANOPY_Y` (-80) inside the canopy's `translate(0,-38)`, so they top out
+         * at -118. 9.479 m is those 118 units at the metre the tree is drawn at, a size chosen by eye
+         * for presence beside the houses.
          */
         TREE(9.479f, 118f),
 
@@ -528,19 +457,20 @@ object SceneSpace {
          * The Christmas fir that replaces one tree in three while *Christmas firs* is on. Never
          * returned by `variantFor`: a fir is a state of a TREE candidate
          * (`SceneObjectRenderer.standsAsFir`) drawn at TREE's scale, so this `baseScale` is not
-         * applied. The entry follows the drawing (`FirTable`, 72 units wide and 126 tall;
-         * `DESIGN_NOTES.md` §12, decision 66) at TREE's metres-per-unit, 10.12 m: one metre governs both, so a fir stays
+         * applied. The entry reads the drawing's height, [FirTable.HEIGHT] (126 units, 72 wide;
+         * `DESIGN_NOTES.md` §12, decision 66), at TREE's metres-per-unit, 10.12 m: one metre governs both, so a fir stays
          * in scale with the wood.
          */
-        FIR(10.12f, 126f),
+        FIR(10.12f, FirTable.HEIGHT),
 
         /** Trunk plus frond fan, ground to the top of the blades. */
         PALM_TREE(8f, 90.33f),
 
         /**
-         * The office block, behind the village and the tallest thing in the scene. Declared as the
-         * middle of its three bodies, which stand 0.93 to 1.37 of it; every piece is drawn at 15.6 m
-         * over 182 units, 0.0857 m per unit (`BuildingHeightDeclarationTest`).
+         * The office block, behind the village and the tallest thing in the scene. Declared about its middle body: its
+         * three bodies stand 148, 188 and 224 piece units (decision 47), and under either of its two crowns they draw
+         * 0.93 to 1.37 of the 182 units declared. Every piece is drawn at the common 0.085417 m per piece unit, 15.6 m
+         * over the family's 182.634 (`BuildingHeightDeclarationTest`).
          */
         TOWER(15.6f, 182f),
 
@@ -638,7 +568,7 @@ object SceneSpace {
      * **The shop band is divided in three equal parts, one per row of the size table: restaurant,
      * school, bar, from far to near.** Depth decides a place's row because it never changes after
      * generation, whatever the visibility pass does to x; which building a place draws is the
-     * street's deal ([StorefrontStreet]).
+     * dice's ([BuildingDice]; on the gallery's card, [StorefrontStreet]'s deal).
      *
      * Equal thirds because a building candidate's depth has no jitter: `SceneObjectCatalog` lays
      * the ten on `i / 9 * 0.80`, so the six in the shop band stand at 0.356, 0.444, 0.533, 0.622,
@@ -662,9 +592,11 @@ object SceneSpace {
 
     /*
      * The vehicles, kept out of [SceneVariant] because they are placed by lane rather than by
-     * depth and never appear in the static object list. A car's governed height is roof to wheel
-     * contact, 53 local units on all three bodies ([CarShell.unitsTall]); the fire engine's body
-     * reaches 68 over the same wheel line.
+     * depth and never appear in the static object list. A vehicle's governed height is roof to
+     * wheel contact, in local units: [CarShell.unitsTall], 46.6 on the three car bodies and 61 on the
+     * bus; 59 on the ambulance, which has no drawing of its own
+     * ([VehicleShapeTable.AMBULANCE_UNITS_TALL]); the fire engine's body 68 units of a unit of its own
+     * ([FIRE_TRUCK_SPRITE_UNITS_TALL]).
      */
     /**
      * **What one local unit of car artwork is worth in metres**: the constant the vehicle family is
@@ -693,8 +625,8 @@ object SceneSpace {
     const val FIRE_TRUCK_SPRITE_UNITS_TALL = 68f
 
     /**
-     * The one scale every car body is drawn at: metres being [CAR_UNIT_METRES] times units on all
-     * three bodies, the body's height cancels, and a local unit is the same pixel on each.
+     * The one scale the three cars, the bus and the ambulance are drawn at: metres being [CAR_UNIT_METRES] times units
+     * on every one, a body's height cancels, and a local unit is the same pixel on each.
      */
     val CAR_BASE_SCALE: Float get() = scaleForHeight(CAR_METRES_TALL, CAR_SPRITE_UNITS_TALL)
 
@@ -715,7 +647,8 @@ object SceneSpace {
      * shadow, 54 rather than 52, which a search for 52 does not find.
      *
      * A car in the far lane stands nearer than a pedestrian on the far pavement, so it is drawn
-     * larger: 67.5 reference px against 57.7. `VehiclePedestrianScaleTest` fails if that inverts.
+     * larger: the saloon 59.4 reference px against 57.7. `VehiclePedestrianScaleTest` fails if that
+     * inverts.
      */
     const val PERSON_METRES_TALL = 1.75f
     const val PERSON_SPRITE_UNITS_TALL = 80f
@@ -764,12 +697,15 @@ object SceneSpace {
      */
     const val SIZE_VARIATION_SPREAD = 0.16f
 
+    /** The smallest size variation a built-in street gives a tower: 1 less half of [SIZE_VARIATION_SPREAD]. */
+    const val TOWER_SMALLEST_BUILT_IN_SCALE = 1f - SIZE_VARIATION_SPREAD / 2f
+
     /** The smallest a per-candidate variation may shrink an object to. */
     const val MIN_SIZE_VARIATION = 0.5f
 
     /**
-     * Converts an absolute `scale`, as older saved custom themes hold it, into the relative
-     * variation: these are the base scales those values were written against. Kept beside the
+     * Converts an absolute `scale`, as a custom theme of schema 1 holds it, into the relative
+     * variation: these are the base scales such a value is measured against. Kept beside the
      * size table so both halves of the conversion are in one place.
      */
     fun legacyBaseScaleFor(type: SceneObjectType): Float = when (type) {

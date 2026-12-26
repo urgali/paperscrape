@@ -50,7 +50,7 @@ resolves it -- and the alpha channel that comes back is the figure's, pixel for 
 
 ## The file format, and the single rounding in it
 
-A mask is **white with the weight in its alpha**: ``alpha = round(255 * W)``, ``rgb = 255``.
+A mask is **white with the weight in its alpha**: ``alpha = floor(255 * W)`` (rounded down, see [build]), ``rgb = 255``.
 ``BitmapFactory`` premultiplies on load, so what the texture carries is ``rgb * alpha / 255 = W``
 -- the product the engine multiplies the region's colour by -- through **one** quantisation
 instead of two. Splitting the weight between a grey and a coverage would round twice for the
@@ -58,7 +58,6 @@ same result.
 """
 from __future__ import annotations
 
-import io
 import sys
 from pathlib import Path
 
@@ -91,8 +90,8 @@ SUFFIX = {
 #:
 #: Indoors the season index is 0 whatever the theme does -- *the hat belongs to the street, not to
 #: the room behind the pane* -- so a winter window bust cannot be selected. The four shapes are
-#: retired here rather than converted; their un-suffixed bases stay, because they are what the
-#: generator draws from and what `SpriteVariantTest` measures.
+#: retired here rather than converted; their un-suffixed bases stay, because
+#: `SpriteVariantTest` measures them.
 RETIRED = {f"person_{kind}_winter_head_window" for kind in bpc.KINDS}
 
 
@@ -142,10 +141,10 @@ ANCHOR: dict = {}
 
 def render_rgba(svg: str) -> np.ndarray:
     """The rasteriser the shipped art goes through, nothing else."""
-    return np.array(Image.open(io.BytesIO(raster.render_svg(svg).png_bytes)).convert("RGBA"))
+    return raster.render_svg(svg).pixels
 
 
-def build(write: bool = True) -> dict:
+def build() -> dict:
     if not RES.is_dir():
         sys.exit(f"{RES} not found -- run from the repo root")
     report: dict = {"shapes": 0, "files": 0, "worst": 0.0, "empty": [], "per_shape": {}}
@@ -223,28 +222,27 @@ def build(write: bool = True) -> dict:
         if worst > 2.01:
             sys.exit(f"{sprite.name}: recomposition is out by {worst:.2f} levels")
 
-        if write:
-            layers = [("fx", out)]
-            for region, quantised in weights.items():
-                mask = np.zeros_like(art, dtype=np.uint8)
-                mask[:, :, :3] = 255
-                mask[:, :, 3] = quantised.astype(np.uint8)
-                layers.append((SUFFIX[region], mask))
-            for suffix, pixels in layers:
-                name = f"{sprite.name}_{suffix}"
-                # **A layer that is byte for byte a layer already written is not written again.**
-                # The carrying pose is the walking pose with one arm redrawn, so its head mask and
-                # its trouser mask are the walker's -- twelve files that would otherwise ship twice
-                # and upload twice. Frame 3 names `walk1` for the same reason (`walk_rows`), and
-                # `SpriteVariantTest` holds both: two shipped sprites may not be the same bytes.
-                key = pixels.tobytes()
-                twin = seen.get(key)
-                if twin is not None:
-                    alias[name] = twin
-                    continue
-                seen[key] = name
-                (RES / f"{name}.png").write_bytes(raster.encode_png(Image.fromarray(pixels, "RGBA")))
-                report["files"] += 1
+        layers = [("fx", out)]
+        for region, quantised in weights.items():
+            mask = np.zeros_like(art, dtype=np.uint8)
+            mask[:, :, :3] = 255
+            mask[:, :, 3] = quantised.astype(np.uint8)
+            layers.append((SUFFIX[region], mask))
+        for suffix, pixels in layers:
+            name = f"{sprite.name}_{suffix}"
+            # **A layer that is byte for byte a layer already written is not written again.**
+            # The carrying pose is the walking pose with one arm redrawn, so its head mask and
+            # its trouser mask are the walker's -- twelve files that would otherwise ship twice
+            # and upload twice. Frame 3 names `walk1` for the same reason (`cycle` in [write_table]), and
+            # `SpriteVariantTest` holds both: two shipped sprites may not be the same bytes.
+            key = pixels.tobytes()
+            twin = seen.get(key)
+            if twin is not None:
+                alias[name] = twin
+                continue
+            seen[key] = name
+            (RES / f"{name}.png").write_bytes(raster.encode_png(Image.fromarray(pixels, "RGBA")))
+            report["files"] += 1
         report["shapes"] += 1
     report["alias"] = alias
     return report
@@ -280,27 +278,20 @@ def write_table(report: dict) -> None:
     present = {n: {SUFFIX[r] for r in rs} for n, rs in have.items()}
     alias = report["alias"]
 
-    def walk_rows() -> str:
-        out = []
-        for kind in bpc.KINDS:
-            seasons = []
-            for season in ("summer", "winter"):
-                # Frame 3 names walk1 deliberately: a four-frame cycle of two poses, and the
-                # passing pose serves both passes, with no fourth drawing of the same pose.
-                frames = [f"person_{kind}_{season}_walk{f}" for f in (0, 1, 2, 1)]
-                seasons.append("arrayOf(\n" + "".join(
-                    f"                {_slots(f, present[f], alias)},\n" for f in frames) + "            )")
-            out.append("        arrayOf(\n            " + ",\n            ".join(seasons) + ",\n        ),")
-        return "\n".join(out)
+    # The walkers' and the carrying pose's frames. Frame 3 names frame 1 deliberately: a four-frame
+    # cycle of two poses, and the passing pose serves both passes, with no fourth drawing of the
+    # same pose.
+    cycle = (0, 1, 2, 1)
 
-    def carry_rows() -> str:
+    def season_rows(stem: str, indices: tuple) -> str:
+        """`[kind][season][index]` of the shapes `person_<kind>_<season>_<stem><index>`."""
         out = []
         for kind in bpc.KINDS:
             seasons = []
             for season in ("summer", "winter"):
-                frames = [f"person_{kind}_{season}_carry{f}" for f in (0, 1, 2, 1)]
+                names = [f"person_{kind}_{season}_{stem}{i}" for i in indices]
                 seasons.append("arrayOf(\n" + "".join(
-                    f"                {_slots(f, present[f], alias)},\n" for f in frames) + "            )")
+                    f"                {_slots(n, present[n], alias)},\n" for n in names) + "            )")
             out.append("        arrayOf(\n            " + ",\n            ".join(seasons) + ",\n        ),")
         return "\n".join(out)
 
@@ -315,17 +306,6 @@ def write_table(report: dict) -> None:
             names = [f"person_{kind}_{s}_head_car" for s in ("summer", "winter")]
             out.append("        arrayOf(\n" + "".join(
                 f"            {_slots(n, present[n], alias)},\n" for n in names) + "        ),")
-        return "\n".join(out)
-
-    def seat_rows() -> str:
-        out = []
-        for kind in bpc.KINDS:
-            seasons = []
-            for season in ("summer", "winter"):
-                poses = [f"person_{kind}_{season}_seat{p}" for p in (0, 1)]
-                seasons.append("arrayOf(\n" + "".join(
-                    f"                {_slots(n, present[n], alias)},\n" for n in poses) + "            )")
-            out.append("        arrayOf(\n            " + ",\n            ".join(seasons) + ",\n        ),")
         return "\n".join(out)
 
     def one_rows(shape: str) -> str:
@@ -393,7 +373,7 @@ internal object PeopleLayerTable {{
 
     /** The walkers: `[kind][season][frame]`. */
     val WALK = arrayOf(
-{walk_rows()}
+{season_rows("walk", cycle)}
     )
 
     /**
@@ -404,7 +384,7 @@ internal object PeopleLayerTable {{
      * to change.
      */
     val CARRY = arrayOf(
-{carry_rows()}
+{season_rows("carry", cycle)}
     )
 
     /**
@@ -428,7 +408,7 @@ internal object PeopleLayerTable {{
      * mouth. The chair is at ([SEAT_X], [SEAT_GROUND_Y]) of the drawing's own units, where the feet stand.
      */
     val SEAT = arrayOf(
-{seat_rows()}
+{season_rows("seat", (0, 1))}
     )
 
     /** On a deckchair under a parasol on the lake's shore, in a swimsuit: `[kind]`, anchored as [SEAT]. */

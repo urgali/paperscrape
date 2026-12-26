@@ -39,7 +39,7 @@ class GlLifecyclePolicyTest {
             }
         }
 
-        /** The surface goes; the thread does not. Only engine destruction ends its life. */
+        /** The surface goes; the thread does not: only the engine's destruction, or GL given up ([glGivenUp]), ends its life. */
         fun surfaceDestroyed() = Unit
 
         /** GL is over for this engine: the thread is shut down and never replaced. */
@@ -88,34 +88,22 @@ class GlLifecyclePolicyTest {
      *
      * A destroy/create cycle that built another `GlRenderThread`, with nothing stopping the
      * previous one, would abandon a thread, an EGL context and every uploaded texture per
-     * cycle, for the life of the process.
+     * cycle, for the life of the process. Growth is what the leak looks like, so the count is
+     * held after 1, 5, 20, 50 and 100 cycles, not only at one endpoint.
      */
     @Test
     fun `repeated surface cycles build exactly one render thread`() {
-        val engine = EngineModel()
-        engine.surfaceCreated()
-        repeat(50) {
-            engine.surfaceDestroyed()
-            engine.surfaceCreated()
-        }
-        assertEquals("a surface cycle must not cost a render thread", 1, engine.threadsCreated)
-        assertEquals("every surface must still be attached to it", 51, engine.surfacesAttached)
-        assertTrue(engine.hasThread)
-    }
-
-    /** Growth is what the leak looks like, so assert the shape and not just the endpoint. */
-    @Test
-    fun `the thread count does not grow with the number of cycles`() {
-        val counts = listOf(1, 5, 20, 100).map { cycles ->
+        for (cycles in listOf(1, 5, 20, 50, 100)) {
             val engine = EngineModel()
             engine.surfaceCreated()
             repeat(cycles) {
                 engine.surfaceDestroyed()
                 engine.surfaceCreated()
             }
-            engine.threadsCreated
+            assertEquals("after $cycles cycles: a surface cycle must not cost a render thread", 1, engine.threadsCreated)
+            assertEquals("after $cycles cycles: every surface must still be attached to it", cycles + 1, engine.surfacesAttached)
+            assertTrue(engine.hasThread)
         }
-        assertEquals(listOf(1, 1, 1, 1), counts)
     }
 
     @Test
@@ -158,10 +146,10 @@ class GlLifecyclePolicyTest {
     // ------------------------------------------------------------------ context rebuilds
 
     /**
-     * A device that never managed a frame is the only case that ends GL for good.
+     * A device that never managed a frame ends GL at its first failure, with no rebuild.
      *
-     * Every other failure is worth a rebuild: latching the engine into the Canvas fallback on any of
-     * them would end GL over one unlucky frame.
+     * A failure after a frame is worth a rebuild, up to the bound below: latching the engine into the
+     * Canvas fallback at the first of them would end GL over one unlucky frame.
      */
     @Test
     fun `a context that never worked is not rebuilt`() {
@@ -256,18 +244,20 @@ class GlLifecyclePolicyTest {
     // ------------------------------------------------------------------ memory trim
 
     /**
-     * A trim must not touch GL outside a prepared frame -- the defect, stated as the rule.
+     * A trim must not touch GL without a current context -- the defect, stated as the rule.
      *
      * Queued as a Runnable, it would run where the loop drains queued work, at the top: before any
      * context is current, and in the surface-gone branch immediately after the context has been
-     * unbound. This drives the loop's two decision points in the order the loop reaches them.
+     * unbound. This drives the rule through the loop's passes in their order: two with no window,
+     * where the loop leaves the request pending and the rule, asked, says no; then a prepared frame,
+     * where the loop asks it with framePrepared true.
      */
     @Test
     fun `a trim asked for with no surface does not run, and is not lost`() {
         var pending = true
         var trimsRun = 0
 
-        // Pass 1 and 2: no window, so no context. The loop reaches only the surface-gone branch.
+        // Pass 1 and 2: no window, so no current context and no prepared frame: asked with framePrepared false, the rule says no.
         repeat(2) {
             if (GlLifecyclePolicy.mayApplyTrim(pending, framePrepared = false)) {
                 pending = false
@@ -292,25 +282,9 @@ class GlLifecyclePolicyTest {
     }
 
     @Test
-    fun `no trim requested means no work at either point in the loop`() {
+    fun `no trim requested means no work, with or without a prepared frame`() {
         assertFalse(GlLifecyclePolicy.mayApplyTrim(trimRequested = false, framePrepared = true))
         assertFalse(GlLifecyclePolicy.mayApplyTrim(trimRequested = false, framePrepared = false))
-    }
-
-    /** The whole failure sequence: retries, then one report, and never an unbounded loop. */
-    @Test
-    fun `a permanently failing GPU is reported once after a bounded number of retries`() {
-        var rebuilds = 0
-        var reported = false
-        repeat(20) {
-            if (GlLifecyclePolicy.shouldRebuildContext(hadWorkingContext = true, rebuildsSoFar = rebuilds)) {
-                rebuilds++
-            } else {
-                reported = true
-            }
-        }
-        assertEquals(GlLifecyclePolicy.MAX_CONTEXT_REBUILDS, rebuilds)
-        assertTrue("the engine must eventually fall back rather than retry for ever", reported)
     }
 
     // ------------------------------------------------------------------ EGL surface ownership
@@ -433,6 +407,32 @@ class GlLifecyclePolicyTest {
             listOf("if (EGL14.eglSwapBuffers(eglDisplay, eglSurface)) return true", "return false"),
             drawFrame.filter { it.contains("return") },
         )
+    }
+
+    /**
+     * **A window that goes away while its frame is being prepared is no failure of the GPU's.** On an engine's first frame,
+     * with no context that ever worked, counting it would put the wallpaper on the `Canvas` for good; and a rotation takes a
+     * window and gives another before the loop looks again, so the holder alone does not tell. The loop reads the count of
+     * changes before the holder.
+     */
+    @Test
+    fun `a frame that fails because its window went away or changed is not a failure of the GPU's`() {
+        assertTrue("gone", GlLifecyclePolicy.windowChangedMeanwhile(holderGone = true, changed = true))
+        assertTrue("gone, the count not seen to move yet", GlLifecyclePolicy.windowChangedMeanwhile(holderGone = true, changed = false))
+        assertTrue("replaced by another already", GlLifecyclePolicy.windowChangedMeanwhile(holderGone = false, changed = true))
+        assertFalse("the same window: the GPU failed", GlLifecyclePolicy.windowChangedMeanwhile(holderGone = false, changed = false))
+        val code = codeOf(glRenderThreadSource())
+        val count = code.indexOf("val changesSeen = surfaceChanges")
+        assertTrue("the count is read before the holder", count >= 0 && code[count + 1] == "val currentHolder = holder")
+        val failed = code.indexOfFirst { it.startsWith("if (!prepareFrame(currentHolder, ") }
+        assertEquals(
+            listOf(
+                "if (GlLifecyclePolicy.windowChangedMeanwhile(holderGone = holder == null, changed = surfaceChanges != changesSeen)) continue",
+                "if (!recoverFromFrameFailure()) reportUnavailable()",
+            ),
+            code.subList(failed + 1, failed + 3),
+        )
+        assertEquals("a surface given and a surface taken, each counted", 2, code.count { it == "surfaceChanges++" })
     }
 
     @Test

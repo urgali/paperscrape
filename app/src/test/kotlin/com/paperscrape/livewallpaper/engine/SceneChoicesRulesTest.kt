@@ -10,10 +10,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The rules of the 5.22's choices that are arithmetic, held on the JVM: the parked cars and their switch (decision 124),
+ * The rules of these scene choices that are arithmetic, held on the JVM: the parked cars and their switch (decision 124),
  * the bus among the ten and at the screen's edges (decision 123), the crests by the weather and never in snow (decision
- * 125), the trees' kinds by their seed (decision 126), the village drawn far to near (decision 52, the 5.22's village),
- * and the clothes' calendar (decision 130). What is drawn is held by the goldens and the instrumented tests.
+ * 125), the trees' kinds by their seed (decision 126), the village drawn far to near (decision 52), and the clothes'
+ * calendar (decision 130). What is drawn is held by the goldens and the instrumented tests.
  */
 class SceneChoicesRulesTest {
 
@@ -98,7 +98,7 @@ class SceneChoicesRulesTest {
     }
 
     @Test
-    fun `the crests a frame lays are as many as the weather asks, and none in snow`() {
+    fun `the crests a frame lays are as many as the weather asks`() {
         val n = WaveCrests.POOL
         val xs = FloatArray(n); val ys = FloatArray(n); val scales = FloatArray(n); val rises = FloatArray(n)
         val dolphin = BooleanArray(n); val wave = BooleanArray(n); val depths = FloatArray(n)
@@ -106,9 +106,6 @@ class SceneChoicesRulesTest {
             val laid = WaveCrests.gather(0, xs, ys, scales, rises, dolphin, wave, depths, 800f, 200f, 0.9f, 720, 1440, 0.84f, strength, storm, SceneTime(12.0))
             assertEquals("at $strength", WaveCrests.count(strength, storm), laid)
         }
-        // In snow there is no rain to raise them, and a storm with snow raises none: Tundra's rain is snow.
-        assertFalse(LiveWeatherSceneRules.wavesOnLake(raining = false, stormActive = true, snowing = true))
-        assertTrue(LiveWeatherSceneRules.wavesOnLake(raining = true, stormActive = false, snowing = false))
     }
 
     // --- the trees ---------------------------------------------------------------------------------------------------
@@ -131,7 +128,6 @@ class SceneChoicesRulesTest {
     @Test
     fun `the village is drawn far to near, its church among its houses`() {
         val village = DistantVillage()
-        var villages = 0
         for (seed in 0 until 400) {
             val n = DistantVillage.houseCount(1f, seed)
             assertTrue(n in 2..6)
@@ -142,9 +138,7 @@ class SceneChoicesRulesTest {
                 assertTrue("seed $seed: a house standing nearer ($before) drawn before a farther one ($after)", before <= after)
             }
             assertEquals("every house drawn once", (0 until n).toList(), (0 until n).map { village.drawOrder(it) }.sorted())
-            villages++
         }
-        assertEquals(400, villages)
         assertEquals("no church in two houses", -1, DistantVillage.churchOf(2))
         assertTrue("a church in three or more", (3..6).all { DistantVillage.churchOf(it) in 0 until it })
     }

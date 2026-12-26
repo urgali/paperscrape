@@ -21,14 +21,15 @@ sys.path.insert(0, str(TOOL_ROOT / "birds"))
 sys.path.insert(0, str(TOOL_ROOT / "tests"))
 
 import build_birds as birds  # noqa: E402
-from paperscrape_assets.raster import render_svg, same_output  # noqa: E402
-from test_sleigh import erode_disc  # noqa: E402
+from paperscrape_assets.raster import same_output  # noqa: E402
+from _two_px import crisp_image, erode_disc  # noqa: E402
 
 
 def pieces8(m):
-    """The pieces of mask [m], a pixel joined to every pixel within one of it (a gap of one pixel bridged): on screen a pixel
-    touching a paper at a corner, or one the crisp render cut off a point's tip, is the paper's tapering end, not a piece of
-    its own (the antialiased drawing joins them with a faint run, the lower prong of the tail being one)."""
+    """The pieces of mask [m], a pixel joined to every pixel up to two away along a row, a column or both (a gap of one
+    pixel bridged): on screen a pixel touching a paper at a corner, or one the crisp render cut off a point's tip, is the
+    paper's tapering end, not a piece of its own (the antialiased drawing joins them with a faint run, the lower prong of
+    the tail being one)."""
     seen = np.zeros_like(m)
     H, W = m.shape
     out = []
@@ -60,8 +61,7 @@ class BirdsTest(unittest.TestCase):
         return np.array(Image.open(io.BytesIO(self.out[birds.RES / f"{name}.png"])).convert("RGBA")).astype(int)
 
     def crisp(self, name):
-        text = self.out[birds.SVG_DIR / f"{name}.svg"].decode().replace("<svg ", '<svg shape-rendering="crispEdges" ', 1)
-        return np.array(Image.open(io.BytesIO(render_svg(text).png_bytes)).convert("RGBA")).astype(int)
+        return np.array(crisp_image(self.out[birds.SVG_DIR / f"{name}.svg"].decode())).astype(int)
 
     def test_every_file_is_the_generator_output(self):
         stale = [str(p) for p, data in self.out.items() if not same_output(p, data)]

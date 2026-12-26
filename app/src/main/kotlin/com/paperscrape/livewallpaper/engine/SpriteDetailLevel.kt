@@ -46,9 +46,9 @@ package com.paperscrape.livewallpaper.engine
  * the position. Keeping roughly two texels per screen pixel gives the tap — which reads two texels
  * per axis — a footprint to average that matches the pixel it is filling.
  *
- * That was measured rather than reasoned into place, by comparing one bilinear tap against a proper
- * area filter at eight sub-pixel phases and splitting the error into the part that is the same at
- * every phase (softening) and the part that moves with the phase (flicker). Over eleven shipped
+ * That is measured rather than reasoned into place: one bilinear tap compared against a proper area
+ * filter at eight sub-pixel phases, the error split into the part that is the same at every phase
+ * (softening) and the part that moves with the phase (flicker). Over eleven shipped
  * sprites at their measured on-screen sizes, aiming at twice the drawn size cuts flicker by 52% and
  * softening by 30%, and every sprite improves on both. Aiming at the drawn size, or at the nearest
  * power of two to it, is **worse than doing nothing**: it trades a little flicker for a lot of blur.
@@ -82,7 +82,6 @@ internal object SpriteDetailLevel {
      * and it needs no floating-point library call at all.
      */
     fun levelFor(factor: Float): Int {
-        if (factor >= ROUNDING_THRESHOLD) return 0
         var scaled = factor
         var level = 0
         while (scaled < ROUNDING_THRESHOLD && level < MAX_LEVEL) {

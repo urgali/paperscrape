@@ -40,7 +40,7 @@ class TintOpacityTest {
     }
 
     @Test
-    fun `every default customization colour is opaque`() {
+    fun `the default colours a tint starts from are opaque`() {
         for (id in ThemeCatalog.ALL.map { it.id }) {
             val c = defaultCustomizationFor(id)
             val colours = listOf(

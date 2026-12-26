@@ -25,7 +25,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * **The fourth road an old `true` of the palms takes, the preference store** (v5.10C), read by the
+ * **The fourth road an old `true` of the palms takes, the preference store**, read by the
  * app's own reader. The other three -- a saved theme, a theme file, a backup -- are
  * `PalmsOnEveryThemeTest`; why they matter is said there.
  *
@@ -34,7 +34,7 @@ import org.junit.Test
  * that updates -- and the archive of a theme edited before as 5.9 wrote it, `palmsEnabled: true` and
  * no `palmsInsteadOfTrees`. Two shapes, because the live edit and the others are kept apart: the theme
  * under edit in the flat keys (`palms_enabled` written `true` when its archive was restored, as every
- * restore since v5.8 writes every field), every other theme in its own JSON archive.
+ * restore of the 5.9 writes every field), every other theme in its own JSON archive.
  */
 class PalmsPreferenceStoreTest {
 
@@ -99,7 +99,7 @@ class PalmsPreferenceStoreTest {
         assertTrue("restored", prefs.settingsFlow.first().themeCustomizations.getValue("christmas").palmsShown(layoutPlantsPalms = false))
         assertFalse("and Winter, edited in between, has none", prefs.settingsFlow.first().themeCustomizations.getValue("winter").palmsShown(layoutPlantsPalms = false))
         // "Reset Trees to default" takes them away again: off is Christmas's own default. (The
-        // decorations' reset did until v5.10E, inventory I-294: the switch is on the Trees page.)
+        // switch is on the Trees page.)
         prefs.resetCategory(ObjectCategory.TREES, "christmas")
         assertFalse(prefs.settingsFlow.first().themeCustomizations.getValue("christmas").palmsShown(layoutPlantsPalms = false))
     }

@@ -13,8 +13,9 @@ import java.io.File
  * `MoonAcrossTheClockChangeTest`, `UpdateJobStopTest`); what is held here is that the service's weather loop, its
  * frame, its date receiver and the update job reach them. The engine is a `WallpaperService` inner class and the job a
  * `JobService`, which the JVM cannot build -- the reasoning `WeatherLoopVisibilityTest` and
- * `FixedHourIgnoresLocationTest` give. Reads only the sources: each test fails on its assertion when a line it forbids
- * is there, or a line it needs is not.
+ * `FixedHourIgnoresLocationTest` give. Reads only the sources, their lines trimmed and comments taken off, save two absences
+ * looked for in the whole text, comments included: each test fails on its assertion when a line it forbids is there, or a
+ * line it needs is not.
  */
 class ServiceWiringTest {
 
@@ -39,7 +40,7 @@ class ServiceWiringTest {
     fun `the loop asks for new conditions for another place, when the hour is up, or at a showing`() {
         val lines = codeLines(engine)
         assertFalse("the bit-for-bit comparison", engine.contains("fix != lastWeatherFetchLocation"))
-        assertTrue("val movedSinceLastFetch = LiveWeatherSchedule.movedToAnotherPlace(fix, lastWeatherFetchLocation, written = source.deviceKind == null)" in lines)
+        assertTrue("val movedSinceLastFetch = LiveWeatherSchedule.movedToAnotherPlace(fix, lastWeatherFetchLocation, written)" in lines)
         // Every pass reads the position the phone holds, without a request, and takes it when fresh and moved (decision 101).
         val held = lines.indexOf("locationProvider().heldFix(kind)?.let { held ->")
         assertTrue("the held position read on the pass", held >= 0)
@@ -54,7 +55,7 @@ class ServiceWiringTest {
         assertTrue(
             "val timerExpired = LiveWeatherSchedule.isAttemptDue(SystemClock.elapsedRealtime() - lastWeatherFetchElapsed, attemptDelay)" in lines,
         )
-        val ask = lines.indexOf("if (liveWeatherRuns && inputsUnchanged && fix != null && (movedSinceLastFetch || timerExpired || forShowing)) {")
+        val ask = lines.indexOf("if (liveWeatherRuns && inputsUnchanged && fix != null && (movedSinceLastFetch || timerExpired || (forShowing && result == null))) {")
         assertTrue("the request is asked for any of the three reasons, each alone: another place, the timer, a showing", ask >= 0)
         assertEquals(
             "what the request is asked under",
@@ -65,53 +66,77 @@ class ServiceWiringTest {
     }
 
     /**
+     * **What is known is drawn before the phone is asked where it is** (a search of up to 20 s): the sun times of a day or an
+     * offset that is over worked out from the position held, and the answer kept for that position taken and settled, both
+     * before the pass's wait; the phone is asked all the same, on the reasons read before them; and with the position not
+     * allowed, or at a fixed hour, neither is done.
+     */
+    @Test
+    fun `the day and the kept answer come before the wait for the position`() {
+        val lines = codeLines(engine)
+        fun at(line: String) = lines.indexOf(line).also { assertTrue(line, it >= 0) }
+        val stale = at("val dayIsStale = solarDayIsStale()")
+        val due = at("val attemptDue = LiveWeatherSchedule.isAttemptDue(SystemClock.elapsedRealtime() - lastWeatherFetchElapsed, attemptDelay)")
+        val here = at("val here = lastLocationFix?.takeIf { written || deviceAccess?.mayUsePosition == true }")
+        val wait = at("SolarDaySchedule.Action.ASK_DEVICE -> refreshDeviceFix(source)")
+        assertTrue(stale < here && due < here && here < wait)
+        assertEquals("if (here != null && settings.syncWithRealTime) {", lines[here + 1])
+        assertEquals("if (!written && solarDay.hasFix && dayIsStale) updateSunTimesFromLocation(here)", lines[here + 2])
+        val block = lines.subList(here, wait)
+        val kept = block.indexOf("val kept = WeatherRepository.kept(")
+        assertTrue("the kept answer, read before the wait", kept > 0)
+        assertTrue("for a request due or a showing after a refusal", block.subList(0, kept).any { it.contains("forShowing || attemptDue || showingRefresh.shownAfterRefusal ||") })
+        val taken = block.indexOf("takeWeather(kept, here, forShowing, generationAtStart)")
+        assertEquals("settled at once, before the wait", "settleWeather(liveWeatherRuns, hasLocation = true, result = result)", block[taken + 1])
+        assertTrue("the phone is asked on the day read before", "dayIsStale = dayIsStale," in block)
+        assertTrue("and on the request due before", "weatherAttemptDue = forShowing || attemptDue," in block)
+    }
+
+    /** The age of a forecast is read on a clock nobody moves: the wall clock as it was when the forecast came, carried on. */
+    @Test
+    fun `a clock moved by hand does not age the forecast`() {
+        val take = codeLines(body(engine, "private fun takeWeather("))
+        assertTrue("if (snapshot != null) weatherWallOffset = System.currentTimeMillis() - SystemClock.elapsedRealtime()" in take)
+        val settle = codeLines(body(engine, "private fun settleWeather("))
+        assertTrue("nowMillis = SystemClock.elapsedRealtime() + weatherWallOffset," in settle)
+        assertEquals("one decision in the engine", 1, codeLines(engine).count { "LiveWeatherSchedule.decide(" in it })
+    }
+
+    /**
      * **A request the user asked for asks the provider** (decision 111): *Update weather now*, and a new key or provider,
-     * set the loop's [weatherAskAnew][PaperWallpaperService] where they make a request due, and the request passes it, so the
-     * answer the hidden hour's job kept (`HeldWeatherStore`, maybe the old key's) is not handed back; any other request may
-     * take it, an engine's first request too (its first settings "turn on" Live Weather from the defaults). The age of a held
+     * set the loop's [weatherKeptSince][PaperWallpaperService] where they make a request due, so an answer kept before
+     * (`HeldWeatherStore`) is not handed back, not even to a second try; one that came after is, and so is any to an engine's
+     * first request (its first settings "turn on" Live Weather from the defaults). A refusal sets it too. The age of a held
      * answer comes back with it, the request's own, never a value shared by the engines.
      */
     @Test
     fun `update weather now and a new key ask the provider, not the hidden hour's answer`() {
         val lines = codeLines(engine)
-        val due = lines.indices.filter { lines[it] == "lastWeatherFetchElapsed = Long.MIN_VALUE / 4" && lines.getOrNull(it + 1)?.startsWith("weatherAskAnew = ") == true }
+        val due = lines.indices.filter { lines[it] == "lastWeatherFetchElapsed = Long.MIN_VALUE / 4" && lines.getOrNull(it + 1)?.contains("weatherKeptSince = ") == true }
         assertEquals("set where a new key or provider, and where Update weather now, make a request due", 2, due.size)
         assertTrue("after a new key or provider", lines.subList(maxOf(0, due[0] - 3), due[0]).contains("if (LiveWeatherInputs.changed(previousSettings, newSettings)) {"))
         // The engine's own start "turns on" Live Weather from the defaults: its first request may take the held answer.
-        assertEquals("a new key or provider, once the engine's first settings are applied", "weatherAskAnew = settingsApplied", lines[due[0] + 1])
-        assertTrue("after Update weather now", lines.subList(maxOf(0, due[1] - 8), due[1]).contains("if (settingsApplied && newSettings.refreshAskedAtMillis != previousSettings.refreshAskedAtMillis) {"))
-        assertEquals("Update weather now", "weatherAskAnew = true", lines[due[1] + 1])
-        assertEquals("set nowhere else", 2, lines.count { it.startsWith("weatherAskAnew = ") })
-        assertTrue("the request passes it, once", "mayTakeHeld = !weatherAskAnew.also { weatherAskAnew = false }," in lines)
+        assertEquals("a new key or provider, once the engine's first settings are applied", "if (settingsApplied) weatherKeptSince = System.currentTimeMillis()", lines[due[0] + 1])
+        assertTrue("after Update weather now", lines.subList(maxOf(0, due[1] - 9), due[1]).contains("if (settingsApplied && newSettings.refreshAskedAtMillis != previousSettings.refreshAskedAtMillis) {"))
+        assertEquals("Update weather now", "weatherKeptSince = System.currentTimeMillis()", lines[due[1] + 1])
+        assertTrue("and by a refusal", "if (LiveWeatherSchedule.isRefusal(fetched.result)) weatherKeptSince = System.currentTimeMillis()" in lines)
+        assertEquals("the declaration and the three", 4, lines.count { it.contains("weatherKeptSince = ") })
+        assertTrue("the request passes it", "keptSinceMillis = weatherKeptSince," in lines)
+        assertTrue("so does the look before the wait", lines.any { it.endsWith("settings.apiKeyForWeatherProvider, weatherKeptSince,") })
         assertTrue("its own answer's age", "lastWeatherFetchElapsed -= fetched.heldAgeMillis" in lines)
         val repository = codeLines(source("weather/WeatherRepository.kt"))
-        val held = repository.indexOfFirst { it.startsWith("HeldWeatherStore.takenFor(") }
-        assertEquals("the held answer only with mayTakeHeld", "if (mayTakeHeld) {", repository[held - 2])
+        assertTrue("the kept answer only from the moment given on", "return if (at >= sinceMillis || sinceMillis > now) Fetched(held, now - at) else null" in repository)
+        assertEquals("a request and the job's look, ask and keep one at a time", 2, repository.count { "oneAtATime.withLock {" in it })
         assertFalse("no age kept in the store", source("weather/HeldWeatherStore.kt").contains("takenAge"))
-    }
-
-    /**
-     * **The scene's day is queued before the first frame's gate opens** (decision 139's day): the first settings set the
-     * renderer's day before `firstFrameGate.settingsArrived()`, as the theme is, so the first frame drawn is the day's,
-     * never day 0's street and sky changed a frame later under the eyes.
-     */
-    @Test
-    fun `the scene's day reaches the renderer before the first frame is let through`() {
-        val lines = codeLines(engine)
-        val day = lines.indexOf("if (engineDay == null) refreshSceneDay(allowTurn = visible)")
-        val gate = lines.indexOf("firstFrameGate.settingsArrived()")
-        assertTrue("both are there", day >= 0 && gate >= 0)
-        assertTrue("the day before the gate", day < gate)
     }
 
     /** A refresh is a reason to ask the phone only if it would be sent. */
     @Test
     fun `the loop asks the phone for a refresh only if the refresh would be sent`() {
-        assertFalse("Live Weather running alone", engine.contains("liveWeatherEnabled = liveWeatherRuns,"))
+        val lines = codeLines(engine)
+        assertFalse("Live Weather running alone", lines.any { it.contains("liveWeatherEnabled = liveWeatherRuns,") })
         assertTrue(
-            engine.contains(
-                "liveWeatherEnabled = LiveWeatherSchedule.wouldFetch(liveWeatherRuns, settings.weatherProvider, settings.apiKeyForWeatherProvider),",
-            ),
+            "liveWeatherEnabled = LiveWeatherSchedule.wouldFetch(liveWeatherRuns, settings.weatherProvider, settings.apiKeyForWeatherProvider)," in lines,
         )
     }
 
@@ -121,28 +146,32 @@ class ServiceWiringTest {
      */
     @Test
     fun `the frame reads its hour on the offset of its sun times`() {
-        val render = body(engine, "private fun renderScene(")
-        assertTrue(render.contains("val held = sunTimes"))
-        assertTrue(render.contains("sceneHourNow(held)"))
-        val hour = body(engine, "private fun sceneHourNow(")
-        assertTrue(hour.contains("SolarDaySchedule.sceneHour(now, held, zone)"))
-        assertTrue(hour.contains("if (SolarDaySchedule.workedOutForAnotherDay(held, now, zone)) weatherWakeUp.trySend(Unit)"))
-        assertTrue("again at once when new times are published", hour.contains("held !== sceneHourHeld"))
+        val render = codeLines(body(engine, "private fun renderScene("))
+        assertTrue("val held = sunTimes" in render)
+        assertTrue("sceneHourNow(held)" in render)
+        val hour = codeLines(body(engine, "private fun sceneHourNow("))
+        assertTrue("sceneHourValue = SolarDaySchedule.sceneHour(now, held, zone)" in hour)
+        assertTrue("if (SolarDaySchedule.workedOutForAnotherDay(held, now, zone)) weatherWakeUp.trySend(Unit)" in hour)
+        assertTrue("again at once when new times are published", "if (minute != sceneHourMinute || held !== sceneHourHeld) {" in hour)
     }
 
     /** Midnight with the wallpaper on screen chooses the theme by date again. */
     @Test
     fun `the date changing chooses the theme again on every engine`() {
-        val onCreate = body(engine, "    override fun onCreate() {")
-        assertTrue(onCreate.contains("dateReceiver"))
+        val onCreate = codeLines(body(engine, "    override fun onCreate() {"))
+        val register = onCreate.indexOf("ContextCompat.registerReceiver(")
+        assertTrue("the date's receiver is registered", register >= 0 && onCreate.subList(register + 1, register + 3) == listOf("this,", "dateReceiver,"))
         for (action in listOf("Intent.ACTION_DATE_CHANGED", "Intent.ACTION_TIME_CHANGED", "Intent.ACTION_TIMEZONE_CHANGED")) {
-            assertTrue("$action is not listened to", onCreate.contains("addAction($action)"))
+            assertTrue("$action is not listened to", "addAction($action)" in onCreate)
         }
-        assertTrue(engine.contains("for (engine in engines) engine.onDateChanged()"))
-        val onDateChanged = body(engine, "fun onDateChanged()")
-        assertTrue(onDateChanged.contains("onRenderThread { if (applyEffectiveTheme()) requestRedraw() }"))
-        assertTrue("and the sunrise and sunset are worked out for the new day", onDateChanged.contains("weatherWakeUp.trySend(Unit)"))
-        assertTrue("and let go with the service", body(engine, "    override fun onDestroy() {").contains("unregisterReceiver(dateReceiver)"))
+        assertTrue("for (engine in engines) engine.onDateChanged()" in codeLines(engine))
+        val onDateChanged = codeLines(body(engine, "fun onDateChanged()"))
+        assertTrue("onRenderThread { if (applyEffectiveTheme()) requestRedraw() }" in onDateChanged)
+        assertTrue("and the sunrise and sunset are worked out for the new day", "weatherWakeUp.trySend(Unit)" in onDateChanged)
+        assertTrue(
+            "and let go with the service",
+            "val _ = runCatching { unregisterReceiver(dateReceiver) }" in codeLines(body(engine, "    override fun onDestroy() {")),
+        )
     }
 
     /**
@@ -166,20 +195,20 @@ class ServiceWiringTest {
     /** The day, the offset and the stamp of a working-out come from one reading of the clock. */
     @Test
     fun `the sunrise and sunset are worked out for one reading of the clock`() {
-        val update = body(engine, "private fun updateSunTimesFromLocation(")
-        assertEquals("one reading", 1, Regex("""System\.currentTimeMillis\(\)""").findAll(update).count())
-        assertFalse(update.contains("Calendar.getInstance("))
-        assertFalse("the stamp read again after the times", update.contains("currentSolarStamp()"))
-        assertTrue(update.contains("SolarDaySchedule.civilDayAt(System.currentTimeMillis(), TimeZone.getDefault())"))
+        val update = codeLines(body(engine, "private fun updateSunTimesFromLocation("))
+        assertEquals("one reading", 1, update.sumOf { Regex("""System\.currentTimeMillis\(\)""").findAll(it).count() })
+        assertFalse(update.any { it.contains("Calendar.getInstance(") })
+        assertFalse("the stamp read again after the times", update.any { it.contains("currentSolarStamp()") })
+        assertTrue("val at = SolarDaySchedule.civilDayAt(System.currentTimeMillis(), TimeZone.getDefault())" in update)
     }
 
     /** The phone stopping one job cancels that job's run, not the last one started. */
     @Test
     fun `the update job stops the run of the job the phone stops`() {
         val job = source("update/UpdateCheckJobService.kt")
-        assertFalse("one run for the whole service", job.contains("running?.cancel()"))
-        assertTrue(body(job, "override fun onStopJob(").contains("running.stop(params.jobId)"))
-        assertTrue(body(job, "override fun onStartJob(").contains("running.started(jobId, run)"))
+        assertFalse("one run for the whole service", codeLines(job).any { it.contains("running?.cancel()") })
+        assertTrue("running.stop(params.jobId)" in codeLines(body(job, "override fun onStopJob(")))
+        assertTrue("running.started(jobId, run)" in codeLines(body(job, "override fun onStartJob(")))
     }
 
     /**

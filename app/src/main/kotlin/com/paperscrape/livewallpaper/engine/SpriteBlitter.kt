@@ -39,7 +39,7 @@ enum class SpriteScale {
 /**
  * The single sprite-blitting path: every sprite in the app is drawn through [draw], [drawTinted] or
  * [drawTintedAdded], and all three reach the canvas through one private `blit`; a sprite of which only
- * a part is drawn -- a person walking out of a window, cut to its pane -- goes through [drawClipped], and the
+ * a part is drawn -- a person walking out of a window, cut to its pane, a car's door band -- goes through [drawClipped], and the
  * small round dots -- snowflakes, point stars, Christmas bulbs -- through [drawDisc].
  *
  * One path, so the paint flags, the tint mode, the paint-state hygiene and the oversample factor
@@ -170,8 +170,8 @@ class SpriteBlitter(private val context: Context) : SpriteSource {
      * [clipLeft]..[clipRight] x [clipTop]..[clipBottom], given in the caller's own coordinates -- the
      * ones [originX] and [originY] are in. [SceneCanvas.drawSpriteClipped] is the operation; this puts
      * the box through the same oversample [blit] puts the origin through. [tintColor] [UNTINTED] for
-     * fixed art; [additive] as for [drawTintedAdded]. A person walking out of a window, or into it, is
-     * the one caller.
+     * fixed art; [additive] as for [drawTintedAdded]. A person walking out of a window or into it, and a
+     * car's door band drawn again over its seated people, are the callers.
      */
     fun drawClipped(
         canvas: SceneCanvas,

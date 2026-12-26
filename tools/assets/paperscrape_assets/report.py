@@ -1,13 +1,13 @@
 """Report output: machine-readable JSON, readable markdown, and one image.
 
-All three are written for every run. The JSON is what the checks read (`stale_reports`), the
-markdown is what a human reviews, and the sheet is the only one of the three that
+`inventory` writes the first two of its own, `compare` all three. The JSON is what the checks read
+(`stale_reports`), the markdown is what a human reviews, and the sheet is the only one of the three that
 can catch the failure the numbers cannot: a reconstruction that scores well and
 still looks wrong. An asset is verified by rendering it and looking at it, not by
 reading about it, and a metric table is reading about it.
 
 The sheet composites each sprite over a mid-tone background rather than over
-white or over a checkerboard. These sprites are white silhouettes: on white they
+white or over a checkerboard. Most of these sprites are white masks: on white they
 are invisible, and a checkerboard hides exactly the soft edge the comparison is
 about.
 """
@@ -33,8 +33,8 @@ SHEET_CELL = 150
 SHEET_LABEL_HEIGHT = 16
 
 
-#: The eight name prefixes (the two houses share `house`; a prefix is the start of a name up to an underscore,
-#: so `police_station` and not the police car's `police_stripe`) `buildings/core.py`'s
+#: The nine name prefixes of the ten building families (the two houses share `house`; a prefix is the start of a
+#: name up to an underscore, so `police_station` and not the police car's `police_stripe`) `buildings/core.py`'s
 #: `budget` counts as its "shipped perimeter",
 #: and the suffix it excludes. Duplicated from there rather than imported, because
 #: `buildings/` is a standalone script directory that imports its own modules by bare name and
@@ -132,10 +132,11 @@ def stale_reports(
 
     fidelity_path = reports_dir / "fidelity.json"
     if fidelity_path.is_file():
-        for result in sorted(
-            json.loads(fidelity_path.read_text(encoding="utf-8")).get("results", []),
-            key=lambda r: r["name"],
-        ):
+        compared = json.loads(fidelity_path.read_text(encoding="utf-8"))
+        named = {r["name"] for r in compared.get("results", [])} | set(compared.get("gaps", {}))
+        for name in sorted(set(measurements) - named):
+            problems.append(f"fidelity.json: {name} ships but was not compared")
+        for result in sorted(compared.get("results", []), key=lambda r: r["name"]):
             live = measurements.get(result["name"])
             if live is None:
                 problems.append(f"fidelity.json: {result['name']} is recorded but no longer ships")
@@ -293,8 +294,8 @@ def _shared_reason(reasons: list[str]) -> str:
     """The reason a group of gaps shares, with whatever varies between them elided.
 
     The gap reasons are written per sprite and several of them differ only in the figure
-    they name, so printing one per row means printing the same forty words two hundred
-    times. This returns the text they genuinely share: identical reasons come back whole,
+    they name, so printing one per row means printing the same sentence for every sprite
+    of the group. This returns the text they genuinely share: identical reasons come back whole,
     and where they diverge the varying middle is replaced by a marker rather than by one
     row's arbitrary value.
     """
@@ -320,7 +321,7 @@ def fidelity_markdown(results: list[FidelityResult], gaps: list[tuple[str, str]]
     what a reader decides something about: the criteria, the verdict counts, and the
     sprites that are *not* in the expected state. An exhaustive list of what is fine is
     not evidence that it is fine -- the verdict count is -- and printing it would take
-    11 000 of the report's 13 800 words, 267 of them one sentence repeated.
+    most of the report, much of it one sentence repeated.
     """
     by_verdict: dict[str, int] = {}
     for r in results:
@@ -423,7 +424,9 @@ def _cell(image: Image.Image, size: int) -> Image.Image:
 
 
 def _difference_image(reference: np.ndarray, candidate: np.ndarray) -> Image.Image:
-    """Alpha difference, amplified, in red. Black means the two agree exactly."""
+    """Alpha difference, amplified, in red. Black means the two agree exactly; two sizes have none, and the cell is all red."""
+    if reference.shape != candidate.shape:
+        return Image.new("RGBA", (reference.shape[1], reference.shape[0]), (255, 0, 0, 255))
     diff = np.abs(reference[..., 3].astype(np.int32) - candidate[..., 3].astype(np.int32))
     amplified = np.clip(diff * 4, 0, 255).astype(np.uint8)
     out = np.zeros((*diff.shape, 4), dtype=np.uint8)

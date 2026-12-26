@@ -28,7 +28,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
  * StarBorder, Storefront, SystemUpdate, Terrain, WaterDrop, Waves, WbSunny), from
  * `androidx.compose.material:material-icons-extended` 1.7.8 (The Android Open Source Project, Apache License 2.0):
  * each path is that library's, call for call and number for number, so each icon draws the same pixels as the
- * library's.
+ * library's. Terrain's path in the library is Landscape's, number for number, so Terrain here is Landscape.
  */
 
 internal val Icons.Outlined.AccountBalance: ImageVector
@@ -1278,31 +1278,7 @@ internal val Icons.Outlined.SystemUpdate: ImageVector
 private var _systemUpdate: ImageVector? = null
 
 internal val Icons.Outlined.Terrain: ImageVector
-    get() {
-        _terrain?.let { return it }
-        return materialIcon(name = "Outlined.Terrain") {
-            materialPath {
-                moveTo(14.0f, 6.0f)
-                lineToRelative(-4.22f, 5.63f)
-                lineToRelative(1.25f, 1.67f)
-                lineTo(14.0f, 9.33f)
-                lineTo(19.0f, 16.0f)
-                horizontalLineToRelative(-8.46f)
-                lineToRelative(-4.01f, -5.37f)
-                lineTo(1.0f, 18.0f)
-                horizontalLineToRelative(22.0f)
-                lineTo(14.0f, 6.0f)
-                close()
-                moveTo(5.0f, 16.0f)
-                lineToRelative(1.52f, -2.03f)
-                lineTo(8.04f, 16.0f)
-                horizontalLineTo(5.0f)
-                close()
-            }
-        }.also { _terrain = it }
-    }
-
-private var _terrain: ImageVector? = null
+    get() = Icons.Outlined.Landscape
 
 internal val Icons.Outlined.WaterDrop: ImageVector
     get() {

@@ -4,7 +4,6 @@ import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -22,6 +21,9 @@ import org.junit.Test
 class CustomThemeDataJsonTest {
 
     // --- Fixtures ---------------------------------------------------------------------------
+
+    /** Not the default, which a missing customization reads as: a writer that dropped it would not be seen. */
+    private val SAMPLE_LOOK = defaultCustomizationFor("christmas")
 
     private fun sampleTheme(id: String = "christmas") = SceneTheme(
         id = id,
@@ -42,9 +44,9 @@ class CustomThemeDataJsonTest {
 
     private fun sampleLayout() = SceneObjectLayout(
         staticObjects = listOf(
-            // Dealt silhouettes, not the UNDEALT default: until v5.8B every object here was
-            // undealt, so a writer that dropped `silhouette` read back exactly what it was given and
-            // this file could not see the defect v5.5 shipped (saved themes back on the old hash).
+            // Dealt silhouettes, not the UNDEALT default: with every object undealt, a writer that
+            // dropped `silhouette` would read back exactly what it was given, and the round trip could
+            // not see a saved street drawn back on the position's hash.
             StaticSceneObject(SceneObjectType.HOUSE, depthFraction = 0.12f, tileFractionX = 0.2f, scale = 0.8f, silhouette = 3),
             StaticSceneObject(SceneObjectType.TREE, depthFraction = 0.65f, tileFractionX = 0.71f, scale = 1.15f),
             StaticSceneObject(SceneObjectType.SKYSCRAPER, depthFraction = 0.03f, tileFractionX = 0.94f, silhouette = 1),
@@ -70,13 +72,12 @@ class CustomThemeDataJsonTest {
     private fun sampleEntry(id: String = "christmas", name: String = "My Christmas") = CustomThemeEntry(
         id = id,
         name = name,
-        // The theme carries the entry's name, as every entry the app builds does. Until v5.9B this
-        // fixture gave it "Sample <id>" beside a different entry name -- a state the reader now
-        // resolves to the entry's name (I-01, see CustomThemeEntry.name), so the round trip below
-        // could no longer hand it back.
+        // The theme carries the entry's name, as every entry the app builds does: the reader gives
+        // the theme the entry's name (CustomThemeEntry.name), so a theme named otherwise would not
+        // come back from the round trip as it went in.
         theme = sampleTheme(id).copy(displayName = name),
         layout = sampleLayout(),
-        customization = SceneCustomization.DEFAULT,
+        customization = SAMPLE_LOOK,
     )
 
     private fun sampleData() = CustomThemeData(
@@ -194,7 +195,7 @@ class CustomThemeDataJsonTest {
     fun `customization survives the round trip`() {
         val restored = customThemeDataFromJsonString(sampleData().toJsonString())
         assertEquals(
-            SceneCustomization.DEFAULT,
+            SAMPLE_LOOK,
             restored.overrides.getValue("christmas").customization,
         )
     }
@@ -223,13 +224,14 @@ class CustomThemeDataJsonTest {
                 name = theme.displayName,
                 theme = theme,
                 layout = SceneObjectCatalog.layoutFor(theme.id, theme.accentColor),
-                customization = SceneCustomization.DEFAULT,
+                customization = defaultCustomizationFor(theme.id),
             )
             val data = CustomThemeData(overrides = mapOf(theme.id to entry))
             val restored = customThemeDataFromJsonString(data.toJsonString())
             val restoredEntry = restored.overrides.getValue(theme.id)
             assertThemesMatch(theme, restoredEntry.theme)
-            // As a saved theme holds it: without the scarecrows, which the catalogue lays again at the load (v5.16).
+            assertEquals("${theme.id}: its look", defaultCustomizationFor(theme.id), restoredEntry.customization)
+            // As a saved theme holds it: without the scarecrows, which the catalogue lays again at the load.
             assertLayoutsMatch(entry.layout.asSaved(), restoredEntry.layout)
         }
     }
@@ -240,14 +242,6 @@ class CustomThemeDataJsonTest {
     fun `writer stamps the current schema version`() {
         val json = JSONObject(sampleData().toJsonString())
         assertEquals(CUSTOM_THEME_SCHEMA_VERSION, json.getInt("schemaVersion"))
-    }
-
-    @Test
-    fun `reader reports the legacy version for data written before versioning existed`() {
-        // Exactly the shape v73 and earlier wrote: no schemaVersion key at all.
-        val legacy = JSONObject(sampleData().toJsonString()).apply { remove("schemaVersion") }.toString()
-        assertFalse("fixture should not contain a version", legacy.contains("schemaVersion"))
-        assertEquals(CUSTOM_THEME_SCHEMA_VERSION_LEGACY, readCustomThemeSchemaVersion(legacy))
     }
 
     @Test
@@ -282,58 +276,47 @@ class CustomThemeDataJsonTest {
         }
     }
 
+    /**
+     * **A payload with no `schemaVersion` is migrated from [CUSTOM_THEME_SCHEMA_VERSION_LEGACY]**, the version of one
+     * written before the version was recorded: every step runs on it, `1 -> 2` among them, which reads each object's
+     * `scale` as its category's whole size and divides it by the base ([SceneSpace.legacyBaseScaleFor]). Read as the
+     * current version, the house stored at 0.8 would keep 0.8 as its variation and be drawn half again too large.
+     */
     @Test
-    fun `schema 1 to 2 converts an absolute object scale into a size variation`() {
-        // A house saved at 0.8 was 0.8 of nothing in particular -- the field carried the whole
-        // category size, rolled around a base of 1.5. The same object is now 0.8 / 1.5 of the size
-        // a house is supposed to be, which is what that number always meant.
-        val legacy = JSONObject(sampleData().toJsonString()).apply { put("schemaVersion", 1) }.toString()
-        val restored = customThemeDataFromJsonString(legacy).overrides.getValue("christmas").layout
-
-        val house = restored.staticObjects.first { it.type == SceneObjectType.HOUSE }
-        assertEquals(0.8f / SceneSpace.legacyBaseScaleFor(SceneObjectType.HOUSE), house.scale, 0.0001f)
-        val tree = restored.staticObjects.first { it.type == SceneObjectType.TREE }
-        assertEquals(1.15f / SceneSpace.legacyBaseScaleFor(SceneObjectType.TREE), tree.scale, 0.0001f)
-        // The skyscraper was saved without a scale at all, so its default of 1 has to be read as
-        // "the size that category was" rather than as "1 % of it".
-        val tower = restored.staticObjects.first { it.type == SceneObjectType.SKYSCRAPER }
-        assertEquals(1f / SceneSpace.legacyBaseScaleFor(SceneObjectType.SKYSCRAPER), tower.scale, 0.0001f)
+    fun `a payload with no schema version, or of version 1, is migrated from the legacy version`() {
+        for (version in listOf(null, 1)) {
+            val legacy = JSONObject(sampleData().toJsonString()).apply { if (version == null) remove("schemaVersion") else put("schemaVersion", version) }.toString()
+            val restored = customThemeDataFromJsonString(legacy)
+            val entries = listOf(restored.overrides.getValue("christmas")) + restored.customThemes
+            assertEquals("$version: the entries that read", 3, entries.size)
+            for (entry in entries) {
+                val objects = entry.layout.staticObjects
+                val house = objects.first { it.type == SceneObjectType.HOUSE }
+                assertEquals("${entry.name}: the house", 0.8f / SceneSpace.legacyBaseScaleFor(SceneObjectType.HOUSE), house.scale, 0.0001f)
+                val tree = objects.first { it.type == SceneObjectType.TREE }
+                assertEquals("${entry.name}: the tree", 1.15f / SceneSpace.legacyBaseScaleFor(SceneObjectType.TREE), tree.scale, 0.0001f)
+                val tower = objects.first { it.type == SceneObjectType.SKYSCRAPER }
+                assertEquals("${entry.name}: the tower", 1f / SceneSpace.legacyBaseScaleFor(SceneObjectType.SKYSCRAPER), tower.scale, 0.0001f)
+            }
+        }
     }
 
+    /**
+     * An entry of such a payload that does not read is set aside with [CUSTOM_THEME_SCHEMA_VERSION_LEGACY], the version its
+     * bytes are in: a later read that can read it migrates it from there ([UnreadableThemeEntry]), `1 -> 2` included.
+     */
     @Test
-    fun `a theme saved at schema 2 does not drag the road back over the pavement`() {
-        // The regression this exists to stop. Schema 2 canonicalised lanes as a migration
-        // step, so a theme written *by* version 2 is stamped 2 and no migration ever runs on
-        // it again -- while the lanes moved twice more, in v76.6 and v76.7. The painted road
-        // is derived from the layout's own lanes, so such a theme pulls the carriageway back
-        // to where it was saved, over the ground the pedestrians walk on.
-        val saved = sampleData().let { data ->
-            val entry = data.overrides.getValue("christmas")
-            // The v76.5 lane pair, verbatim.
-            val cars = listOf(
-                CarObject(laneYFraction = 0.820f, speedFraction = 0.062f, startDelaySeconds = 0f, color = 1),
-                CarObject(laneYFraction = 0.855f, speedFraction = 0.075f, startDelaySeconds = 0f, color = 2),
-            )
-            data.copy(overrides = mapOf("christmas" to entry.copy(layout = entry.layout.copy(cars = cars))))
-        }
-        val stale = JSONObject(saved.toJsonString()).apply { put("schemaVersion", 2) }.toString()
-        val cars = customThemeDataFromJsonString(stale).overrides.getValue("christmas").layout.cars
-
-        cars.forEach { car ->
-            assertTrue(
-                "a saved lane survived the load: ${car.laneYFraction}",
-                car.laneYFraction == SceneSpace.ROAD_LANE_FAR_Y_FRACTION ||
-                    car.laneYFraction == SceneSpace.ROAD_LANE_NEAR_Y_FRACTION,
-            )
-        }
-        // The road these cars produce has to leave the pedestrian band alone.
-        val minLane = cars.minOf { it.laneYFraction }
-        val maxLane = cars.maxOf { it.laneYFraction }
-        val roadTop = minLane - SceneSpace.roadEdgeMarginFraction(minLane, maxLane)
-        assertTrue(
-            "the restored road covers the pavement",
-            roadTop > SceneSpace.PAVEMENT_NEAR_Y_FRACTION,
-        )
+    fun `an unreadable entry of a payload with no schema version is kept at the legacy version`() {
+        val legacy = JSONObject(sampleData().toJsonString()).apply {
+            remove("schemaVersion")
+            // An entry without the keys every entry has: it does not read.
+            getJSONArray("customThemes").put(JSONObject().put("id", "custom:unreadable"))
+        }.toString()
+        val restored = customThemeDataFromJsonString(legacy)
+        assertEquals("the entries that read", 2, restored.customThemes.size)
+        val kept = restored.unreadable.single()
+        assertEquals(UnreadableThemeEntry.FROM_CUSTOM_THEMES, kept.from)
+        assertEquals("the version the kept entry records", CUSTOM_THEME_SCHEMA_VERSION_LEGACY, kept.schemaVersion)
     }
 
     @Test
@@ -365,6 +348,13 @@ class CustomThemeDataJsonTest {
                         car.speedFraction == SceneSpace.CAR_SPEED_NEAR,
                 )
             }
+            // The road is painted from the cars' own lanes, and leaves the pedestrians' band alone.
+            val minLane = cars.minOf { it.laneYFraction }
+            val maxLane = cars.maxOf { it.laneYFraction }
+            assertTrue(
+                "version $version: the restored road covers the pavement",
+                minLane - SceneSpace.roadEdgeMarginFraction(minLane, maxLane) > SceneSpace.PAVEMENT_NEAR_Y_FRACTION,
+            )
             // Colour and type are the theme's own and must survive.
             assertEquals(listOf(7, 8), cars.map { it.color }.sorted())
         }
@@ -373,8 +363,8 @@ class CustomThemeDataJsonTest {
     @Test
     fun `loading canonicalises saved cars onto the current lanes`() {
         // The sample's two cars sit at 0.82 and 0.86, either side of their own midpoint, so one
-        // belongs to each lane. Both used to carry a per-car speed, which is what makes a lane
-        // collapse into a pack, and both would now be driving above a road that has moved down.
+        // belongs to each lane. Each is stored with a speed of its own, which would make a lane
+        // collapse into a pack, and at a height off the road the scene paints.
         val legacy = JSONObject(sampleData().toJsonString()).apply { put("schemaVersion", 1) }.toString()
         val cars = customThemeDataFromJsonString(legacy).overrides.getValue("christmas").layout.cars
 
@@ -391,10 +381,9 @@ class CustomThemeDataJsonTest {
 
     @Test
     fun `schema 1 to 2 spaces a single-lane theme evenly instead of stacking it`() {
-        // Every car at one lane fraction is the shape a pre-v76.2 theme has. Splitting it on the
-        // midpoint would put all of them on one side, so they all go to the near lane -- and the
-        // point of the migration is that they come out evenly spaced around the loop rather than
-        // keeping the random start offsets that let them bunch.
+        // Every car at one lane fraction. Split on their midpoint, all of them would go to one side;
+        // the load alternates them across the two lanes, and they come out evenly spaced around the
+        // loop rather than at the start offsets they were stored with, which let them bunch.
         val stacked = sampleData().let { data ->
             val entry = data.overrides.getValue("christmas")
             val cars = List(4) { i ->
@@ -406,9 +395,8 @@ class CustomThemeDataJsonTest {
         val cars = customThemeDataFromJsonString(legacy).overrides.getValue("christmas").layout.cars
 
         assertEquals(4, cars.size)
-        // A degenerate spread is alternated across both lanes rather than stacked into one.
-        // Stacking is what the version 2 migration did, and it left a theme with a single
-        // file of traffic on one side of an otherwise empty road.
+        // A degenerate spread is alternated across both lanes rather than stacked into one:
+        // stacked, a theme would show a single file of traffic on one side of an otherwise empty road.
         assertEquals(2, cars.count { it.laneYFraction == SceneSpace.ROAD_LANE_NEAR_Y_FRACTION })
         assertEquals(2, cars.count { it.laneYFraction == SceneSpace.ROAD_LANE_FAR_Y_FRACTION })
         // One speed per lane: within a lane nothing overtakes, so the queue keeps its spacing.
@@ -423,7 +411,7 @@ class CustomThemeDataJsonTest {
     fun `legacy payload is stamped with the current version when re-saved`() {
         val legacy = JSONObject(sampleData().toJsonString()).apply { remove("schemaVersion") }.toString()
         val resaved = customThemeDataFromJsonString(legacy).toJsonString()
-        assertEquals(CUSTOM_THEME_SCHEMA_VERSION, readCustomThemeSchemaVersion(resaved))
+        assertEquals(CUSTOM_THEME_SCHEMA_VERSION, JSONObject(resaved).getInt("schemaVersion"))
     }
 
     @Test
@@ -442,15 +430,6 @@ class CustomThemeDataJsonTest {
             sampleData().overrides.getValue("christmas").theme,
             restored.overrides.getValue("christmas").theme,
         )
-    }
-
-    @Test
-    fun `version reader returns null for absent or unparseable payloads`() {
-        assertNull(readCustomThemeSchemaVersion(null))
-        assertNull(readCustomThemeSchemaVersion(""))
-        assertNull(readCustomThemeSchemaVersion("   "))
-        assertNull(readCustomThemeSchemaVersion("not json at all"))
-        assertNull(readCustomThemeSchemaVersion("{ truncated"))
     }
 
     // --- Defensive parsing --------------------------------------------------------------------
@@ -496,17 +475,16 @@ class CustomThemeDataJsonTest {
     /**
      * **A colour that is present but is not a number falls back to the default instead of throwing.**
      *
-     * The narrow, direct form of the v5.3B audit's S2. Four of this file's colours --
-     * `colorDay1`, `colorNight1`, `colorDay2`, `colorNight2` -- were read with `getInt`, which
-     * throws on a present-but-wrong value, while every sibling colour in the same file (the hills,
-     * the mountains, the lake, the sky) used `optInt`, which falls back. A 129-byte backup with
-     * `"colorDay1":"nope"` in it therefore closed the settings screen, because both import parsers
-     * are called from a Compose `scope.launch { }` with no catch.
+     * Four colours of an object category -- `colorDay1`, `colorNight1`, `colorDay2`,
+     * `colorNight2` -- are read with `optInt` and a fallback, like every sibling colour (the hills,
+     * the mountains, the lake, the sky). Read with `getInt`, a present-but-wrong value such as
+     * `"colorDay1":"nope"` would throw: an import would refuse the whole file, and the store would
+     * set the whole theme aside, for one colour.
      *
-     * [com.paperscrape.livewallpaper.prefs.ImportParserFuzzTest] is the end-to-end guard and is
-     * where the defect was found. This one is deliberately narrower and slower to fool: it names
-     * the four fields, so reintroducing `getInt` on any one of them goes red here with that field
-     * in the message, whether or not anything upstream happens to be catching.
+     * [com.paperscrape.livewallpaper.prefs.ImportParserFuzzTest] is the end-to-end guard. This one
+     * is deliberately narrower and slower to fool: it names the four fields, so `getInt` on any one
+     * of them goes red here with that field in the message, whether or not anything upstream
+     * catches.
      *
      * Each is checked one at a time: a single object with all four wrong would pass with three of
      * them still broken, because the first throw ends the call.
@@ -533,8 +511,8 @@ class CustomThemeDataJsonTest {
                 }
                 assertEquals(
                     "$field = \"$rubbish\" did not fall back to the default. If this threw rather " +
-                        "than failing, the accessor is `getInt` again and a corrupt backup closes " +
-                        "the app (v5.3B audit, S2)",
+                        "than failing, the accessor is `getInt`, and one such colour refuses a whole " +
+                        "imported file or sets a whole saved theme aside",
                     fallback,
                     actual,
                 )
@@ -543,8 +521,8 @@ class CustomThemeDataJsonTest {
     }
 
     /**
-     * The other half of the same line: a colour that *is* a number is still read, so the fix above
-     * did not buy robustness by throwing the value away.
+     * The other half of the same line: a colour that *is* a number is read, so the fallback above
+     * does not buy robustness by throwing the value away.
      */
     @Test
     fun `a numeric colour is still read`() {
@@ -573,8 +551,8 @@ class CustomThemeDataJsonTest {
 
     @Test
     fun `entry missing its customization falls back to defaults`() {
-        // customization was added after the first release of this format, so payloads without it
-        // still exist in the wild.
+        // The format's first shape had no customization, so payloads without it exist: such an
+        // entry reads the defaults.
         val root = JSONObject(sampleData().toJsonString())
         root.getJSONObject("overrides").getJSONObject("christmas").remove("customization")
         val restored = customThemeDataFromJsonString(root.toString())
@@ -585,10 +563,10 @@ class CustomThemeDataJsonTest {
     }
 
     /**
-     * **A customization saved before the winter/Christmas split keeps its lights** (v5.8C). Before
-     * v2.0 the lights hung off the winter flag, so a payload with no `christmasDecorationsEnabled`
-     * reads its winter flag as its lights; one written since reads its own. Until v5.8C absence meant
-     * off, so a Christmas theme saved lit came back dark (v5.8B comment audit).
+     * **A customization saved before the winter/Christmas split keeps its lights.** A payload with
+     * no `christmasDecorationsEnabled` hangs the lights off its winter flag, so it reads its winter
+     * flag as its lights; one with the field reads its own. Read as off, a Christmas theme saved lit
+     * would come back dark.
      */
     @Test
     fun `a pre-split customization reads its winter flag as its lights`() {
@@ -605,8 +583,8 @@ class CustomThemeDataJsonTest {
     }
 
     /**
-     * **An unreadable hill or bird colour falls back to the default, not to transparent** (v5.8C):
-     * `optInt` with no fallback turned `"hillsColorDay": "nope"` into 0.
+     * **An unreadable hill or bird colour falls back to the default, not to transparent**:
+     * `optInt` with no fallback would turn `"hillsColorDay": "nope"` into 0.
      */
     @Test
     fun `an unreadable hill or bird colour reads as the default`() {

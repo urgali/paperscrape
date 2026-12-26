@@ -72,18 +72,22 @@ class PeopleGoldenTest {
         )
 
         /**
-         * The `desert` restaurant's shopfront, and nothing else: the pane and the bust behind it,
-         * measured off the rendered frame. The occupant vanishing moves pixels the whole frame,
-         * admitting none ([SceneGolden.MAX_DIFFERING_FRACTION]), fails on; this rectangle names the
-         * pane the golden is about, and a failure says how much of the change fell inside it.
+         * The `desert` restaurant's pane with the bust behind it, and its frame, measured on
+         * `people-commercial.png`. The occupant vanishing moves pixels the whole frame, admitting
+         * none ([SceneGolden.MAX_DIFFERING_FRACTION]), fails on; this rectangle names the pane the
+         * golden is about, and a failure says how much of the change fell inside it.
          */
         val RESTAURANT_FRONT = GoldenFocus(
-            left = 288, top = 498, right = 306, bottom = 518, label = "restaurant frontage",
+            left = 258, top = 533, right = 274, bottom = 547, label = "restaurant frontage",
         )
 
-        /** The two `city` towers whose window grids hold busts, one rectangle each. */
-        val TOWER_LEFT = GoldenFocus(left = 154, top = 442, right = 184, bottom = 468, label = "left tower windows")
-        val TOWER_RIGHT = GoldenFocus(left = 218, top = 472, right = 234, bottom = 498, label = "right tower windows")
+        /**
+         * The entrance storeys of the two `city` towers whose windows show busts, one rectangle each,
+         * measured on `people-skyscraper.png`: the tan tower left of the tree, and the one at the
+         * frame's right edge.
+         */
+        val TOWER_LEFT = GoldenFocus(left = 230, top = 492, right = 260, bottom = 508, label = "left tower windows")
+        val TOWER_RIGHT = GoldenFocus(left = 335, top = 495, right = 360, bottom = 504, label = "right tower windows")
 
         fun people(density: Float, themeId: String = "sunset", name: String, focus: List<GoldenFocus> = listOf(PAVEMENT)) =
             GoldenScene(
@@ -194,7 +198,7 @@ class PeopleGoldenTest {
         ),
     )
 
-    /** Busts in the window grids of two `city` towers, at a deliberately sparse rate. */
+    /** Busts at the entrance-storey windows of two `city` towers, `city`'s own defaults at `day()`. */
     @Test
     fun `people-skyscraper`() = SceneGolden.assertMatches(
         GoldenScene(

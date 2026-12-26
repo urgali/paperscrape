@@ -17,16 +17,16 @@ import org.junit.runner.RunWith
  *
  * Two halves, and neither is worth much without the other:
  *
- *  - [GoldenScene.requireDeterministicLightning] is the guard. It is new, it runs on every golden
- *    assertion in both harnesses, and a guard nobody has watched reject anything is a guard nobody
- *    knows the shape of — so the first four tests hand it the scenes it exists to catch and the
- *    neighbouring ones it must not;
+ *  - [GoldenScene.requireDeterministicLightning] is the guard. It runs on every golden assertion in
+ *    both harnesses, and a guard nobody has watched reject anything is a guard nobody knows the
+ *    shape of — so the first four tests hand it the scenes it exists to catch and the neighbouring
+ *    ones it must not;
  *  - [PaperRenderer.lightningStrikesEnabled] is the switch the one caught scene uses to comply.
  *    The last test is the two-sided demonstration that it switches: with the storm running the way
  *    the wallpaper runs it, the sky flashes; with the strike timer pinned, it does not, and
  *    everything else about the frame is unchanged.
  *
- * **Nothing here is probabilistic.** The shipped interval is `4 + U(0, 8)` s and the *first* one is
+ * **Nothing here is probabilistic.** The interval is `4 + U(0, 8)` s and the *first* one is
  * `4 + U(0, 6)` s, so both are at most 12 s: [STORM_SECONDS] of storm clock contains at least one
  * strike whatever the unseeded `Random` produces. That is why this can assert "it flashed" rather
  * than "it usually flashes".
@@ -35,13 +35,9 @@ import org.junit.runner.RunWith
 class LightningPinTest {
 
     private companion object {
-        /** Comfortably longer than the 12 s that is the longest the shipped roll can defer a strike. */
+        /** Comfortably longer than the 12 s that is the longest the roll can defer a strike. */
         const val STORM_SECONDS = 20f
-        const val DELTA = 0.25f
-        const val STORM_FRAMES = (STORM_SECONDS / DELTA).toInt()
-
-        /** Half the predicted lift of a strike frame (21.8 predicted, 21.9 measured). */
-        const val FLASH_LIFT_THRESHOLD = 10.0
+        const val STORM_FRAMES = (STORM_SECONDS / FLASH_FRAME_SECONDS).toInt()
     }
 
     private val liveStorm = LiveWeatherSnapshot(
@@ -54,7 +50,7 @@ class LightningPinTest {
 
     // -- The guard ----------------------------------------------------------------------------
 
-    /** The shape of `wave-storm` between v4.28 and v5.0: warmed up, storming, nothing pinned. */
+    /** A storm golden with no pin: warmed up, storming, nothing pinned. */
     @Test
     fun aWarmedUpLiveStormWithoutAPinIsRejected() {
         val scene = GoldenScene(
@@ -62,7 +58,7 @@ class LightningPinTest {
             dayPhase = GoldenScene.day(),
             themeId = "beach",
             warmUpFrames = STORM_FRAMES,
-            warmUpDeltaSeconds = DELTA,
+            warmUpDeltaSeconds = FLASH_FRAME_SECONDS,
             weather = liveStorm,
         )
         assertTrue("the scene under test must actually be a warmed-up storm", scene.warmsUpThroughAStorm)
@@ -91,7 +87,7 @@ class LightningPinTest {
             name = "guard-theme-storm",
             dayPhase = GoldenScene.day(),
             warmUpFrames = STORM_FRAMES,
-            warmUpDeltaSeconds = DELTA,
+            warmUpDeltaSeconds = FLASH_FRAME_SECONDS,
             customise = {
                 it.copy(
                     precipitation = it.precipitation.copy(
@@ -113,7 +109,7 @@ class LightningPinTest {
     }
 
     /**
-     * A **cold** storm is exactly what the rule has always allowed, and `thunderstorm` — the scene
+     * A **cold** storm is exactly what the rule allows, and `thunderstorm` — the scene
      * the Canvas suite and the GL suite both pin — is one. The timer cannot fire in a single frame
      * drawn at `deltaSeconds = 0`, so there is nothing to pin and nothing to forgive.
      */
@@ -159,7 +155,7 @@ class LightningPinTest {
             name = "guard-plain-rain",
             dayPhase = GoldenScene.day(),
             warmUpFrames = STORM_FRAMES,
-            warmUpDeltaSeconds = DELTA,
+            warmUpDeltaSeconds = FLASH_FRAME_SECONDS,
             weather = LiveWeatherSnapshot(
                 precipitationType = PrecipitationType.RAIN,
                 precipitationIntensity = 0.6f,
@@ -193,19 +189,18 @@ class LightningPinTest {
     /**
      * **Both sides of it in one run: the storm that flashes, and the same storm pinned twice.**
      *
-     * The unpinned half is the production configuration — nothing in `src/main` ever writes
+     * The unpinned half is the wallpaper's configuration — nothing in `src/main` ever writes
      * [PaperRenderer.lightningStrikesEnabled], so this is the sky a phone draws — and it must
-     * still flash, or the fix would have quietly taken the lightning out of the wallpaper. The
-     * pinned half is what a golden renders: it must never flash, and **two runs of it must be the
-     * same frame to the pixel**.
+     * still flash, or the switch has taken the lightning out of the wallpaper. The pinned half is
+     * what a golden renders: it must never flash, and **two runs of it must be the same frame to
+     * the pixel**.
      *
      * **Why the two pinned runs rather than pinned against unpinned.** The obvious comparison —
      * "the pinned picture is the unpinned picture minus a veil" — is the coin itself: the measured
      * frame is drawn at `deltaSeconds = 0`, so it inherits whatever alpha the last warm-up frame
-     * left, and about one unpinned run in 32 ends on a strike. A test built on that assertion would
-     * have been a new flake written to close an old one. What the unpinned picture equals is
-     * settled where it belongs instead: the committed `wave-storm.png` was captured before any of
-     * this existed, and the pinned scene renders it at **0 differing pixels**.
+     * left, and about one unpinned run in 32 ends on a strike, so that assertion would flake. What
+     * the pinned scene draws is held by its golden instead: `wave-storm.png`, at **0 differing
+     * pixels**.
      */
     @Test
     fun theStrikeTimerFiresUnpinnedAndIsSilentAndRepeatablePinned() {
@@ -224,8 +219,8 @@ class LightningPinTest {
 
         assertTrue(
             "a storm rendered the way the wallpaper renders it did not flash once in " +
-                "$STORM_SECONDS s. The shipped roll defers a strike by at most 12 s, so this is " +
-                "not luck: production lightning has been switched off.",
+                "$STORM_SECONDS s. The roll defers a strike by at most 12 s, so this is " +
+                "not luck: the wallpaper's lightning has been switched off.",
             unpinned.flashes > 0,
         )
         assertEquals(
@@ -249,7 +244,7 @@ class LightningPinTest {
      *
      * The last frame is drawn at `deltaSeconds = 0`, exactly as a golden's measured frame is, so
      * the two runs' final frames are comparable to a golden's own standard. A flash is detected as
-     * a spike rather than a step, because the veil lives on exactly one frame.
+     * a spike rather than a step ([flashLift]), because the veil lives on exactly one frame.
      */
     private fun runStorm(pinned: Boolean): Run {
         val bitmap = Bitmap.createBitmap(SceneGolden.WIDTH, SceneGolden.HEIGHT, Bitmap.Config.ARGB_8888)
@@ -265,7 +260,7 @@ class LightningPinTest {
             dayPhase = GoldenScene.day(),
             themeId = "beach",
             warmUpFrames = STORM_FRAMES,
-            warmUpDeltaSeconds = DELTA,
+            warmUpDeltaSeconds = FLASH_FRAME_SECONDS,
             weather = liveStorm,
             pinLightning = pinned,
         )
@@ -274,8 +269,8 @@ class LightningPinTest {
         var clock = SceneTime(scene.sceneSeconds)
         val means = DoubleArray(STORM_FRAMES)
         repeat(STORM_FRAMES) { frame ->
-            clock += DELTA
-            renderer.draw(target, scene.dayPhase, clock, DELTA)
+            clock += FLASH_FRAME_SECONDS
+            renderer.draw(target, scene.dayPhase, clock, FLASH_FRAME_SECONDS)
             means[frame] = meanChannelOf(bitmap)
         }
         // The measured frame of a golden: the clock where the warm-up left it, no time passing.
@@ -285,7 +280,7 @@ class LightningPinTest {
         var flashes = 0
         var maxLift = 0.0
         for (frame in 1 until STORM_FRAMES - 1) {
-            val lift = means[frame] - (means[frame - 1] + means[frame + 1]) / 2.0
+            val lift = flashLift(means, frame)
             if (lift > FLASH_LIFT_THRESHOLD) flashes++
             if (lift > maxLift) maxLift = lift
         }

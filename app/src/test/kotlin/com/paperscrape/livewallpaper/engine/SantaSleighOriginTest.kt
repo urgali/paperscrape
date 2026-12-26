@@ -8,7 +8,7 @@ import java.io.File
 import javax.imageio.ImageIO
 
 /**
- * Pins where Santa's sleigh group (`DESIGN_NOTES.md` §12, decision 73) lands and how large it is drawn, against what actually ships.
+ * Pins where Santa's sleigh group (decision 73) lands and how large it is drawn, against what actually ships.
  *
  * The group is seven sprites placed by [SantaSleighTable] -- the sleigh with Santa and his sack, Santa's waving arm and
  * his head, and the reindeer in four poses -- which `tools/assets/sleigh/build_sleigh.py` writes from the geometry it draws the SVGs with
@@ -76,6 +76,17 @@ class SantaSleighOriginTest {
         return Box(left, top, right, bottom)
     }
 
+    /** An engine source file, read beside the drawables. */
+    private fun engineSource(name: String): String =
+        File(drawableDir.parentFile!!.parentFile, "kotlin/com/paperscrape/livewallpaper/engine/$name").readText()
+
+    /** [text]'s lines, trimmed, without comments: a line comment cut off, a KDoc or block comment line dropped. */
+    private fun codeLines(text: String): List<String> =
+        text.lines().map { it.trim() }
+            .filterNot { it.startsWith("*") || it.startsWith("/*") || it.startsWith("//") }
+            .map { it.substringBefore(" //").trim() }
+            .filter { it.isNotEmpty() }
+
     private fun pixels(name: String): List<Int> {
         val image = ImageIO.read(File(drawableDir, "$name.png"))
         return IntArray(image.width * image.height).also { image.getRGB(0, 0, image.width, image.height, it, 0, image.width) }.toList()
@@ -136,27 +147,32 @@ class SantaSleighOriginTest {
             assertTrue("never past the sprites' own 3 px a unit", sc <= SantaSleighScale.MAX_PX_PER_UNIT)
         }
         // The street draws its walkers at that scale.
-        val street = File(drawableDir.parentFile!!.parentFile, "kotlin/com/paperscrape/livewallpaper/engine/SceneObjectRenderer.kt").readText()
-        assertTrue(street.contains("val share = if (pavement.size.isNaN()) SceneSpace.perspectiveScaleAt(rowYFraction) else pavement.size"))
-        assertTrue(street.contains("val s = SceneSpace.PERSON_BASE_SCALE * share * sceneScale"))
-        assertTrue("the street's pavement is the projection's", street.contains("private val streetPavement = Pavement(seedSalt = 0, shift = 0f, size = Float.NaN)"))
+        val street = codeLines(engineSource("SceneObjectRenderer.kt"))
+        assertTrue("val share = if (pavement.size.isNaN()) SceneSpace.perspectiveScaleAt(rowYFraction) else pavement.size" in street)
+        assertTrue("val s = SceneSpace.PERSON_BASE_SCALE * share * sceneScale" in street)
+        assertTrue("the street's pavement is the projection's", "private val streetPavement = Pavement(seedSalt = 0, shift = 0f, size = Float.NaN)" in street)
         // The BV6600's adult on the near row, which the generator thickens the drawing for, is the app's own: the generator
         // writes each line 0.08 below SceneSpace's, which leaves the ratio the same.
         val stated = Regex("""PEDESTRIAN_PX_BV6600 = 1\.75 \* 45\.0 \* \(1440 / 2400\) \* \(\(0\.807 - 0\.655\) / \(0\.846 - 0\.655\)\)""")
-        assertTrue("build_sleigh.py's pedestrian is no longer SceneSpace's", stated.containsMatchIn(generator.readText()))
+        assertTrue("build_sleigh.py's pedestrian is not SceneSpace's", stated.containsMatchIn(generator.readText()))
         assertEquals(1.75f * 45f * 0.6f * ((0.807f - 0.655f) / (0.846f - 0.655f)), SantaSleighScale.pedestrianPx(1440f), 0.01f)
     }
 
     @Test
     fun `the renderer draws the group, and sizes its gifts and margins, at that scale`() {
-        val renderer = File(drawableDir.parentFile!!.parentFile, "kotlin/com/paperscrape/livewallpaper/engine/PaperRenderer.kt").readText()
-        val geometry = renderer.substring(renderer.indexOf("private fun updateSleighGeometry()")).substringBefore("\n    }\n")
-        assertTrue(geometry.contains("val sc = SantaSleighScale.pxPerUnit(screenHeight.toFloat())"))
-        assertTrue(geometry.contains("sleighPxPerUnit = sc"))
-        assertTrue(geometry.contains("giftHalf = SANTA_GIFT_HALF_UNITS * sc"))
-        assertTrue(geometry.contains("groupHalfWidth = santaSleighDrawer.halfWidthPx(sc)"))
-        assertTrue("the geometry is brought up to date before the effect moves", renderer.contains("updateSleighGeometry()\n        santaSleighEffect.update("))
-        assertTrue(renderer.contains("santaSleighDrawer.draw(canvas, x, y, dir, alpha, effectElapsed, sleighPxPerUnit, pathDegrees)"))
+        val text = engineSource("PaperRenderer.kt")
+        val geometry = codeLines(text.substring(text.indexOf("private fun updateSleighGeometry()")).substringBefore("\n    }\n"))
+        assertTrue("val sc = SantaSleighScale.pxPerUnit(screenHeight.toFloat())" in geometry)
+        assertTrue("sleighPxPerUnit = sc" in geometry)
+        assertTrue("giftHalf = SANTA_GIFT_HALF_UNITS * sc," in geometry)
+        assertTrue("groupHalfWidth = santaSleighDrawer.halfWidthPx(sc)," in geometry)
+        val renderer = codeLines(text)
+        val update = renderer.indexOf("updateSleighGeometry()")
+        assertTrue(
+            "the geometry is brought up to date before the effect moves",
+            update >= 0 && renderer[update + 1].startsWith("santaSleighEffect.update("),
+        )
+        assertTrue("if (canvas != null) santaSleighDrawer.draw(canvas, x, y, dir, frameTime, sleighPxPerUnit, pathDegrees)" in renderer)
     }
 
     @Test
@@ -178,12 +194,13 @@ class SantaSleighOriginTest {
             assertTrue("reverse=$reverse: Rudolph leads", (rudolph - santa) * motion > 0f)
         }
         // And the effect throws them so, and hands the drawer the same direction it moves the flight point in.
-        val effect = File(drawableDir.parentFile!!.parentFile, "kotlin/com/paperscrape/livewallpaper/engine/SantaSleighEffect.kt").readText()
-        val spawn = effect.substring(effect.indexOf("private fun spawnFallingGift(")).substringBefore("\n    }\n")
-        assertTrue(spawn.contains("x = giftStartX(x, sackDxPx, reverse),"))
-        assertTrue(spawn.contains("/ flightDuration * motion(reverse)"))
-        assertTrue(effect.contains("val dir = -motion(reverse)"))
-        assertTrue("a reversed flight runs right to left", effect.contains("return if (reverse) screenWidth - raw else raw"))
+        val text = engineSource("SantaSleighEffect.kt")
+        val spawn = codeLines(text.substring(text.indexOf("private fun spawnFallingGift(")).substringBefore("\n    }\n"))
+        assertTrue("x = giftStartX(x, sackDxPx, reverse)," in spawn)
+        assertTrue("val speed = (screenWidth + marginPx * 2f) / flightDuration * motion(reverse)" in spawn)
+        val effect = codeLines(text)
+        assertTrue("val dir = -motion(reverse)" in effect)
+        assertTrue("a reversed flight runs right to left", "return if (reverse) screenWidth - raw else raw" in effect)
     }
 
     @Test
@@ -195,8 +212,7 @@ class SantaSleighOriginTest {
         // A falling gift's ribbon and stripes (decision 73): drawn never narrower than MIN_DETAIL_PX, which is
         // 2 px -- the draw holds the floor, so the test reads it there (a `max(x, 2) >= 2` would hold whatever was drawn).
         assertTrue(FallingGiftDrawer.MIN_DETAIL_PX >= 2f)
-        val gift = File(drawableDir.parentFile!!.parentFile, "kotlin/com/paperscrape/livewallpaper/engine/FallingGiftDrawer.kt")
-            .readLines().map { it.trim() }
+        val gift = codeLines(engineSource("FallingGiftDrawer.kt"))
         assertTrue("the gift's ribbon is drawn with its floor", "val r = maxOf(w * 0.2f, MIN_DETAIL_PX / 2f)" in gift)
         assertTrue("and its stripes", "val sw = maxOf(MIN_DETAIL_PX, w * 0.18f)" in gift)
     }

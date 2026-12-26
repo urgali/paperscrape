@@ -186,7 +186,7 @@ object UpdateCheckJobs {
             val before = UpdateCheckSchedule.beforeCheck(
                 wanted = switches?.let { UpdateCheckSchedule.wanted(it.automaticCheck, it.notifications) },
                 mayPost = UpdateNotificationPolicy.mayPost(phone.permission),
-                blockedByPhone = phone.blocks(notifySwitchOn = true),
+                blockedByPhone = phone.blocks,
             )
             when (before) {
                 UpdateCheckSchedule.Before.UNREAD -> return UpdateCheckSchedule.Next.RETRY

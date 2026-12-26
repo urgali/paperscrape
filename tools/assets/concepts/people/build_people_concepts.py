@@ -25,7 +25,6 @@ own; the tone is chosen at the blit (``PeopleColours.SKIN``).
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import math
 import sys
@@ -38,6 +37,7 @@ sys.path.insert(0, str(TOOL_ROOT))
 
 from paperscrape_assets import raster  # noqa: E402
 from paperscrape_assets.inventory import measure_raster  # noqa: E402
+from papercut import wobble  # noqa: E402
 
 UNIT = 3  # SpriteBlitter.SPRITE_PIXELS_PER_UNIT
 
@@ -132,7 +132,7 @@ def region_bases(kind: str, season: str) -> dict:
     with no per-family exception, and it is what makes every winter figure colourable on the head
     at all -- three of the four wear a hat there and show no hair to speak of. The consequence to
     know: the winter woman's lobe of hair behind her hat stays the brown it is drawn in, and the
-    winter boy has **no** head region, because what he has on his head is his own coat's hood --
+    winter boy's head mask comes out **empty** and is dropped, because what he has on his head is his own coat's hood --
     `gar["top"]`, drawn by `behind_head` -- and colouring it apart from the coat it is sewn to
     would cut a seam the drawing does not have. His hood changes colour with his coat instead.
     """
@@ -140,7 +140,7 @@ def region_bases(kind: str, season: str) -> dict:
     if season == "summer":
         head = gar.get("cap") or HAIR[kind]
     else:
-        head = gar.get("hat")        # None for the boy: his hood is his coat
+        head = gar.get("hat")        # the boy's hat is under no card of his: his hood is his coat
     return {
         REGION_SKIN: SKIN[kind],
         REGION_HEAD: head,
@@ -205,14 +205,6 @@ ADULT_TOP = 84 - 80
 
 
 # ------------------------------------------------------------------------------ geometry
-def wobble(seed: str, index: int, amplitude: float) -> tuple[float, float]:
-    """A deterministic hand-cut wobble for one vertex, written into the coordinates."""
-    digest = hashlib.sha256(f"{seed}:{index}".encode()).digest()
-    dx = (digest[0] / 255.0 - 0.5) * 2 * amplitude
-    dy = (digest[1] / 255.0 - 0.5) * 2 * amplitude
-    return dx, dy
-
-
 class CutPoints(list):
     """A cut polygon that remembers **which piece of the figure it is**.
 
@@ -229,8 +221,12 @@ class CutPoints(list):
 
 
 def cut(points, seed: str, amplitude: float = 0.35) -> CutPoints:
-    out = CutPoints((x + wobble(seed, i, amplitude)[0], y + wobble(seed, i, amplitude)[1])
-                    for i, (x, y) in enumerate(points))
+    """The scissors' wobble (`papercut.wobble`), a deterministic hash of the seed and the vertex's index written into
+    the coordinates, on a polygon that keeps its seed."""
+    out = CutPoints()
+    for i, (x, y) in enumerate(points):
+        dx, dy = wobble(seed, i, amplitude)
+        out.append((x + dx, y + dy))
     out.seed = seed
     return out
 
@@ -397,9 +393,8 @@ def add_eye_hint(s: Sprite) -> None:
 
     The head faces +x, so the near eye sits well off centre and the far one close to the silhouette
     edge -- a frontal pair on a three-quarter face reads as a head turned the wrong way. The radius
-    is a fixed fraction of the head's own half-height, so the child's smaller head gets a smaller
-    mark instead of the same one: on an adult walker that is 3.2 units, which is 1.4 screen pixels
-    at the reduction a walker is drawn at.
+    is a fixed fraction of the head's narrower half-axis, so the child's smaller head gets a smaller
+    mark instead of the same one.
 
     No relief and no outline: an under-paper beneath a mark this small would double its area and
     turn two dots into two smudges, which is the opposite of the point.
@@ -621,43 +616,44 @@ def walker_relief_child(kind: str, season: str, frame: int) -> Sprite:
 
 def walker_relief(kind: str, season: str, frame: int) -> Sprite:
     """Three-quarter figure facing +x, built as stacked papers: legs, body, two swinging arms
-    with hands, neck, head, a cushion of hair lobes. Every piece carries an under-paper."""
+    with hands, neck, head, a cushion of hair lobes. Every piece carries an under-paper.
+
+    Draws the two adults; a child is [walker_relief_child]'s."""
     if not ADULT[kind]:
         return walker_relief_child(kind, season, frame)
     s = Sprite(f"person_{kind}_{season}_walk{frame}", 41, 85)
     seed = s.name
-    adult = ADULT[kind]
-    top = ADULT_TOP if adult else CHILD_TOP
+    top = ADULT_TOP
     gar = (SUMMER if season == "summer" else WINTER)[kind]
     skin, hair = SKIN[kind], HAIR[kind]
     cx = 20.0
-    head_ry = 11.5 if adult else 9.5
-    head_rx = 10.5 if adult else 9.0
+    head_ry = 11.5
+    head_rx = 10.5
     head_cy = top + head_ry + 1.5
     chin = head_cy + head_ry
     shoulder = chin + 2
-    hip = 56 if adult else 62
+    hip = 56
     stride = (6.5, 0.0, -6.5)[frame]
     swing = (-5.0, 0.0, 5.0)[frame]   # arms swing against the legs
     bob = 1.0 if frame == 1 else 0.0
-    ground_shadow(s, cx=cx, rx=13 if adult else 11)
+    ground_shadow(s, cx=cx, rx=13)
 
-    leg_w = 6.5 if adult else 5.5
+    leg_w = 6.5
     leg_col = gar["bottom"] or skin
     s.add(cut(quad(cx - 3, hip - 2, leg_w, cx - 3 - stride, 81 - bob, leg_w - 0.5), seed + "L1"), shade(leg_col, 0.14))
     s.add(cut(quad(cx + 3, hip - 2, leg_w, cx + 3 + stride, 81 - bob, leg_w - 0.5), seed + "L2"), leg_col)
     for i, fx in enumerate((cx - 3 - stride, cx + 3 + stride)):
         s.add(cut(oval(fx + 1, 81.5 - bob, 5.0, 2.6, 10), seed + f"F{i}", 0.25), gar["shoe"] if i else shade(gar["shoe"], 0.14))
     # body: rounded block (chamfered), a little wider at the shoulders
-    hem = hip + (8 if season == "winter" else (3 if kind in ("woman", "girl") else 0))
-    sw = 11.5 if adult else 9.5
-    hw = (14.5 if season == "summer" and kind in ("woman", "girl") else 10.0) if adult else (11.0 if kind == "girl" else 8.5)
+    hem = hip + (8 if season == "winter" else (3 if kind == "woman" else 0))
+    sw = 11.5
+    hw = 14.5 if season == "summer" and kind == "woman" else 10.0
     body = [(cx - sw + 2, shoulder), (cx + sw - 2, shoulder), (cx + sw, shoulder + 3), (cx + hw, hem - 2), (cx + hw - 2, hem), (cx - hw + 2, hem), (cx - hw, hem - 2), (cx - sw, shoulder + 3)]
     s.add(cut(body, seed + "B"), gar["top"])
     # back arm (behind the body would be hidden; drawn over, darker paper), then the front arm
-    arm_len = 22 if adult else 16
-    arm_w = 5.5 if adult else 4.5
-    sleeve = gar["top"] if season == "winter" or kind != "man" else gar["top"]
+    arm_len = 22
+    arm_w = 5.5
+    sleeve = gar["top"]
     for i, (ax, sw_dir, col) in enumerate(((cx - sw + 1.5, -swing, shade(sleeve, 0.16)), (cx + sw - 1.5, swing, sleeve))):
         s.add(cut(quad(ax, shoulder + 2, arm_w, ax + sw_dir, shoulder + 2 + arm_len, arm_w - 0.5), seed + f"A{i}"), col)
         s.add(cut(oval(ax + sw_dir, shoulder + 3 + arm_len, 3.2, 3.2, 10), seed + f"Hd{i}", 0.25), skin if i else shade(skin, 0.14))
@@ -668,35 +664,20 @@ def walker_relief(kind: str, season: str, frame: int) -> Sprite:
     hx, hy = cx + 0.5, head_cy
     if season == "winter" and kind == "woman":
         s.add(cut(oval(hx - head_rx + 1, hy + 4, 4.5, 9.5, 10), seed + "hairw", 0.3), hair)
-    if season == "winter" and kind == "boy":
-        s.add(cut(oval(hx - 3, hy + 0.5, head_rx + 4.5, head_ry + 4.5, 14), seed + "hood", 0.3), gar["top"])
-        s.add(cut(oval(hx - 1.5, hy + 0.5, head_rx + 1.5, head_ry + 1.5, 14), seed + "hoodin", 0.25), CREAM, relief=False)
     s.add(cut(oval(cx + 0.5, head_cy, head_rx, head_ry, 14), seed + "H", 0.3), skin)
     s.head = (hx, hy, head_rx, head_ry)
     if season == "summer":
         lobes = {
             "man": [(hx - 5, hy - head_ry + 3, 6.5, 4.5), (hx + 2.5, hy - head_ry + 1.5, 6.5, 4.5), (hx - head_rx + 1.5, hy - 4, 3.5, 6.5)],
             "woman": [(hx - 4, hy - head_ry + 2.5, 7.5, 5), (hx + 4, hy - head_ry + 2, 6, 4.5), (hx - head_rx - 1, hy + 1, 4.5, 11), (hx - head_rx + 3, hy + 7, 4, 6)],
-            "boy": [(hx - 3, hy - head_ry + 3, 7, 4.5), (hx + 3.5, hy - head_ry + 2.5, 6, 4.5)],
-            "girl": [(hx - 3, hy - head_ry + 2.5, 7.5, 5), (hx + 3.5, hy - head_ry + 2, 6, 4.5), (hx - head_rx - 2, hy + 3, 4, 6), (hx + head_rx + 2, hy + 3, 4, 6)],
         }[kind]
         for i, (lx, ly, rx, ry) in enumerate(lobes):
-            s.add(cut(oval(lx, ly, rx, ry, 10), seed + f"lobe{i}", 0.3), hair if not (kind == "boy") else gar["cap"])
-        if kind == "boy":
-            s.add(cut([(hx + 2, hy - head_ry + 3), (hx + head_rx + 5.5, hy - head_ry + 3.5), (hx + head_rx + 5.5, hy - head_ry + 6.5), (hx + 2, hy - head_ry + 6.5)], seed + "brim"), gar["cap"])
+            s.add(cut(oval(lx, ly, rx, ry, 10), seed + f"lobe{i}", 0.3), hair)
         if kind == "woman":
             s.add(cut([(hx - head_rx + 1, hy - head_ry + 4), (hx + head_rx - 2, hy - head_ry + 3), (hx + head_rx - 1.5, hy - head_ry + 6), (hx - head_rx + 1.5, hy - head_ry + 7)], seed + "band"), gar["belt"])
-        if kind == "girl":
-            for i, bx in enumerate((hx - head_rx - 2, hx + head_rx + 2)):
-                s.add(cut(oval(bx, hy - 2.5, 2.4, 2.2, 8), seed + f"bow{i}", 0.2), gar["bow"], relief=False)
     else:
-        if kind == "boy":
-            pass  # hood drawn behind the head above
-        else:
-            s.add(cut(oval(hx, hy - head_ry + 1.5, head_rx + 1.5, 5.5, 12), seed + "hat", 0.3), gar["hat"])
-            s.add(cut([(hx - head_rx - 2, hy - head_ry + 1.5), (hx + head_rx + 2, hy - head_ry + 1.5), (hx + head_rx + 2, hy - head_ry + 5), (hx - head_rx - 2, hy - head_ry + 5)], seed + "hatband"), gar["belt"] if kind != "girl" else CREAM)
-            if kind == "girl":
-                s.add(cut(oval(hx, hy - head_ry - 4, 3.2, 3.0, 10), seed + "pom", 0.25), CREAM)
+        s.add(cut(oval(hx, hy - head_ry + 1.5, head_rx + 1.5, 5.5, 12), seed + "hat", 0.3), gar["hat"])
+        s.add(cut([(hx - head_rx - 2, hy - head_ry + 1.5), (hx + head_rx + 2, hy - head_ry + 1.5), (hx + head_rx + 2, hy - head_ry + 5), (hx - head_rx - 2, hy - head_ry + 5)], seed + "hatband"), gar["belt"])
     return s
 
 
@@ -782,7 +763,8 @@ def walker_doll(kind: str, season: str, frame: int) -> Sprite:
 
 # ------------------------------------------------------------------------------ busts
 def bust_window(style: str, kind: str, season: str) -> Sprite:
-    """53x57 units, eye line centred on x=26.8 (WINDOW_HEAD_ANCHOR_X_UNITS), sill at the bottom.
+    """53x57 units, eye line centred on x=26.8 before the trim (WINDOW_HEAD_ANCHOR_X_UNITS, 23.8, on the shipped
+    canvas), sill at the bottom.
     The head is ~37 units crown to chin, the premise WINDOW_HEAD_HEAD_UNITS encodes."""
     s = Sprite(f"person_{kind}_{season}_head_window", 53, 57)
     seed = s.name + SEED_STYLE[style]
@@ -804,7 +786,7 @@ def bust_window(style: str, kind: str, season: str) -> Sprite:
     hx = cx if frontal else cx + 0.8
     s.add(cut([(cx - 4, chin - 4), (cx + 4, chin - 4), (cx + 4, chin + 2), (cx - 4, chin + 2)], seed + "N"), skin, relief=False)
     hy = head_cy
-    behind_head(s, style, kind, season, gar, hair, hx, hy, head_rx, head_ry, seed, frontal)
+    behind_head(s, kind, season, gar, hair, hx, hy, head_rx, head_ry, seed, frontal)
     s.add(cut(oval(hx, head_cy, head_rx, head_ry, 16), seed + "H", 0.35), skin)
     s.head = (hx, head_cy, head_rx, head_ry)
     add_hair(s, style, kind, season, gar, hair, hx, hy, head_rx, head_ry, seed, frontal)
@@ -835,7 +817,7 @@ def bust_car(style: str, kind: str, season: str, rise: float = 0.0) -> Sprite:
     skin, hair = SKIN[kind], HAIR[kind]
     cx = 23.0
     adult = ADULT[kind]
-    crown = 2.0 if adult else 5.5
+    crown = SEATED_CROWN[adult]
     chin = 37.0
     # No hat reservation: `rise` pushes the head down by the headwear each member actually wears.
     # A fixed six units in winter would leave the boy -- whose winter headwear is a hood drawn
@@ -857,7 +839,7 @@ def bust_car(style: str, kind: str, season: str, rise: float = 0.0) -> Sprite:
     frontal = style == "doll"
     hx = cx if frontal else cx + 0.5
     s.add(cut([(cx - 3.5, chin - 3), (cx + 3.5, chin - 3), (cx + 3.5, chin + 1), (cx - 3.5, chin + 1)], seed + "N"), skin, relief=False)
-    behind_head(s, style, kind, season, gar, hair, hx, head_cy, head_rx, head_ry, seed, frontal, narrow=True)
+    behind_head(s, kind, season, gar, hair, hx, head_cy, head_rx, head_ry, seed, frontal, narrow=True)
     s.add(cut(oval(hx, head_cy, head_rx, head_ry, 14), seed + "H", 0.3), skin)
     s.head = (hx, head_cy, head_rx, head_ry)
     add_hair(s, style, kind, season, gar, hair, hx, head_cy, head_rx, head_ry, seed, frontal, narrow=True)
@@ -874,14 +856,15 @@ RELIEF_OFFSET = (1.4, 1.9)
 #: site asks for.
 CUT_MAX_WOBBLE = 0.35
 
-#: A bust unit, in the car's own units: `SceneObjectRenderer.CAR_OCCUPANT_SCALE`.
+#: A bust unit, in the car's own units: `SceneObjectRenderer.CAR_OCCUPANT_SCALE` before `SEATED_SHARE`, which scales it and the
+#: seats' pitch below alike.
 #:
 #: The bust is drawn into a car, and the two are authored on different grids. Everything below
 #: that compares a bust dimension against a car dimension goes through this number.
 CAR_UNITS_PER_BUST_UNIT = 0.5255
 
 #: The seat pitch, in the car's units: `SceneObjectRenderer` seats the driver at -7.75 and the
-#: passenger at 13.75 of the narrowest cabin -- see `SceneObjectRenderer.CAR_HEAD_X_UNITS`. The
+#: passenger at 13.75 of the narrowest cabin, `SEATED_SHARE` aside -- see `SceneObjectRenderer.CAR_HEAD_X_UNITS`. The
 #: derivation below reads it.
 SEAT_PITCH_CAR_UNITS = 21.5
 
@@ -926,7 +909,7 @@ def in_band(hx, x, r, narrow):
 def add_hair(s, style, kind, season, gar, hair, hx, hy, rx, ry, seed, frontal, narrow=False):
     """Hair or headwear for the busts. Frontal (Doll) or three-quarter (the other two);
     Relief builds it from lobes, the others from one cut piece. `narrow` keeps every piece
-    inside 22 units of width for the car family."""
+    within [SEATED_HALF_BAND] of the car's own axis, for the car family."""
     side = 0 if frontal else 1   # three-quarter: hair mass toward -x
     reach = 1.5 if narrow else 3.0
     # **The hair follows the head.** The crown lobes are offsets from the eye axis tuned against a
@@ -1001,7 +984,7 @@ def add_hair(s, style, kind, season, gar, hair, hx, hy, rx, ry, seed, frontal, n
                 s.add(cut(oval(hx, hy - ry - 5.5, 3.0, 2.8, 10), seed + "pom", 0.25), CREAM)
 
 
-def behind_head(s, style, kind, season, gar, hair, hx, hy, rx, ry, seed, frontal, narrow=False):
+def behind_head(s, kind, season, gar, hair, hx, hy, rx, ry, seed, frontal, narrow=False):
     """What sits behind the head: the winter woman's hair and the winter boy's hood, which
     opens toward the face on the three-quarter figures and is a thin ring on the frontal one."""
     if season != "winter":
@@ -1137,7 +1120,6 @@ def build(style: str) -> None:
         (out / f"{sprite.name}.png").write_bytes(r.png_bytes)
         m = measure_raster(sprite.name, r)
         box = list(m.content_bbox)
-        anchor = [round((box[0] + box[2]) / 2 / UNIT, 2), round(box[3] / UNIT, 2)] if False else None
         walk = "_walk" in sprite.name
         entries.append({
             "name": sprite.name, "category": "person",

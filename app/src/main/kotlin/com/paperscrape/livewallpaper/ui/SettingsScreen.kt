@@ -2,7 +2,6 @@ package com.paperscrape.livewallpaper.ui
 
 import com.paperscrape.livewallpaper.update.ReleaseNoteParts
 import android.content.Intent
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,7 +38,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -54,7 +52,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -145,8 +142,7 @@ fun SettingsScreen(
      */
     settingsOpenings: SettingsOpenings,
     /** See `AdvancedScreen`'s parameter of the same name. */
-    onRequestNotificationPermission: (onResult: (granted: Boolean, canAskAgain: Boolean) -> Unit) -> Unit =
-        { it(true, true) },
+    onRequestNotificationPermission: (onResult: (granted: Boolean, canAskAgain: Boolean) -> Unit) -> Unit,
     /**
      * The release tag of a tapped update notification ([UpdateNotifier.EXTRA_SHOW_UPDATE_TAG], set by
      * `SettingsActivity`), or null on an ordinary open. Its presence makes the check below run and the
@@ -157,7 +153,8 @@ fun SettingsScreen(
     openUpdateForTag: String? = null,
 ) {
     // The stored settings, null until the store first answers. Until then everything below runs on a fresh install's
-    // settings, as it always has (the update check keyed on its switch, the job put back), and nothing is drawn.
+    // settings (the update check keyed on its switch, the job put back), and nothing is drawn, at most until the wait
+    // below runs out.
     val storedSettings by prefs.settingsFlow.collectAsState<WallpaperSettings, WallpaperSettings?>(initial = null)
     val freshInstall = remember { WallpaperSettings() }
     val settings = storedSettings ?: freshInstall
@@ -189,8 +186,9 @@ fun SettingsScreen(
     // ([SettingsOpenings]).
     var openings by remember { mutableIntStateOf(0) }
     // The date the screen reads -- the calendar's theme of today, "Today: ...", the Holiday calendar's window of today,
-    // the theme Seasons and World & scene edit -- read again each time the settings come to the front (every ON_START,
-    // the return from a page included) and at midnight, so a screen left open over midnight edits today's theme.
+    // the theme Seasons and World & scene edit, the day the People page reads the clothes calendar on (decision 160) -- read
+    // again each time the settings come to the front (every ON_START, the return from a page included) and at midnight,
+    // so a screen left open over midnight edits today's theme and shows today's clothes.
     var today by remember { mutableStateOf(LocalDate.now()) }
     val lifecycleOwner = LocalLifecycleOwner.current
     val power = LocalContext.current.getSystemService(android.os.PowerManager::class.java)
@@ -198,6 +196,8 @@ fun SettingsScreen(
         val observer = LifecycleEventObserver { _, event ->
             if (settingsOpenings.isOpening(event, screenOn = power?.isInteractive != false)) openings++
             if (event == Lifecycle.Event.ON_START) today = LocalDate.now()
+            // At both: a check begun before the settings were left can end while they are away.
+            if (event == Lifecycle.Event.ON_STOP || event == Lifecycle.Event.ON_START) updateState.value = updateState.value.onceLeft()
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -210,7 +210,7 @@ fun SettingsScreen(
 
     // Checked each time the settings open -- this composition, and each later opening (`openings`: "each time you open
     // these settings", the line under the switch says; the return from a page the settings started is not one) -- and
-    // whenever the opt-in below is switched on; only while it is on, or when a tapped update notification asks. This
+    // whenever the opt-in below is switched on (in a screen a tapped notification opened, from its next opening); only while it is on, or when a tapped update notification asks. This
     // is the in-app prompt; the background check is `UpdateCheckJobService`'s.
     //
     // The keyed `LaunchedEffect` below runs it. `settings` arrives with a defaults-shaped first value, so the first
@@ -275,9 +275,9 @@ fun SettingsScreen(
         if (askedByNotification || !isSnoozedForThisVersion) {
             availableUpdate = update
         }
-        // The dialog is open on this release: the notification about it would be a second copy.
-        if (askedByNotification) UpdateNotifier.cancel(screenContext, update.tagName)
     } }
+    // The dialog is open: a notification in the shade, of this release or of one before, would be a second copy.
+    LaunchedEffect(availableUpdate?.tagName) { if (availableUpdate != null) UpdateNotifier.cancel(screenContext) }
 
     // **Read here, in this scope, deliberately**: it is the subscription for everything under it.
     // `ThemeCatalog.byId` and `resolveActiveCustomization` resolve through `CustomThemeRegistry`, an
@@ -291,7 +291,10 @@ fun SettingsScreen(
     } else {
         null
     }
-    val effectiveThemeId = calendarThemeId ?: settings.themeId
+    // The theme picked by hand, Sunset where a saved one was deleted while picked ([ThemeCatalog.knownId]); as stored
+    // until the saved themes have been read.
+    val pickedThemeId = if (savedThemes.value == null) settings.themeId else ThemeCatalog.knownId(settings.themeId)
+    val effectiveThemeId = calendarThemeId ?: pickedThemeId
     val effectiveTheme = ThemeCatalog.byId(effectiveThemeId)
     val customization = CustomThemeRegistry.resolveActiveCustomization(
         themeId = effectiveThemeId,
@@ -320,7 +323,7 @@ fun SettingsScreen(
     var confirmShuffle by remember { mutableStateOf(false) }
 
     // **Nothing is drawn until the stored settings and the saved themes have been read**
-    // (`DESIGN_NOTES.md` §12, decision 94): drawn before, the screen would show a fresh install's theme for a moment, then the user's. The
+    // (decision 94): drawn before, the screen would show a fresh install's theme for a moment, then the user's. The
     // window's background shows meanwhile. Past [FirstFrameGate.WAIT_LIMIT_MS] it draws with what has arrived, as the
     // wallpaper does, rather than stay empty on a store that does not answer.
     var waitedTooLong by remember { mutableStateOf(false) }
@@ -330,10 +333,7 @@ fun SettingsScreen(
     }
     if (!waitedTooLong && (storedSettings == null || savedThemes.value == null)) return
 
-    ProvideSettingsBottomInset {
-    // The cards draw the scene's day and month ([LocalSceneDay]) from the settings this drawing waited for, never from a
-    // read of their own: one of their own answers after the wait, and the cards' first frame would draw street 0.
-    CompositionLocalProvider(LocalSceneDay provides settings.sceneDay, LocalSceneMonth provides settings.sceneMonth) {
+    ProvideSettingsWindowMetrics {
     Scaffold(
         topBar = { TopAppBar(title = { Text("PaperScrape") }) },
     ) { padding ->
@@ -382,7 +382,7 @@ fun SettingsScreen(
                     SettingsRow(
                         title = if (label != null) "Today: $label" else "Today: your own pick",
                         supporting = if (label != null) {
-                            "Turn the switch off to keep ${ThemeCatalog.byId(settings.themeId).displayName} instead."
+                            "Turn the switch off to keep ${ThemeCatalog.byId(pickedThemeId).displayName} instead."
                         } else {
                             "No seasonal window is active right now, so your manually selected theme is showing."
                         },
@@ -400,7 +400,7 @@ fun SettingsScreen(
                 )
                 SettingsRow(
                     title = "Shuffle a random theme",
-                    supporting = SettingsUiModel.shuffleLine(settings.themeId, calendarThemeId),
+                    supporting = SettingsUiModel.shuffleLine(pickedThemeId, calendarThemeId),
                     icon = Icons.Filled.Casino,
                     // While the calendar is choosing, a new random theme would be saved and not
                     // shown, so it asks.
@@ -474,6 +474,7 @@ fun SettingsScreen(
         SettingsDestination.THEME_GALLERY -> ThemeGalleryScreen(
             settings = settings,
             customThemeData = customThemeData,
+            pickedThemeId = pickedThemeId,
             effectiveThemeId = effectiveThemeId,
             calendarThemeId = calendarThemeId,
             prefs = prefs,
@@ -521,6 +522,7 @@ fun SettingsScreen(
             themeHasPalms = themeHasPalms,
             palmsOnlyFirs = palmsOnlyFirs,
             standing = standing,
+            today = today,
             prefs = prefs,
             customThemeStore = customThemeStore,
             customThemeData = customThemeData,
@@ -575,7 +577,7 @@ fun SettingsScreen(
                             // **One release a block, laid out only when scrolled to**: the notes are every newer
                             // release's, and as one Text the BV6600 freezes for seconds laying them out before the
                             // dialog appears. Each block its short note and the whole one under a line that opens it
-                            // (decision 131); a note written before the short form, its version and that line alone.
+                            // (decision 131); a note with no short part, its version and that line alone.
                             val blocks = remember(notes) { UpdateChecker.notesByRelease(notes) }
                             LazyColumn(modifier = Modifier.heightIn(max = 340.dp)) {
                                 items(blocks) { block -> ReleaseNoteBlock(block) }
@@ -584,7 +586,7 @@ fun SettingsScreen(
                     }
                 },
                 // Three actions: the main one installs; "Open release page" opens this release's page
-                // on GitHub, and says so (`DESIGN_NOTES.md` §12, decision 45).
+                // on GitHub, and says so (decision 45).
                 confirmButton = {
                     TextButton(
                         onClick = {
@@ -622,17 +624,15 @@ fun SettingsScreen(
                 dismissButton = {
                     TextButton(
                         onClick = {
-                            scope.launch { updatePrefs.dismissWithoutSnoozing() }
                             showSnoozeChoice = false
                             availableUpdate = null
                         },
-                        // **"Not now"**, which promises no schedule: with the automatic check off,
-                        // nothing asks again at the next launch.
+                        // **"Not now"**, which promises no schedule and writes none: with the automatic check
+                        // off, nothing asks again at the next launch.
                     ) { Text("Not now") }
                 },
             )
         }
-    }
     }
     }
 }
@@ -704,11 +704,11 @@ private fun themeRowSummary(themeName: String, customThemeData: CustomThemeData)
  * The one-line summary under "Holiday calendar": the count of moved windows, not today's window -- the
  * row is about the calendar's shape, and the row above already says what today resolved to.
  */
-private fun calendarRowSummary(calendar: SeasonalCalendar): String {
+internal fun calendarRowSummary(calendar: SeasonalCalendar): String {
     val moved = calendar.spans.size + if (calendar.easter != EasterSpan.FACTORY) 1 else 0
     val gaps = calendar.coverage().uncoveredDays.size
     return when {
-        gaps > 0 -> "$moved changed - $gaps days with no season under them"
+        gaps > 0 -> "$moved changed - ${if (gaps == 1) "1 day" else "$gaps days"} with no season under them"
         moved == 0 -> "${CalendarWindow.entries.size} windows, all on their default dates"
         moved == 1 -> "1 window moved from its default dates"
         else -> "$moved windows moved from their default dates"
@@ -764,8 +764,7 @@ private fun seasonsRowSummary(customization: SceneCustomization, themeLayout: Sc
 /**
  * One release's notes in the *Update available* window (decision 131): its version, its short note, and a line that opens
  * the whole note under it -- whole, every line of it, so every version between the installed one and the newest is there
- * to read. A note with no short part (written before the form) shows its version and
- * that line alone, closed.
+ * to read. A note with no short part shows its version and that line alone, closed.
  */
 @Composable
 private fun ReleaseNoteBlock(block: String) {

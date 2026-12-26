@@ -9,8 +9,8 @@ Two measurements are worth explaining.
 
 **Decoded bytes** are ``width * height * 4``, not the file size. Android decodes
 into ``ARGB_8888`` regardless of how well the PNG compressed, so a small file
-with a large canvas costs full price in memory. That gap is the reason the asset
-set is 864 KB on disk and tens of megabytes decoded.
+with a large canvas costs full price in memory, which is why the asset set takes
+a small fraction on disk of what it takes decoded.
 
 **Transparent padding** is measured against the alpha bounding box, so a sprite
 with no alpha channel at all reports zero padding rather than being skipped. A
@@ -21,6 +21,7 @@ property of the asset and not a missing measurement.
 from __future__ import annotations
 
 import hashlib
+import io
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -50,12 +51,10 @@ class SpriteMeasurement:
     content_bbox: tuple[int, int, int, int] | None
     content_width: int
     content_height: int
-    #: Share of the content box that carries ink, and the two row/column extremes of the same
-    #: profile. Measured here because an occlusion box is a claim about how much of a rectangle
-    #: is solid, and until v5.2 that claim was the canvas -- a palm crown declared 100% solid
-    #: over a fan that is 51% ink. `SpriteCoverageTable.kt` is generated from these three
-    #: numbers and read by both the layout pass and the test that re-measures it, so no
-    #: coverage figure is ever typed by hand on either side.
+    #: Share of the content box that carries ink, and the fullest row and column of the same
+    #: profile, as fractions of the box; written to `reports/runtime-inventory.json`. The crowns'
+    #: occlusion geometry (`SpriteOccluderTable.kt`) is measured with the same ink rule by
+    #: `build_occluder_table.py` and re-measured by `SpriteOccluderTableFreshnessTest`.
     content_coverage: float
     content_row_max: float
     content_column_max: float
@@ -72,13 +71,10 @@ class SpriteMeasurement:
     sha256: str
     #: SHA-256 of the **decoded RGBA pixels**, not of the file.
     #:
-    #: The duplicate check compares this rather than :attr:`sha256`, for the same reason the
-    #: rasterizer probe stopped hashing PNG bytes in v4.13: a file digest measures the compressor.
-    #: Two files holding the identical drawing, written by different encoder settings or at
-    #: different times, get different file digests, and the check that exists to find "one drawing
-    #: under two names" could not see any of them. Until v4.30 twenty-four sprite pairs in this
-    #: library were pixel-identical -- every character whose own skin tone was one of the three the
-    #: variants were generated in -- and the byte check reported zero.
+    #: The duplicate check compares this rather than :attr:`sha256`, as the rasterizer probe
+    #: does: a file digest measures the compressor too. Two files holding the identical drawing,
+    #: written by different encoder settings or at different times, get different file digests,
+    #: and a check keyed on them could not find one drawing under two names.
     pixels_sha256: str
 
     def as_dict(self) -> dict[str, object]:
@@ -157,13 +153,12 @@ def measure_image(name: str, image: Image.Image, file_bytes: int, sha256: str) -
     decoded = width * height * 4
     padding = decoded - content_w * content_h * 4
 
+    # Each colour as one integer -- RGB in 24 bits, RGBA in the pixel's own 32 -- so counting the
+    # distinct ones is a flat unique rather than a row-by-row one.
     opaque = alpha == 255
-    if opaque.any():
-        opaque_rgb = np.unique(pixels[..., :3][opaque].reshape(-1, 3), axis=0)
-        opaque_rgb_count = int(len(opaque_rgb))
-    else:
-        opaque_rgb_count = 0
-    distinct = int(len(np.unique(pixels.reshape(-1, 4), axis=0)))
+    rgb = (pixels[..., 0].astype(np.uint32) << 16) | (pixels[..., 1].astype(np.uint32) << 8) | pixels[..., 2]
+    opaque_rgb_count = int(len(np.unique(rgb[opaque])))
+    distinct = int(len(np.unique(pixels.view(np.uint32))))
 
     return SpriteMeasurement(
         name=name,
@@ -185,7 +180,7 @@ def measure_image(name: str, image: Image.Image, file_bytes: int, sha256: str) -
         transparent_padding_fraction=(padding / decoded) if decoded else 0.0,
         opaque_rgb_count=opaque_rgb_count,
         distinct_colour_count=distinct,
-        fully_opaque=bool((alpha == 255).all()),
+        fully_opaque=bool(opaque.all()),
         on_grid=(width % SPRITE_PIXELS_PER_UNIT == 0 and height % SPRITE_PIXELS_PER_UNIT == 0),
         sha256=sha256,
         pixels_sha256=pixels_sha256,
@@ -194,7 +189,7 @@ def measure_image(name: str, image: Image.Image, file_bytes: int, sha256: str) -
 
 def measure_file(path: Path) -> SpriteMeasurement:
     data = path.read_bytes()
-    with Image.open(path) as image:
+    with Image.open(io.BytesIO(data)) as image:
         return measure_image(
             name=path.stem,
             image=image,
@@ -221,8 +216,7 @@ def duplicate_groups(measurements: list[SpriteMeasurement]) -> dict[str, list[st
     """Names grouped by content hash, keeping only groups with more than one."""
     by_hash: dict[str, list[str]] = {}
     for m in measurements:
-        # Keyed on the **pixel** digest, not the file's. Two encodings of one drawing have
-        # different file bytes, so a byte-keyed count reported zero duplicates for a library with
-        # twenty-four -- the same lesson the rasterizer probe learned in v4.13.
+        # Keyed on the **pixel** digest, not the file's: two encodings of one drawing have
+        # different file bytes, and a count keyed on the file would miss them.
         by_hash.setdefault(m.pixels_sha256, []).append(m.name)
     return {h: sorted(names) for h, names in by_hash.items() if len(names) > 1}

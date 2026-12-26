@@ -1,13 +1,15 @@
 package com.paperscrape.livewallpaper.weather
 
 import com.paperscrape.livewallpaper.engine.WEATHER_REFRESH_INTERVAL_MS
+import com.paperscrape.livewallpaper.location.DeviceLocationFix
+import com.paperscrape.livewallpaper.location.LocalityLabelCache
 
 /**
  * What the live-weather loop should do next, and whether what it already has may draw.
  *
  * Pure and outside the service's `while (true)`, as [LiveWeatherInputs] is: these are the rules the
- * feature's correctness rests on, and inline in the loop nothing could reach them, so each of the
- * three could rot in a different direction unseen.
+ * feature's correctness rests on, and inline in the loop no test could reach them, so each could
+ * rot unseen.
  *
  * ### The one rule
  *
@@ -16,17 +18,17 @@ import com.paperscrape.livewallpaper.engine.WEATHER_REFRESH_INTERVAL_MS
  *
  * > `status.isDrivingTheScene` is true **if and only if** `snapshotForScene` is non-null.
  *
- * Computed in different places from different inputs, the two disagree: with the status from
- * [LiveWeatherStatus.of], and the renderer's override whatever the last successful fetch left
- * behind, cleared only when Live Weather is off, turning location off or switching to a
- * provider whose key is missing or rejected publishes a status whose
- * [LiveWeatherStatus.isRunningOnThemeWeather] is true -- which unlocks the theme's own cloud and
- * precipitation controls -- while the fetched conditions carry on drawing. The controls the user
- * has just been handed do nothing, and the sky disagrees with the screen that describes it.
+ * So when the status says real conditions are not driving the scene -- the state in which the
+ * settings screen unlocks the theme's own cloud and precipitation controls
+ * (`SettingsUiModel.drivingTheScene`) -- the renderer has no snapshot to draw: turning location
+ * off, or switching to a provider whose key is missing or rejected, takes the fetched conditions
+ * off the sky in the same decision that hands the user those controls. Computed apart, from
+ * different inputs, the status and the sky could disagree, and the controls just handed over would
+ * do nothing.
  *
  * ### Stale conditions, and their expiry
  *
- * **The deliberate [LiveWeatherStatus.STALE] design holds**: a dropped request leaves
+ * **[LiveWeatherStatus.STALE] is deliberate**: a dropped request leaves
  * the last known-good conditions on screen rather than flicking the scene back to the theme's
  * manual settings. "Last known-good" has an expiry ([SNAPSHOT_MAX_AGE_MILLIS]),
  * and a status which says the theme is driving the scene means it.
@@ -69,7 +71,7 @@ object LiveWeatherSchedule {
     const val RETRY_BASE_MILLIS = 2 * 60 * 1000L
 
     /**
-     * **The rule** (`DESIGN_NOTES.md` §12, decision 99): after more than an hour the weather is asked again the moment
+     * **The rule** (decision 99): after more than an hour the weather is asked again the moment
      * the screen comes back on, not left to fail and wait for the next hour.
      * Whether the wallpaper coming on screen ([newlyShown]: the screen turned on over it, on the lock screen or the
      * home screen, or an app over it closed) asks for the weather at once: when the last **successful** request is an
@@ -156,7 +158,7 @@ object LiveWeatherSchedule {
      *
      * Stated here rather than inlined at the three call sites because the *clock* is the rule.
      * Compared against a wall-clock stamp with `System.currentTimeMillis()`, a clock moved
-     * backwards -- a timezone edit, an NTP correction, a user setting the date -- makes the
+     * backwards -- an NTP correction, a user setting the date -- makes the
      * difference negative, so nothing is ever due again until the wall clock catches back
      * up. `elapsedSince` must come from `SystemClock.elapsedRealtime()`, which counts since boot,
      * includes deep sleep, and cannot go backwards.
@@ -202,10 +204,10 @@ object LiveWeatherSchedule {
     }
 
     /**
-     * Whether the loop fetches and draws live conditions at all: the switch is on **and** the scene
-     * follows real time -- the rule the settings screen states (`LiveWeatherUiState.canBeTurnedOn`:
-     * a fixed hour has no "now" to fetch for). One function so the engine and the screen cannot
-     * disagree about it.
+     * Whether the loop fetches and draws live conditions at all: the switch is on **and** the scene follows real time
+     * (a fixed hour has no "now" to fetch for). Asked by the engine's weather loop and by the job that asks the weather
+     * while the wallpaper is hidden ([HiddenWeather.wanted]); the settings screen holds the same rule as
+     * `LiveWeatherBlocker.FIXED_HOUR` in `SettingsUiModel.liveWeather`.
      */
     fun runs(enabled: Boolean, followRealTime: Boolean): Boolean = enabled && followRealTime
 
@@ -220,14 +222,14 @@ object LiveWeatherSchedule {
 
     /**
      * Whether [fix] is **another place** than [lastFetchFor], the position the last fetch was made for, so the weather is
-     * asked at once (`DESIGN_NOTES.md` §12, decision 101): a [written] place (*Custom location*) moved more than
+     * asked at once (decision 101): a [written] place (*Custom location*) moved more than
      * [WRITTEN_PLACE_KM], a change the user made; the phone's position moved more than [SAME_PLACE_KM]; or no fetch made
      * for any. Closer is the same place to the weather -- the phone's fix trembles by some hundred metres, the saved place
      * comes back as a float -- and its fetch waits for the hourly one. Null [fix]: nowhere to fetch for.
      */
     fun movedToAnotherPlace(
-        fix: com.paperscrape.livewallpaper.location.DeviceLocationFix?,
-        lastFetchFor: com.paperscrape.livewallpaper.location.DeviceLocationFix?,
+        fix: DeviceLocationFix?,
+        lastFetchFor: DeviceLocationFix?,
         written: Boolean = false,
     ): Boolean = fix != null && (lastFetchFor == null || kmBetween(fix, lastFetchFor) > if (written) WRITTEN_PLACE_KM else SAME_PLACE_KM)
 
@@ -243,16 +245,12 @@ object LiveWeatherSchedule {
     const val WRITTEN_PLACE_KM = 0.01
 
     /** The two positions are within [SAME_PLACE_KM] of each other. */
-    fun isSamePlace(a: com.paperscrape.livewallpaper.location.DeviceLocationFix, b: com.paperscrape.livewallpaper.location.DeviceLocationFix): Boolean =
+    fun isSamePlace(a: DeviceLocationFix, b: DeviceLocationFix): Boolean =
         kmBetween(a, b) <= SAME_PLACE_KM
 
-    /** The distance between two positions, in km (equirectangular; exact enough at these scales). */
-    fun kmBetween(a: com.paperscrape.livewallpaper.location.DeviceLocationFix, b: com.paperscrape.livewallpaper.location.DeviceLocationFix): Double {
-        val kmPerDegree = 111.2
-        val dLat = (a.latitude - b.latitude) * kmPerDegree
-        val dLon = (a.longitude - b.longitude) * kmPerDegree * kotlin.math.cos(Math.toRadians((a.latitude + b.latitude) / 2.0))
-        return kotlin.math.sqrt(dLat * dLat + dLon * dLon)
-    }
+    /** The distance between two positions, in km: over the 180th meridian too, where the longitude changes its sign. */
+    fun kmBetween(a: DeviceLocationFix, b: DeviceLocationFix): Double =
+        LocalityLabelCache.distanceMetres(a.latitude, a.longitude, b.latitude, b.longitude) / 1000.0
 
     /**
      * Whether a pass takes the position the phone already holds for the chosen source, read without a request
@@ -261,9 +259,9 @@ object LiveWeatherSchedule {
      * left it there; no radio is started for it.
      */
     fun takesHeldPosition(
-        held: com.paperscrape.livewallpaper.location.DeviceLocationFix,
+        held: DeviceLocationFix,
         heldAgeMillis: Long,
-        kept: com.paperscrape.livewallpaper.location.DeviceLocationFix?,
+        kept: DeviceLocationFix?,
     ): Boolean = heldAgeMillis <= HELD_MAX_AGE_MS && (kept == null || kmBetween(held, kept) >= HELD_MOVE_KM)
 
     /** How old a position the phone holds may be for a pass to take it: 30 minutes (decision 101). */
@@ -286,10 +284,10 @@ object LiveWeatherSchedule {
      */
     fun heldAfterFetch(
         held: LiveWeatherSnapshot?,
-        heldFor: com.paperscrape.livewallpaper.location.DeviceLocationFix?,
+        heldFor: DeviceLocationFix?,
         fetched: LiveWeatherSnapshot?,
-        fetchedFor: com.paperscrape.livewallpaper.location.DeviceLocationFix,
-    ): Pair<LiveWeatherSnapshot?, com.paperscrape.livewallpaper.location.DeviceLocationFix?> = when {
+        fetchedFor: DeviceLocationFix,
+    ): Pair<LiveWeatherSnapshot?, DeviceLocationFix?> = when {
         fetched != null -> fetched to fetchedFor
         held != null && heldFor != null && !isSamePlace(heldFor, fetchedFor) -> null to null
         else -> held to heldFor
@@ -300,9 +298,8 @@ object LiveWeatherSchedule {
      *
      * A negative age -- the wall clock moved backwards between the fetch and now -- counts as
      * usable: the data is not old, the clock is wrong, and expiring perfectly good conditions
-     * because someone changed the time zone would be its own bug. (The attempt schedule is on
-     * `elapsedRealtime`, see [isAttemptDue]; only this expiry reads the wall clock, because
-     * the snapshot's stamp is one.)
+     * because someone set the clock back would be its own bug. The engine hands in the wall clock as it was
+     * when the snapshot came, carried on by `elapsedRealtime`, so a clock moved while it is held changes nothing.
      */
     fun snapshotIsUsable(snapshot: LiveWeatherSnapshot?, nowMillis: Long): Boolean {
         if (snapshot == null) return false
@@ -377,7 +374,8 @@ data class LiveWeatherDecision(
      * made with the settings screen in front of the user, and the sky answering at once is the
      * sign that the switch worked. An expiry happens three hours after the last good reading,
      * with nobody looking at a setting -- the same event, for the person watching the wallpaper,
-     * as a forecast changing, and a forecast change dissolves over nine seconds.
+     * as a forecast changing, and a forecast change eases in over seconds (`CloudCoverFade`, 20 s for
+     * the whole sky).
      */
     val lapsed: Boolean = false,
 )

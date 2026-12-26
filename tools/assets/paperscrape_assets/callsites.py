@@ -1,11 +1,9 @@
 """What the Kotlin sources actually do with each sprite, read from the sources.
 
 The registry declares a sprite's scale convention, its tint class and its anchor.
-None of those are properties a PNG records, so until this module existed the
-declarations could only be compared against the code by reading it. Defect D-1 is
-what that costs: a sprite's pixel size, its scale convention and its origin are
-correct only together, `star_sparkle.png` was replaced by a 3x redraw while its
-call site kept the raw-pixel convention, and nothing failed.
+None of those are properties a PNG records, and a sprite's pixel size, its scale
+convention and its origin are correct only together: a drawing replaced by a 3x
+redraw whose call site keeps the raw-pixel convention fails nothing else.
 
 This module resolves a blit call site to a `(sprite, tint, scale, origin)` tuple
 where it can, so `validate` can compare the declaration against it.
@@ -81,15 +79,6 @@ class BlitSite:
     tint: str
     scale: str | None
     origin: tuple[float, float] | None
-
-    @property
-    def unresolved_fields(self) -> tuple[str, ...]:
-        missing = []
-        if self.scale is None:
-            missing.append("scale")
-        if self.origin is None:
-            missing.append("origin")
-        return tuple(missing)
 
 
 @dataclass(frozen=True)
@@ -186,20 +175,10 @@ def _find_calls(text: str, name: str) -> list[tuple[list[str], int, int]]:
     return found
 
 
-#: The types a wrapper's first parameter may have, in the order they arrived.
-#:
-#: This was the literal string ``"Canvas"``. The GPU migration changed both of
-#: ``SceneObjectRenderer``'s wrappers to take ``SceneCanvas`` -- the abstraction the
-#: renderer draws through, with the ``Canvas`` backend kept behind it -- and the
-#: resolver stopped recognising them. It did so silently, because a file with no
-#: recognised wrapper simply reports no wrapper: all sixty of that file's blit call
-#: sites went unresolved with nothing failing, and the anchor declarations Phase 3.2
-#: built this resolver to check went unverified for the file that carries most of
-#: them. Recorded as defect D-4.
-#:
-#: A set rather than one more literal, because the same substitution can happen
-#: again: what identifies a wrapper is that its first parameter is *the drawing
-#: surface*, whichever type currently names one.
+#: The types a wrapper's first parameter may have: what identifies a wrapper is that its
+#: first parameter is *the drawing surface*, whichever type names one. A type missing here
+#: fails nothing: a file with no recognised wrapper reports none, and all its blits go
+#: unresolved in silence, with the anchors they would check.
 CANVAS_TYPES = frozenset({"Canvas", "SceneCanvas"})
 
 
@@ -209,7 +188,7 @@ def _wrapper_bindings(text: str) -> tuple[dict[str, tuple[str, str]], list[tuple
     `SceneObjectRenderer` draws in one convention only and binds it in two
     one-line wrappers, so its call sites do not name a scale. The binding is read
     out of the wrapper body rather than assumed, which is what makes a change to
-    the wrapper show up here instead of silently re-labelling sixty call sites.
+    the wrapper show up here instead of silently re-labelling its call sites.
 
     Returns the bindings and the body spans, so the forwarding call inside a
     wrapper is not itself mistaken for a call site.

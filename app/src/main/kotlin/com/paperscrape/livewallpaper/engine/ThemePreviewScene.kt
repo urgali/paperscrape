@@ -18,18 +18,22 @@ import com.paperscrape.livewallpaper.R
  * draws the art as authored.
  *
  * A part with a [rectWidth] is no sprite: a flat card [rectWidth] x [rectHeight] at ([ox], [oy]) in
- * [tint], a house's lit window over its dark glass at night (`SceneObjectRenderer.drawLitPanes`) or a
- * shut building's blinds (`SceneObjectRenderer.drawShut`). A part with an [outline] is a flat card of
+ * [tint], a house's lit window over its dark glass at night (`SceneObjectRenderer.drawLitPanes`), a
+ * shut building's blinds (`SceneObjectRenderer.drawShut`), or a band of the bar's tables and chairs
+ * ([terrace]) or of a parasol on the lake's shore ([shore]). A part with an [outline] is a flat card of
  * that shape in [tint], its points `x0, y0, x1, y1, ...` in the item's units: a band of a shut
- * building's shutter, cut from its door's outline as the wallpaper cuts it ([DoorShutter.band]), or a
- * tower's star. A part with a [discRadius] is a disc centred on ([ox], [oy]) in [tint] at [alpha], a
- * Christmas bulb, drawn as the wallpaper's preview draws one (`SpriteBlitter.drawDisc`, a circle on a
- * Canvas). [resId] is 0 for the three ([isFlat]).
+ * building's shutter, cut from its door's outline as the wallpaper cuts it ([DoorShutter.band]), a
+ * tower's star, a shore parasol's sail or deckchair, or a petal of a firework's paper flower. A part
+ * with a [discRadius] is a disc centred on ([ox], [oy]) in [tint] at [alpha], a Christmas bulb,
+ * Rudolph's nose or a paper flower's middle, drawn as the wallpaper's preview draws one
+ * (`SpriteBlitter.drawDisc`, a circle on a Canvas). [resId] is 0 for the three ([isFlat]).
  *
  * [scale] draws a sprite that many times its size from ([ox], [oy]): a tower's wreath, half as large
- * again as a house's (`SceneObjectRenderer.drawWreath`), and the card's decorations a little larger
- * again (`decorations`). [decoration] marks the parts of the Christmas decorations: the bulbs, the
- * stars and the wreaths, not the building's own paper nor its shut sign.
+ * again as a house's (`SceneObjectRenderer.drawWreath`), the card's decorations a little larger
+ * again (`decorations`, `halloweenDecorations`), and the scarecrow brought to a snowman's height
+ * (`scarecrow`). [decoration] marks the parts of a building's Christmas and Halloween decorations: the
+ * bulbs, the stars, the wreaths, the cobwebs and the jack-o'-lanterns, not the building's own paper nor
+ * its shut sign.
  */
 data class PreviewSprite(
     val resId: Int,
@@ -44,6 +48,7 @@ data class PreviewSprite(
     val outline: List<Float>? = null,
     val discRadius: Float = 0f,
     val scale: Float = 1f,
+    /** A card of the decorations. Like [terrace] and [shore], read by the tests alone: it tells the card's kinds apart. */
     val decoration: Boolean = false,
     /** A sprite drawn mirrored left to right about its origin, at [scale]: the right-hand cobweb of a roof. */
     val mirrored: Boolean = false,
@@ -171,8 +176,8 @@ object ThemePreviewGeometry {
 /**
  * Whether the wallpaper draws any of a thing at all: switched on **and above 0 %**, since at a
  * density, an intensity or a number of 0 the wallpaper draws none and the switch reads off. Not for
- * the buildings, whose shops stay at 0 %, nor the cars, one of which drives, nor the people, who have
- * their night density: those keep their switch alone, as the wallpaper does.
+ * the buildings, whose shops stay at 0 %. The cars and the people have a night amount of their own, which a card drawn at
+ * night asks.
  */
 private fun drawn(visible: Boolean, amount: Float): Boolean = visible && amount > 0f
 
@@ -194,7 +199,7 @@ private fun drawn(visible: Boolean, amount: Float): Boolean = visible && amount 
  * times this wide, and shrunk that is a grey mush, so a preview is a dozen objects, one per family,
  * far to near: towers, restaurant, large house, school, small house, bar, then the trees, the
  * pavement and the road. It follows the scene's shop depths, not its houses, which stand in two
- * bands ([forTheme]).
+ * bands ([ROW_TOWERS]).
  */
 object ThemePreviewScenes {
 
@@ -249,7 +254,9 @@ object ThemePreviewScenes {
     /** A lake this tall is open water rather than a pond, and its life gets the middle of it. */
     private const val OPEN_WATER_HEIGHT = 0.8f
 
-    private const val ROAD_TOP = 207f
+    /** The card road's top edge. */
+    internal const val ROAD_TOP = 207f
+
     /** The card road's lower edge: nothing on the card stands below it (the wallpaper's near row is not on the card). */
     internal const val ROAD_BOTTOM = 229f
 
@@ -299,11 +306,28 @@ object ThemePreviewScenes {
         SunPositionCalculator.compute(cardHour(theme, night))
 
     /**
+     * The card of [theme] at the stretch [stretch] of the scene of seed [seed] (decision 149): the street the wallpaper draws
+     * there ([EndlessStreets.layoutFor]), its people and buildings' identities that stretch's, the sky the scene's. Built off
+     * the main thread: a stretch's street takes a few tries of its places.
+     */
+    fun forScene(theme: SceneTheme, customization: SceneCustomization, forceNight: Boolean?, seed: Int, stretch: Int): ThemePreviewScene {
+        val salt = SceneSalt.stretchSalt(seed, SceneSalt.LAYER_STREET, stretch)
+        val own = SceneObjectCatalog.layoutFor(theme.id, theme.accentColor)
+        return forTheme(
+            theme, customization, forceNight, stretchSalt = salt, skyNumber = (seed and 0x3FFFFFF) or 1,
+            // A stretch's street carries no traffic of its own: the road and its cars are the theme's, as on the wallpaper;
+            // and which half of the Palms switch it reads is the theme's street's, as on the wallpaper (`EndlessStreet`).
+            layout = EndlessStreets.layoutFor(theme.id, theme.accentColor, salt).copy(cars = own.cars),
+            plantsPalms = own.hasPalmSlots(),
+        )
+    }
+
+    /**
      * [forceNight] overrides the time of day the theme would otherwise be shown at. The gallery never
      * passes it (a card shows the theme's own hour); the World & scene strip's day/night toggle does,
      * since half the colours edited there are night colours.
      *
-     * The road carries the fire appliance, one vehicle in ten of the scene's traffic; gulls fly by day;
+     * The road carries the fire appliance, one vehicle in ten of the scene's traffic; swallows fly by day;
      * the lake's life stands on lanes that are fractions of the band. `ThemePreviewTruthTest` runs the
      * census on every built-in and on a custom customization, and fails if a family the scene draws is
      * missing from the card, if the card invents one, if a boat or a dolphin has ink outside the water,
@@ -313,9 +337,10 @@ object ThemePreviewScenes {
         theme: SceneTheme,
         customization: SceneCustomization,
         forceNight: Boolean? = null,
-        day: Int = 0,
-        month: Int = 0,
-        layout: SceneObjectLayout = SceneObjectCatalog.layoutFor(theme.id, theme.accentColor, day, month),
+        stretchSalt: Int = 0,
+        skyNumber: Int = 0,
+        layout: SceneObjectLayout = SceneObjectCatalog.layoutFor(theme.id, theme.accentColor),
+        plantsPalms: Boolean = layout.hasPalmSlots(),
     ): ThemePreviewScene {
         val c = customization
         val winter = c.winterColorsEnabled
@@ -342,17 +367,16 @@ object ThemePreviewScenes {
         // night card's buildings go dark only for a user who turns opening hours on, as the wallpaper's do.
         val hour = cardHour(theme, night)
         // The theme's seed for who stands at a house's windows, the wallpaper's own (`themeId.hashCode()` with the
-        // day's street salt, `SceneObjectRenderer.themeSeed`): which of a house's windows the card lights at night, and
-        // who stands in its places, follow the scene's day [day] ([SceneDay]).
-        val seed = theme.id.hashCode() xor SceneDay.streetSalt(day)
-        // The sky's and the card's small things (its stars, flowers, rain and leaves) take the day's sky salt.
-        val skySalt = SceneDay.skySalt(day)
+        // stretch's street salt, `SceneObjectRenderer.themeSeed`): which of a house's windows the card lights at night, and
+        // who stands in its places, follow the stretch the card draws ([stretchSalt]).
+        val seed = theme.id.hashCode() xor SceneSalt.streetSalt(stretchSalt)
+        // The sky's and the card's small things (its stars, flowers, rain and leaves) take the scene's sky salt.
+        val skySalt = SceneSalt.skySalt(skyNumber)
         // Palms where the switch puts them, as the wallpaper reads it (`palmsShown`): on a layout that
         // plants palms, with it off the palm slots draw the ordinary tree; on one that plants none, with
-        // it on the tree slots draw palms. Asked of the layout, not the theme's name, so a theme saved
-        // from Beach keeps its palms.
-        val layoutPlantsPalms = layout.hasPalmSlots()
-        val palms = c.palmsShown(layoutPlantsPalms)
+        // it on the tree slots draw palms. Asked of the theme's street ([plantsPalms]), not the theme's name, so a theme
+        // saved from Beach keeps its palms.
+        val palms = c.palmsShown(plantsPalms)
 
         val skyTop = if (c.horrorSkyEnabled) {
             SkyGradient.horrorTop(dayBlend)
@@ -468,21 +492,19 @@ object ThemePreviewScenes {
             x, y, fit, SceneSpace.SceneVariant.TOWER, SceneObjectType.SKYSCRAPER,
             PreviewIdentity.TOWER_X[index], PreviewIdentity.TOWER_DEPTH[index], c, dayBlend, snow, hour, seed,
         )
-        // The three buildings among the houses: three of the five places of the street's first copy, one in
-        // each row of the size table ([StorefrontStreet.firstStretch], [StorefrontStreet.cardPlaceOf]).
-        // A street holds six, and the other three come by as the wallpaper scrolls: what the card leaves
-        // out (`DESIGN_NOTES.md` §12, decision 65).
+        // The three buildings among the houses: three of the places of the street's first copy, one in
+        // each row of the size table, the nearer of two in a row ([StorefrontStreet.firstStretch],
+        // [StorefrontStreet.cardPlaceOf]); the card leaves the other places out (decision 65).
         val storefronts = StorefrontStreet.firstStretch(seed, StorefrontStreet.places(layout))
-        // **No tower the wallpaper does not draw** (`DESIGN_NOTES.md` §12, decision 45: at 0 % the card
-        // draws nothing the wallpaper does not), asked of the wallpaper's own rule.
+        // **No tower the wallpaper does not draw** (decision 45: at 0 % the card draws nothing the
+        // wallpaper does not), asked of the wallpaper's own rule.
         val towersDrawn = c.buildings.visible && layout.staticObjects.any {
             it.type == SceneObjectType.SKYSCRAPER && !StorefrontStreet.isPlace(it) && c.keepCandidate(it, layout.densityScheme)
         }
 
-        if (c.buildings.visible) {
-            if (!towersDrawn) {
-                // Show Towers on, and no tower kept at the Towers amount.
-            } else if (cityLike) {
+        // No tower with Show Towers off, nor with Show Towers on and no tower kept at the Towers amount.
+        if (towersDrawn) {
+            if (cityLike) {
                 // A city's skyline is what it is for, so it keeps all four towers.
                 for ((index, x) in listOf(40f, 108f, 176f, 250f).withIndex()) {
                     items += tower(x, ROW_TOWERS, if (index % 2 == 0) 0.44f else 0.42f, index)
@@ -529,7 +551,7 @@ object ThemePreviewScenes {
         if (drawn(c.trees.visible, c.trees.density)) {
             // Two, or one where the woodland is a scattering, and a fir and a palm, even in a
             // scattering, where the scene keeps both ([cardTrees]).
-            val kinds = cardTrees(c, layout, layoutPlantsPalms, palms, sparse)
+            val kinds = cardTrees(c, layout, plantsPalms, palms, sparse)
             val xs = if (kinds.size == 1) listOf(262f) else listOf(70f, 262f)
             kinds.forEachIndexed { index, kind ->
                 val x = xs[index]
@@ -562,7 +584,7 @@ object ThemePreviewScenes {
         }
 
         // --- people -----------------------------------------------------------------------------
-        if (c.people.visible) {
+        if (drawn(c.people.visible, if (night) c.peopleNightDensity else c.people.density)) {
             val kinds = listOf("man", "woman", "girl")
             listOf(118f, 142f, 268f).forEachIndexed { index, x ->
                 items += PreviewItem(x, ROW_PEOPLE, 0.34f, person(kinds[index], c.winterClothes, (index + 1) % 3))
@@ -570,7 +592,7 @@ object ThemePreviewScenes {
         }
 
         // --- cars -------------------------------------------------------------------------------
-        if (c.cars.visible) {
+        if (drawn(c.cars.visible, if (night) c.carsNightDensity else c.cars.density)) {
             // The traffic the scene carries: ten vehicles at the default density, one of them the appliance.
             cars += PreviewItem(60f, ROW_CARS, 0.42f, car(CarShell.SALOON, c.cars.colorAt(0, dayBlend), snow))
             cars += PreviewItem(160f, ROW_CARS, 0.40f, fireTruck())
@@ -580,7 +602,7 @@ object ThemePreviewScenes {
         // --- what is on the water ---------------------------------------------------------------
         if (c.lake.drawsWater) lakeLife(c, lake, water)
         // The parasols on its shore, where the wallpaper has a shore (decision 137): after the water, under every building.
-        if (c.lake.drawsWater) shoreParasols(theme, c, dayBlend, water)
+        if (c.lake.drawsWater) shoreParasols(c, dayBlend, water)
 
         // --- the ground, then what stands on it ---------------------------------------------------
         // **Wildflowers first**, as `SceneObjectRenderer.drawGroundFlowers` draws them, before anything
@@ -626,7 +648,7 @@ object ThemePreviewScenes {
             groundItems += PreviewItem(204f, ROW_GROUND, 0.50f, pumpkin(c.pumpkins.colorAt(1, dayBlend), carved = halloween))
             groundItems += PreviewItem(DECOR_RIGHT_X, ROW_GROUND, 0.48f, pumpkin(c.pumpkins.colorAt(0, dayBlend), carved = halloween))
         }
-        // **One scarecrow between the pumpkins** (`DESIGN_NOTES.md` §12, decision 80): in the snowmen's two points it
+        // **One scarecrow between the pumpkins** (decision 80): in the snowmen's two points it
         // would stand over the pumpkins and hide them. At the Easter eggs' third point and scale; its pumpkin lit by the
         // card's night, as the wallpaper's.
         if (drawn(c.scarecrows.visible, c.scarecrows.density)) {
@@ -648,7 +670,7 @@ object ThemePreviewScenes {
         // **Placed where the effect flies it and the sky is free**: `startFlight` picks
         // `screenHeight * (0.10..0.26)`, 24..62 on this 240-unit canvas, and 52 is inside it; at
         // [SLEIGH_CARD_WIDTH] the span 116..167 is the gap between the two clouds, clear of the sun on
-        // the right and a unit clear of the nearest gull below. Fixed art, untinted, like the scene's.
+        // the right and a unit clear of the nearest swallow below. Fixed art, untinted, like the scene's.
         //
         // The group from its pieces, still, as `SantaSleighDrawer` lays them (`SantaSleighTable`): the
         // two reindeer in their first pose, Rudolph's red nose over his, the sleigh with Santa and his
@@ -723,7 +745,7 @@ object ThemePreviewScenes {
         }
 
         // --- weather --------------------------------------------------------------------------
-        // Nothing falls from a sky with no cloud, as on the wallpaper (`DESIGN_NOTES.md` §12, decision 98): the theme's
+        // Nothing falls from a sky with no cloud, as on the wallpaper (decision 98): the theme's
         // clouds decide it, not the two the card draws, which it leaves out at night.
         if (drawn(c.precipitation.visible, c.precipitation.intensity) && drawn(c.clouds.visible, c.clouds.density)) {
             var seed = theme.id.hashCode() xor 0x50F1 xor skySalt
@@ -831,14 +853,14 @@ object ThemePreviewScenes {
 
     /**
      * **The parasols on the lake's shore**, as the wallpaper's ([LakeParasols], decision 137): drawn under *Show Parasols* at
-     * its amount ([LakeParasols.count], one group), only where the wallpaper's lake has a shore over [theme]'s hills
-     * ([LakeParasols.shoreOf]). They
+     * its amount ([LakeParasols.count], one group), only where the wallpaper's lake has a shore over the hills
+     * ([LakeParasols.shore]). They
      * stand on the ground just below the water's lower edge, the water behind them as behind the wallpaper's, each with its
      * deckchair or towel; the card draws nobody under them. [CARD_SHORE_UNITS_PER_METRE] sizes them on the card's own
      * composition, every band at least [CARD_DECORATION_MIN_PX] on the gallery card.
      */
-    private fun shoreParasols(theme: SceneTheme, c: SceneCustomization, dayBlend: Float, into: MutableList<PreviewItem>) {
-        if (!c.parasols.visible || LakeParasols.shoreOf(c.lake, c.hillsVariation, theme.id) != LakeParasols.Shore.SHORE) return
+    private fun shoreParasols(c: SceneCustomization, dayBlend: Float, into: MutableList<PreviewItem>) {
+        if (!c.parasols.visible || LakeParasols.shore(c.lake, c.hillsVariation) != LakeParasols.Shore.SHORE) return
         val count = LakeParasols.count(c.parasols.density)
         val m = CARD_SHORE_UNITS_PER_METRE
         val least = CARD_DECORATION_MIN_PX / GALLERY_PX_PER_UNIT
@@ -1011,10 +1033,10 @@ object ThemePreviewScenes {
      * one of each category colour on each row. They are not where the catalogue stands those families
      * (the restaurant's 0.4618 and three of the four towers' depths are no such position), and they
      * stay as dealt: "restoring" them to the catalogue would
-     * move every shop on every card. `ThemePreviewSceneTest` pins what each deals.
+     * move every shop on every card. `ColourCoinTest` pins the colour each wears.
      *
      * [SCHOOL_DEPTH] is measured: the catalogue puts the school's row at 0.6222 in all twelve, so the
-     * card stands it where the scene does; its x is Tundra's school's.
+     * card stands it where the scene does; its x is a position dealt for the picture, like the others.
      */
     internal object PreviewIdentity {
         val TOWER_X = floatArrayOf(0.0521f, 0.1319f, 0.44f, 0.2118f)
@@ -1183,7 +1205,7 @@ object ThemePreviewScenes {
     }
 
     /**
-     * The building's Christmas decorations, as the wallpaper hangs them (`DESIGN_NOTES.md` §12, decision 67):
+     * The building's Christmas decorations, as the wallpaper hangs them (decision 67):
      * the same points of the same sequence ([ChristmasDecorations]), a bulb on every point
      * of the roofline, a tower's star, a wreath on every front door, the bulbs of the strings under every
      * sill of a building with four or fewer and three in four of a larger one's (the wallpaper's rule,
@@ -1246,7 +1268,8 @@ object ThemePreviewScenes {
      * ([HalloweenDecorations.webTintAt]; at the card's hours, noon, midnight and Sunset's 19:00, every
      * built-in wall's web is at rest). The candle lit by the [night], none by day, as the wallpaper's
      * (`SceneObjectRenderer.drawHalloweenDecorations`). Drawn [cardHalloweenFactor] times their size, so
-     * the cobweb's threads keep 2 px on the BV6600's gallery card.
+     * the jack-o'-lantern's band keeps 2 px on the BV6600's gallery card, the cobweb's narrower threads
+     * about 1.5 px.
      */
     private fun halloweenDecorations(
         parts: MutableList<PreviewSprite>,
@@ -1443,7 +1466,7 @@ object ThemePreviewScenes {
         val parts = mutableListOf(
             PreviewSprite(R.drawable.tree_trunk_limbs, TreeSpriteLayout.TRUNK_X, TreeSpriteLayout.TRUNK_Y),
         )
-        val crownY = TreeSpriteLayout.CANOPY_Y + TreeSpriteLayout.CANOPY_LIFT_Y
+        val crownY = TreeSpriteLayout.FLAT_CANOPY_Y
         val (crown, cap, crownX) = when (kind) {
             TreeSpecies.POPLAR -> Triple(R.drawable.tree_canopy_poplar, R.drawable.tree_canopy_poplar_snowcap, TreeSpriteLayout.POPLAR_X)
             TreeSpecies.DROP -> Triple(R.drawable.tree_canopy_drop, R.drawable.tree_canopy_drop_snowcap, TreeSpriteLayout.DROP_X)
@@ -1684,8 +1707,8 @@ object ThemePreviewScenes {
     private val WINTER_GIRL = intArrayOf(R.drawable.person_girl_winter_walk0, R.drawable.person_girl_winter_walk1, R.drawable.person_girl_winter_walk2)
 
     /**
-     * The preview's own name for the scene's blend, kept because a hundred call sites read better with
-     * it; the arithmetic is [SceneColour]'s, the renderer's.
+     * The preview's own name for the scene's blend, kept because its call sites read better with it;
+     * the arithmetic is [SceneColour]'s, the renderer's.
      */
     private fun blendRgb(from: Int, to: Int, ratio: Float): Int = SceneColour.blendArgb(from, to, ratio)
 }

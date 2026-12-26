@@ -49,6 +49,8 @@ import org.junit.Test
  *   card could paint everything in front of them in its noon colours.
  * - **R8, the fixed art on a tinted body.** A pumpkin is carved where `halloweenEnabled` carves the
  *   wallpaper's, and a penguin's belly is the wallpaper's white.
+ * - **R9, the moon.** The card shows the moon where its hour has it, and only with *Moon* on.
+ * - **R10, the road on any stretch.** On every stretch the card has the road and the cars of its theme.
  *
  * The runs cover the twelve built-ins, customizations no built-in ships (including every
  * landscape colour edited), and **a theme saved under a `custom:` id**, where a rule keyed on the
@@ -62,8 +64,8 @@ import org.junit.Test
  * of the drawing's placement and no part of what a viewer sees, and measuring canvases would call
  * a dolphin covered that is not and miss one that is.
  *
- * Draw order is [drawOrder], which is `ThemePreview.drawScene`'s order and is asserted against the
- * painter's own structure by the comment there: backdrop above the horizon, the water, backdrop
+ * Draw order is [drawOrder], which is `ThemePreview.drawScene`'s order, a copy kept by hand (nothing
+ * reads the painter's loops): backdrop above the horizon, the water, backdrop
  * below the horizon, the street, the road's traffic, then the things standing on the ground.
  */
 class ThemePreviewTruthTest {
@@ -80,7 +82,7 @@ class ThemePreviewTruthTest {
      *
      * **`SANTA` is not exempt**, though it is a periodic flyby rather than a population: the
      * fireworks are periodic in the same way and the card draws those, and the sleigh is on the card
-     * (`DESIGN_NOTES.md` §12, decision 73). So the list holds only the exemption that rests on the
+     * (decision 73). So the list holds only the exemption that rests on the
      * artwork not existing, and any theme whose `santaEnabled` is on owes the card its sleigh.
      */
     private val EXEMPT_FROM_THE_CARD = setOf("PARASOL")
@@ -122,7 +124,7 @@ class ThemePreviewTruthTest {
         "horseman_" to "HORSEMAN",
         "scarecrow" to "SCARECROW",
         "restaurant_" to "RESTAURANT",
-        // The shop and the two stations, before `police_` -- the police car's livery -- which would
+        // The shop, the two stations and the hospital, before `police_` -- the police car's livery -- which would
         // otherwise claim the police station's layers for the traffic.
         "police_station_" to "POLICE_STATION",
         "fire_station_" to "FIRE_STATION",
@@ -186,7 +188,7 @@ class ThemePreviewTruthTest {
         // copy 0 -- the stretch the card draws, where a fresh engine starts -- the building at the place's
         // rank across the tile. A built-in street has five places and the card three, the middle one by
         // depth of each row of the size table, the nearer of two (`StorefrontStreet.cardPlaceOf`); the
-        // other two are left out on purpose (`DESIGN_NOTES.md` §12, decision 65).
+        // other two are left out on purpose (decision 65).
         val places = StorefrontStreet.places(layout)
         val drawnByTheCard = listOf(SceneSpace.SceneVariant.RESTAURANT, SceneSpace.SceneVariant.SCHOOL, SceneSpace.SceneVariant.BAR)
             .mapNotNull { StorefrontStreet.cardPlaceOf(places, it) }.toSet()
@@ -230,7 +232,7 @@ class ThemePreviewTruthTest {
         // reads both switches and the trees'.
         if ((c.christmasTreeLightsEnabled || c.christmasFirsEnabled) && c.trees.visible) add("LIGHTS", 1)
         // Every building has a front door, and with the Christmas decorations on each carries its wreath
-        // (`DESIGN_NOTES.md` §12, decision 67): the scene's buildings, the towers, the houses and the six among
+        // (decision 67): the scene's buildings, the towers, the houses and the seven among
         // them, as counted above.
         if (c.christmasBuildingLightsEnabled) {
             val buildings = out.filterKeys { k -> k == "TOWER" || k.startsWith("HOUSE_") || Storefront.ALL.any { it.name == k } }.values.sum()
@@ -545,6 +547,26 @@ class ThemePreviewTruthTest {
         )
     }
 
+    /**
+     * **R10, the road on any stretch.** The card draws the stretch the scene is on (decision 149), whose street carries no
+     * traffic of its own: on every stretch the card has the road and the cars the theme's wallpaper has, as on the first.
+     */
+    @Test
+    fun `R10 on every stretch the card has the road and the cars of its theme`() {
+        val fails = mutableListOf<String>()
+        for ((theme, c) in builtIns()) {
+            val own = ThemePreviewScenes.forTheme(theme, c, null)
+            val road = SceneObjectRenderer.drawsRoad(SceneObjectCatalog.layoutFor(theme.id, theme.accentColor), c)
+            if (own.hasRoad != road) fails += "${theme.id}: the theme's own card has the road ${own.hasRoad}, its wallpaper $road"
+            for (stretch in listOf(-3, 1, 7, 40)) {
+                val card = ThemePreviewScenes.forScene(theme, c, null, 77, stretch)
+                if (card.hasRoad != road) fails += "${theme.id} stretch $stretch: the road ${card.hasRoad}, the wallpaper's $road"
+                if (card.cars.size != own.cars.size) fails += "${theme.id} stretch $stretch: ${card.cars.size} cars, the theme's card ${own.cars.size}"
+            }
+        }
+        report(fails)
+    }
+
     @Test
     fun `R1 every family the scene draws is on the card, and nothing else is`() {
         val fails = mutableListOf<String>()
@@ -554,7 +576,7 @@ class ThemePreviewTruthTest {
 
     /**
      * **R9, the moon.** The card shows the moon at night, and with *Halloween* on by day too (the carved moon,
-     * `DESIGN_NOTES.md` §12, decision 74) -- and only while *Moon* is on, as the wallpaper draws it. Every built-in with
+     * decision 74) -- and only while *Moon* is on, as the wallpaper draws it. Every built-in with
      * *Moon* on and off, *Halloween* on and off, at its own hour, forced to night and forced to day.
      */
     @Test
@@ -627,7 +649,7 @@ class ThemePreviewTruthTest {
     }
 
     @Test
-    fun `the three rules hold on the night the World and scene strip can force`() {
+    fun `R1, R2, R3 and R5 hold on the night the World and scene strip can force`() {
         val fails = mutableListOf<String>()
         for ((theme, c) in builtIns()) {
             val label = "${theme.id} (forced night)"
@@ -640,7 +662,7 @@ class ThemePreviewTruthTest {
     }
 
     @Test
-    fun `the three rules hold on customizations no built-in ships`() {
+    fun `R1, R2, R3 and R5 hold on customizations no built-in ships`() {
         val fails = mutableListOf<String>()
         for ((label, pair) in custom()) {
             val (theme, c) = pair
@@ -837,7 +859,7 @@ class ThemePreviewTruthTest {
      * ([SceneObjectRenderer.fallCrownColour]), and every snow lying on the card -- the roofs', the caps,
      * the fir's, the distant houses', the cars' roofs -- the wallpaper's snow colour at the moment
      * ([GroundSnow.snowAt]), only under the winter palette. The rest of the fixed art -- trunks, bare
-     * branches, ribbons, faces -- does not dim (`DESIGN_NOTES.md` §12, decision 36) and is left out, as the
+     * branches, ribbons, faces -- does not dim (decision 36) and is left out, as the
      * fir is, though the wallpaper shades its green as it shades a palm (`drawFir`).
      */
     private fun checkObjectColours(label: String, theme: SceneTheme, c: SceneCustomization, forceNight: Boolean?, seen: MutableMap<String, Int>? = null): List<String> {
@@ -851,13 +873,13 @@ class ThemePreviewTruthTest {
         val carPaints = VARIANT_CARS.map { c.colorFor(it, d) }.toSet()
         // `drawNeighbourhoodBuilding`'s glass: a house lit by the night alone, a business by the
         // night times its group's opening hours at the card's own hour -- the towers' for a tower, the
-        // shops' or the public buildings' for one of the six among the houses, by what it is
+        // shops' or the public buildings' for one of the seven among the houses, by what it is
         // ([BusinessHours], 1 with a group's switch off).
         val hour = ThemePreviewScenes.cardHour(theme, night)
         for (item in drawOrder(scene)) {
             val family = familiesOf(item).firstOrNull()
             val house = family?.startsWith("HOUSE_") == true
-            // One of the six among the houses keeps its group's hours, a tower the towers' (decision 62).
+            // One of the seven among the houses keeps its group's hours, a tower the towers' (decision 62).
             val storefront = Storefront.ALL.firstOrNull { it.name == family }
             val variant = SceneSpace.SceneVariant.entries.firstOrNull { it.name == family }
             val openness = when {
@@ -927,7 +949,7 @@ class ThemePreviewTruthTest {
                     val allowed = (listOf(LakeParasols.POLE_COLOUR, LakeParasols.WOOD_COLOUR) + LakeParasols.CLOTHS.toList())
                         .map { BarTerrace.shade(it, d) }.toSet() + c.parasolStripeColor(0, d) + c.parasolStripeColor(1, d)
                     val shore = c.lake.drawsWater && c.parasols.visible && LakeParasols.count(c.parasols.density) > 0 &&
-                        LakeParasols.shoreOf(c.lake, c.hillsVariation, theme.id) == LakeParasols.Shore.SHORE
+                        LakeParasols.shore(c.lake, c.hillsVariation) == LakeParasols.Shore.SHORE
                     if (!shore || part.tint !in allowed || part.alpha != 255) {
                         out += "$label: R7 a shore parasol's card at x=%.0f is ${hex(part.tint)}, not the parasols' papers or on no shore".format(item.x)
                     }
@@ -1084,7 +1106,7 @@ class ThemePreviewTruthTest {
         fails += checkObjectColours("autumn with every landscape colour edited (forced night)", autumn, landscape, true)
         // Opening hours on, 09:00 to 18:00: the midnight and 19:00 cards find the businesses shut --
         // every group, then each of the three alone, so a tower shut beside an open shop is asked too,
-        // and a school shut beside the two stations, which never close.
+        // and a school shut beside the two stations and the hospital, which never close.
         for (id in listOf("autumn", "sunset", "new_year")) {
             val theme = ThemeCatalog.byId(id)
             val base = defaultCustomizationFor(id)
@@ -1223,8 +1245,8 @@ class ThemePreviewTruthTest {
             code,
             "private fun drawHillLayers(canvas: SceneCanvas, dayPhase: SunPositionCalculator.DayPhase) {",
             "val color = blendColor(",
-            "hillLayerColor(GroundSnow.hillsNight(sceneCustomization), layer),",
-            "hillLayerColor(GroundSnow.hillsDay(sceneCustomization), layer),",
+            "GroundSnow.hillsNight(sceneCustomization),",
+            "GroundSnow.hillsDay(sceneCustomization),",
             "dayPhase.dayBlend,",
             ")",
         )
@@ -1301,7 +1323,7 @@ class ThemePreviewTruthTest {
         const val CARD_FLOOR_TOLERANCE_UNITS = 0.05f
         val WATER_FAMILIES = setOf("SAILBOAT", "DOLPHIN")
 
-        /** R7: every glass mask a building of the neighbourhood can be dealt -- the six among the houses' too. */
+        /** R7: every glass mask a building of the neighbourhood can be dealt -- the seven among the houses' too. */
         val GLASS_MASKS: Set<Int> = (NeighbourhoodTable.FAMILIES.values + NeighbourhoodTable.STOREFRONTS.values).flatMap { it.slots }.flatMap { it.options + it.heights }
             .flatMap { piece -> piece.parts.filter { it.role == PartRole.GLASS_MASK } }.map { it.res }.toSet()
 
@@ -1371,7 +1393,7 @@ class ThemePreviewTruthTest {
 
         /** The families whose one job is to be seen: a star or a snowflake is not one of them. */
         val COVERABLE = setOf(
-            "TOWER", "RESTAURANT", "SCHOOL", "BAR", "HOUSE_LARGE", "HOUSE_SMALL",
+            "TOWER", "RESTAURANT", "SCHOOL", "BAR", "SHOP", "FIRE_STATION", "POLICE_STATION", "HOSPITAL", "HOUSE_LARGE", "HOUSE_SMALL",
             "TREE", "PALM_TREE", "PEOPLE", "CAR", "SAILBOAT", "DOLPHIN",
             "SNOWMAN", "GIFT", "PENGUIN", "BUNNY", "EASTER_EGG", "PUMPKIN",
         )

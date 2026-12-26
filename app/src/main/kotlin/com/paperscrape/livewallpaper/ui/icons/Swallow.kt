@@ -6,8 +6,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 
 /**
  * *Birds*' icon in the settings: the scene's own swallow, seen from the side with its wings half raised
- * (`tools/assets/sources/svg/bird_swallow_1.svg`), the one icon of the settings that is not Material's
- * (`DESIGN_NOTES.md` §9, "Icons", decision 107). Its 4 papers -- the far wing, the tail, the body, the near wing --
+ * (`tools/assets/sources/svg/bird_swallow_1.svg`), one of the settings' two icons that are not Material's, *Hills*' the
+ * other: each is the thing of its row (decision 107). Its 4 papers -- the far wing, the tail, the body, the near wing --
  * in one colour, as an icon is drawn, level, [SWALLOW_SPAN] wide from x = 1 and centred on y = 12 in the 24 x 24 of a
  * Material icon, so it stands as wide as its neighbours. **Generated** by `tools/assets/birds/build_birds.py` from the
  * drawing's points (`SwallowIconTest` works them out again): a redraw of the bird is a redraw of the icon.

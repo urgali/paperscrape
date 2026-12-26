@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Concepts: a bird that reads its own direction, an umbrella for the walkers, and whitecaps that
-pass over the water in bad weather. Proposals only -- nothing here is shipped, and nothing is written
-outside ``concepts/rainbird/``.
+pass over the water in bad weather. One of them ships: the umbrella U1 "Tall" is the walkers'
+umbrella, ``sources/svg/umbrella_canopy.svg``, whose polygons are those of
+``umbrella/umbrella_concept1.svg`` under a comment of its own. The rest are proposals. Nothing is
+written outside ``concepts/rainbird/``.
 
 Run from ``tools/assets`` with the pinned venv:
 
@@ -12,10 +14,11 @@ family, rendered through the project's own rasteriser (``paperscrape_assets.rast
 edges reuse the wobble helpers of the sky-and-water concepts
 (``concepts/skywater/build_skywater_concepts.py``); nothing is traced or sampled from anywhere.
 
-Three families, three proposals each:
+Three families: three birds, two umbrellas, and the waves -- three foam marks here, and in ``wave2`` and
+``wave3`` larger waves with a body ("the waves with a body" below):
 
 **Birds** -- 51x21 canvas pixels, ``CANVAS_PIXELS``, flap axis at row 15, tintable mask: the
-canvas, origin and call site of the "Dove" they start from. The Dove raises both wings *forward*, and at
+canvas and origin of the "Dove" they start from (``concepts/skywater/build_skywater_round4.py``). The Dove raises both wings *forward*, and at
 48 px the two humps are the largest shape in the outline and read as a fanned tail, so the eye
 turns the animal round. All three proposals move the largest shape behind the head:
 
@@ -385,7 +388,6 @@ def build() -> None:
                 w, h, parts = spec
                 svg = svg_doc(w * UNIT, h * UNIT, w, h, f"v4.28 wave concept, round 2: {name}.", parts)
                 emit(family, name, svg, (w * UNIT, h * UNIT), "SCENE_UNITS", f"Round-2 wave concept {name}: {w}x{h} units, SCENE_UNITS, tintable mask (body masks tinted dark, foam masks tinted light).", entries)
-                continue
             else:
                 w, h, note, fn = spec
                 svg = svg_doc(w * UNIT, h * UNIT, w, h, f"v4.28 {family} concept: {note}", fn())

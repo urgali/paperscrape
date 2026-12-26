@@ -64,7 +64,6 @@ class SavedThemeDecorationsTest {
         val entry = snapshotEntry("christmas", "Christmas", "christmas", shipped, "christmas")
         CustomThemeRegistry.update(CustomThemeData(overrides = mapOf("christmas" to entry)))
         val after = standing("christmas", entry.customization)
-        println("Christmas: ${before.size} decorations standing; saved over itself: ${after.size}, ${after.size - after.toSet().size} twice in one place")
         assertEquals("no decoration twice in one place", after.toSet().size, after.size)
         assertEquals("the decorations Christmas stands, where it stands them", before, after)
         assertEquals("ten candidates of each, as the built-in", tenOfEach, candidatesOf("christmas"))
@@ -79,7 +78,6 @@ class SavedThemeDecorationsTest {
             val entry = snapshotEntry(id, "My Christmas", "christmas", shipped, "christmas")
             CustomThemeRegistry.update(CustomThemeData(customThemes = listOf(entry)))
             val saved = standing(entry.id, entry.customization)
-            println("snowmen and gifts standing: Christmas ${source.size}, $id ${saved.size}")
             assertEquals("$id: the decorations Christmas stands, where it stands them", source, saved)
             assertEquals("$id: ten candidates of each, as a built-in", tenOfEach, candidatesOf(entry.id))
             CustomThemeRegistry.update(CustomThemeData.EMPTY)
@@ -89,8 +87,7 @@ class SavedThemeDecorationsTest {
     /** Every theme with everything on: the scarecrows too stand on the snowmen of the theme a copy was saved from. */
     @Test
     fun `every built-in saved under a new name stands every decoration where the built-in does`() {
-        for (theme in listOf("sunset", "autumn", "winter", "spring", "desert", "christmas", "new_year", "beach", "city",
-            "tundra", "easter", "halloween")) {
+        for (theme in ThemeCatalog.ALL.map { it.id }) {
             val c = everyDecoration(defaultCustomizationFor(theme))
             val source = standing(theme, c)
             val entry = snapshotEntry("custom:copy-of-$theme", "Copy", theme, c, theme)

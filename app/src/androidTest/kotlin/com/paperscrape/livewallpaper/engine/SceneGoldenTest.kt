@@ -11,9 +11,8 @@ import org.junit.runner.RunWith
  *
  * The set is chosen to cover the axes that can break independently of each other -- time of day,
  * cloud cover, precipitation kind, storm strength, the lake and its traffic, and a spread of themes
- * -- rather than to be exhaustive. It is deliberately a suite that runs in seconds and that someone
- * will actually look at when one of them fails, which is a property of its size rather than of any
- * particular count. How many Canvas goldens there are is a count of the `SceneGolden.assertMatches`
+ * -- rather than to be exhaustive. It is deliberately small enough that someone will actually
+ * look at it when one of them fails. How many Canvas goldens there are is a count of the `SceneGolden.assertMatches`
  * calls under `src/androidTest`, not a number kept by hand here.
  *
  * See [SceneGolden] for how a frame is made reproducible and how to regenerate one honestly.

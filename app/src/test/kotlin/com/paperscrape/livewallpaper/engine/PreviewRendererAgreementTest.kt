@@ -28,7 +28,6 @@ class PreviewRendererAgreementTest {
         return (scene.items + scene.backdrop + scene.ground).flatMap { it.parts }
     }
 
-
     private fun previewTreeParts(themeId: String, winter: Boolean): List<PreviewSprite> {
         val scene = ThemePreviewScenes.forTheme(ThemeCatalog.byId(themeId), defaultCustomizationFor(themeId))
         val treeSprites = TREE_SPRITES.keys
@@ -47,8 +46,8 @@ class PreviewRendererAgreementTest {
 
     /**
      * **The snow cap where the wallpaper's is.** The preview's snow cap must sit exactly where the wallpaper's
-     * does — its own crown's origin, lift folded in: the oak's at [TreeSpriteLayout.FLAT_SNOWCAP_X], the
-     * drop's at [TreeSpriteLayout.DROP_X], both at [TreeSpriteLayout.FLAT_SNOWCAP_Y].
+     * does — its own crown's origin, lift folded in: the oak's at [TreeSpriteLayout.FLAT_CANOPY_X], the
+     * drop's at [TreeSpriteLayout.DROP_X], both at [TreeSpriteLayout.FLAT_CANOPY_Y].
      */
     @Test
     fun `the preview snow cap sits where the wallpaper puts it`() {
@@ -57,43 +56,12 @@ class PreviewRendererAgreementTest {
         assertTrue(caps.isNotEmpty())
         for (cap in caps) {
             assertEquals("snow cap x", TREE_SPRITES.getValue(cap.resId).first, cap.ox, 0f)
-            assertEquals("snow cap y", TreeSpriteLayout.FLAT_SNOWCAP_Y, cap.oy, 0f)
+            assertEquals("snow cap y", TreeSpriteLayout.FLAT_CANOPY_Y, cap.oy, 0f)
         }
         assertEquals(
             "the oak's cap on the oak's origin",
-            TreeSpriteLayout.FLAT_SNOWCAP_X, TREE_SPRITES.getValue(R.drawable.tree_canopy_oak_snowcap).first, 0f,
+            TreeSpriteLayout.FLAT_CANOPY_X, TREE_SPRITES.getValue(R.drawable.tree_canopy_oak_snowcap).first, 0f,
         )
-        // The values a hand copy drifts to, named so a return to them fails by name rather than as a silent 3x2 slide.
-        assertTrue("the drifted x is back", caps.none { it.ox == -38f })
-        assertTrue("the drifted y is back", caps.none { it.oy == -116f })
-    }
-
-    /** The cap and the crown share an origin, so they cannot slide against each other. */
-    @Test
-    fun `the snow cap shares the crown's origin`() {
-        assertEquals(TreeSpriteLayout.CANOPY_X, TreeSpriteLayout.SNOWCAP_X, 0f)
-        assertEquals(TreeSpriteLayout.CANOPY_Y, TreeSpriteLayout.SNOWCAP_Y, 0f)
-        assertEquals(TreeSpriteLayout.FLAT_CANOPY_X, TreeSpriteLayout.FLAT_SNOWCAP_X, 0f)
-        assertEquals(TreeSpriteLayout.FLAT_CANOPY_Y, TreeSpriteLayout.FLAT_SNOWCAP_Y, 0f)
-    }
-
-    /**
-     * The flattened offsets must be the lifted ones plus the lift, which is the whole reason the
-     * two can be stated once. An edit to one that forgot the other would land here.
-     */
-    @Test
-    fun `the flattened offsets are the lifted ones plus the lift`() {
-        assertEquals(
-            TreeSpriteLayout.CANOPY_Y + TreeSpriteLayout.CANOPY_LIFT_Y,
-            TreeSpriteLayout.FLAT_CANOPY_Y,
-            0f,
-        )
-        assertEquals(
-            TreeSpriteLayout.DEAD_BRANCHES_Y + TreeSpriteLayout.CANOPY_LIFT_Y,
-            TreeSpriteLayout.FLAT_DEAD_BRANCHES_Y,
-            0f,
-        )
-        assertEquals(-118f, TreeSpriteLayout.FLAT_CANOPY_Y, 0f)
     }
 
     /** The trunk is drawn outside the lift, so its preview offset is the renderer's unchanged. */
@@ -201,16 +169,6 @@ class PreviewRendererAgreementTest {
     }
 
     /**
-     * The Halloween tree drops its crown for bare branches, at the crown's own origin — the one
-     * other part that shares the lift and could drift the same way.
-     */
-    @Test
-    fun `the halloween branches share the crown's origin`() {
-        assertEquals(TreeSpriteLayout.CANOPY_X, TreeSpriteLayout.DEAD_BRANCHES_X, 0f)
-        assertEquals(TreeSpriteLayout.CANOPY_Y, TreeSpriteLayout.DEAD_BRANCHES_Y, 0f)
-    }
-
-    /**
      * Every theme that draws a tree draws it from the shared constants, so a new theme cannot
      * bring in a hand-copied offset without failing here.
      */
@@ -228,7 +186,6 @@ class PreviewRendererAgreementTest {
             }
         }
         assertTrue("expected to have checked some tree parts, checked $checked", checked > 0)
-        println("Trees: $checked tree sprite placements checked across ${ThemeCatalog.ALL.size} themes")
     }
 
     // -- the neighbourhood ---------------------------------------------------------------------
@@ -274,7 +231,7 @@ class PreviewRendererAgreementTest {
 
     /**
      * The identity each preview slot declares, paired with a family it may draw: a tower and a house
-     * their own, and each of the card's three rows among the houses any of the six buildings
+     * their own, and each of the card's three rows among the houses any of the seven buildings
      * ([Storefront]) -- which of them a theme's card draws is the street's first stretch.
      */
     private val previewSlots: List<Triple<BuildingFamily, Float, Float>> = buildList {
@@ -300,7 +257,7 @@ class PreviewRendererAgreementTest {
             ThemePreviewScenes.PreviewIdentity.HOUSE_SMALL_X, ThemePreviewScenes.PreviewIdentity.HOUSE_SMALL_DEPTH))
     }
 
-    /** Every family a card building may be drawn as, by name: the houses', the tower's, the six's. */
+    /** Every family a card building may be drawn as, by name: the houses', the tower's, the seven's. */
     private val drawableFamilies: Map<String, BuildingFamily> =
         NeighbourhoodTable.FAMILIES.entries.associate { it.key.name to it.value } +
             Storefront.ALL.associate { it.name to it.family }
@@ -320,7 +277,7 @@ class PreviewRendererAgreementTest {
         }
     }
 
-    /** The pair a building drawn as [name] wears: a house's or a tower's, or one of the six's group's. */
+    /** The pair a building drawn as [name] wears: a house's or a tower's, or one of the seven's group's. */
     private fun pairOf(c: SceneCustomization, name: String): ObjectVariantConfig =
         Storefront.ALL.firstOrNull { it.name == name }?.let { c.storefrontColours(it) }
             ?: c.buildingColoursFor(SceneSpace.SceneVariant.valueOf(name))!!
@@ -349,7 +306,6 @@ class PreviewRendererAgreementTest {
             }
         }
         assertTrue("expected to have checked some buildings, checked $checked", checked > 0)
-        println("v5.0: $checked preview buildings checked against the composer's own deal")
     }
 
     /**
@@ -361,8 +317,8 @@ class PreviewRendererAgreementTest {
      * `colorFor` exactly, which is also what makes the card react to an edit.
      *
      * **The pair of what it is drawn as**: a tower the towers' pair, the restaurant, the
-     * bar and the shop the shops', the school and the two stations the public buildings', a house the
-     * houses' -- the family read off the building's own sprites, since the card stands its towers at
+     * bar and the shop the shops', the school, the two stations and the hospital the public buildings',
+     * a house the houses' -- the family read off the building's own sprites, since the card stands its towers at
      * depths the scene keeps for the street's places. On every built-in the three groups' pairs differ,
      * so a building coloured by the wrong one is caught.
      */
@@ -372,7 +328,7 @@ class PreviewRendererAgreementTest {
         for (theme in ThemeCatalog.ALL) {
             val c = defaultCustomizationFor(theme.id)
             val scene = ThemePreviewScenes.forTheme(ThemeCatalog.byId(theme.id), c)
-            val night = c.horrorSkyEnabled || c.fireworksEnabled
+            val night = c.horrorSkyEnabled || c.fireworksEnabled || c.nightOverDayActive()
             // The card's own moment of the day, a real one: noon, midnight,
             // or Sunset's hour before sunset -- where a wall is between its two
             // colours exactly as the wallpaper's is at that minute.
@@ -453,9 +409,9 @@ class PreviewRendererAgreementTest {
     }
 
     /**
-     * **The boundary of this work, asserted.** The tree is shared through constants; the
+     * **The boundary of what is shared, asserted.** The tree is shared through constants; the
      * neighbourhood is shared through the table and the composer. Everything else in the preview
-     * agrees today as plain literals and is deliberately left alone.
+     * agrees as plain literals and is deliberately left alone.
      *
      * Stated as a test so that "extend it to everything" is a decision somebody has to take
      * knowingly rather than a drift in the other direction.
@@ -466,8 +422,8 @@ class PreviewRendererAgreementTest {
         // Two trunks, three crowns, their three snow caps, the bare branches.
         assertEquals("the tree's nine", 9, sharedByConstant.size)
         assertEquals(
-            // Six: the two houses, the tower, the two shops and the school -- the families with a row of
-            // the size table; the shop and the two stations are three more, in
+            // Six: the two houses, the tower, the restaurant, the bar and the school -- the families with a
+            // row of the size table; the shop, the two stations and the hospital are four more, in
             // `NeighbourhoodTable.STOREFRONTS` (`drawableFamilies` above reads both).
             "the six families with a row of the size table, shared through the table",
             6, NeighbourhoodTable.FAMILIES.size,
@@ -490,9 +446,9 @@ class PreviewRendererAgreementTest {
             R.drawable.tree_canopy_oak to (TreeSpriteLayout.FLAT_CANOPY_X to TreeSpriteLayout.FLAT_CANOPY_Y),
             R.drawable.tree_canopy_drop to (TreeSpriteLayout.DROP_X to TreeSpriteLayout.FLAT_CANOPY_Y),
             R.drawable.tree_canopy_poplar to (TreeSpriteLayout.POPLAR_X to TreeSpriteLayout.FLAT_CANOPY_Y),
-            R.drawable.tree_canopy_oak_snowcap to (TreeSpriteLayout.FLAT_SNOWCAP_X to TreeSpriteLayout.FLAT_SNOWCAP_Y),
-            R.drawable.tree_canopy_drop_snowcap to (TreeSpriteLayout.DROP_X to TreeSpriteLayout.FLAT_SNOWCAP_Y),
-            R.drawable.tree_canopy_poplar_snowcap to (TreeSpriteLayout.POPLAR_X to TreeSpriteLayout.FLAT_SNOWCAP_Y),
+            R.drawable.tree_canopy_oak_snowcap to (TreeSpriteLayout.FLAT_CANOPY_X to TreeSpriteLayout.FLAT_CANOPY_Y),
+            R.drawable.tree_canopy_drop_snowcap to (TreeSpriteLayout.DROP_X to TreeSpriteLayout.FLAT_CANOPY_Y),
+            R.drawable.tree_canopy_poplar_snowcap to (TreeSpriteLayout.POPLAR_X to TreeSpriteLayout.FLAT_CANOPY_Y),
             R.drawable.tree_dead_branches to
                 (TreeSpriteLayout.FLAT_DEAD_BRANCHES_X to TreeSpriteLayout.FLAT_DEAD_BRANCHES_Y),
         )

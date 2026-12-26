@@ -79,6 +79,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.paperscrape.livewallpaper.engine.AutoColorMode
+import com.paperscrape.livewallpaper.engine.opaqueAsThePickerWrites
+import kotlin.math.roundToInt
 
 // ---------------------------------------------------------------------------------------------
 // Structure
@@ -175,19 +177,16 @@ internal fun SettingsRow(
     }
 }
 
-/**
- * Whether an accent supporting line ([SettingsRow]'s `supportingIsAccent`) is collapsed like the others: false,
- * the rule decision 113 sets. An accent line says what is on or what is missing (decision 40), so it is read whole.
- */
-private const val CLAMP_ACCENT_LINES = false
-
 /** The rules of a [SettingsRow]'s supporting line: when it is collapsed, and when its "More"/"Less" link shows. */
 internal object SupportingLine {
     /** The lines a collapsed supporting line shows, the last ending in an ellipsis. */
     const val COLLAPSED_LINES = 3
 
-    /** Whether a row's supporting line can be collapsed: every line but an accent one, unless [clampAccentLines]. */
-    fun collapses(isAccent: Boolean, clampAccentLines: Boolean = CLAMP_ACCENT_LINES): Boolean = !isAccent || clampAccentLines
+    /**
+     * Whether a row's supporting line can be collapsed: every line but an accent one ([SettingsRow]'s
+     * `supportingIsAccent`), which says what is on or what is missing (decision 40), so it is read whole (decision 113).
+     */
+    fun collapses(isAccent: Boolean): Boolean = !isAccent
 
     /** The lines the text is laid out with: [COLLAPSED_LINES] until the user asks for the whole text. */
     fun maxLines(expanded: Boolean): Int = if (expanded) Int.MAX_VALUE else COLLAPSED_LINES
@@ -390,7 +389,6 @@ internal fun SettingsBottomSpacer() {
 // Screen shells
 // ---------------------------------------------------------------------------------------------
 
-
 /**
  * The shell every settings destination uses: a full-screen dialog with a back arrow (they are all
  * drill-downs from the home screen) and a scrolling body. A `Dialog`, not a navigation graph: it
@@ -461,7 +459,7 @@ internal fun SettingsSubScreen(
 internal const val PAGE_ENTER_MILLIS = 220
 
 /**
- * The same shell for the leaf screens that are a form rather than a list -- every Scene Objects
+ * The same shell for the leaf screens that are a form rather than a list -- every World & scene
  * category, every decoration's options, the weather API key screens: 16 dp padding, 12 dp between
  * controls.
  */
@@ -491,7 +489,7 @@ internal fun SectionTitle(text: String) {
 }
 
 /**
- * The switch row used inside the Scene Objects form screens, where controls are laid out
+ * The switch row used inside the World & scene form screens, where controls are laid out
  * directly rather than in a [SettingsGroup].
  */
 @Composable
@@ -597,15 +595,11 @@ internal fun DayNightColorPair(
 
 internal fun colorToHex(color: Int): String = String.format("#%06X", color and 0x00FFFFFF)
 
+/** The opaque colour of six hexadecimal digits, with or without a `#`; anything else (a sign, a seventh digit) is none. */
 internal fun parseHexColor(text: String): Int? {
     val cleaned = text.trim().removePrefix("#")
-    if (cleaned.length != 6) return null
-    return try {
-        val rgb = cleaned.toLong(16).toInt()
-        (0xFF shl 24) or rgb
-    } catch (e: NumberFormatException) {
-        null
-    }
+    if (cleaned.length != 6 || !cleaned.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) return null
+    return opaqueAsThePickerWrites(cleaned.toInt(16))
 }
 
 /**
@@ -831,8 +825,8 @@ internal fun PreferenceSlider(
     label: (@Composable (Float) -> Unit)? = null,
     /**
      * What a committed value comes back as through the preference: identity, or the caller's own
-     * transform (the business hours' quarter hour, Sun/Cloud Height's fraction to height and back). The
-     * slider shows its local copy until exactly that value arrives.
+     * transform (the business hours' quarter hour, the fixed hour's whole hour, Sun/Cloud Height's
+     * fraction to height and back). The slider shows its local copy until exactly that value arrives.
      */
     storedAs: (Float) -> Float = { it },
 ) {
@@ -869,6 +863,9 @@ internal fun PreferenceSlider(
     )
 }
 
+/** An amount from 0 to 1 as the per cent the settings write, rounded: 0.59 is held just below it, and says 59. */
+internal fun percentOf(amount: Float): Int = (amount * 100).roundToInt()
+
 /**
  * A [PreferenceSlider] wrapped in the label/description layout the settings screens use, inside a
  * [SettingsGroup]. Keeps the slider's own commit-on-release behaviour untouched.
@@ -884,6 +881,8 @@ internal fun SettingsSliderRow(
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
     steps: Int = 0,
     enabled: Boolean = true,
+    /** What a committed value comes back as through the preference: [PreferenceSlider]'s `storedAs`. */
+    storedAs: (Float) -> Float = { it },
 ) {
     Column(modifier = modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)) {
         PreferenceSlider(
@@ -892,6 +891,7 @@ internal fun SettingsSliderRow(
             valueRange = valueRange,
             steps = steps,
             enabled = enabled,
+            storedAs = storedAs,
             label = { shown ->
                 // The title takes what the value leaves, and the value keeps one line ("2 (Good Friday)"
                 // whole): a long title wraps, the value never breaks in the middle (decision 113).

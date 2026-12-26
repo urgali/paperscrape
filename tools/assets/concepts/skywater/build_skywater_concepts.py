@@ -11,22 +11,25 @@ five sprites the four families are made of -- ``bird_body``, ``cloud_body``, ``d
 ``sailboat_hull`` and ``sailboat_sail`` -- and ``sprites.concept.json`` in the registry's own
 schema, measured off the rendered pixels.
 
-**Every canvas, scale convention, anchor and tint class is the shipped one**, so no call site,
-no constant and no byte of the decoded budget moves: bird 90x24 px in ``CANVAS_PIXELS``, cloud
-798x396 px, dolphin 345x174 px, hull 252x51 px and sail 210x180 px in ``SCENE_UNITS`` (3 px per
-local unit). The bird and the cloud stay greyscale masks (lightest ``#ffffff``, nothing darker
-than 14% below it, so the mean stays above the 220 the tint-class test requires); the three lake
-sprites carry their own colours.
+The canvases: dolphin 345x174 px, hull 252x51 px and sail 210x180 px, cloud 798x396 px, all in
+``SCENE_UNITS`` (3 px per local unit), and the bird 90x24 px in ``CANVAS_PIXELS``. **The lake's
+three sprites ship from here**: the ``relief`` concept's dolphin, hull and sail are the drawings
+in ``sources/svg/``, each cropped to its content by its viewBox (342x171, 246x51 and 183x180 px;
+the dolphin in the body tones `LakeContrastTest` derives, which ``promote_v4_26.py`` passes), and
+they carry their own colours.
+The cloud and the bird are greyscale masks (lightest ``#ffffff``, nothing darker than 14% below
+it, so the mean stays above the 220 the tint-class test requires) and neither ships: the scene's
+cloud is drawn by ``scene/build_scene.py``, its birds are the swallows of ``birds/build_birds.py``
+(which takes its ``cut`` from here), and no sprite named ``bird_body`` exists in ``res``.
 
-Two constraints of the scene are written into the geometry rather than left to the reader:
+Two constraints are written into the geometry rather than left to the reader:
 
-* **The wing flap is a vertical mirror of the bird's canvas about row 18** (``PaperRenderer``
-  blits the bird at ``(-45, -18)`` and scales ``(1, -1)`` for the down-stroke), so the body and
-  the head sit on that row and both wings rise above it. Anything drawn below row 18 spends half
+* **The wing flap is a vertical mirror of the bird's canvas about row 18**: the bird is drawn for
+  an origin at ``(-45, -18)`` and a down-stroke that scales it ``(1, -1)``, so the body and the
+  head sit on that row and both wings rise above it. Anything drawn below row 18 would spend half
   of every flap above the body.
-* **Every sprite with a facing points to +x**, which is the only direction the scene moves birds
-  and lake decorations today. The sailboat's bow is at +x, so the jib is forward of the mast and
-  the mainsail aft of it.
+* **Every sprite with a facing points to +x.** The sailboat's bow is at +x, so the jib is forward
+  of the mast and the mainsail aft of it.
 
 Edges are cut, not struck: every arc is sampled into facets and every vertex carries a small
 deterministic wobble written here into the coordinates (the sky's rule). The wobble
@@ -35,7 +38,6 @@ because a cut that is one pixel wide on the screen is not a cut.
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import math
 import sys
@@ -48,6 +50,7 @@ sys.path.insert(0, str(TOOL_ROOT))
 
 from paperscrape_assets import raster  # noqa: E402
 from paperscrape_assets.inventory import measure_raster  # noqa: E402
+from papercut import wobble  # noqa: E402
 
 UNIT = 3  # SpriteBlitter.SPRITE_PIXELS_PER_UNIT
 
@@ -75,17 +78,14 @@ MAST = "#8C5A38"
 
 
 # ------------------------------------------------------------------------------ geometry
-def wobble(seed: str, index: int, amplitude: float) -> tuple[float, float]:
-    """A deterministic hand-cut wobble for one vertex, written into the coordinates."""
-    digest = hashlib.sha256(f"{seed}:{index}".encode()).digest()
-    dx = (digest[0] / 255.0 - 0.5) * 2 * amplitude
-    dy = (digest[1] / 255.0 - 0.5) * 2 * amplitude
-    return dx, dy
-
-
 def cut(points, seed: str, amplitude: float):
-    return [(x + wobble(seed, i, amplitude)[0], y + wobble(seed, i, amplitude)[1])
-            for i, (x, y) in enumerate(points)]
+    """The scissors' wobble (`papercut.wobble`): a deterministic hash of the seed and the vertex's index, written into
+    the coordinates."""
+    out = []
+    for i, (x, y) in enumerate(points):
+        dx, dy = wobble(seed, i, amplitude)
+        out.append((x + dx, y + dy))
+    return out
 
 
 def arc(cx, cy, r, t0, t1, step_deg):
@@ -259,9 +259,8 @@ def emit_svg(sprite: Sprite, style: str) -> str:
 
 
 # ------------------------------------------------------------------------------ the bird
-#: 90x24 canvas pixels, CANVAS_PIXELS, blitted at (-45, -18): the flap axis is row 18. The bird
-#: is 88 px across on the screen, so the wobble is half a pixel and the facets are 4-6 px.
-BIRD_AXIS = 18.0
+#: 90x24 canvas pixels, CANVAS_PIXELS, origin (-45, -18): the flap axis is row 18. The bird is
+#: sized for 88 px across on the screen, so the wobble is half a pixel and the facets are 4-6 px.
 
 
 def bird_silhouette(seed: str):
@@ -382,7 +381,7 @@ def dolphin_belly(seed: str):
 
 def dolphin(style: str, back: str = DOLPHIN_BACK, under: str = DOLPHIN_UNDER,
             belly_under: str = BELLY_UNDER) -> Sprite:
-    """[back] and [under] default to the palette the concepts were photographed with. The
+    """[back] and [under] default to the concepts' own palette, the one their photographs show. The
     shipped dolphin has a lighter pair, derived in `LakeContrastTest`; the concepts keep theirs so
     the photographs stay reproducible."""
     s = Sprite("dolphin_body", 115, 58, "SCENE_UNITS", "FIXED_ART", "lake")

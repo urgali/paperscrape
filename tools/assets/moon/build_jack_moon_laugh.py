@@ -112,7 +112,7 @@ def main(argv) -> int:
         p.write_bytes(data)
         print(f"wrote {p.relative_to(REPO)} ({len(data)} B)")
     x, y, w, h = light_box()
-    print(f"the laughing face's light: {w}x{h} px at {light_origin()} from the moon's centre "
+    print(f"the laughing face's light: {w}x{h} px at {(x - int(J.C), y - int(J.C))} from the moon's centre "
           f"(PaperRenderer.HALLOWEEN_LAUGH_LIGHT_ORIGIN_X/_Y), decoded {w * h * 4} B (the whole frame: {J.W * J.W * 4} B)")
     return 0
 

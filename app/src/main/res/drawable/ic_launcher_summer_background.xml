@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Adaptive-icon background for the Summer alias: sky, sun, sea, ground and road, in that
-     theme's own colours. Nothing here is invented for the icon: SceneTheme.BEACH.skyDay for the
+     theme's own colours. Nothing here is invented for the icon: ThemeCatalog.BEACH.skyDay for the
      sky ramp and the two blues the scene actually paints the water with; hillColorsDay[1] is the
      sand.
 

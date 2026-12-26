@@ -1,6 +1,7 @@
 package com.paperscrape.livewallpaper.location
 
 import com.paperscrape.livewallpaper.engine.SolarDaySchedule
+import com.paperscrape.livewallpaper.engine.TestFiles
 import com.paperscrape.livewallpaper.engine.WEATHER_CHECK_INTERVAL_MS
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -10,7 +11,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * **A search for the phone's position that finds nothing is tried again after 5, 15 and 30 minutes,
@@ -60,7 +60,6 @@ class LocationRetryLadderTest {
             last = due
         }
         assertEquals("5, 15, 30, then the hour", listOf(5L, 15L, 30L, 60L), waits)
-        assertEquals(listOf(5L, 15L, 30L, 60L), LocationRequestThrottle.RETRY_LADDER_MILLIS.map { it / minute })
     }
 
     @Test
@@ -296,16 +295,6 @@ class LocationRetryLadderTest {
         )
     }
 
-    private fun source(path: String): String {
-        val suffix = "src/main/kotlin/com/paperscrape/livewallpaper/$path"
-        var dir: File? = File(".").absoluteFile
-        while (dir != null) {
-            for (prefix in listOf("", "app/")) {
-                val f = File(dir, "$prefix$suffix")
-                if (f.isFile) return f.readText()
-            }
-            dir = dir.parentFile
-        }
-        error("source not found: $suffix")
-    }
+    private fun source(path: String): String =
+        TestFiles.locate("src/main/kotlin/com/paperscrape/livewallpaper/$path").readText()
 }

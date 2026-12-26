@@ -26,10 +26,21 @@ class HiddenWeatherTest {
         key: String = "",
     ) =
         HeldWeather(provider, HeldWeather.keyMark(key), WeatherRequest.coarse(lat), WeatherRequest.coarse(lon),
-            WeatherObservation(observedAtMillis = now - ageMillis, source = provider))
+            WeatherObservation(observedAtMillis = now - ageMillis))
 
-    private fun outcome(settings: WallpaperSettings?, wallpaper: Boolean = true, mayUse: Boolean = true, held: HeldWeather? = null) =
-        HiddenWeather.skip(settings, wallpaper, mayUse, held, now).outcome
+    private fun outcome(settings: WallpaperSettings?, wallpaper: Boolean = true, mayUse: Boolean = true, held: HeldWeather? = null, rejection: KeyRejection? = null) =
+        HiddenWeather.skip(settings, wallpaper, mayUse, held, rejection, now).outcome
+
+    /** `HiddenWeatherJobService.kt`, looked for from the working directory up. */
+    private fun jobServiceFile(): File {
+        var dir: File? = File(".").absoluteFile
+        while (dir != null) {
+            val f = File(dir, "app/src/main/kotlin/com/paperscrape/livewallpaper/weather/HiddenWeatherJobService.kt")
+            if (f.isFile) return f
+            dir = dir.parentFile
+        }
+        error("HiddenWeatherJobService.kt not found")
+    }
 
     @Test
     fun `every reason not to ask`() {
@@ -47,11 +58,11 @@ class HiddenWeatherTest {
 
     @Test
     fun `it asks from the last position known, and again when the answer is old or another place's`() {
-        val d = HiddenWeather.skip(on, true, true, null, now)
+        val d = HiddenWeather.skip(on, true, true, null, null, now)
         assertEquals(HiddenWeather.Outcome.ASKS, d.outcome)
         assertEquals(43.77, d.fix!!.latitude, 1e-4)
         val phone = on.copy(useCustomLocation = false, useLocationForSunTimes = true, resolvedGpsLatitude = 45.1f, resolvedGpsLongitude = 9.2f)
-        assertEquals(45.1, HiddenWeather.skip(phone, true, true, null, now).fix!!.latitude, 1e-4)
+        assertEquals(45.1, HiddenWeather.skip(phone, true, true, null, null, now).fix!!.latitude, 1e-4)
         assertEquals(HiddenWeather.Outcome.ASKS, outcome(on, held = held(56L * 60_000L)))
         assertEquals(HiddenWeather.Outcome.ASKS, outcome(on, held = held(10L * 60_000L, lat = 44.0)))
         assertEquals(HiddenWeather.Outcome.ASKS, outcome(on, held = held(10L * 60_000L, provider = WeatherProviderId.WEATHER_API_COM)))
@@ -83,18 +94,35 @@ class HiddenWeatherTest {
         assertNotNull(HiddenWeather.takenFor(sameKey, WeatherProviderId.WEATHER_API_COM, "test-key-new", 43.77, 11.25, now))
     }
 
+    /**
+     * **A key rejected again and again is not tried every hour**: the first rejection leaves the next hour's run as it is, a
+     * key just made starting to work a little later; from the second in a row the job waits 2 hours, then 4, 8, 16, then a
+     * day. Another key, or another provider, is asked at once, and a moment still to come says nothing.
+     */
+    @Test
+    fun `a rejected key is left alone longer and longer`() {
+        val hour = 60L * 60_000L
+        val keyed = on.copy(weatherProviderId = WeatherProviderId.OPEN_WEATHER.storageId, openWeatherApiKey = "test-key-new")
+        fun rejected(times: Int, ago: Long, key: String = "test-key-new", provider: WeatherProviderId = WeatherProviderId.OPEN_WEATHER) =
+            outcome(keyed, rejection = KeyRejection(provider, HeldWeather.keyMark(key), now - ago, times))
+        assertEquals("the first: the next run asks", HiddenWeather.Outcome.ASKS, rejected(1, 60_000L))
+        val early = 5L * 60_000L
+        for ((times, hours) in listOf(2 to 2, 3 to 4, 4 to 8, 5 to 16, 6 to 24, 7 to 24, 60 to 24)) {
+            assertEquals("$times", HiddenWeather.Outcome.KEY_REJECTED, rejected(times, hours * hour - early - 1))
+            assertEquals("$times", HiddenWeather.Outcome.ASKS, rejected(times, hours * hour - early))
+        }
+        assertEquals(HiddenWeather.Outcome.ASKS, rejected(4, hour, key = "test-key-old"))
+        assertEquals(HiddenWeather.Outcome.ASKS, rejected(4, hour, provider = WeatherProviderId.WEATHER_API_COM))
+        assertEquals(HiddenWeather.Outcome.ASKS, rejected(4, -hour))
+        assertEquals("it stays in the calendar", false, HiddenWeather.cancelsTheJob(HiddenWeather.Outcome.KEY_REJECTED))
+    }
+
     /** The job asks the provider itself, as the wallpaper does: no host of its own. */
     @Test
     fun `the job asks through the providers, no host of its own`() {
-        var dir: File? = File(".").absoluteFile
-        var f: File? = null
-        while (dir != null && f == null) {
-            File(dir, "app/src/main/kotlin/com/paperscrape/livewallpaper/weather/HiddenWeatherJobService.kt").takeIf { it.isFile }?.let { f = it }
-            dir = dir.parentFile
-        }
-        val source = f!!.readText()
+        val source = jobServiceFile().readText()
         assertEquals(false, source.contains("http"))
-        assertEquals(true, source.lines().any { it.trim().startsWith("val result = WeatherRepository.providerFor(settings.weatherProvider).fetch(") })
+        assertEquals(true, source.lines().any { it.trim().startsWith("val result = WeatherRepository.fetchHidden(settings.weatherProvider, settings.apiKeyForWeatherProvider) {") })
     }
 
     /**
@@ -103,13 +131,7 @@ class HiddenWeatherTest {
      */
     @Test
     fun `a stopped job is not logged as an error and the scope ends with the service`() {
-        var dir: File? = File(".").absoluteFile
-        var f: File? = null
-        while (dir != null && f == null) {
-            File(dir, "app/src/main/kotlin/com/paperscrape/livewallpaper/weather/HiddenWeatherJobService.kt").takeIf { it.isFile }?.let { f = it }
-            dir = dir.parentFile
-        }
-        val lines = f!!.readLines().map { it.substringBefore("//").trim() }
+        val lines = jobServiceFile().readLines().map { it.substringBefore("//").trim() }
         val stopped = lines.indexOf("} catch (stopped: CancellationException) {")
         val other = lines.indexOf("} catch (e: Exception) {")
         assertEquals(true, stopped in 0 until other)
@@ -130,13 +152,7 @@ class HiddenWeatherTest {
      */
     @Test
     fun `a failed run waits for the next hour, never the phone's back-off`() {
-        var dir: File? = File(".").absoluteFile
-        var f: File? = null
-        while (dir != null && f == null) {
-            File(dir, "app/src/main/kotlin/com/paperscrape/livewallpaper/weather/HiddenWeatherJobService.kt").takeIf { it.isFile }?.let { f = it }
-            dir = dir.parentFile
-        }
-        val lines = f!!.readLines().map { it.substringBefore("//").trim() }.filterNot { it.startsWith("*") || it.startsWith("/*") }
+        val lines = jobServiceFile().readLines().map { it.substringBefore("//").trim() }.filterNot { it.startsWith("*") || it.startsWith("/*") }
         val finishes = lines.filter { it.contains("jobFinished(") }
         assertEquals(listOf("jobFinished(params, false)"), finishes)
         assertEquals(false, lines.any { it.contains("setBackoffCriteria") })
@@ -149,13 +165,7 @@ class HiddenWeatherTest {
      */
     @Test
     fun `a run the phone stops waits for the next hour too`() {
-        var dir: File? = File(".").absoluteFile
-        var f: File? = null
-        while (dir != null && f == null) {
-            File(dir, "app/src/main/kotlin/com/paperscrape/livewallpaper/weather/HiddenWeatherJobService.kt").takeIf { it.isFile }?.let { f = it }
-            dir = dir.parentFile
-        }
-        val lines = f!!.readLines().map { it.substringBefore("//").trim() }.filterNot { it.startsWith("*") || it.startsWith("/*") }
+        val lines = jobServiceFile().readLines().map { it.substringBefore("//").trim() }.filterNot { it.startsWith("*") || it.startsWith("/*") }
         val stop = lines.indexOf("override fun onStopJob(params: JobParameters): Boolean {")
         assertEquals(true, stop >= 0)
         val end = (stop + 1 until lines.size).first { lines[it] == "}" }

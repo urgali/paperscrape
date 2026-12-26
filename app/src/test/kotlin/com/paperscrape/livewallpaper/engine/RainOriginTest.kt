@@ -41,7 +41,7 @@ class RainOriginTest {
             "val fallStartY = CloudBand.precipitationOriginY(screenWidth, screenHeight, sceneCustomization.sky.sunCloudHeight)" in lines,
         )
         assertEquals("fallStartY is worked out more than once", 1, lines.count { it.startsWith("val fallStartY") })
-        assertTrue("the renderer works the band out again for its rain", lines.none { "cloudBandTopFor(" in it || "cloudBandHeightFor(" in it })
+        assertTrue("the renderer works the band out again for its rain", lines.none { "CloudBand.topFor(" in it || "CloudBand.heightFor(" in it })
     }
 
     private fun rendererSource(): File {

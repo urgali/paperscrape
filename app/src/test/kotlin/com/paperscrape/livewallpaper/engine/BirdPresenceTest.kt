@@ -5,13 +5,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * When the flock is on screen, and — the part that was wrong — how solid it is while it is.
- *
- * The reported symptom was birds going progressively transparent toward sunset with night birds
- * switched off. The cause was in the call site: it multiplied their alpha by `dayBlend`, which
- * slides from 1 down to 0.5 across the last 12% of the daylight arc. "Fade out toward night" was
- * the intent; "half transparent while the sun is still up" was the behaviour. Measured at a fixed
- * 20:00 on a OnePlus 6T: alpha 0.47-0.53 before, 1.00-1.02 after.
+ * When the flock is on screen, and how solid it is while it is ([BirdsConfig.presenceAt], the birds' alpha): opaque
+ * paper for as long as the sun is up, golden hour included -- not `dayBlend` itself, which slides from 1 down to 0.5
+ * across the last 12% of the daylight arc and would leave the birds half transparent at sunset -- then gone soon after
+ * sunset, unless night birds are on.
  */
 class BirdPresenceTest {
 
@@ -25,21 +22,12 @@ class BirdPresenceTest {
 
     @Test
     fun `the flock is fully solid for the whole time the sun is up`() {
-        // dayBlend holds at 1.0 across the middle of the arc and eases to 0.5 at the horizon.
-        // Every one of these is daylight, and a paper bird in daylight is opaque paper.
-        for (blend in listOf(1.0f, 0.9f, 0.75f, 0.6f, 0.5f)) {
+        // dayBlend holds at 1.0 across the middle of the arc and eases to 0.5 at the horizon. Every one of these is
+        // daylight, and a paper bird in daylight is opaque paper. The golden hour is not a fade to half: on the default
+        // 06:00/20:00 arc 0.8, 0.7 and 0.5 are 19:00, 19:20 and sunset itself.
+        for (blend in listOf(1.0f, 0.9f, 0.8f, 0.75f, 0.7f, 0.6f, 0.5f)) {
             assertEquals("dayBlend $blend is daylight", 1f, day.presenceAt(blend), 1e-6f)
         }
-    }
-
-    @Test
-    fun `the golden hour is not a fade to half`() {
-        // The regression this pins, stated as the numbers that were wrong. On the default
-        // 06:00/20:00 arc these are 19:00, 19:20 and sunset itself: the sun is still up at all
-        // three, and each used to hand back its own blend as the alpha.
-        assertEquals("19:00", 1f, day.presenceAt(0.8f), 1e-6f)
-        assertEquals("19:20", 1f, day.presenceAt(0.7f), 1e-6f)
-        assertEquals("sunset", 1f, day.presenceAt(0.5f), 1e-6f)
     }
 
     @Test

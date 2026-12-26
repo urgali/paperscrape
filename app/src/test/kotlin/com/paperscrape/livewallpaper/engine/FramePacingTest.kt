@@ -140,25 +140,7 @@ class FramePacingTest {
         assertEquals(1, FramePacing.ticksPerFrame(40_000_000L)) // never zero
     }
 
-    @Test
-    fun `the old sleep-based loop on the same panel really did slide`() {
-        // The measurement that opened this, reproduced: sleep(33 - cost) against 16.27 ms ticks.
-        // A frame reaches the screen on the first tick after it is finished, so the gap between two
-        // presentations is counted in ticks.
-        val period = 16_273_557L
-        var t = 0L
-        val presented = ArrayList<Long>()
-        repeat(600) { i ->
-            val cost = typicalCost(i)
-            presented += Math.floorDiv(t + cost + period - 1, period)
-            t += cost + (33L - cost / 1_000_000L) * 1_000_000L + 150_000L // sleep, plus its usual overshoot
-        }
-        val gaps = presented.zipWithNext { a, b -> b - a }
-        val long = gaps.count { it >= 3L }
-        assertTrue("old loop: $long of ${gaps.size} gaps were three ticks", long > gaps.size / 25)
-    }
-
-    // ---- v5.8C: what the maintainer asked -- "are we basing a fix on one phone, statically?" ----
+    // ------------------------------------------------------------------ any panel, not one phone
 
     /**
      * **Any refresh rate, not one phone's.** The number of ticks between frames is worked out from
@@ -216,7 +198,7 @@ class FramePacingTest {
     }
 
     /**
-     * **With no measurement the loop paces exactly as it did before v5.8C** -- `33 ms - cost`, no
+     * **With no measurement the loop paces on a plain sleep** -- `33 ms - cost`, no
      * anchor -- whether there never was one or the last one is older than three seconds.
      */
     @Test
@@ -241,10 +223,10 @@ class FramePacingTest {
 
     /**
      * Each frame asks to be shown a quarter period before the tick **after** the next frame's, on
-     * every panel (since v5.9F; the next frame's own tick until then, `FramePacing.presentAt`):
+     * every panel (`FramePacing.presentAt`):
      * consecutive requests are exactly one frame interval apart, and each falls more than three
      * quarters of a period past the frame's `k`-th tick -- the next frame's start, so the
-     * composition of this one no longer overlaps the drawing of that one -- and before the tick
+     * composition of this one does not overlap the drawing of that one -- and before the tick
      * after it.
      */
     @Test
@@ -298,8 +280,8 @@ class FramePacingTest {
                 val offset = period * offsetStep / 8
                 for (leadStep in 0..4) {
                     val lead = period * leadStep / 8
-                    // The latest a frame could be ready and still make the refresh the time asked for
-                    // until v5.9F; the time is one refresh later now, so this keeps a refresh to spare.
+                    // The latest a frame could be ready and still make the refresh a quarter period before its
+                    // `k`-th tick; `FramePacing.presentAt` asks for one refresh later, so this keeps a refresh to spare.
                     val budget = (k * period - period / 4) - lead
                     var tick = k * period * 10
                     var lastWith = 0L

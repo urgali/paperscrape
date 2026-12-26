@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The count behind the settings screen's "PaperScrape is your wallpaper" (assessment v5.7, row 13).
+ * The count behind the settings screen's "PaperScrape is your wallpaper".
  *
  * What the class decides is small and is all here: a picker's preview is not the wallpaper, and the
  * answer is "yes" for exactly as long as one engine that is not a preview is alive. Whether the
@@ -59,7 +59,7 @@ class WallpaperEngineCensusTest {
 
     /**
      * The settings screen gives [SpriteCache] back when it closes unless an engine draws with
-     * `Canvas` (v5.10B), which reads the cache every frame: the count follows the fallbacks, previews
+     * `Canvas`, which reads the cache every frame: the count follows the fallbacks, previews
      * included, and never goes below zero.
      */
     @Test

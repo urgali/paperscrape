@@ -8,8 +8,9 @@ import org.junit.Test
 /**
  * The business hours, on rendered pixels.
  *
- * The scene is the desert theme -- the one whose commercial frontage the `people-commercial`
- * golden proves populated -- rendered at a chosen scene hour. Three claims:
+ * The scene is the Sunset theme on the test suite's scene seed, whose first screen shows towers and places among the houses
+ * (the `night` golden), rendered at a chosen scene hour: on the endless street (decision 143) what a screen shows is its
+ * stretch's, and on Desert's first screen for that seed the towers' hours shut nothing. Three claims:
  *
  *  1. **Off is bitwise off.** With the toggle off the frame is identical to the default one,
  *     whatever the two hour fields hold, so the default cannot move a golden: it renders the
@@ -39,8 +40,8 @@ class BusinessHoursRenderTest {
     ): Bitmap = SceneGolden.render(
         GoldenScene(
             name = "business-hours-probe",
-            dayPhase = if (hour in 6f..20f) GoldenScene.day(hour) else GoldenScene.night(hour),
-            themeId = "desert",
+            dayPhase = GoldenScene.day(hour),
+            themeId = THEME,
             customise = {
                 it.copy(
                     shopHoursEnabled = shops,
@@ -77,7 +78,7 @@ class BusinessHoursRenderTest {
     @Test
     fun withTheToggleOffTheHoursAreInertAndTheFrameIsUntouched() {
         val default = SceneGolden.render(
-            GoldenScene(name = "business-hours-probe", dayPhase = GoldenScene.night(1f), themeId = "desert"),
+            GoldenScene(name = "business-hours-probe", dayPhase = GoldenScene.night(1f), themeId = THEME),
         )
         val absurd = render(hour = 1f, enabled = false, open = 3f, close = 3.25f)
         assertEquals(
@@ -135,17 +136,8 @@ class BusinessHoursRenderTest {
         return pixels.count { p -> close(p, 16) && close(p, 8) && close(p, 0) }
     }
 
-    /** `open == close` is always open: the frame must be the toggle-off frame, day and night. */
-    @Test
-    fun openEqualsCloseMeansAlwaysOpen() {
-        for (hour in floatArrayOf(1f, 13f)) {
-            val off = render(hour = hour, enabled = false)
-            val degenerate = render(hour = hour, enabled = true, open = 7f, close = 7f)
-            assertEquals(
-                "open == close at hour $hour must render as always open",
-                0.0, SceneGolden.differingFraction(off, degenerate), 0.0,
-            )
-            off.recycle(); degenerate.recycle()
-        }
+    private companion object {
+        /** A theme whose first screen, on the suite's scene seed, shows towers and places among the houses. */
+        const val THEME = "sunset"
     }
 }

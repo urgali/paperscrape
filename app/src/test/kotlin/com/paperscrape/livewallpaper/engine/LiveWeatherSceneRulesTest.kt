@@ -95,10 +95,10 @@ class LiveWeatherSceneRulesTest {
     /** **No breaking waves under falling snow**, thundersnow included. */
     @Test
     fun `the lake raises waves in rain and in a storm, never under snow`() {
-        org.junit.Assert.assertTrue(LiveWeatherSceneRules.wavesOnLake(raining = true, stormActive = false, snowing = false))
-        org.junit.Assert.assertTrue(LiveWeatherSceneRules.wavesOnLake(raining = false, stormActive = true, snowing = false))
-        org.junit.Assert.assertFalse("thundersnow", LiveWeatherSceneRules.wavesOnLake(raining = false, stormActive = true, snowing = true))
-        org.junit.Assert.assertFalse(LiveWeatherSceneRules.wavesOnLake(raining = false, stormActive = false, snowing = true))
-        org.junit.Assert.assertFalse(LiveWeatherSceneRules.wavesOnLake(raining = false, stormActive = false, snowing = false))
+        assertTrue(LiveWeatherSceneRules.wavesOnLake(raining = true, stormActive = false, snowing = false))
+        assertTrue(LiveWeatherSceneRules.wavesOnLake(raining = false, stormActive = true, snowing = false))
+        assertFalse("thundersnow", LiveWeatherSceneRules.wavesOnLake(raining = false, stormActive = true, snowing = true))
+        assertFalse(LiveWeatherSceneRules.wavesOnLake(raining = false, stormActive = false, snowing = true))
+        assertFalse(LiveWeatherSceneRules.wavesOnLake(raining = false, stormActive = false, snowing = false))
     }
 }

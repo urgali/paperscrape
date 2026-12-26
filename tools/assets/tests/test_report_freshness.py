@@ -39,13 +39,15 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import numpy as np
+
 TOOL_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(TOOL_ROOT))
+sys.path.insert(0, str(TOOL_ROOT / "tests"))
 
-from paperscrape_assets import inventory, report  # noqa: E402
+from _shipped import shipped_measurements  # noqa: E402
+from paperscrape_assets import report  # noqa: E402
 
-REPO_ROOT = TOOL_ROOT.parent.parent
-RUNTIME_DIR = REPO_ROOT / "app/src/main/res/drawable-nodpi"
 REPORTS_DIR = TOOL_ROOT / "reports"
 BUILDINGS_DIR = TOOL_ROOT / "buildings"
 
@@ -54,7 +56,7 @@ class StaleReportTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.measurements = {m.name: m for m in inventory.measure_directory(RUNTIME_DIR)}
+        cls.measurements = shipped_measurements()
 
     def test_the_committed_reports_describe_the_shipped_artwork(self):
         """The state the tree must be delivered in."""
@@ -129,6 +131,22 @@ class StaleReportTest(unittest.TestCase):
         self.assertIn("a_sprite_that_was_deleted is recorded but no longer ships", joined)
         self.assertIn("tree_trunk ships but is not recorded", joined)
 
+    def test_a_sprite_never_compared_with_its_source_is_named(self):
+        """A new drawing whose `inventory` was run and whose `compare` was not."""
+        def patch(scratch: Path) -> None:
+            path = scratch / "fidelity.json"
+            data = json.loads(path.read_text())
+            data["results"] = [r for r in data["results"] if r["name"] != "tree_trunk"]
+            path.write_text(json.dumps(data))
+
+        self.assertEqual(["fidelity.json: tree_trunk ships but was not compared"], self._with_patched_reports(patch))
+
+    def test_the_difference_of_two_sizes_is_all_red_and_of_two_equals_all_black(self):
+        a = np.full((4, 6, 4), 255, np.uint8)
+        colours = lambda image: {c for _, c in image.getcolors()}  # noqa: E731
+        self.assertEqual({(255, 0, 0, 255)}, colours(report._difference_image(a, a[:3])))
+        self.assertEqual({(0, 0, 0, 255)}, colours(report._difference_image(a, a)))
+
     def test_a_missing_report_is_not_a_stale_one(self):
         """A tree with no reports committed is a different question, and not this check's."""
         with tempfile.TemporaryDirectory() as tmp:
@@ -140,7 +158,7 @@ class StaleBudgetTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.measurements = {m.name: m for m in inventory.measure_directory(RUNTIME_DIR)}
+        cls.measurements = shipped_measurements()
 
     def _with_patched_budget(self, patch) -> list[str]:
         with tempfile.TemporaryDirectory() as tmp:
@@ -227,10 +245,6 @@ class StaleBudgetTest(unittest.TestCase):
     def test_no_budget_committed_is_not_a_stale_one(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual([], report.stale_reports(REPORTS_DIR, self.measurements, Path(tmp)))
-
-    def test_the_budget_is_skipped_entirely_when_no_directory_is_given(self):
-        """`stale_reports` keeps its two-argument shape for callers that only hold `reports/`."""
-        self.assertEqual([], report.stale_reports(REPORTS_DIR, self.measurements))
 
 
 if __name__ == "__main__":

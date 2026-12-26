@@ -3,6 +3,7 @@ package com.paperscrape.livewallpaper.prefs
 import com.paperscrape.livewallpaper.engine.DecorationExclusion
 import com.paperscrape.livewallpaper.engine.SceneSpace
 import com.paperscrape.livewallpaper.engine.Storefront
+import com.paperscrape.livewallpaper.engine.StorefrontStreet
 import com.paperscrape.livewallpaper.engine.customThemeDataFromJsonString
 import com.paperscrape.livewallpaper.engine.opennessFor
 import com.paperscrape.livewallpaper.engine.peopleFor
@@ -24,8 +25,8 @@ import org.junit.Test
  *
  * And the street: the 5.13's deal of buildings is not kept. The dice rolls seven buildings, the hospital among them (the
  * "Classico" drawing, decision 62), at each place that comes on the screen
- * ([com.paperscrape.livewallpaper.engine.BuildingDice]), so every street of the 5.13 -- the twelve built-in ones and a
- * saved one -- comes back with all seven coming by in its places.
+ * ([com.paperscrape.livewallpaper.engine.BuildingDice]) from the theme's seed: the saved street keeps its places, and
+ * every theme's seed -- the twelve built-in ones and the saved one -- rolls all seven at a place.
  */
 class UpdateFromV513Test {
 
@@ -99,14 +100,17 @@ class UpdateFromV513Test {
     }
 
     @Test
-    fun `the store the 5_13 saved reads back, and every street rolls the seven buildings of the 6_0`() {
+    fun `the store the 5_13 saved reads back with its places, and every theme's seed rolls the seven buildings`() {
         val store = customThemeDataFromJsonString(resource("store-saved-by-v5.13.json"))
         assertTrue((store.overrides.getValue("autumn").customization.christmasBuildingLightsEnabled && store.overrides.getValue("autumn").customization.christmasTreeLightsEnabled && store.overrides.getValue("autumn").customization.christmasFirsEnabled))
-        assertFalse(DecorationExclusion.christmasOn(store.customThemes.single { it.id == "custom:1" }.customization))
+        val saved = store.customThemes.single { it.id == "custom:1" }
+        assertFalse(DecorationExclusion.christmasOn(saved.customization))
+        assertTrue("the saved street keeps its places among the houses", saved.layout.staticObjects.any(StorefrontStreet::isPlace))
         val streets = com.paperscrape.livewallpaper.engine.ThemeCatalog.ALL.map { it.id } + store.customThemes.map { it.id }
         assertEquals("twelve built-in streets and a saved one", 13, streets.size)
         for (id in streets) {
-            // One place coming on the screen copy after copy: all seven come by within a few dozen.
+            // The theme's seed, at one place coming on the screen copy after copy with no other place holding
+            // a building: all seven come by within a few dozen.
             val dice = com.paperscrape.livewallpaper.engine.BuildingDice(4)
             val seen = HashSet<Storefront>()
             for (copy in 0 until 60) {

@@ -3,8 +3,9 @@ package com.paperscrape.livewallpaper.ui
 import android.graphics.Paint
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -13,6 +14,7 @@ import com.paperscrape.livewallpaper.engine.CanvasSceneTarget
 import com.paperscrape.livewallpaper.engine.DistantVillage
 import com.paperscrape.livewallpaper.engine.PaperMountain
 import com.paperscrape.livewallpaper.engine.PaperRenderer
+import com.paperscrape.livewallpaper.engine.SceneState
 import com.paperscrape.livewallpaper.engine.StarField
 import com.paperscrape.livewallpaper.engine.PreviewItem
 import com.paperscrape.livewallpaper.engine.SceneCustomization
@@ -23,26 +25,21 @@ import com.paperscrape.livewallpaper.engine.SpriteScale
 import com.paperscrape.livewallpaper.engine.ThemePreviewGeometry
 import com.paperscrape.livewallpaper.engine.ThemePreviewScene
 import com.paperscrape.livewallpaper.engine.ThemePreviewScenes
-import com.paperscrape.livewallpaper.engine.defaultCustomizationFor
+import com.paperscrape.livewallpaper.engine.setColourWithAlpha
 import kotlin.math.sin
-
-/**
- * The scene's day the cards draw ([com.paperscrape.livewallpaper.engine.SceneDay]): the wallpaper's, provided by
- * `SettingsScreen` from the settings its drawing waited for; 0 where nothing provides it.
- */
-internal val LocalSceneDay = staticCompositionLocalOf { 0 }
-
-/** The scene's month the cards draw ([com.paperscrape.livewallpaper.engine.SceneDay.monthSalt]), provided with the day. */
-internal val LocalSceneMonth = staticCompositionLocalOf { 0 }
 
 /**
  * A theme's preview: a real mini scene, drawn from the shipping sprites with the theme's own
  * palette and the customization it actually carries.
  *
  * **Deliberately not a live wallpaper in a card.** There is no GL context, no animation, no timer
- * and no per-frame state: [ThemePreviewScenes.forTheme] builds a plain description once, kept
- * across recompositions by `remember`, and this composable replays it. Sprite bitmaps come from
- * the process-wide `SpriteCache` the settings preview already uses, so twelve cards decode one
+ * and no per-frame state: [ThemePreviewScenes.forScene] builds a plain description, kept across recompositions
+ * until what it shows changes, and this composable replays it. **The card draws the stretch of the scene where the wallpaper is
+ * now** (decision 149, [ThemePreviewScenes.forScene]): its street, worked out off the main thread, the card blank until it
+ * is first ready, so a card never shows another stretch first. A change of what it shows (a setting, another stretch read
+ * at a recomposition) keeps the card drawn until the new one is ready and replaces it whole. The stretch is read when the
+ * card's street is worked out and at each composition: the wallpaper does not move while the settings cover it. Sprite bitmaps come from
+ * the process-wide `SpriteCache`, so twelve cards decode one
  * shared set rather than twelve. The whole cost of a card is a fixed set of static blits, paid on
  * composition and on scroll, and nothing at rest.
  *
@@ -53,18 +50,20 @@ internal val LocalSceneMonth = staticCompositionLocalOf { 0 }
 @Composable
 internal fun ThemeScenePreview(
     theme: SceneTheme,
+    /** What the wallpaper would draw for [theme]: its callers resolve it as the engine does. */
+    customization: SceneCustomization,
     modifier: Modifier = Modifier,
-    customization: SceneCustomization? = null,
     forceNight: Boolean? = null,
 ) {
     val context = LocalContext.current
-    val resolved = customization ?: remember(theme.id) { defaultCustomizationFor(theme.id) }
-    // Made again on a new day of the scene, once: who stands in the card's places and at its windows is the day's; a
-    // random theme's street is the month's.
-    val day = LocalSceneDay.current
-    val month = LocalSceneMonth.current
-    val scene = remember(theme.id, resolved, forceNight, day, month) {
-        ThemePreviewScenes.forTheme(theme, resolved, forceNight, day, month)
+    // The scene's seed and the stretch on the wallpaper's screen ([SceneState]): the card shows where the scene is now. The
+    // file is read, once a process, off the main thread before the street is worked out; until then the keys below hold the
+    // defaults, so the first composition after it works the same card out once more.
+    val scene by produceState<ThemePreviewScene?>(null, theme.id, customization, forceNight, SceneState.seed, SceneState.shownStretch) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            SceneState.load(context)
+            ThemePreviewScenes.forScene(theme, customization, forceNight, SceneState.seed, SceneState.shownStretch)
+        }
     }
     // One blitter, one canvas adapter, one paint and one shape per preview, built once.
     val blitter = remember(context) { SpriteBlitter(context) }
@@ -73,12 +72,13 @@ internal fun ThemeScenePreview(
     val shape = remember { SceneShape() }
 
     Canvas(modifier = modifier) {
+        val ready = scene ?: return@Canvas
         val scale = ThemePreviewGeometry.scaleFor(size.width)
         drawIntoCanvas { canvas ->
             target.bind(canvas.nativeCanvas)
             target.save()
             target.scale(scale, scale)
-            drawScene(scene, target, blitter, paint, shape)
+            drawScene(ready, target, blitter, paint, shape)
             target.restore()
             target.unbind()
         }
@@ -107,8 +107,7 @@ private fun drawScene(
     for (dot in scene.dots) {
         if (dot.front) continue
         if (dot.y > horizon - 8f) continue
-        paint.color = dot.colour
-        paint.alpha = dot.alpha
+        paint.setColourWithAlpha(dot.colour, dot.alpha)
         when (dot.kind) {
             StarField.CROSS -> {
                 diamond(shape, dot.x, dot.y, dot.radius, 0.24f * dot.radius)
@@ -129,7 +128,6 @@ private fun drawScene(
             }
             else -> target.drawCircle(dot.x, dot.y, dot.radius, paint)
         }
-        paint.alpha = 255
     }
 
     for (item in scene.backdrop) if (item.y < horizon) drawItem(item, target, blitter, paint, shape)
@@ -180,11 +178,11 @@ private fun drawScene(
 
     if (scene.hasRoad) {
         paint.color = scene.roadColour
-        target.drawRect(0f, ROAD_TOP, w, ROAD_BOTTOM, paint)
+        target.drawRect(0f, ThemePreviewScenes.ROAD_TOP, w, ThemePreviewScenes.ROAD_BOTTOM, paint)
         paint.color = ROAD_LINE_COLOUR
         var x = 4f
         while (x < w) {
-            target.drawRect(x, (ROAD_TOP + ROAD_BOTTOM) / 2f - 0.8f, x + 16f, (ROAD_TOP + ROAD_BOTTOM) / 2f + 0.8f, paint)
+            target.drawRect(x, (ThemePreviewScenes.ROAD_TOP + ThemePreviewScenes.ROAD_BOTTOM) / 2f - 0.8f, x + 16f, (ThemePreviewScenes.ROAD_TOP + ThemePreviewScenes.ROAD_BOTTOM) / 2f + 0.8f, paint)
             x += 36f
         }
         for (item in scene.cars) drawItem(item, target, blitter, paint, shape)
@@ -197,10 +195,8 @@ private fun drawScene(
     // being smaller than a leaf, and a snowy card would snow only behind the town.
     for (dot in scene.dots) {
         if (!dot.front) continue
-        paint.color = dot.colour
-        paint.alpha = dot.alpha
+        paint.setColourWithAlpha(dot.colour, dot.alpha)
         target.drawCircle(dot.x, dot.y, dot.radius, paint)
-        paint.alpha = 255
     }
 }
 
@@ -211,13 +207,13 @@ private fun drawItem(item: PreviewItem, target: CanvasSceneTarget, blitter: Spri
     for (part in item.parts) {
         val outline = part.outline
         if (part.rectWidth > 0f) {
-            // A flat card, not a sprite: a house's lit window over its dark glass at night, or a shut
-            // building's blinds.
+            // A flat card, not a sprite: a house's lit window over its dark glass at night, a shut
+            // building's blinds, or a band of the bar's tables and chairs or of a parasol on the lake's shore.
             paint.color = part.tint ?: continue
             target.drawRect(part.ox, part.oy, part.ox + part.rectWidth, part.oy + part.rectHeight, paint)
         } else if (outline != null) {
-            // A flat card of a shape: a band of a shut building's shutter, cut from its door's outline, or a tower's
-            // Christmas star.
+            // A flat card of a shape: a band of a shut building's shutter, cut from its door's outline, a tower's
+            // Christmas star, a shore parasol's sail or deckchair, or a petal of a firework's paper flower.
             paint.color = part.tint ?: continue
             shape.reset()
             shape.moveTo(outline[0], outline[1])
@@ -229,11 +225,13 @@ private fun drawItem(item: PreviewItem, target: CanvasSceneTarget, blitter: Spri
             shape.close()
             target.drawShape(shape, paint)
         } else if (part.discRadius > 0f) {
-            // A Christmas bulb: a disc, as the wallpaper's preview draws one -- a circle on a Canvas.
+            // A Christmas bulb, Rudolph's nose or a paper flower's middle: a disc, as the wallpaper's preview draws
+            // one -- a circle on a Canvas.
             blitter.drawDisc(target, part.ox, part.oy, part.discRadius, part.tint ?: continue, part.alpha)
         } else if (part.scale != 1f || part.mirrored) {
-            // A sprite drawn larger than its size from its origin: a wreath, scaled as `drawWreath` scales it; or mirrored
-            // about it, a roof's right-hand cobweb -- tinted where it is a mask, as the cobweb is.
+            // A sprite drawn at a scale of its own from its origin: a decoration of a building, larger than its size
+            // (a wreath, scaled as `drawWreath` scales it), or the scarecrow at a snowman's height; or mirrored about
+            // it, a roof's right-hand cobweb -- tinted where it is a mask, as the cobweb is.
             target.save()
             target.translate(part.ox, part.oy)
             target.scale(if (part.mirrored) -part.scale else part.scale, part.scale)
@@ -257,8 +255,6 @@ private fun drawItem(item: PreviewItem, target: CanvasSceneTarget, blitter: Spri
     target.restore()
 }
 
-private const val ROAD_TOP = 207f
-private const val ROAD_BOTTOM = 229f
 private const val ROAD_LINE_COLOUR = 0xFFE8E2D2.toInt()
 
 /** The card's villages, laid out and drawn one at a time on the UI thread. */

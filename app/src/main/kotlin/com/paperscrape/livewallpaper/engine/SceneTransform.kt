@@ -14,7 +14,7 @@ import kotlin.math.sin
  * That matters more than it looks. Every one of these operations is silent when it is wrong: a sign
  * error in [rotate] mirrors the waning moon instead of turning it, an operand order error in
  * [translate] applies a sprite's offset in the parent's space instead of its own, and nothing throws
- * in either case — the scene simply renders subtly wrong somewhere that no test observes.
+ * in either case — the scene simply renders subtly wrong.
  *
  * ## Convention
  *
@@ -41,11 +41,13 @@ class SceneTransform(private val maxDepth: Int = DEFAULT_DEPTH) {
     var ty = 0f
         private set
 
-    /** Current stack depth, i.e. how many `save`s are outstanding. */
+    /** Current stack depth: the `save`s the stack holds, not those dropped past it. */
     val saveDepth: Int get() = depth
 
+    /** The identity, with an empty stack and no dropped pushes: where [GlSceneTarget] starts each frame. */
     fun reset() {
         depth = 0
+        droppedSaves = 0
         a = 1f; b = 0f; c = 0f; d = 1f; tx = 0f; ty = 0f
         scaleKnown = false
     }
@@ -55,7 +57,8 @@ class SceneTransform(private val maxDepth: Int = DEFAULT_DEPTH) {
      *
      * Overflowing the stack is ignored rather than thrown: an unbalanced `save` in a draw path would
      * otherwise take down the wallpaper, and the depth is far above what the scene actually nests.
-     * [restore] counts pushes it dropped, so the pairing stays correct either way.
+     * A push past it is counted, and the [restore]s that pair with it pop nothing, so the pairing
+     * stays correct either way.
      */
     fun save() {
         if (depth >= maxDepth) {

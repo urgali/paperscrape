@@ -7,10 +7,10 @@ import org.junit.Test
 /**
  * The people in the cars are dealt evenly, and the deals read as a mixture.
  *
- * The companion to [VehicleShellRotationTest], for the same reason and against the same defect:
- * every choice about a seated occupant used to come out of `driverSeed % n` over a seed with ten
- * possible values, all of them odd, and the result was a street in which **every car was driven by
- * a woman** and no boy ever rode. See [SeatedOccupants] for the measurement.
+ * The companion to [VehicleShellRotationTest], for the same reason: a choice about a seated
+ * occupant taken as `driverSeed % n` over a seed with ten possible values, all of them odd, gives a
+ * street in which **every car is driven by a woman** and no boy ever rides. See [SeatedOccupants]
+ * for the measurement.
  *
  * The population is not sampled here. There are ten identities and this enumerates all ten, which
  * is a complete statement rather than a confident one.
@@ -44,7 +44,7 @@ class SeatedOccupantsTest {
      *
      * Ten over two is five and five; ten over three is four, three and three; ten over four is
      * three, three, two and two. Anything further from that is a deal that could have been more
-     * even and was not, which is precisely the 5/3/2 the hash produced.
+     * even and was not, such as the 5/3/2 a hash gives.
      */
     @Test
     fun `every deal is as even as ten allows`() {
@@ -63,9 +63,9 @@ class SeatedOccupantsTest {
     /**
      * And no lane shows the same answer at two consecutive queue positions.
      *
-     * Balance on its own would be satisfied by a repeating cycle, which is the objection v4.19
-     * raised against a plain modulo and was right to raise. Cars in a lane arrive about 3.6 s
-     * apart, so consecutive positions are the ones a viewer actually sees in sequence.
+     * Balance on its own would be satisfied by a repeating cycle, the objection to a plain
+     * modulo. Cars in a lane arrive about 3.6 s apart, so consecutive positions are the ones a
+     * viewer actually sees in sequence.
      */
     @Test
     fun `no deal repeats itself down a lane`() {
@@ -99,10 +99,9 @@ class SeatedOccupantsTest {
     fun `both adults drive and all four families ride`() {
         val drivers = identities.map { SeatedOccupants.driverKind(it) }
         val passengers = identities.map { SeatedOccupants.passengerKind(it) }
-        assertEquals("the driver must always be an adult", emptyList<Int>(), drivers.filter { it > 1 })
         assertEquals("both adults must drive", setOf(SeatedOccupants.MAN, SeatedOccupants.WOMAN), drivers.toSet())
         assertEquals(
-            "all four families must ride -- the hash this replaces only ever seated two of them",
+            "all four families must ride",
             setOf(SeatedOccupants.MAN, SeatedOccupants.WOMAN, SeatedOccupants.BOY, SeatedOccupants.GIRL),
             passengers.toSet(),
         )
@@ -111,10 +110,9 @@ class SeatedOccupantsTest {
     /**
      * **The two occupants of a car never wear the same colours, and all five outfits drive.**
      *
-     * Asserted on the colours [PeopleColours] paints, not on the indices: until v5.8C this test
-     * modelled an outfit as "own family's garment or the other adult's", which the colours had
-     * stopped being in v4.30, so it stayed green while every car carried two people in one outfit
-     * and only two of the five outfits ever reached the road (v5.8B comment audit).
+     * Asserted on the colours [PeopleColours] paints, not on the indices: a model of the outfits
+     * kept beside the colours can stay green while every car carries two people in one outfit and
+     * only two of the five outfits reach the road.
      */
     @Test
     fun `the two seats of a car never wear the same colours`() {

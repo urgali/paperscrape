@@ -33,7 +33,7 @@ internal enum class WindowBuildingKind {
     SCHOOL,
 
     /**
-     * The fire station and the police station: street-level glass with the shops' rate
+     * The fire station, the police station and the hospital: street-level glass with the shops' rate
      * ([WindowOccupants.STATION_RATE]), and **adults only** (decision 62): the school's rule turned the other way.
      */
     STATION,
@@ -84,19 +84,20 @@ internal data class WindowOccupant(
  * sprite, its size, its position, its colour, nor whether it is drawn at all. Those remain entirely
  * the building drawing code's business. **A house's window with
  * somebody at it is lit at night** -- a house lights half its windows, and theirs among them
- * ([WindowRoster], which places every building's people from this object's count and rank, moves a
- * house's, a shop's and the school's with the clock, and walks them from window to window and out and
- * in at the hours, [WindowWalk]); so who stands at a window decides that it is lit, and nothing
- * here decides the rest of a window's look.
+ * ([WindowRoster], which places every building's people from this object's count and rank, moves
+ * them with the clock, and walks them from window to window and out and in at the hours, [WindowWalk]);
+ * so who stands at a window decides that it is lit, and nothing here decides the rest of a window's
+ * look.
  *
- * The building's [WindowBuildingKind] reaches [occupantAt] for **one** purpose: a school
- * shows children. [WindowBuildingKind.SCHOOL] forces the age to [PersonAge.CHILD] and nothing
- * else -- sex and skin still come from their own channels at the same address, so the child at a
- * school window is the same child that address would have produced anywhere. For every other kind
- * the answer is a function of the address alone: a skyscraper is no more likely to hold an adult
- * than a house is, and a restaurant and a bar hold whoever their address gives. `WindowOccupantsTest`
- * pins both halves -- that those kinds agree with each other and with the overload that takes no
- * kind, and that no adult ever appears at a school.
+ * The building's [WindowBuildingKind] reaches [occupantAt] for **one** purpose, the age: a school
+ * shows children, a station or the hospital adults (decision 62). [WindowBuildingKind.SCHOOL]
+ * forces [PersonAge.CHILD], [WindowBuildingKind.STATION] [PersonAge.ADULT], and nothing else --
+ * sex and skin still come from their own channels at the same address, so the child at a school
+ * window is the same child that address would have produced anywhere. For every other kind the
+ * answer is a function of the address alone: a skyscraper is no more likely to hold an adult than a
+ * house is, and a restaurant and a bar hold whoever their address gives. `WindowOccupantsTest` pins
+ * all of it -- that those kinds agree with each other and with the overload that takes no kind, that
+ * no adult ever appears at a school and no child at a station.
  */
 internal object WindowOccupants {
 
@@ -151,8 +152,8 @@ internal object WindowOccupants {
     const val SCHOOL_RATE = 0.60f
 
     /**
-     * The fire station's and the police station's rate: the shops' -- street-level glass where one or two
-     * people is a station with somebody on duty.
+     * The fire station's, the police station's and the hospital's rate: the shops' -- street-level glass where one or
+     * two people is a station with somebody on duty.
      */
     const val STATION_RATE = COMMERCIAL_RATE
 
@@ -179,7 +180,7 @@ internal object WindowOccupants {
     fun address(buildingSeed: Int, windowIndex: Int): Int =
         buildingSeed * BUILDING_ADDRESS_STRIDE + windowIndex * WINDOW_ADDRESS_STRIDE + ADDRESS_BIAS
 
-    // The three parts of [address], named so that [isOccupied] can hand the same arithmetic to
+    // The three parts of [address], named so that [rankOf] can hand the same arithmetic to
     // [SeededBalance.rankOf] instead of restating it. The values are fixed: another value would move
     // every window's address, and with it every person at a window.
     private const val BUILDING_ADDRESS_STRIDE = 31
@@ -208,10 +209,11 @@ internal object WindowOccupants {
      * window a given seed picks is free; how many it picks is not left to a handful of independent
      * draws.
      *
-     * Never consults the clock: this is the rule the scene's people start from. The scene
-     * reads it through [WindowRoster]'s first state -- the same count and the same ranks, over all the
-     * windows a building has -- which then moves them one at a time, minutes apart, a tower's not at
-     * all, and walks them out and in at the hours ([WindowWalk]); `WindowRosterTest` (houses, shops, the
+     * Never consults the clock: this is the rule the scene's people start from, and the tests' view of it. The scene
+     * never calls it: [WindowRoster]'s first state takes the same count and the same ranks, over all the
+     * windows a building has, then moves them one at a time, every 30 to 60 seconds
+     * ([WindowRoster.TICK_MIN_SECONDS] to [WindowRoster.TICK_MAX_SECONDS]), a tower's too, and walks
+     * them out and in at the hours ([WindowWalk]); `WindowRosterTest` (houses, shops, the
      * school) and `WindowWalkTest` (the towers) hold the two to the same windows.
      */
     fun isOccupied(
@@ -272,9 +274,9 @@ internal object WindowOccupants {
      * channels whatever the kind, so turning a building into a school swaps the age and leaves the rest
      * of the person standing there -- the same face, one age younger.
      *
-     * The three-argument overload below, with no kind, is for the tests -- nothing in
-     * the scene calls it -- because the test that pins "the kinds agree" needs a reading with no
-     * kind in it at all.
+     * The scene calls neither overload: it reads [occupantKindIndexAt] and [occupantSkinIndexAt],
+     * which make no object. Both are the tests' reference, the three-argument one, with no kind,
+     * because the test that pins "the kinds agree" needs a reading with no kind in it at all.
      */
     fun occupantAt(seed: Int, buildingSeed: Int, windowIndex: Int, kind: WindowBuildingKind): WindowOccupant {
         val addr = address(buildingSeed, windowIndex)

@@ -14,7 +14,6 @@ import math
 import re
 import sys
 import unittest
-from collections import deque
 from pathlib import Path
 
 import numpy as np
@@ -23,40 +22,11 @@ from PIL import Image
 TOOL_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(TOOL_ROOT))
 sys.path.insert(0, str(TOOL_ROOT / "fir"))
+sys.path.insert(0, str(TOOL_ROOT / "tests"))
 
 import build_fir  # noqa: E402
+from _two_px import erode, pieces  # noqa: E402
 from paperscrape_assets.raster import same_output  # noqa: E402
-
-
-def erode(m, r):
-    out = m.copy()
-    for _ in range(r):
-        p = np.pad(out, 1, constant_values=False)
-        out = (p[1:-1, 1:-1] & p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:]
-               & p[:-2, :-2] & p[2:, 2:] & p[:-2, 2:] & p[2:, :-2])
-    return out
-
-
-def pieces(m):
-    seen = np.zeros_like(m)
-    H, W = m.shape
-    out = []
-    for y in range(H):
-        for x in range(W):
-            if m[y, x] and not seen[y, x]:
-                q = deque([(y, x)])
-                seen[y, x] = True
-                pts = []
-                while q:
-                    a, b = q.popleft()
-                    pts.append((a, b))
-                    for da, db in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                        c, d = a + da, b + db
-                        if 0 <= c < H and 0 <= d < W and m[c, d] and not seen[c, d]:
-                            seen[c, d] = True
-                            q.append((c, d))
-                out.append(pts)
-    return out
 
 
 class FirTest(unittest.TestCase):

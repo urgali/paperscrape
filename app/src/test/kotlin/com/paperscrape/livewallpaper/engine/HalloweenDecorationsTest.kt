@@ -2,10 +2,11 @@ package com.paperscrape.livewallpaper.engine
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 /**
- * **The Halloween decorations** (`DESIGN_NOTES.md` §12 decision 85): one cobweb a building, in the corner of the roof
+ * **The Halloween decorations** (decision 85): one cobweb a building, in the corner of the roof
  * the building's top piece chooses, the same every time; and its colour from the building's walls -- dark on a light wall,
  * light on a dark one.
  */
@@ -153,6 +154,11 @@ class HalloweenDecorationsTest {
         var shortest = Double.MAX_VALUE
         var longest = 0.0
         var steepest = 0
+        val sweeps = listOf(Sweep("dusk", 16, 22, 20), Sweep("dawn", 4, 9, 6))
+        // Each second's dayBlend is the same on every wall: worked out once, a sweep's from its first second.
+        val blends = sweeps.map { (_, from, to, _) ->
+            FloatArray((to - from) * 3600 + 1) { SunPositionCalculator.compute((from * 3600 + it) / 3600f).dayBlend }
+        }
         for (theme in ThemeCatalog.ALL) {
             val c = defaultCustomizationFor(theme.id)
             for ((group, config) in listOf("houses" to c.houses, "shops" to c.shops)) {
@@ -160,7 +166,8 @@ class HalloweenDecorationsTest {
                     val day = config.colorAt(variant, 1f)
                     val night = config.colorAt(variant, 0f)
                     val turns = ArrayList<String>()
-                    for ((name, from, to, at) in listOf(Sweep("dusk", 16, 22, 20), Sweep("dawn", 4, 9, 6))) {
+                    for ((sweep, blendAt) in sweeps.zip(blends)) {
+                        val (name, from, to, at) = sweep
                         val where = "${theme.id} $group ${variant + 1} $name"
                         val start = if (name == "dusk") HalloweenDecorations.WEB_DARK else HalloweenDecorations.WEB_LIGHT
                         val end = if (name == "dusk") HalloweenDecorations.WEB_LIGHT else HalloweenDecorations.WEB_DARK
@@ -169,8 +176,9 @@ class HalloweenDecorationsTest {
                         var lastLeft = Double.NaN
                         var firstArrived = Double.NaN
                         var flipped = Double.NaN
+                        // The messages are made only for a failure: the loop runs some 1.9 million times.
                         for (second in from * 3600..to * 3600) {
-                            val dayBlend = SunPositionCalculator.compute(second / 3600f).dayBlend
+                            val dayBlend = blendAt[second - from * 3600]
                             val wall = config.colorAt(variant, dayBlend)
                             val web = HalloweenDecorations.webTintAt(day, night, dayBlend)
                             val minutes = (second - at * 3600) / 60.0
@@ -178,20 +186,21 @@ class HalloweenDecorationsTest {
                                 for (shift in intArrayOf(16, 8, 0)) {
                                     val step = kotlin.math.abs((web shr shift and 0xFF) - (lastWeb shr shift and 0xFF))
                                     steepest = maxOf(steepest, step)
-                                    assertTrue("$where at %+.2f min: a channel moved $step levels in a second".format(minutes), step <= 2)
+                                    if (step > 2) fail("$where at %+.2f min: a channel moved $step levels in a second".format(minutes))
                                 }
                                 if (flipped.isNaN() && HalloweenDecorations.webTintOn(wall) != HalloweenDecorations.webTintOn(lastWall)) flipped = minutes
                             }
                             when (web) {
                                 start -> {
-                                    assertTrue("$where at %+.2f min: back to the day's web".format(minutes), firstArrived.isNaN())
+                                    if (!firstArrived.isNaN()) fail("$where at %+.2f min: back to the day's web".format(minutes))
                                     lastLeft = minutes
                                 }
                                 end -> if (firstArrived.isNaN()) firstArrived = minutes
-                                else -> assertTrue("$where at %+.2f min: between the two webs after the turn".format(minutes), firstArrived.isNaN())
+                                else -> if (!firstArrived.isNaN()) fail("$where at %+.2f min: between the two webs after the turn".format(minutes))
                             }
                             if (web == start || web == end) {
-                                assertEquals("$where at %+.2f min: outside the turn, the threshold's web".format(minutes), HalloweenDecorations.webTintOn(wall), web)
+                                val threshold = HalloweenDecorations.webTintOn(wall)
+                                if (threshold != web) assertEquals("$where at %+.2f min: outside the turn, the threshold's web".format(minutes), threshold, web)
                             }
                             lastWall = wall
                             lastWeb = web
@@ -251,8 +260,8 @@ class HalloweenDecorationsTest {
                     }
                     if (HalloweenDecorations.webTintOn(day) != HalloweenDecorations.webTintOn(night)) {
                         // Where the day's and the night's colours fall either side of the threshold, the web at rest changes
-                        // colour between day and night: the moment of the dusk (and the dawn) the blend of the two crosses it is
-                        // the middle of its turn (the test below).
+                        // colour between day and night: the moment of the dusk (and the dawn) the blend of the two crosses it
+                        // falls inside its turn (the dusk and dawn test above).
                         var b = 0f
                         while (b <= 1f && HalloweenDecorations.webTintOn(SceneColour.blendArgb(night, day, b)) == HalloweenDecorations.webTintOn(night)) b += 0.001f
                         flips += "${theme.id} $group $variant at dayBlend %.3f".format(b)
@@ -327,7 +336,7 @@ class HalloweenDecorationsTest {
         println("COBWEB_CORNER $left buildings left, $right right, of ${left + right}")
         val total = left + right
         assertTrue("both ends, neither under 35 %: $left left, $right right", left >= total * 0.35 && right >= total * 0.35)
-        assertEquals("the left corners, as v5.17A photographed them", LEFT_CORNERS, left)
+        assertEquals("the left corners, as measured on the twelve built-in themes", LEFT_CORNERS, left)
         assertEquals("the buildings", BUILDINGS, total)
     }
 

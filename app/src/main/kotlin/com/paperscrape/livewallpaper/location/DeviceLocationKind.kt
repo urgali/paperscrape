@@ -6,10 +6,10 @@ import android.location.LocationManager
 /**
  * Which of the device's own positioning systems a fix is allowed to come from.
  *
- * The distinction used to be invisible: one "Phone" setting asked [LocationManager] for the
- * network provider and quietly fell back to GPS if it was not enabled, so a user who chose the
- * cheap option could end up powering the GNSS receiver without ever being told. The two are now
- * separate choices with separate costs, and neither can turn into the other.
+ * The two are separate choices with separate costs, and neither can turn into the other: a
+ * setting that asked [LocationManager] for the network provider and fell back to GPS when it was
+ * not enabled would power the GNSS receiver for a user who chose the cheap option, without ever
+ * telling them.
  */
 enum class DeviceLocationKind(
     /** The single [LocationManager] provider this kind is allowed to use. Never a list. */

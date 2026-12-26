@@ -3,6 +3,7 @@ package com.paperscrape.livewallpaper.engine
 import androidx.core.graphics.ColorUtils
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -11,18 +12,18 @@ import org.junit.runner.RunWith
  *
  * ### Why this has to be instrumented, and why it has to exist
  *
- * v5.0 replaced `ColorUtils.blendARGB` with a pure-Kotlin blend in the two functions the gallery
- * preview needs -- `SceneCustomization.colorFor` and `SceneObjectRenderer.windowGlassColor` -- so
- * that "which colour does this building wear" became a question the JVM suite can answer. That is
- * only safe if the replacement is the same function, and *the JVM suite cannot check that*: the
- * thing it is being compared against is the framework call that is not mocked there. So the
- * comparison lives here, where both sides really run.
+ * `SceneCustomization.colorFor` and `SceneObjectRenderer.windowGlassColor`, the two functions the
+ * gallery preview needs, blend in pure Kotlin, so that "which colour does this building wear" is a
+ * question the JVM suite can answer. That is only safe if the pure-Kotlin blend is the same
+ * function, and *the JVM suite cannot check that*: the thing it is being compared against is the
+ * framework call that is not mocked there. So the comparison lives here, where both sides really
+ * run.
  *
  * A sweep rather than a handful of cases, because the failure mode this guards is a rounding
  * difference: `blendARGB` truncates each channel's float sum with a C-style cast, and an
  * implementation that rounded instead would agree on most inputs and differ on about half of
  * them. Every eighth channel value against every eighth, at every twentieth of the ratio, is
- * 33 x 33 x 21 comparisons per channel pair -- enough that a rounding difference cannot hide.
+ * 32 x 32 x 21 comparisons per channel pair -- enough that a rounding difference cannot hide.
  */
 @RunWith(AndroidJUnit4::class)
 class SceneColourBlendTest {
@@ -69,6 +70,6 @@ class SceneColourBlendTest {
                 }
             }
         }
-        assertEquals("the sweep must actually have run", true, compared > 20_000)
+        assertTrue("the sweep must actually have run", compared > 20_000)
     }
 }

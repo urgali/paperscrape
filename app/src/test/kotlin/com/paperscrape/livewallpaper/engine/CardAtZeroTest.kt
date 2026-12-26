@@ -6,12 +6,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * **The gallery card at 0 % shows what the wallpaper shows: none** (v5.10E, inventory I-297, found on the
- * way -- the v5.10C2 round saw it for the trees -- and repaired as small, the rule of I-293 and of v5.10C's
- * row 8 carried to the card). The card read the switches alone, so a density, an intensity or a number at
- * 0 -- where the wallpaper draws none and the switch reads off -- left trees, houses, the six decorations,
- * clouds, birds, stars, rain and boats on the card. The invariant: at 0 % the card is the card with the
- * switch off. The buildings (the shops stay), the cars (one drives) and the people keep their switch alone.
+ * **The gallery card at 0 % shows what the wallpaper shows: none.** A card that read the switches alone
+ * would, at a density, an intensity or a number at 0 -- where the wallpaper draws none and the switch
+ * reads off -- leave trees, houses, the six decorations, clouds, birds, stars, rain and boats on the
+ * card, and at the cars' or the people's 0 % (decisions 45 and 104: none drives, none walks) three cars and three people. The
+ * invariant: at 0 % the card is the card with the switch off. The cars and the people have a night amount of their own: a
+ * card asks the one of its hour. The buildings keep their switch alone: the shops stay.
  */
 class CardAtZeroTest {
 
@@ -45,10 +45,29 @@ class CardAtZeroTest {
         }
         // The stars, on a night card.
         val night = defaultCustomizationFor("halloween")
-        assertEquals(
-            card("halloween", night.copy(stars = night.stars.copy(visible = false)), night = true),
-            card("halloween", night.copy(stars = night.stars.copy(visible = true, density = 0f)), night = true),
-        )
+        fun stars(visible: Boolean, density: Float) = card("halloween", night.copy(stars = night.stars.copy(visible = visible, density = density)), night = true)
+        assertEquals(stars(visible = false, density = 0.6f), stars(visible = true, density = 0f))
+        assertNotEquals("no star on the halloween night card at all", stars(visible = false, density = 0.6f), stars(visible = true, density = 0.6f))
+    }
+
+    @Test
+    fun `at zero no car and no person on the card, by the amount of the card's hour`() {
+        val base = defaultCustomizationFor("city")
+        fun cars(day: Float, night: Float, atNight: Boolean) =
+            card("city", base.copy(cars = base.cars.copy(visible = true, density = day), carsNightDensity = night), atNight)
+        fun people(day: Float, night: Float, atNight: Boolean) =
+            card("city", base.copy(people = base.people.copy(visible = true, density = day), peopleNightDensity = night), atNight)
+        for (atNight in listOf(false, true)) {
+            // Cars that drive at the other hour keep the road, empty at this one (decision 104).
+            val noCars = card("city", base.copy(cars = base.cars.copy(visible = false), keepRoad = true), atNight)
+            val nobody = card("city", base.copy(people = base.people.copy(visible = false)), atNight)
+            val zero = if (atNight) 0.6f to 0f else 0f to 0.6f
+            assertEquals("night $atNight", noCars, cars(zero.first, zero.second, atNight))
+            assertEquals("night $atNight", nobody, people(zero.first, zero.second, atNight))
+            // The other hour's amount at 0 leaves this one's on the card.
+            assertEquals("night $atNight", 3, cars(zero.second, zero.first, atNight).cars.size)
+            assertEquals("night $atNight", nobody.items.size + 3, people(zero.second, zero.first, atNight).items.size)
+        }
     }
 
     /** The same customization with the amount set back above 0, for the "it appears at all" check. */
@@ -70,11 +89,10 @@ class CardAtZeroTest {
     }
 
     @Test
-    fun `the shops and a car stay on the card at zero, as on the wallpaper`() {
+    fun `the shops stay on the card at zero, as on the wallpaper`() {
         val c = defaultCustomizationFor("city")
-        val zero = card("city", c.copy(buildings = c.buildings.copy(density = 0f), cars = c.cars.copy(density = 0f)))
-        val none = card("city", c.copy(buildings = c.buildings.copy(visible = false), shopsVisible = false, publicsVisible = false, cars = c.cars.copy(visible = false)))
+        val zero = card("city", c.copy(buildings = c.buildings.copy(density = 0f)))
+        val none = card("city", c.copy(buildings = c.buildings.copy(visible = false), shopsVisible = false, publicsVisible = false))
         assertTrue("the shops at 0 %", zero.items.size > none.items.size)
-        assertTrue("a car at 0 %", zero.cars.isNotEmpty() && none.cars.isEmpty())
     }
 }

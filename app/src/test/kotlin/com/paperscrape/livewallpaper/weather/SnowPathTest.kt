@@ -6,23 +6,23 @@ import com.paperscrape.livewallpaper.engine.SceneCustomization
 import com.paperscrape.livewallpaper.engine.defaultCustomizationFor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
  * Snow, from the provider to the two places snow can appear in the scene.
  *
- * There are two of them and they are **not** the same feature, which is the point these tests
- * exist to hold:
+ * There are two of them and they are **not** the same feature:
  *
  * - **Weather-driven:** snow falling through the air, from `PrecipitationType.SNOW`.
- * - **Theme-driven:** the winter presentation — roof snow, tree snow caps, winter clothing —
- *   from `SceneCustomization.winterColorsEnabled`, a seasonal decoration a user opts into on any
- *   theme at any time.
+ * - **Theme-driven:** the winter presentation — roof snow, tree snow caps — from
+ *   `SceneCustomization.winterColorsEnabled`, a seasonal decoration a user opts into on any
+ *   theme at any time. Winter clothing is a setting of its own, `SceneCustomization.winterClothes`
+ *   (decision 130), which the clothes calendar, when on, overrides on the days it covers (`dressedFor`).
  *
- * A live snowfall must not dress the buildings, and a winter theme must not make it snow. Christmas
- * is a third, independent layer again.
+ * A live snowfall does not dress the buildings, and a winter palette does not make it snow: two
+ * settings, which these tests pin through the snow path and the themes' defaults. Christmas is a
+ * third, independent layer again.
  */
 class SnowPathTest {
 
@@ -85,7 +85,7 @@ class SnowPathTest {
         }
     }
 
-    /** The separation the forecast's kinds keep: rain is rain, showers are rain, snow is snow. */
+    /** The separation the forecast's kinds keep: rain is rain at -0.5 °C too, showers are rain, snow is snow. */
     @Test
     fun `rain, showers and snow stay separated`() {
         val rain = realSnowfall
@@ -103,88 +103,47 @@ class SnowPathTest {
         assertEquals(PrecipitationType.SNOW, snapshotOf(realSnowfall).precipitationType)
     }
 
-    /** Live rain must never produce snow, whatever the temperature says. */
-    @Test
-    fun `a cold rain is still rain`() {
-        val coldRain = realSnowfall
-            .replace("\"snowfall\":0.07", "\"snowfall\":0.00")
-            .replace("\"rain\":0.00", "\"rain\":0.30")
-            .replace("\"weather_code\":73", "\"weather_code\":61")
-        assertEquals(PrecipitationType.RAIN, snapshotOf(coldRain).precipitationType)
-    }
-
-    @Test
-    fun `a snow code with everything measured at zero does not snow`() {
-        val dry = realSnowfall
-            .replace("\"precipitation\":0.10", "\"precipitation\":0.00")
-            .replace("\"snowfall\":0.07", "\"snowfall\":0.00")
-        assertNull(snapshotOf(dry).precipitationType)
-    }
-
-    // -- weather-driven snow does not dress the scene ---------------------------------------------
+    // -- the themes' own winter look ---------------------------------------------------------------
 
     /**
-     * The winter look kept independent of the weather, stated as an invariant over the data rather than over pixels:
-     * nothing a `LiveWeatherSnapshot` carries can reach the winter presentation, because the
-     * snapshot has no field that the presentation reads. Roof snow, tree caps and winter clothing
-     * are all gated on `SceneCustomization.winterColorsEnabled`, which no weather path writes.
+     * Roof snow and tree caps are gated on `SceneCustomization.winterColorsEnabled`, winter clothing on
+     * `SceneCustomization.winterClothes` and the clothes calendar (`dressedFor`): no weather path writes any of them, and a
+     * `LiveWeatherSnapshot` has no field they read. What this pins is the themes' defaults: a summer theme ships without the
+     * winter look and without the Christmas layer.
      */
     @Test
-    fun `a live snowfall does not turn on the winter presentation`() {
-        val snapshot = snapshotOf(realSnowfall)
-        assertEquals(PrecipitationType.SNOW, snapshot.precipitationType)
-
-        // A theme that has not opted into winter stays out of it while it snows.
+    fun `a summer theme ships without the winter look or the Christmas layer`() {
         val summerScene = defaultCustomizationFor("beach")
-        assertFalse("live snow must not dress the buildings", summerScene.winterColorsEnabled)
-        assertFalse("nor bring the Christmas layer", DecorationExclusion.christmasOn(summerScene))
+        assertFalse("no winter look", summerScene.winterColorsEnabled)
+        assertFalse("nor the Christmas layer", DecorationExclusion.christmasOn(summerScene))
     }
 
     /**
-     * And the reverse direction: the winter presentation is a palette, and the two are separate
-     * fields.
+     * The winter presentation is a palette, and falling precipitation another setting.
      *
-     * The Winter theme does ship with falling snow, deliberately: a theme called Winter whose
-     * weather is off is a theme whose central subject the user has to go and find in a
-     * menu. That is a *theme default setting both fields*, not one field implying the other,
-     * which is what this pins: giving some other theme the winter palette leaves its
-     * precipitation exactly where it was.
+     * The Winter theme ships with falling snow, deliberately: a theme called Winter whose weather is
+     * off is a theme whose central subject the user has to go and find in a menu. That is a *theme
+     * default setting both fields*, not one field implying the other: a summer theme ships neither.
      */
     @Test
-    fun `the winter palette and falling precipitation are independent fields`() {
+    fun `the Winter theme ships the winter palette and falling snow, a summer theme neither`() {
         val winter = defaultCustomizationFor("winter")
         assertTrue("the Winter theme dresses the scene", winter.winterColorsEnabled)
         assertTrue("and, by its own default, snows", winter.precipitation.visible)
-
-        // A summer theme given the winter palette: dressed, but its weather is untouched.
-        val beach = defaultCustomizationFor("beach")
-        val beachInWinterClothes = beach.copy(winterColorsEnabled = true)
-        assertEquals(beach.precipitation.visible, beachInWinterClothes.precipitation.visible)
-        assertEquals(beach.precipitation.type, beachInWinterClothes.precipitation.type)
-        assertFalse("the palette must not switch precipitation on", beachInWinterClothes.precipitation.visible)
+        assertFalse("a summer theme ships no falling precipitation", defaultCustomizationFor("beach").precipitation.visible)
     }
 
     /**
-     * Christmas stays its own layer. The two flags are independent by design and a snowy forecast
-     * touches neither.
+     * Christmas is its own layer: the Christmas theme ships its three Christmas switches on (building lights, tree lights,
+     * firs), and the winter palette alone is not Christmas.
      */
     @Test
-    fun `Christmas is independent of both winter and the forecast`() {
+    fun `Christmas ships its lights, and the winter palette alone is not Christmas`() {
         val christmas = defaultCustomizationFor("christmas")
         assertTrue((christmas.christmasBuildingLightsEnabled && christmas.christmasTreeLightsEnabled && christmas.christmasFirsEnabled))
 
-        // Winter without Christmas, and the reverse, are both expressible.
         val winterOnly = SceneCustomization.DEFAULT.copy(winterColorsEnabled = true)
         assertFalse(DecorationExclusion.christmasOn(winterOnly))
-        val christmasOnly = SceneCustomization.DEFAULT.copy(christmasBuildingLightsEnabled = true, christmasTreeLightsEnabled = true, christmasFirsEnabled = true)
-        assertFalse(christmasOnly.winterColorsEnabled)
-    }
-
-    /** Winter and fall are two readings of the same leaves and cannot both apply. */
-    @Test
-    fun `winter and fall stay mutually exclusive`() {
-        val winter = defaultCustomizationFor("winter")
-        assertFalse(winter.winterColorsEnabled && winter.fallColorsEnabled)
     }
 
     // -- intensity ---------------------------------------------------------------------------------

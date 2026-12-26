@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The neighbourhood generator's mechanics (not artwork): cards, groups, SVG->PNG rendering with
 the project's rasteriser, decomposition into fixed + summed weight masks (as in
-tools/generate_people_layers.py), cropping to the 3 px grid, containment check, SLOT-based Kotlin
-table (stacked pieces chosen per instance), accounting, host compositor.
+tools/generate_people_layers.py), cropping to the 3 px grid, containment check, the table the Kotlin one
+is written from (`build_neighbourhood.kotlin_table`), accounting.
 
 Colour: every card is either a fixed colour (#RRGGBB), or `glass` (weight 1 on the glass mask),
 or `W(w, k)` = w * wall_colour + (1-w) * k: a WEIGHT on the wall plus a fixed term. So a
@@ -13,8 +13,6 @@ term ends up in the fixed layer.
 """
 from __future__ import annotations
 
-import hashlib
-import io
 import json
 import math
 import os
@@ -31,9 +29,11 @@ TOOL_ROOT = REPO / "tools" / "assets"
 RES = REPO / "app" / "src" / "main" / "res" / "drawable-nodpi"
 sys.path.insert(0, str(TOOL_ROOT))
 from paperscrape_assets import raster  # noqa: E402
+from papercut import wobble  # noqa: E402
 
 UNIT = 3                       # SpriteBlitter.SPRITE_PIXELS_PER_UNIT
 DARK = "#2B2A33"               # the scene's dark ink (people, shadows) [M]
+WHITE = "#FFFFFF"              # a fixed term a card derived from the wall is mixed with (`vocab`, `k2_profile`)
 RELIEF_T = 0.34                # shadow paper: mix(card, DARK, 0.34) [M] people
 M_PER_UNIT = 8.2 / 96.0        # common scale: the restaurant's (0.08542 m/u)
 
@@ -64,25 +64,20 @@ KIND = {"HOUSE_SMALL": "HOUSE", "HOUSE_LARGE": "HOUSE", "TOWER": "SKYSCRAPER", "
 
 # fixed family palette (the one already in the scene) [M]
 CREAM, CREAM_U = "#F4E9D2", "#D8CDB8"
-RED, RED_U = "#E4623E", "#A54F3A"
+RED = "#E4623E"
 WOOD, WOOD_U = "#8C5A38", "#533217"
 YELLOW = "#F7CE64"
 GREEN = "#3F8A4A"
-STONE, STONE_U = "#D4C6B0", "#9B9186"
+STONE = "#D4C6B0"
 SNOW, SNOW_S, SNOW_L = "#DCE7EF", "#9FB0BD", "#FFFFFF"
-GLASS_DAY, GLASS_NIGHT = "#B9CBD9", "#FFE79A"
-TERRACOTTA = "#A9573F"       # the roof tile: the sail's red brought towards the wood
-SLATE = "#4B5566"            # the slate: the ink brought towards the daytime glass
-INK_ROOF = "#1A1410"
-#: SCHOOL and STATION repeat COMMERCIAL's two values rather than aliasing them: they are kinds of their
+GLASS_DAY = "#B9CBD9"
+#: SCHOOL and STATION repeat COMMERCIAL's value rather than aliasing it: they are kinds of their
 #: own (the app tints them with the public buildings' colours, not the shops'), and `decompose`
 #: subtracts these exact strings from the rendered art to get the fixed layer -- a
 #: different base would requantise every pixel of it. These are the generator's base, not the
 #: colours the app draws: the masks are weights, and the wall colour is the user's at the blit.
 WALL_DAY = {"HOUSE": "#F3E6D0", "COMMERCIAL": "#5C6A78", "SKYSCRAPER": "#5C6A78", "SCHOOL": "#5C6A78",
             "STATION": "#5C6A78"}
-WALL_NIGHT = {"HOUSE": "#6B5F52", "COMMERCIAL": "#303842", "SKYSCRAPER": "#303842", "SCHOOL": "#303842",
-              "STATION": "#303842"}
 #: The shipped perimeter this accounting covers: every PNG of the ten families (the hospital the tenth). Duplicated in
 #: `paperscrape_assets.report.BUDGET_PERIMETER_PREFIXES`, which cannot import this module;
 #: `tests/test_budget.py` asserts the two selections agree on the real tree.
@@ -148,13 +143,13 @@ def paper_colour(fill, bases):
 
 
 # ------------------------------------------------------------------ geometry
-def wobble(seed, i, amp):
-    d = hashlib.sha256(f"{seed}:{i}".encode()).digest()
-    return (d[0] / 255.0 - 0.5) * 2 * amp, (d[1] / 255.0 - 0.5) * 2 * amp
-
-
 def cut(points, seed, amp):
-    return [(x + wobble(seed, i, amp)[0], y + wobble(seed, i, amp)[1]) for i, (x, y) in enumerate(points)]
+    """The scissors' wobble (`papercut.wobble`): every vertex nudged by a hash of the seed and its index."""
+    out = []
+    for i, (x, y) in enumerate(points):
+        dx, dy = wobble(seed, i, amp)
+        out.append((x + dx, y + dy))
+    return out
 
 
 def rect(x0, y0, x1, y1):
@@ -214,7 +209,6 @@ class Part:
     points: list
     fill: object                    # W | "glass" | "#RRGGBB"
     relief: tuple | None = None     # (dx, dy) shadow paper
-    opacity: float | None = None
 
 
 class ContainmentError(Exception):
@@ -243,10 +237,10 @@ class Group:
     def face(self, name, points):
         self.faces[name] = bbox(points)
 
-    def add(self, points, fill, relief=None, amp=0.0, seed=None, opacity=None, host=None, margin=1.5, rests=False, label=None):
+    def add(self, points, fill, relief=None, amp=0.0, seed=None, host=None, margin=1.5, rests=False, label=None):
         self._n += 1
         pts = cut(points, seed or f"{self.name}#{self._n}", amp) if amp > 0 else list(points)
-        self.parts.append(Part(pts, fill, relief, opacity))
+        self.parts.append(Part(pts, fill, relief))
         if host is not None:
             self.checks.append(("rests" if rests else "inside", bbox(points), host, margin, label or f"card {self._n}"))
         return pts
@@ -298,9 +292,9 @@ class Group:
                f"<!-- {self.name}: cards with the wobble written into the coordinates; under each card its "
                f"shadow paper, offset and mixed {int(RELIEF_T * 100)} % towards {DARK}. Generated by build_neighbourhood.py. -->"]
 
-        def poly(pts, fill, extra=""):
+        def poly(pts, fill):
             s = " ".join(f"{x - ox:.2f},{y - oy:.2f}" for x, y in pts)
-            return f'<polygon points="{s}" fill="{fill}"{extra}/>'
+            return f'<polygon points="{s}" fill="{fill}"/>'
 
         for p in self.parts:
             wm, wg, _ = paper_terms(p.fill)
@@ -312,17 +306,16 @@ class Group:
                 gt, gu = round(255 * wgt), round(255 * wgt * (1 - RELIEF_T))
                 top = "#%02X%02X%02X" % (gt, gt, gt)
                 under = "#%02X%02X%02X" % (gu, gu, gu)
-            extra = f' opacity="{p.opacity}"' if p.opacity is not None else ""
             if p.relief:
                 out.append("<!-- paperscrape-relief -->")
-                out.append(poly(offset(p.points, *p.relief), under, extra))
-            out.append(poly(p.points, top, extra))
+                out.append(poly(offset(p.points, *p.relief), under))
+            out.append(poly(p.points, top))
         out.append("</svg>")
         return "\n".join(out)
 
 
 def render_rgba(svg):
-    return np.array(Image.open(io.BytesIO(raster.render_svg(svg).png_bytes)).convert("RGBA"))
+    return raster.render_svg(svg).pixels
 
 
 def crop_grid(arr):
@@ -348,8 +341,8 @@ MASK_SUFFIX = {"wall": "mw", "glass": "mg"}
 ROLE_KT = {"wall": "ADD_WALL", "glass": "ADD_GLASS"}
 
 
-def bases_for(kind, night=False):
-    return {"wall": WALL_NIGHT[kind] if night else WALL_DAY[kind], "glass": GLASS_NIGHT if night else GLASS_DAY}
+def bases_for(kind):
+    return {"wall": WALL_DAY[kind], "glass": GLASS_DAY}
 
 
 def decompose(g: Group, bases: dict, svg_dir: Path) -> list[Layer]:
@@ -451,8 +444,6 @@ class Building:
     family: str
     slots: list
     shadow_half: float
-    hues: list
-    sat_lift: float
 
     @property
     def kind(self):
@@ -552,11 +543,8 @@ def roofline_and_top(placed_layers) -> tuple[list, tuple]:
 
 
 # ------------------------------------------------------------------ production
-def build_concept(concept: str, buildings: dict, out: Path, extras=()):
-    """Renders each group once, writes SVG/PNG; returns (table, pieces, files).
-
-    `extras` are pieces that belong to no family -- `(piece, kind)` pairs -- rendered and declared like
-    any other, and listed in `pieces` but in no table row (none today)."""
+def build_concept(concept: str, buildings: dict, out: Path):
+    """Renders each group once, writes SVG/PNG; returns (table, pieces, files)."""
     svg_dir, png_dir = out / concept / "svg", out / concept / "png"
     for d in (svg_dir, png_dir):
         d.mkdir(parents=True, exist_ok=True)
@@ -573,7 +561,7 @@ def build_concept(concept: str, buildings: dict, out: Path, extras=()):
         renders the same pixels; anything else would ship one group's pixels under the other's
         coordinates."""
         ox, oy, _, _ = g.canvas()
-        return tuple((tuple((round(x - ox, 5), round(y - oy, 5)) for x, y in p.points), repr(p.fill), p.relief, p.opacity)
+        return tuple((tuple((round(x - ox, 5), round(y - oy, 5)) for x, y in p.points), repr(p.fill), p.relief)
                      for p in g.parts)
 
     def piece_entry(piece: Piece, kind):
@@ -633,10 +621,7 @@ def build_concept(concept: str, buildings: dict, out: Path, extras=()):
                 piece_entry(p, b.kind)
         table[family] = {"unitsTall": round(b.units_tall, 3), "shadowHalf": round(b.shadow_half, 1), "kind": b.kind,
                          "slots": [{"options": [p.name for p in s.options], "rmin": s.rmin, "rmax": s.rmax,
-                                    "heights": [p.name for p in s.heights]} for s in b.slots],
-                         "hues": b.hues, "satLift": b.sat_lift}
-    for piece, kind in extras:
-        piece_entry(piece, kind)
+                                    "heights": [p.name for p in s.heights]} for s in b.slots]}
     return table, pieces, files
 
 
@@ -682,99 +667,3 @@ def budget(concepts, files_by: dict, out: Path):
     (out / "budget.json").write_text(json.dumps(rep, indent=1))
     (out / "budget.md").write_text("\n".join(lines))
     return rep
-
-
-# ------------------------------------------------------------------ host compositor (preview)
-def instance_fraction(tile_x, depth, salt):
-    raw = tile_x * 7919.0 + depth * 7919.0 * 131.0 + salt
-    return raw - math.floor(raw)
-
-
-def shifted_colour(hexc, hue_deg, sat_lift):
-    import colorsys
-    r, g, b = [c / 255.0 for c in _rgb(hexc)]
-    h, l, s = colorsys.rgb_to_hls(r, g, b)
-    h = ((h * 360 + hue_deg) % 360) / 360.0
-    s = min(1.0, s + (1 - s) * sat_lift)
-    return _hex([c * 255 for c in colorsys.hls_to_rgb(h, l, s)])
-
-
-def stack_instance(table_entry, pieces, tile_x, depth):
-    """The Kotlin composer's hash path for an undealt slot: (piece, baseY, first window index). It
-    reads neither a dealt silhouette (SilhouetteDeal) nor a slot's heights, so a tower
-    comes out as its mid body; nothing in tools/ calls it, or [composite_instance], today."""
-    placed, base_y, wcount = [], 0.0, 0
-    for si, s in enumerate(table_entry["slots"]):
-        opt = min(int(instance_fraction(tile_x, depth, 3.7 * si + 11.3) * len(s["options"])), len(s["options"]) - 1)
-        span = s["rmax"] - s["rmin"] + 1
-        n = s["rmin"] + min(int(instance_fraction(tile_x, depth, 5.1 * si + 23.9) * span), span - 1)
-        for _ in range(n):
-            p = pieces[s["options"][opt]]
-            placed.append((p, base_y, wcount))
-            wcount += len(p["windows"])
-            base_y -= p["height"]
-    hue_i = min(int(instance_fraction(tile_x, depth, 41.7) * len(table_entry["hues"])), len(table_entry["hues"]) - 1)
-    return placed, table_entry["hues"][hue_i]
-
-
-def composite_instance(table_entry, pieces, png_dir, kind, night, winter, ppu, tile_x, depth, lit=None):
-    """Recomposes an instance the way the composer does (fixed source-over, summed masks), at the
-    authored resolution, then scales it down to screen scale. Returns (rgba premult float,
-    ox_px, oy_px) with the origin at the building's foot."""
-    placed, hue = stack_instance(table_entry, pieces, tile_x, depth)
-    wall = shifted_colour(WALL_NIGHT[kind] if night else WALL_DAY[kind], hue, table_entry["satLift"])
-    glass = GLASS_NIGHT if night else GLASS_DAY
-    if lit is not None:
-        glass = mix(GLASS_DAY, GLASS_NIGHT, lit)
-    cols = {"ADD_WALL": wall, "ADD_GLASS": glass}
-    xs, ys, sizes = [], [], {}
-    for p, by, _ in placed:
-        for role, name, x, y in p["parts"]:
-            if role in ("OCCUPANTS", "LAMP"):
-                continue
-            if name not in sizes:
-                sizes[name] = Image.open(png_dir / f"{name}.png").size
-            xs += [x, x + sizes[name][0] / UNIT]; ys += [by + y, by + y + sizes[name][1] / UNIT]
-    sh = table_entry["shadowHalf"]
-    xs += [-sh, sh]; ys += [-6, 6]
-    x0, y0 = math.floor(min(xs)) - 2, math.floor(min(ys)) - 2
-    Wp, Hp = (math.ceil(max(xs)) + 2 - x0) * UNIT, (math.ceil(max(ys)) + 2 - y0) * UNIT
-    buf = np.zeros((Hp, Wp, 4), dtype=np.float64)
-    # ground shadow
-    yy, xx = np.mgrid[0:Hp, 0:Wp]
-    cx, cy = (-x0) * UNIT, (-y0) * UNIT
-    ell = ((xx - cx) / (sh * UNIT)) ** 2 + ((yy - cy) / (5 * UNIT)) ** 2 <= 1
-    buf[ell, 3] = 46 / 255.0
-
-    def blit(name, x, y, mode, colour=None, alpha=1.0):
-        im = np.array(Image.open(png_dir / f"{name}.png").convert("RGBA")).astype(np.float64) / 255.0
-        h, w = im.shape[:2]
-        px, py = int(round((x - x0) * UNIT)), int(round((y - y0) * UNIT))
-        dst = buf[py:py + h, px:px + w]
-        if mode == "src":
-            a = im[:, :, 3:4] * alpha
-            dst[:, :, :3] = im[:, :, :3] * a + dst[:, :, :3] * (1 - a)
-            dst[:, :, 3:4] = a + dst[:, :, 3:4] * (1 - a)
-        else:
-            a = im[:, :, 3:4]
-            dst[:, :, :3] += a * (np.array(_rgb(colour)) / 255.0)[None, None, :]
-    for p, by, _ in placed:
-        for role, name, x, y in p["parts"]:
-            if role == "FIXED":
-                blit(name, x, by + y, "src")
-            elif role == "SNOW" and winter:
-                blit(name, x, by + y, "src")
-            elif role in ("ADD_WALL", "ADD_GLASS"):
-                blit(name, x, by + y, "add", cols[role])
-            elif role == "LAMP":
-                a = 60 / 255.0 + (90 / 255.0 if night else 0.0)
-                lx, ly = (x - x0) * UNIT, (by + y - y0) * UNIT
-                m = ((xx - lx) ** 2 + (yy - ly) ** 2) <= (6 * UNIT) ** 2
-                buf[m, :3] = buf[m, :3] * (1 - a) + np.array(_rgb("#FFD97A")) / 255.0 * a
-                buf[m, 3] = buf[m, 3] * (1 - a) + a
-                m = ((xx - lx) ** 2 + (yy - ly) ** 2) <= (2.6 * UNIT) ** 2
-                buf[m, :3] = np.array(_rgb("#FFD97A")) / 255.0; buf[m, 3] = 1.0
-    buf = np.clip(buf, 0, 1)
-    f = ppu / UNIT
-    im = Image.fromarray((buf * 255).astype(np.uint8), "RGBA").resize((max(1, round(Wp * f)), max(1, round(Hp * f))), Image.BILINEAR)
-    return np.array(im) / 255.0, -x0 * ppu, -y0 * ppu, placed, hue

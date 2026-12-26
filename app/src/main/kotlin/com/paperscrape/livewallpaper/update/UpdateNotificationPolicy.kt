@@ -115,29 +115,14 @@ object UpdateNotificationPolicy {
      * Whether the phone's own settings are what stops PaperScrape's notifications: the app's
      * notifications switched off, or the *Update available* channel turned off.
      *
-     * [appNotificationsEnabled] is `NotificationManagerCompat.areNotificationsEnabled`. Below API 33,
-     * and on 33+ while the permission is granted, false is exactly the user's switch in the app's
-     * notification page. **On 33+ with the permission [NotificationPermission.DENIED] it means one
-     * of two things, and [notifySwitchOn] -- *Notify me about new versions* as saved -- tells them
-     * apart:**
-     *
-     *  - **not asked yet.** A new install, or a user who never turned the switch on: the switch is
-     *    off, because the row asks for the permission *before* it stores "on", so a saved "on" and a
-     *    permission never granted cannot come from this app. Nothing is switched off in the phone's
-     *    settings, and turning the switch on asks. Not blocked;
-     *  - **taken away.** From Android 13, switching an app's notifications off in the phone's
-     *    settings revokes `POST_NOTIFICATIONS` (AOSP `NotificationManagerService`
-     *    `setNotificationsEnabledForPackage` -> `PermissionHelper.setNotificationPermission`, and
-     *    `areNotificationsEnabled` is `hasPermission`), so the switch stays on while the permission
-     *    becomes DENIED. Nothing would appear, and the row must say so. Blocked.
+     * [appNotificationsEnabled] is `NotificationManagerCompat.areNotificationsEnabled`: false where the user switched the
+     * app's notifications off, and, from API 33, while the permission is not granted -- never asked, or taken away: there,
+     * switching an app's notifications off in the phone's settings revokes `POST_NOTIFICATIONS` (AOSP
+     * `NotificationManagerService.setNotificationsEnabledForPackage` -> `PermissionHelper.setNotificationPermission`, and
+     * `areNotificationsEnabled` is `hasPermission`). [notifyRow] tells the two apart, by the switch as saved.
      */
-    fun blockedInPhoneSettings(
-        permission: NotificationPermission,
-        appNotificationsEnabled: Boolean,
-        channelTurnedOff: Boolean,
-        notifySwitchOn: Boolean,
-    ): Boolean = channelTurnedOff ||
-        (!appNotificationsEnabled && (permission != NotificationPermission.DENIED || notifySwitchOn))
+    fun blockedInPhoneSettings(appNotificationsEnabled: Boolean, channelTurnedOff: Boolean): Boolean =
+        channelTurnedOff || !appNotificationsEnabled
 
     /** Which line *Notify me about new versions* shows under its title. */
     enum class NotifyRowLine {
@@ -208,8 +193,7 @@ object UpdateNotificationPolicy {
      * the automatic check is on (the update job checks only with both switches on,
      * `UpdateCheckJobs.runOnce`); and the phone lets PaperScrape post -- the permission on Android 13+
      * ([mayPost]), the app's notifications and the *Update available* channel left on
-     * ([blockedInPhoneSettings] judged as if the switch were on, which is how [UpdateNotifier.post]
-     * judges). A switch that read the saved choice and the automatic check alone, and said the rest in the
+     * ([blockedInPhoneSettings], as [UpdateNotifier.post] judges). A switch that read the saved choice and the automatic check alone, and said the rest in the
      * line under it, would read on while no notification could arrive.
      *
      * **Whether PaperScrape is the wallpaper is not one of them**: the phone's job scheduler checks with
@@ -233,7 +217,7 @@ object UpdateNotificationPolicy {
             return NotifyRowState(false, enabled = false, NotifyRowLine.NEEDS_AUTOMATIC_CHECK, NotifyTap.NOTHING)
         }
         val phoneLetsItPost = mayPost(permission) &&
-            !blockedInPhoneSettings(permission, appNotificationsEnabled, channelTurnedOff, notifySwitchOn = true)
+            !blockedInPhoneSettings(appNotificationsEnabled, channelTurnedOff)
         if (notifySwitchOn && phoneLetsItPost) {
             return NotifyRowState(true, enabled = true, NotifyRowLine.DESCRIPTION, NotifyTap.TURN_OFF)
         }
@@ -303,5 +287,4 @@ object UpdateNotificationPolicy {
         isSnoozed(tagName, snoozedTag, snoozeUntilMillis, nowMillis) -> false
         else -> true
     }
-
 }

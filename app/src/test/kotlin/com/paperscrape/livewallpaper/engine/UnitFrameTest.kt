@@ -81,16 +81,15 @@ class UnitFrameTest {
         "sailboat" to "1/3 px of sailboat_hull and sailboat_sail",
         "flower" to "1/3 px of ground_flowers_bloom / ground_flowers_dry (one canvas, two drawings)",
         "pile" to "1/3 px of leaf_pile",
-        "lake" to "1/3 px of the lake band's own sprites",
-        "wave" to "1/3 px of wave_crest_body and wave_crest_foam, the crest's one canvas",
         "objectLocal" to "any scene object's own local units -- a bound over all of them, " +
             "never a length of one of them",
         "metres" to "a metre of the depicted world",
     )
 
     /**
-     * **The frame is declared by the name.** Longest matching prefix wins, so `HEAD_CAR_` resolves
-     * before `CAR_` and the seated bust is not read as a car. A constant that matches nothing here
+     * **The frame is declared by the name**: the prefix it starts with, so `HEAD_CAR_X_UNITS` is the
+     * seated bust's and not the car's (it does not start with `CAR_`). Where two prefixes nest the
+     * longest wins; none nests today. A constant that matches nothing here
      * has to be renamed or given an entry in [overrides] with its reason -- silence is not an
      * option: this is the part of way A that C needs to work at all.
      */
@@ -104,17 +103,12 @@ class UnitFrameTest {
         "POLICE_" to setOf("car"),
         // The ambulance (decision 121) is drawn from shapes in the cars' units, inside the car's transform.
         "AMBULANCE_" to setOf("car"),
-        "ESTATE_CABIN_" to setOf("car"),
-        "ESTATE_GLAZING_" to setOf("car"),
         "LIVERY_" to setOf("car"),
         // `VehicleScalePixelTest.TALLEST_CAR_UNITS` is the tallest car, not the tallest vehicle (the
         // fire engine has its own window there), and the frame it is measured in is the car's.
         "TALLEST_CAR_" to setOf("car"),
-        "DOOR_ACCESSORY_" to setOf("car"),
         "PERSON_" to setOf("walk"),
-        "PEDESTRIAN_" to setOf("walk"),
         "CHILD_" to setOf("walk"),
-        "HOUSE_" to setOf("building"),
         "CHRISTMAS_LIGHT_" to setOf("building"),
         // The chimney smoke's lengths, in the house piece's own frame -- the one its chimney's
         // point (`BuildingPiece.smokeX/smokeY`) is declared in (`ChimneySmoke`).
@@ -140,17 +134,13 @@ class UnitFrameTest {
         "SAILBOAT_" to setOf("sailboat"),
         "FLOWER_" to setOf("flower"),
         "PILE_" to setOf("pile"),
-        "LAKE_" to setOf("lake"),
-        "WAVE_" to setOf("wave"),
         // The preview scene's own canvas: three bare dimensions declared inside ThemePreviewScene.
         "WIDTH_" to setOf("preview"),
         "HEIGHT_" to setOf("preview"),
         "HORIZON_" to setOf("preview"),
-        // The card's own canvas again, for lengths whose quantity would otherwise read as a
-        // sprite's. `CARD_LAKE_BOTTOM_UNITS` is where the water's floor sits on the 320x240
-        // description, not a length of any lake sprite, and `LAKE_` above would have classified it
-        // as one -- an entry in the wrong frame is worse than no entry, because it makes a mixed
-        // expression look checked. Longest prefix wins, so this resolves before `CAR_`.
+        // The card's own canvas again: `CARD_LAKE_BOTTOM_UNITS` is where the water's floor sits on the
+        // 320x240 description, not a length of any lake sprite. Without this entry the `CARD_` names
+        // start with no prefix here and fail `every length constant declares its frame`.
         "CARD_" to setOf("preview"),
     )
 
@@ -705,8 +695,8 @@ class UnitFrameTest {
             ?.second
     }
 
-    // `_UNITS_WIDE` is the fourth: `WAVE_UNITS_WIDE` is a length in the wave's own frame, and a scan
-    // that missed it would leave the blind spot this test exists to close.
+    // A constant named only `UNITS_TALL` or `UNITS_WIDE` (`WaveCrests`, `ScarecrowTable`, `VehicleShapeTable`) is a length in
+    // its own object's frame and says it by its object, not by its name: this scan does not see it.
     private fun isUnitName(name: String): Boolean =
         name.endsWith("_UNITS") || name.endsWith("_UNITS_TALL") ||
             name.endsWith("_UNITS_LONG") || name.endsWith("_UNITS_WIDE")

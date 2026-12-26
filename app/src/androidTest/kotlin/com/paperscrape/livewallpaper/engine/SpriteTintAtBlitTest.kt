@@ -18,8 +18,7 @@ import org.junit.runner.RunWith
  * are the call sites *restated* -- a hand copy, kept in step by hand -- so the failure it cannot
  * see is a call site that starts multiplying a finished sprite by a colour: the artwork it reads
  * is unchanged, both of its assertions still hold, and the scene quietly draws two hues
- * compounded. That is the same defect the V2 asset set would have caused, and the same one the
- * lake decorations shipped in its mirror image.
+ * compounded; or, the mirror image, a call site that stops tinting a mask and draws it white.
  *
  * This closes it from the other side. The scene is driven through a recording canvas, every blit
  * is caught with the tint it was given, and the sprite's own pixels then say which rule applies:
@@ -28,33 +27,24 @@ import org.junit.runner.RunWith
  *    only darken, so a *coloured* tint applied to a sprite that carries its own colours shifts
  *    them -- a green frond times an autumn orange is mud.
  *  * **a mask must never be blitted with the identity.** White is the `MULTIPLY` identity, so a
- *    mask drawn with it renders as the white silhouette `dolphin_body` and `sailboat_hull`
- *    shipped as.
+ *    mask drawn with it renders as a white silhouette.
  *
  * Neither rule needs a list of names: the artwork decides which of the two a sprite is, and the
  * recorder says what was done to it. A sprite that changes class and whose call site does not
  * move with it fails here whichever way round the change was made.
  *
- * ### v5.1: "or with a neutral grey", and why that is a sharpening rather than a hole
+ * ### "Or with a neutral grey": a shade, not a tint
  *
- * The first rule used to read "must be blitted with the identity", full stop, and its own
- * justification gave two consequences of a non-white tint as though they were one thing:
- * *"darkens or shifts them"*. They are not one thing, and the v5.1 palms are the case that
- * separated them.
+ * A non-white tint can darken the artwork or shift its colours, and only the second is a defect.
+ * Fixed art carries no tint to interpolate between a category's day and night colours, so the hour
+ * reaches it as a **shade**: `SpriteBlitter.draw` takes a neutral grey saying how much light is on
+ * the artwork, and `SceneColour.neutralShade` derives it from the object's own day/night pair.
  *
- * Fixed art carries no tint to interpolate between a category's day and night colours, so until
- * v5.1 nothing in the scene could tell a fixed-art sprite what hour it was and the palms came out
- * of midnight at exactly the value they came out of noon. `SpriteBlitter.draw` now takes a
- * **shade** -- a neutral grey saying how much light is on the artwork -- and `SceneColour`
- * derives it from the object's own day/night pair. That is a multiply by something other than
- * white, and it is the first one in the library.
- *
- * **What the rule was protecting survives untouched.** A neutral grey scales all three channels by
- * the same factor: every ratio between the sprite's own colours is preserved exactly, which is
- * the whole of what "the artwork keeps its colours" means, and the same green frond times an
- * autumn orange is still caught because an autumn orange is not neutral. What is no longer caught
- * is a sprite being *darkened uniformly*, which is not a defect -- it is the thing the shade was
- * added to express.
+ * **What the first rule protects survives it.** A neutral grey scales all three channels by the
+ * same factor: every ratio between the sprite's own colours is preserved exactly, which is the
+ * whole of what "the artwork keeps its colours" means, and the same green frond times an autumn
+ * orange is still caught because an autumn orange is not neutral. What is not caught is a sprite
+ * being *darkened uniformly*, which is not a defect -- it is what the shade expresses.
  *
  * ### The one tint finished art takes: the snow's colour on the lying snow
  *
@@ -65,10 +55,9 @@ import org.junit.runner.RunWith
  * library names `…snow…` (`*_snow_fx`, `tree_canopy_snowcap`, `tree_fir_snow`, `snow_pile`, `car_body_*_snow`). Any
  * other colour on them, or the snow's colour on anything else, still fails.
  *
- * **Deliberately still nameless.** Exempting the four palm sprites by name would have been the
- * smaller edit and the wrong one: it would say "these four may compound hues", which is not true
- * of them and not what changed. The property is what changed, so the property is what this
- * states.
+ * **No list of names for the shade.** Exempting the shaded sprites by name would say "these may
+ * compound hues", which is not true of them: what allows a neutral grey is a property of the tint,
+ * so the property is what this states.
  */
 @RunWith(AndroidJUnit4::class)
 class SpriteTintAtBlitTest {
@@ -211,7 +200,7 @@ class SpriteTintAtBlitTest {
             bottomColor: Int,
         ) = Unit
         override fun drawRadialGlow(cx: Float, cy: Float, radius: Float, color: Int, centerAlpha: Int) = Unit
-        // A sprite cut to a box (v5.12, a person walking out of a window) is recorded as the blit it is.
+        // A sprite cut to a box (a person walking out of a window) is recorded as the blit it is.
         override fun drawSpriteClipped(
             resId: Int,
             source: SpriteSource,

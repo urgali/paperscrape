@@ -21,7 +21,6 @@ import math
 import re
 import sys
 import unittest
-from collections import deque
 from pathlib import Path
 
 import numpy as np
@@ -30,9 +29,11 @@ from PIL import Image
 TOOL_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(TOOL_ROOT))
 sys.path.insert(0, str(TOOL_ROOT / "halloween"))
+sys.path.insert(0, str(TOOL_ROOT / "tests"))
 
 import build_halloween_deco as deco  # noqa: E402
-from paperscrape_assets.raster import render_svg, same_output  # noqa: E402
+from _two_px import colour_mask, crisp_image, grow, narrowest_piece, pieces, squares, table_value  # noqa: E402
+from paperscrape_assets.raster import same_output  # noqa: E402
 
 PX = 3
 ENGINE = TOOL_ROOT.parent.parent / "app/src/main/kotlin/com/paperscrape/livewallpaper/engine"
@@ -58,87 +59,6 @@ def farthest_px_per_unit() -> float:
     return metres * metre / units * perspective * (1.0 - c("SIZE_VARIATION_SPREAD") / 2)
 
 
-def crisp(svg: str) -> Image.Image:
-    return Image.open(io.BytesIO(render_svg(svg.replace("<svg ", '<svg shape-rendering="crispEdges" ', 1)).png_bytes)).convert("RGBA")
-
-
-def pieces(m):
-    seen = np.zeros_like(m)
-    H, W = m.shape
-    out = []
-    for y, x in zip(*(a.tolist() for a in np.nonzero(m))):
-        if seen[y, x]:
-            continue
-        q = deque([(y, x)])
-        seen[y, x] = True
-        pts = []
-        while q:
-            a, b = q.popleft()
-            pts.append((a, b))
-            for c, d in ((a + 1, b), (a - 1, b), (a, b + 1), (a, b - 1)):
-                if 0 <= c < H and 0 <= d < W and m[c, d] and not seen[c, d]:
-                    seen[c, d] = True
-                    q.append((c, d))
-        out.append(pts)
-    return out
-
-
-def squares(m, k):
-    """True at the top-left corner of every k x k square lying wholly inside [m]."""
-    H, W = m.shape
-    out = np.zeros((H, W), dtype=bool)
-    if H < k or W < k:
-        return out
-    c = np.zeros((H + 1, W + 1), dtype=np.int64)
-    c[1:, 1:] = np.cumsum(np.cumsum(m.astype(np.int64), 0), 1)
-    out[:H - k + 1, :W - k + 1] = (c[k:, k:] - c[:-k, k:] - c[k:, :-k] + c[:-k, :-k]) == k * k
-    return out
-
-
-def largest_square(m, pts):
-    """The side of the largest upright square the piece [pts] of [m] holds, in px."""
-    lo, hi = 0, 64
-    while lo < hi:
-        k = (lo + hi + 1) // 2
-        ok = squares(m, k)
-        if any(ok[p] for p in pts):
-            lo = k
-        else:
-            hi = k - 1
-    return lo
-
-
-def narrowest_piece(image, smallest=12):
-    """The smallest of the largest squares the pieces of one colour of [image] hold (pieces under [smallest] px left out)."""
-    a = np.array(image).astype(np.int64)
-    opaque = a[:, :, 3] == 255
-    keys = (a[:, :, 0] << 16) | (a[:, :, 1] << 8) | a[:, :, 2]
-    out = 1 << 30
-    for key in np.unique(keys[opaque]):
-        m = opaque & (keys == key)
-        for pts in pieces(m):
-            if len(pts) >= smallest:
-                out = min(out, largest_square(m, pts))
-    return out
-
-
-def grow(m, r):
-    out = m.copy()
-    for _ in range(r):
-        p = np.pad(out, 1, constant_values=False)
-        out = (p[1:-1, 1:-1] | p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:])
-    return out
-
-
-def colour_mask(a, colour):
-    rgb = np.array([int(colour[i:i + 2], 16) for i in (1, 3, 5)])
-    return (np.abs(a[:, :, :3].astype(int) - rgb).sum(axis=2) == 0) & (a[:, :, 3] == 255)
-
-
-def table_value(text, name):
-    return float(re.search(rf"const val {name} = (-?[0-9.]+)f", text).group(1))
-
-
 class HalloweenDecorationsTest(unittest.TestCase):
 
     @classmethod
@@ -147,7 +67,7 @@ class HalloweenDecorationsTest(unittest.TestCase):
         cls.kt = cls.out[deco.TABLE].decode()
         cls.t = {n: table_value(cls.kt, n) for n in ("WEB_X", "WEB_Y", "PUMPKIN_X", "PUMPKIN_Y", "PUMPKIN_LIGHT_X", "PUMPKIN_LIGHT_Y",
                                                       "DECORATION_BAND_UNITS")}
-        cls.crisp = {n: crisp(cls.out[deco.SVG_DIR / f"{n}.svg"].decode()) for n in deco.NAMES}
+        cls.crisp = {n: crisp_image(cls.out[deco.SVG_DIR / f"{n}.svg"].decode()) for n in deco.NAMES}
         day = cls.crisp["deco_jack_o_lantern"]
         cls.light = Image.new("RGBA", day.size, (0, 0, 0, 0))
         cls.light.alpha_composite(cls.crisp["deco_jack_o_lantern_light"], (int(round((cls.t["PUMPKIN_LIGHT_X"] - cls.t["PUMPKIN_X"]) * PX)),
@@ -204,7 +124,7 @@ class HalloweenDecorationsTest(unittest.TestCase):
         h = re.search(r'<svg[^>]* height="([0-9.]+)"', svg).group(1)
         svg = re.sub(r'(<svg[^>]*?) width="[0-9.]+"', rf'\1 width="{float(w) * k:g}"', svg, count=1)
         svg = re.sub(r'(<svg[^>]*?) height="[0-9.]+"', rf'\1 height="{float(h) * k:g}"', svg, count=1)
-        web = colour_mask(np.array(crisp(svg)), deco.WEB)
+        web = colour_mask(np.array(crisp_image(svg)), deco.WEB)
         scale = PX * k
 
         def across(point, normal):
@@ -315,14 +235,6 @@ class HalloweenDecorationsTest(unittest.TestCase):
         run = int(np.argmax(np.diff(rows) > 1)) + 1 if (np.diff(rows) > 1).any() else len(rows)
         thread = deco.WEB_THREAD * PX
         self.assertLessEqual(abs(run - thread), 1.5, f"the eave's thread is {run} px tall, the thread is {thread:.1f}")
-
-    def test_every_sprite_is_on_the_grid(self):
-        # The PNGs as shipped, read off the disk: the generator writes them on the grid by construction, a hand-edited or
-        # re-exported one need not be.
-        for name in deco.NAMES:
-            image = Image.open(deco.RES / f"{name}.png")
-            with self.subTest(sprite=name):
-                self.assertEqual((0, 0), (image.width % PX, image.height % PX))
 
 
 if __name__ == "__main__":

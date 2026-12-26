@@ -11,12 +11,12 @@ import kotlin.math.sin
  * shadow under them, rest there [REST_SECONDS] and fade.
  *
  * The flight, the drop's rhythm, the start at the presents behind Santa, the fall's path and its 1.6 to 2.1 s are
- * [SantaSleighEffect]'s, unchanged. A gift's shape, paper and size come from its own fall's length and its colour draw, so
- * no draw more is taken from [SceneRandom.source] and the flights stay what they were. The gifts under the trees are
- * another drawing, untouched.
+ * [SantaSleighEffect]'s. A gift's shape, paper and size come from its own fall's length and its colour draw, so drawing a
+ * gift takes nothing from [SceneRandom.source] and no flight depends on how its gifts look. The presents under the firs
+ * are another drawing.
  *
  * Every piece is a rectangle, an oval, a disc or a triangle (no fan of a concave outline on the GPU); the thinnest, the
- * ribbon and the stripes, is 2 px. Nothing is allocated per frame.
+ * ribbon and the stripes, are given [MIN_DETAIL_PX] at least. Nothing is allocated per frame.
  */
 internal object FallingGiftDrawer {
     /** How long a gift rests on the pavement once landed, in seconds, the last [FADE_SECONDS] of it fading. */
@@ -90,9 +90,9 @@ internal object FallingGiftDrawer {
         // The bow: two loops (triangles turned outwards) and a knot.
         val top = if (round) -hh * 0.7f else -hh
         val b = maxOf(w, hh) * 0.55f
-        bow.reset(); bow.moveTo(0f, top); bow.lineTo(-b, top - b * 0.75f); bow.lineTo(-b * 0.9f, top + b * 0.05f); bow.close()
+        bow.moveTo(0f, top); bow.lineTo(-b, top - b * 0.75f); bow.lineTo(-b * 0.9f, top + b * 0.05f); bow.close()
         canvas.drawShape(bow, p)
-        bow.reset(); bow.moveTo(0f, top); bow.lineTo(b, top - b * 0.75f); bow.lineTo(b * 0.9f, top + b * 0.05f); bow.close()
+        bow.moveTo(0f, top); bow.lineTo(b, top - b * 0.75f); bow.lineTo(b * 0.9f, top + b * 0.05f); bow.close()
         canvas.drawShape(bow, p)
         p.color = faded(shade(ribbon, 0.78f), fade)
         canvas.drawCircle(0f, top - b * 0.12f, maxOf(r * 1.1f, 1.2f), p)

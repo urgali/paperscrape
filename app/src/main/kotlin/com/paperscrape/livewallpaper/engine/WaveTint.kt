@@ -106,13 +106,16 @@ internal object WaveTint {
         return nightGap + (dayGap - nightGap) * d
     }
 
-    /** `colour` carried toward black or white until its luma reaches `target`. */
+    /**
+     * `colour` carried toward black or white until its luma reaches `target`, by [SceneColour.blendArgb], which is
+     * `ColorUtils.blendARGB` cast for cast (`SceneColourBlendTest`).
+     */
     fun carryTo(colour: Int, colourLuma: Float, target: Float): Int {
         if (target <= colourLuma) {
             val t = if (colourLuma <= 0f) 1f else ((colourLuma - target) / colourLuma).coerceIn(0f, 1f)
-            return androidx.core.graphics.ColorUtils.blendARGB(colour, 0xFF000000.toInt(), t)
+            return SceneColour.blendArgb(colour, 0xFF000000.toInt(), t)
         }
         val t = if (colourLuma >= 255f) 0f else ((target - colourLuma) / (255f - colourLuma)).coerceIn(0f, 1f)
-        return androidx.core.graphics.ColorUtils.blendARGB(colour, 0xFFFFFFFF.toInt(), t)
+        return SceneColour.blendArgb(colour, 0xFFFFFFFF.toInt(), t)
     }
 }

@@ -12,14 +12,14 @@ package com.paperscrape.livewallpaper.engine
  * renderer -- it is arithmetic on four numbers and a colour -- so it lives where both can call it,
  * and the blend is [SceneColour.blendArgb], which is `ColorUtils.blendARGB` channel for channel and
  * cast for cast (`SceneColourBlendTest`) without the call into `android.graphics.Color` that the
- * JVM suite cannot make. The colour the renderer draws is the colour it drew before, to the bit.
+ * JVM suite cannot make.
  */
 internal object PrecipitationContrast {
 
     /**
-     * Rec. 601 luma of [color]'s RGB, the weighting the rule is stated in: the same integer weights
-     * as the renderer's own `rec601Luma` (the rain, the waterline and the waves) and
-     * [StormAtmosphere.dim]. The gallery card's rain reads it here (`ThemePreviewScenes.cardRainColour`).
+     * Rec. 601 luma of [color]'s RGB, the weighting the rule is stated in: the one definition the renderer reads for
+     * the rain, the waterline and the waves, [StormAtmosphere.dim] for the weather's greying, and the gallery card for
+     * its rain (`ThemePreviewScenes.cardRainColour`).
      */
     fun rec601Luma(color: Int): Float {
         val r = (color shr 16) and 0xFF
@@ -52,9 +52,8 @@ internal object PrecipitationContrast {
      * where the rain was already fine is carried along with the height where it was not.
      *
      * The direction is the cheaper of the two, priced by how far each has to carry the colour. A
-     * drop already clear of the whole band returns [base] unchanged and is therefore bit-identical
-     * to what v4.26 drew — which is what lets the golden set move only on the scenes where the sky
-     * and the rain actually collided.
+     * drop already clear of the whole band returns [base] unchanged, so the rain's colour moves only
+     * where the sky and the rain collide.
      */
     fun standOffFromSky(
         base: Int,

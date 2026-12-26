@@ -10,15 +10,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * [WeatherApiComProvider], the provider that replaced Visual Crossing in v3.7.
+ * [WeatherApiComProvider].
  *
- * **What makes this suite different from the one it replaces.** Visual Crossing's parser was tested
- * against fixtures assembled by hand from prose documentation, with no way to check the mapping was
- * complete or correct — deferred item **D8**. WeatherAPI.com publishes its condition vocabulary as
- * machine-readable JSON, that file is committed verbatim at
- * `src/test/resources/weather/weatherapi-conditions.json`, and
- * `every published condition code is mapped` walks all 60 entries. A code the provider adds, or one this
- * table forgets, is a test failure rather than a silent `UNKNOWN` on somebody's wallpaper.
+ * **The mapping is checked against the provider's own vocabulary.** WeatherAPI.com publishes its condition codes as
+ * machine-readable JSON, that file is committed verbatim at `src/test/resources/weather/weatherapi-conditions.json`, and
+ * `every published condition code is mapped` walks all 60 entries. A code the provider adds, or one this table forgets,
+ * is a test failure rather than a silent `UNKNOWN` on somebody's wallpaper.
  *
  * No test here touches the network. Every response body is a literal.
  */
@@ -84,11 +81,11 @@ class WeatherApiComProviderTest {
             val namesFrozen = listOf("snow", "sleet", "blizzard", "ice pellets").any { lower.contains(it) }
             val namesLiquid = listOf("rain", "drizzle").any { lower.contains(it) } && !namesFrozen
             // "Freezing fog" is an obscuration, not something falling and freezing on contact --
-            // which is why this needs the liquid to be named too, and why the crude
-            // `contains("freezing")` this test first used was wrong about code 1147.
+            // which is why this needs the liquid to be named too: `contains("freezing")` alone
+            // would call code 1147 freezing rain.
             val namesFreezing = lower.contains("freezing") && namesLiquid
             when {
-                namesFreezing && !namesFrozen ->
+                namesFreezing ->
                     assertEquals("code $code ($text)", WeatherCondition.FREEZING_RAIN, resolved)
                 namesFrozen ->
                     assertTrue(
@@ -156,7 +153,6 @@ class WeatherApiComProviderTest {
         assertEquals(75, observation.cloudCoverPercent)
         assertEquals(1.4, observation.precipitationMm!!, 0.0001)
         assertEquals(WeatherCondition.RAIN, observation.condition)
-        assertEquals(WeatherProviderId.WEATHER_API_COM, observation.source)
     }
 
     /**
@@ -221,12 +217,6 @@ class WeatherApiComProviderTest {
 
     // -- key handling ------------------------------------------------------------------------------
 
-    @Test
-    fun `the provider declares that it needs a key`() {
-        assertTrue(WeatherApiComProvider.requiresApiKey)
-        assertEquals(WeatherProviderId.WEATHER_API_COM, WeatherApiComProvider.id)
-    }
-
     /** No key means no request at all, not a request that is known to be rejected. */
     @Test
     fun `a blank key reports MissingApiKey without calling out`() = runBlocking {
@@ -240,7 +230,7 @@ class WeatherApiComProviderTest {
         val url = WeatherApiComProvider.requestUrl(43.77925, 11.24626, "KEY")
         assertTrue(url, url.startsWith("https://api.weatherapi.com/v1/current.json?"))
         assertTrue(url, url.contains("key=KEY"))
-        // Rounded to two decimals on the way out -- SEC-05, see WeatherRequest.coordinate.
+        // Rounded to two decimals on the way out (`WeatherRequest.coordinate`).
         assertTrue(url, url.contains("q=43.78,11.25"))
         // Air quality is extra payload the scene has no use for.
         assertTrue(url, url.contains("aqi=no"))

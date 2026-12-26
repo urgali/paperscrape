@@ -7,6 +7,8 @@ import com.paperscrape.livewallpaper.engine.BACKUP_SCHEMA_BEFORE_THE_FIELD
 import com.paperscrape.livewallpaper.engine.CUSTOM_THEME_SCHEMA_VERSION
 import com.paperscrape.livewallpaper.engine.CustomThemeEntry
 import com.paperscrape.livewallpaper.engine.SceneCustomization
+import com.paperscrape.livewallpaper.engine.SeasonalCalendar
+import com.paperscrape.livewallpaper.engine.refusedBySettings
 import com.paperscrape.livewallpaper.engine.UnreadableThemeEntry
 import com.paperscrape.livewallpaper.engine.customThemeEntryFromJson
 import com.paperscrape.livewallpaper.engine.sceneCustomizationFromJson
@@ -16,7 +18,6 @@ import com.paperscrape.livewallpaper.engine.clothesCalendarFromJson
 import com.paperscrape.livewallpaper.engine.themeKnownAs
 import com.paperscrape.livewallpaper.engine.toJson
 import com.paperscrape.livewallpaper.engine.toJsonString
-import com.paperscrape.livewallpaper.location.DeviceLocationKind
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -35,8 +36,8 @@ import org.json.JSONTokener
  *    build cannot read (a newer build's), as the store keeps them, byte for byte.
  *
  * It deliberately does **not** carry the updater's state (a pending download is not a setting and
- * a restored one would point at a version this install may not want), the resolved GPS fix or its
- * times (a cache of where the phone was, not a choice, and restoring one onto another device
+ * a restored one would point at a version this install may not want), the resolved GPS fix or when
+ * it was taken (a cache of where the phone was, not a choice, and restoring one onto another device
  * would place it somewhere it has never been), the settings page's last "update now" (an event
  * for this phone's wallpaper, not a setting), or the live-weather status line (a runtime result).
  * Nothing here is a file path, a cache, a log or a credential belonging to the project.
@@ -138,7 +139,7 @@ data class AppBackup(
     companion object {
         /**
          * This document's schema. Bump when a field changes meaning; adding one does not need it,
-         * because a reader fills anything absent from the running defaults.
+         * because a reader fills an absent setting from the running defaults (an absent calendar is the factory's).
          */
         const val SCHEMA_VERSION = 1
 
@@ -154,13 +155,13 @@ data class AppBackup(
         const val MAX_CALENDAR_CHARS = 4_096
 
         /**
-         * The longest place name and API key an import accepts; a longer one in a file leaves the setting as it was.
+         * The longest place name and API key the app keeps: a longer one is cut to this many characters (`keptText`) where it
+         * is written, where the store is read and where a backup is read, so a backup gives back whatever the app kept.
          *
-         * The app's own limit too: the place's name and the three keys are kept to this many characters when they are
-         * written (`keptText`), so a backup gives back whatever the app kept. A ceiling far above anything typed or found
-         * there (a key is a few dozen characters; a place found by the search is its name and its country), and it keeps
-         * out a file padded to megabytes, whose text the preferences would read again at every change of a setting. It is
-         * the holiday calendar's ceiling too ([MAX_CALENDAR_CHARS]): the four texts add 16 384 characters at most.
+         * A ceiling far above anything typed or found there (a key is a few dozen characters; a place found by the search is
+         * its name and its country), and it keeps out a file padded to megabytes, whose text the preferences would read again
+         * at every change of a setting. It is the holiday calendar's ceiling too ([MAX_CALENDAR_CHARS]): the four texts add
+         * 16 384 characters at most.
          */
         const val MAX_TEXT_SETTING_CHARS = 4_096
 
@@ -196,8 +197,7 @@ data class AppBackup(
                 paperGrain = settings.paperGrain,
                 scrollSpeed = settings.scrollSpeed,
                 autoThemeByDate = settings.autoThemeByDate,
-                seasonalCalendarJson =
-                    if (settings.seasonalCalendar.isFactory) "" else settings.seasonalCalendar.toJsonString(),
+                seasonalCalendarJson = calendarAsTheBackupWritesIt(settings.seasonalCalendar),
                 clothesCalendar = settings.clothesCalendar,
             ),
             themeCustomizations = settings.themeCustomizations,
@@ -337,6 +337,17 @@ private const val UNREADABLE_THEMES_KEY = "unreadableThemes"
  * from a later build still restores everything this build knows about — but a *newer schema
  * version* is refused, because "ignore what you don't know" is only safe when the fields you do
  * know still mean what they meant.
+ *
+ * Each setting is read within the limits of its control (decision 162 and its extension), a value outside them as the
+ * control would write it, one that is no value as [defaults] (the phone's own settings, on a restore) has it: *Parallax
+ * strength* and *Scroll speed* within their sliders ([WallpaperSettings.keptParallaxStrength],
+ * [WallpaperSettings.keptScrollSpeed]); the *Location* pair as its choice reads it, the device's where both are on
+ * ([WallpaperSettings.keptCustomLocation]); a coordinate that is no place as [defaults] has it
+ * ([WallpaperSettings.keptLatitude]); a holiday calendar the settings screen would refuse as [defaults]'s ([readCalendar]);
+ * the fixed hour at the nearest whole hour ([WallpaperSettings.keptFixedHour]); the weather provider as the page shows it
+ * ([WallpaperSettings.keptWeatherProviderId]); the device's location kind as the page writes it
+ * ([WallpaperSettings.keptDeviceLocationKind]); the place's name and the three keys cut as their fields cut them
+ * ([keptText]). The themes' customizations are read within their controls too ([sceneCustomizationFromJson]).
  */
 fun parseAppBackup(raw: String?, defaults: WallpaperSettings = WallpaperSettings()): BackupParseResult {
     if (raw.isNullOrBlank()) return BackupParseResult.Failed(BackupImportError.NotJson)
@@ -355,6 +366,7 @@ fun parseAppBackup(raw: String?, defaults: WallpaperSettings = WallpaperSettings
 
     val s = root.optJSONObject("settings")
         ?: return BackupParseResult.Failed(BackupImportError.Malformed("settings"))
+    val useDeviceLocation = s.optBoolean("useLocationForSunTimes", defaults.useLocationForSunTimes)
 
     val customizations = HashMap<String, SceneCustomization>()
     // Read once the backup's own themes are, below: a customization written without its public buildings'
@@ -369,8 +381,8 @@ fun parseAppBackup(raw: String?, defaults: WallpaperSettings = WallpaperSettings
 
     val overrides = HashMap<String, CustomThemeEntry>()
     // The embedded theme entries are in whatever schema the app that wrote this backup used. A
-    // backup that records no version came from an app at schema 3 (every app that wrote backups
-    // without the field was at 3), so absent means 3: not the legacy 0, which would re-run
+    // backup that records no version holds entries at schema 3 (every backup written without the
+    // field is at 3), so absent means 3: not the legacy 0, which would re-run
     // 1 -> 2 and corrupt every object's scale, and not current, which would skip the 3 -> 4
     // repair and the 4 -> 5 school. See migrateEmbeddedCustomThemes.
     migrateEmbeddedCustomThemes(
@@ -414,15 +426,15 @@ fun parseAppBackup(raw: String?, defaults: WallpaperSettings = WallpaperSettings
     }
 
     for ((id, entry) in customizationEntries) {
-        val theme = overrides[id]?.theme ?: customThemes.firstOrNull { it.id == id }?.theme ?: themeKnownAs(id)
+        val source = overrides[id] ?: customThemes.firstOrNull { it.id == id }
+        val theme = source?.theme ?: themeKnownAs(id)
         // `runCatching` for the same reason as the two blocks above: no call in either parser is
         // unguarded, because an exception thrown by a reader downstream would otherwise turn a
         // wrong value in the file into a closed settings screen. What it catches is a
         // `birds.colors` entry that is not an object (`getJSONObject` in
         // `sceneCustomizationFromJson`), and it is here so a throwing accessor added downstream
         // gets a refused document instead of a vanished app.
-        val layout = overrides[id]?.layout ?: customThemes.firstOrNull { it.id == id }?.layout
-        customizations[id] = runCatching { sceneCustomizationFromJson(entry, theme, layout) }.getOrNull()
+        customizations[id] = runCatching { sceneCustomizationFromJson(entry, theme, source?.layout) }.getOrNull()
             ?: return BackupParseResult.Failed(BackupImportError.Malformed("themeCustomizations.$id"))
     }
 
@@ -434,34 +446,60 @@ fun parseAppBackup(raw: String?, defaults: WallpaperSettings = WallpaperSettings
             settings = AppBackup.BackupSettings(
                 themeId = s.optString("themeId", defaults.themeId),
                 syncWithRealTime = s.optBoolean("syncWithRealTime", defaults.syncWithRealTime),
-                useLocationForSunTimes = s.optBoolean("useLocationForSunTimes", defaults.useLocationForSunTimes),
-                useCustomLocation = s.optBoolean("useCustomLocation", defaults.useCustomLocation),
-                deviceLocationKind = s.optString("deviceLocationKind", defaults.deviceLocationKind.storageId),
+                useLocationForSunTimes = useDeviceLocation,
+                useCustomLocation = WallpaperSettings.keptCustomLocation(
+                    useDeviceLocation,
+                    s.optBoolean("useCustomLocation", defaults.useCustomLocation),
+                ),
+                // An id no choice of the page writes reads as network's, as the store is read (decision 162).
+                deviceLocationKind = WallpaperSettings.keptDeviceLocationKind(
+                    s.optString("deviceLocationKind", defaults.deviceLocationKind.storageId),
+                ),
                 // The five numbers here go through `optFinite` like every number in the theme half.
                 // Read raw, a "NaN" or a 1e300 would be accepted and stored in the preferences, and
                 // from then on every "Export backup" would fail with "Could not save the backup:
-                // Forbidden numeric value" -- `JSONObject.put` refuses non-finite values.
-                customLocationLatitude = s.optFinite("customLocationLatitude", defaults.customLocationLatitude),
-                customLocationLongitude = s.optFinite("customLocationLongitude", defaults.customLocationLongitude),
+                // Forbidden numeric value" -- `JSONObject.put` refuses non-finite values. A coordinate
+                // that is no place (latitude 95) reads as one that is no number, each on its own.
+                customLocationLatitude = WallpaperSettings.keptLatitude(
+                    s.optFinite("customLocationLatitude", defaults.customLocationLatitude),
+                    defaults.customLocationLatitude,
+                ),
+                customLocationLongitude = WallpaperSettings.keptLongitude(
+                    s.optFinite("customLocationLongitude", defaults.customLocationLongitude),
+                    defaults.customLocationLongitude,
+                ),
                 customLocationLabel = s.optTextSetting("customLocationLabel", defaults.customLocationLabel),
                 liveWeatherEnabled = s.optBoolean("liveWeatherEnabled", defaults.liveWeatherEnabled),
                 liveWeatherApiKey = s.optTextSetting("liveWeatherApiKey", defaults.liveWeatherApiKey),
-                weatherProviderId = s.optString("weatherProviderId", defaults.weatherProviderId),
+                // An id no choice of the page writes reads as the default's, as the store is read (decision 162).
+                weatherProviderId = WallpaperSettings.keptWeatherProviderId(
+                    s.optString("weatherProviderId", defaults.weatherProviderId),
+                ),
                 weatherApiComApiKey = s.optTextSetting("weatherApiComApiKey", defaults.weatherApiComApiKey),
                 openWeatherApiKey = s.optTextSetting("openWeatherApiKey", defaults.openWeatherApiKey),
                 automaticUpdateCheckEnabled = s.optBoolean("automaticUpdateCheckEnabled", defaults.automaticUpdateCheckEnabled),
                 updateNotificationsEnabled = s.optBoolean("updateNotificationsEnabled", defaults.updateNotificationsEnabled),
-                fixedHour = s.optFinite("fixedHour", defaults.fixedHour),
-                parallaxStrength = s.optFinite("parallaxStrength", defaults.parallaxStrength),
+                // At the nearest whole hour, as the store is read (decision 162).
+                fixedHour = WallpaperSettings.keptFixedHour(s.optFinite("fixedHour", defaults.fixedHour), defaults.fixedHour),
+                // Kept within its limits, as the store is read (decision 162).
+                parallaxStrength = WallpaperSettings.keptParallaxStrength(
+                    s.optFinite("parallaxStrength", defaults.parallaxStrength),
+                    defaults.parallaxStrength,
+                ),
                 scrollBackground = s.optBoolean("scrollBackground", defaults.scrollBackground),
                 swipeScroll = s.optBoolean("swipeScroll", defaults.swipeScroll),
-                // Absent in a backup written without it: on, as the setting is for whoever has never touched it.
+                // Absent in a backup written without it: read as [defaults] has it -- this phone's own setting on a
+                // restore, on in a preview.
                 paperGrain = s.optBoolean("paperGrain", defaults.paperGrain),
-                scrollSpeed = s.optFinite("scrollSpeed", defaults.scrollSpeed),
+                // Kept within its slider, as the store is read (extends decision 162).
+                scrollSpeed = WallpaperSettings.keptScrollSpeed(
+                    s.optFinite("scrollSpeed", defaults.scrollSpeed),
+                    defaults.scrollSpeed,
+                ),
                 autoThemeByDate = s.optBoolean("autoThemeByDate", defaults.autoThemeByDate),
                 // Absent means the factory calendar, which is also what a backup written without
                 // this field means. Both read back as the empty string.
-                seasonalCalendarJson = readCalendar(s.optString("seasonalCalendar", "")),
+                seasonalCalendarJson = readCalendar(s.optString("seasonalCalendar", ""), defaults.seasonalCalendar),
                 clothesCalendar = clothesCalendarFromJson(s.optJSONObject("clothesCalendar")),
             ),
             themeCustomizations = customizations,
@@ -474,25 +512,30 @@ fun parseAppBackup(raw: String?, defaults: WallpaperSettings = WallpaperSettings
  * The holiday calendar a backup carries, as the preferences may hold it: **the empty string for the factory
  * calendar** -- only the windows the user moved are stored, so a document that moves none, however it is written,
  * is no document -- and a document longer than [AppBackup.MAX_CALENDAR_CHARS] read and written back as this build
- * writes one, which is under a kilobyte. Anything else is kept as it was written.
+ * writes one, which is under a kilobyte. A calendar the settings screen would refuse, two windows of a tier on the
+ * same day ([refusedBySettings]), is no calendar the page could write: it reads as [phone]'s, the phone's own, as a
+ * backup writes it (extends decision 162), however long it is written. Anything else is kept as it was written.
  */
-private fun readCalendar(raw: String): String {
+private fun readCalendar(raw: String, phone: SeasonalCalendar): String {
     if (raw.isEmpty()) return ""
     val calendar = seasonalCalendarFromJsonString(raw)
     return when {
+        calendar.refusedBySettings -> calendarAsTheBackupWritesIt(phone)
         calendar.isFactory -> ""
         raw.length > AppBackup.MAX_CALENDAR_CHARS -> calendar.toJsonString()
         else -> raw
     }
 }
 
-/** A text setting, or [default] when it is absent or longer than [AppBackup.MAX_TEXT_SETTING_CHARS]. */
-private fun JSONObject.optTextSetting(name: String, default: String): String =
-    optString(name, default).takeIf { it.length <= AppBackup.MAX_TEXT_SETTING_CHARS } ?: default
+/** [calendar] as a backup carries it: the empty string for the factory calendar, else its document. */
+private fun calendarAsTheBackupWritesIt(calendar: SeasonalCalendar): String =
+    if (calendar.isFactory) "" else calendar.toJsonString()
 
-/** The `DeviceLocationKind` a backup names, or the safe default if it names nothing known. */
-internal fun AppBackup.BackupSettings.locationKind(): DeviceLocationKind =
-    DeviceLocationKind.fromStorageId(deviceLocationKind)
+/**
+ * A text setting, or [default] when it is absent; one longer than [AppBackup.MAX_TEXT_SETTING_CHARS] cut as its field cuts
+ * it ([keptText]).
+ */
+private fun JSONObject.optTextSetting(name: String, default: String): String = keptText(optString(name, default))
 
 /**
  * Whether [text] is one JSON object and nothing after it. `JSONObject(String)` reads an object and ignores what follows it

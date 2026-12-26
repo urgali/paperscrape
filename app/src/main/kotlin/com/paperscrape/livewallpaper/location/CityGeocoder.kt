@@ -23,7 +23,6 @@ data class GeocodedCity(
     val admin1: String?,
     val admin2: String?,
     val country: String?,
-    val countryCode: String?,
     val latitude: Double,
     val longitude: Double,
 ) {
@@ -62,8 +61,8 @@ sealed interface CitySearchResult {
 
     /**
      * Nothing was learned: offline, timeout, an error response, an over-long body, or a 200 whose
-     * body is not the provider's JSON at all (a captive portal's page, a proxy's error) -- which
-     * until v5.8C was reported, and cached, as [NoMatches].
+     * body is not the provider's JSON at all (a captive portal's page, a proxy's error) -- never
+     * reported as [NoMatches], and never cached.
      */
     data object Failed : CitySearchResult
 }
@@ -81,8 +80,8 @@ object CityGeocodingParser {
      * Returns the places in the body, skipping any entry without usable coordinates rather than
      * failing the whole search for one bad row, or **null when the body is not a JSON object at
      * all** -- so the caller can tell "the provider knows no such place" (an empty list) from
-     * "nothing readable came back" (null). Until v5.8C both were an empty list, and a captive
-     * portal's page was reported and cached as "no match" (v5.8B comment audit).
+     * "nothing readable came back" (null), and a captive portal's page is not reported, nor
+     * cached, as "no match".
      */
     fun parse(body: String): List<GeocodedCity>? {
         val root = try {
@@ -95,7 +94,7 @@ object CityGeocodingParser {
         val cities = mutableListOf<GeocodedCity>()
         for (index in 0 until results.length()) {
             val entry = results.optJSONObject(index) ?: continue
-            val name = entry.optString("name").takeIf { it.isNotBlank() } ?: continue
+            val name = entry.text("name") ?: continue
             // Open-Meteo always sends both, but a result that cannot be turned into a position is
             // useless here and must not become a custom location of (0, 0) off West Africa.
             if (!entry.has("latitude") || !entry.has("longitude")) continue
@@ -106,10 +105,9 @@ object CityGeocodingParser {
 
             cities += GeocodedCity(
                 name = name,
-                admin1 = entry.optString("admin1").takeIf { it.isNotBlank() },
-                admin2 = entry.optString("admin2").takeIf { it.isNotBlank() },
-                country = entry.optString("country").takeIf { it.isNotBlank() },
-                countryCode = entry.optString("country_code").takeIf { it.isNotBlank() },
+                admin1 = entry.text("admin1"),
+                admin2 = entry.text("admin2"),
+                country = entry.text("country"),
                 latitude = latitude,
                 longitude = longitude,
             )
@@ -119,18 +117,29 @@ object CityGeocodingParser {
 }
 
 /**
+ * A text field of a geocoding result, or null when it is absent, JSON `null` (which `optString` turns into the word "null")
+ * or blank (decision 165).
+ */
+private fun JSONObject.text(key: String): String? = if (isNull(key)) null else optString(key).takeIf { it.isNotBlank() }
+
+/**
  * A bounded most-recent-first cache of searches already answered.
  *
  * Deliberately tiny and in-memory only: it exists so that backspacing a character and typing it
  * again does not re-ask the provider, not to build a local gazetteer. Nothing here is persisted,
  * so a search is at most one process old.
+ *
+ * Synchronized: a search a newer one cancelled still ends its blocking read and stores its answer
+ * on its own IO thread, while the newer one reads and stores on another.
  */
 class CitySearchCache(private val maxEntries: Int = 8) {
 
     private val entries = LinkedHashMap<String, List<GeocodedCity>>()
 
+    @Synchronized
     fun get(query: String): List<GeocodedCity>? = entries[normalise(query)]
 
+    @Synchronized
     fun put(query: String, cities: List<GeocodedCity>) {
         val key = normalise(query)
         entries.remove(key)
@@ -141,6 +150,7 @@ class CitySearchCache(private val maxEntries: Int = 8) {
         }
     }
 
+    @Synchronized
     fun size(): Int = entries.size
 
     private fun normalise(query: String) = query.trim().lowercase()
@@ -149,15 +159,16 @@ class CitySearchCache(private val maxEntries: Int = 8) {
 /**
  * Finds a city by name so a user can set a custom location without knowing its coordinates.
  *
- * **Open-Meteo's own geocoding API**, which is the same provider Live Weather already uses. That
- * choice is the point: it needs no API key (like the weather endpoint, and unlike Google's
- * Geocoding API or Mapbox), it adds no library, and it reuses
+ * **Open-Meteo's own geocoding API**, from Live Weather's default provider
+ * ([com.paperscrape.livewallpaper.weather.WeatherProviderId.DEFAULT]). That choice is the point:
+ * it needs no API key (like Open-Meteo's weather endpoint, and unlike Google's Geocoding API or
+ * Mapbox), it adds no library, and it reuses
  * [com.paperscrape.livewallpaper.weather.WeatherHttp]'s exact networking style --
  * `HttpURLConnection`, fixed timeouts, every failure becoming a value rather than an exception.
- * The app still has no HTTP client dependency and still ships no secret.
+ * The app has no HTTP client dependency and ships no secret.
  *
- * The device's own [android.location.Geocoder] was the other candidate and was rejected for
- * *forward* search: `getFromLocationName` is optional on Android, absent on devices without Google
+ * The device's own [android.location.Geocoder] is not used for *forward* search:
+ * `getFromLocationName` is optional on Android, absent on devices without Google
  * Play services, and returns results whose region fields are inconsistently populated -- which is
  * exactly the information a user needs to tell three Springfields apart.
  *
@@ -207,7 +218,7 @@ object CityGeocoder {
             }
             if (connection.responseCode != HttpURLConnection.HTTP_OK) return@withContext CitySearchResult.Failed
 
-            // Bounded: a handful of candidate places, never a stream (SEC-03).
+            // Bounded: a handful of candidate places, never a stream.
             val body = connection.inputStream.bufferedReader().use { it.readAtMost(MAX_HTTP_BODY_CHARS) }
                 ?: return@withContext CitySearchResult.Failed
             // An empty "results" array and an absent one are the same answer from this provider:

@@ -8,7 +8,7 @@ import org.junit.Test
  * **A house in front of a place takes only the shapes that keep the fronts behind it uncovered at 60 %** (decision 141).
  * The dice gives every house a shape of its size ([BuildingDice]);
  * one in front of a place only among those [SceneObjectCatalog.houseShapeMasks] allows it, so the 40 % rule holds for
- * each of the seven buildings in each place of every built-in street on each of its thirty days, whatever the houses roll.
+ * each of the seven buildings in each place of every built-in street, whatever the houses roll.
  *
  * Held here by the catalogue's own measure ([SceneObjectCatalog.allowedCovers], every house at the tallest shape it may
  * take; a front no lower shape can clear by that measure is held to its houses' lowest); `StorefrontFrontVisibilityTest`
@@ -16,10 +16,7 @@ import org.junit.Test
  */
 class HouseShapeGateTest {
 
-    private val themes = listOf(
-        "sunset", "autumn", "winter", "desert", "christmas", "new_year",
-        "beach", "city", "tundra", "easter", "halloween", "spring",
-    )
+    private val themes = SceneObjectCatalog.BUILT_IN_STREETS.map { it.first }
 
     /**
      * The gate's promise, front by front, by its own measure (each tree's crown as drawn, the *Palms* switch's swap too):
@@ -28,16 +25,16 @@ class HouseShapeGateTest {
      * [StorefrontFrontVisibilityTest] measures with each tree's own crown.
      */
     @Test
-    fun `on every built-in street of every day, no front is covered past 40 per cent whatever its houses roll`() {
+    fun `on every built-in street, no front is covered past 40 per cent whatever its houses roll`() {
         var restricted = 0
         var needed = 0
         var leftAsIs = 0
         val failures = ArrayList<String>()
-        for (day in 0 until SceneDay.STREETS) for (themeId in themes) {
-            val objects = SceneObjectCatalog.layoutFor(themeId, 0xFF8899AA.toInt(), day).staticObjects
+        for (themeId in themes) {
+            val objects = SceneObjectCatalog.layoutFor(themeId, 0xFF8899AA.toInt()).staticObjects
             val masks = SceneObjectCatalog.houseShapeMasks(objects)
             restricted += masks.size
-            for ((house, mask) in masks) assertTrue("d$day $themeId: a house with no shape left at x=${house.tileFractionX}", mask != 0)
+            for ((house, mask) in masks) assertTrue("$themeId: a house with no shape left at x=${house.tileFractionX}", mask != 0)
             val lowest = lowestShapes(objects)
             // And on the street with every tree a palm and every palm a tree, measured on its own: the masks must hold there too.
             val swapped = objects.map {
@@ -48,44 +45,22 @@ class HouseShapeGateTest {
                 }
             }
             for ((street, label) in listOf(objects to "", swapped to " swapped")) {
-                val allowed = SceneObjectCatalog.allowedCovers(street, masks.mapKeys { (o, _) -> street[objects.indexOf(o)] }, ::fronts)
-                val floor = SceneObjectCatalog.allowedCovers(street, lowest.mapKeys { (o, _) -> street[objects.indexOf(o)] }, ::fronts)
+                val allowed = SceneObjectCatalog.allowedCovers(street, masks.mapKeys { (o, _) -> street[objects.indexOf(o)] }, ::houseGateFronts)
+                val floor = SceneObjectCatalog.allowedCovers(street, lowest.mapKeys { (o, _) -> street[objects.indexOf(o)] }, ::houseGateFronts)
                 assertEquals(allowed.size, floor.size)
                 for (k in allowed.indices) {
-                    if (allowed[k] > 0.40f && allowed[k] > floor[k] + 1e-4f) failures += "d$day $themeId$label #$k ${"%.1f".format(allowed[k] * 100)}%"
+                    if (allowed[k] > 0.40f && allowed[k] > floor[k] + 1e-4f) failures += "$themeId$label #$k ${"%.1f".format(allowed[k] * 100)}%"
                     if (label.isEmpty() && floor[k] > 0.40f) leftAsIs++
                 }
             }
             if (SceneObjectCatalog.worstAllowedCover(objects, emptyMap()) > 0.40f) needed++
         }
         println(
-            "HOUSE_SHAPES $restricted houses keep fewer shapes; on $needed streets of ${SceneDay.STREETS * themes.size} every shape " +
+            "HOUSE_SHAPES $restricted houses keep fewer shapes; on $needed streets of ${themes.size} every shape " +
                 "would cover a front past 40 %; $leftAsIs fronts past it by the gate's measure with every house at its lowest",
         )
         assertTrue("fronts covered past 40 % with a house that could go lower: $failures", failures.isEmpty())
         assertTrue("the gate keeps every shape everywhere: this test saw nothing to hold", restricted > 0 && needed > 0)
-    }
-
-    /**
-     * The fronts measured here, written out apart from the gate's: each of the seven buildings ([Storefront.ALL]) in
-     * [place], as tall as its family declares and as it draws, as wide as its ink, at the place's metre and the
-     * reference viewport (1080 x 2340, the plan's).
-     */
-    private fun fronts(place: StaticSceneObject): List<FloatArray> {
-        val refW = 1080f
-        val refH = 2340f
-        val s = SceneObjectRenderer.effectiveScaleFor(place, refH)
-        val g = refH * SceneSpace.groundYFraction(place.depthFraction)
-        val x = place.tileFractionX * refW * 2f
-        val v = SceneObjectRenderer.variantFor(place)
-        val metre = v.spriteUnitsTall / NeighbourhoodTable.FAMILIES.getValue(v).unitsTall
-        val out = ArrayList<FloatArray>()
-        for (b in Storefront.values()) {
-            val half = b.halfWidthUnits * metre * s
-            out += floatArrayOf(x - half, g - b.family.unitsTall * metre * s, x + half, g)
-            out += floatArrayOf(x - half, g - b.inkTallUnits * metre * s, x + half, g)
-        }
-        return out
     }
 
     /** Each house in front of a place, small or large, at its lowest shape alone (its family's height, snow and lamps left out). */
@@ -125,7 +100,7 @@ class HouseShapeGateTest {
      */
     @Test
     fun `one house in front of one place keeps every front of the seven clear wherever it stands`() {
-        val street = SceneObjectCatalog.layoutFor("autumn", 0xFF8899AA.toInt(), 0).staticObjects
+        val street = SceneObjectCatalog.layoutFor("autumn", 0xFF8899AA.toInt()).staticObjects
         val place = street.filter { SceneObjectCatalog.isShop(it) }.minBy { it.depthFraction }
         val tree = street.first { it.type == SceneObjectType.TREE }
         val houses = listOf(SceneSpace.SceneVariant.HOUSE_SMALL, SceneSpace.SceneVariant.HOUSE_LARGE).map { v ->
@@ -141,8 +116,8 @@ class HouseShapeGateTest {
             val objects = listOfNotNull(place, h, t)
             val masks = SceneObjectCatalog.houseShapeMasks(objects)
             if (masks.isNotEmpty()) restricted++
-            val allowed = SceneObjectCatalog.allowedCovers(objects, masks, ::fronts)
-            val floor = SceneObjectCatalog.allowedCovers(objects, lowestShapes(objects), ::fronts)
+            val allowed = SceneObjectCatalog.allowedCovers(objects, masks, ::houseGateFronts)
+            val floor = SceneObjectCatalog.allowedCovers(objects, lowestShapes(objects), ::houseGateFronts)
             for (j in allowed.indices) {
                 if (allowed[j] > 0.39f + 1e-4f && allowed[j] > floor[j] + 1e-4f) {
                     failures += "${SceneObjectRenderer.variantFor(h)} dz=$dz k=$k tree=${t?.tileFractionX} front #$j ${"%.1f".format(allowed[j] * 100)}%"
@@ -161,7 +136,7 @@ class HouseShapeGateTest {
      */
     @Test
     fun `the gate measures each tree up to the top of its snow cap`() {
-        val street = SceneObjectCatalog.layoutFor("autumn", 0xFF8899AA.toInt(), 0).staticObjects
+        val street = SceneObjectCatalog.layoutFor("autumn", 0xFF8899AA.toInt()).staticObjects
         val place = street.filter { SceneObjectCatalog.isShop(it) }.minBy { it.depthFraction }
         val tree0 = street.first { it.type == SceneObjectType.TREE }
         val table = SpriteOccluderTable.TREE_CROWN
@@ -206,10 +181,32 @@ class HouseShapeGateTest {
     /** A house behind every place, or a street with no place, keeps all its shapes: the dice is free there. */
     @Test
     fun `a house no place stands behind keeps every shape`() {
-        val objects = SceneObjectCatalog.layoutFor("autumn", 0xFF8899AA.toInt(), 0).staticObjects
+        val objects = SceneObjectCatalog.layoutFor("autumn", 0xFF8899AA.toInt()).staticObjects
         val masks = SceneObjectCatalog.houseShapeMasks(objects)
         val deepestPlace = objects.filter { SceneObjectCatalog.isShop(it) }.minOf { it.depthFraction }
         for (house in masks.keys) assertTrue("x=${house.tileFractionX}", house.depthFraction > deepestPlace)
         assertEquals(emptyMap<StaticSceneObject, Int>(), SceneObjectCatalog.houseShapeMasks(objects.filter { !SceneObjectCatalog.isShop(it) }))
     }
+}
+
+/**
+ * The fronts [HouseShapeGateTest] and [HouseShapeGateHospitalTest] measure, written out apart from the gate's: each of
+ * [buildings], all seven unless told ([Storefront.values]), in [place], as tall as its family declares and as it draws, as
+ * wide as its ink, at the place's metre and the reference viewport (1080 x 2340, the plan's).
+ */
+internal fun houseGateFronts(place: StaticSceneObject, buildings: Array<Storefront> = Storefront.values()): List<FloatArray> {
+    val refW = 1080f
+    val refH = 2340f
+    val s = SceneObjectRenderer.effectiveScaleFor(place, refH)
+    val g = refH * SceneSpace.groundYFraction(place.depthFraction)
+    val x = place.tileFractionX * refW * 2f
+    val v = SceneObjectRenderer.variantFor(place)
+    val metre = v.spriteUnitsTall / NeighbourhoodTable.FAMILIES.getValue(v).unitsTall
+    val out = ArrayList<FloatArray>()
+    for (b in buildings) {
+        val half = b.halfWidthUnits * metre * s
+        out += floatArrayOf(x - half, g - b.family.unitsTall * metre * s, x + half, g)
+        out += floatArrayOf(x - half, g - b.inkTallUnits * metre * s, x + half, g)
+    }
+    return out
 }

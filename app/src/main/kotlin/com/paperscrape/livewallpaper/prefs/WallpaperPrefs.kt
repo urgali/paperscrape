@@ -43,12 +43,17 @@ import com.paperscrape.livewallpaper.engine.SceneCustomization
 import com.paperscrape.livewallpaper.engine.BuildingColourDice
 import com.paperscrape.livewallpaper.engine.rollsBuildingColours
 import com.paperscrape.livewallpaper.engine.defaultCustomizationFor
+import com.paperscrape.livewallpaper.engine.keptWithinItsControls
+import com.paperscrape.livewallpaper.engine.refusedBySettings
 import com.paperscrape.livewallpaper.engine.publicsCarriedOver
 import com.paperscrape.livewallpaper.engine.SceneObjectCatalog
 import com.paperscrape.livewallpaper.engine.StarAmount
+import com.paperscrape.livewallpaper.engine.SunPositionCalculator
 import com.paperscrape.livewallpaper.engine.spanOf
 import com.paperscrape.livewallpaper.engine.monthDayText
 import com.paperscrape.livewallpaper.engine.ClothesCalendar
+import com.paperscrape.livewallpaper.engine.RandomSceneGenerator
+import com.paperscrape.livewallpaper.engine.ThemeCatalog
 import com.paperscrape.livewallpaper.engine.readAsDrawnBefore
 import com.paperscrape.livewallpaper.engine.sceneCustomizationFromJson
 import com.paperscrape.livewallpaper.engine.themeKnownAs
@@ -78,7 +83,7 @@ data class WallpaperSettings(
     val syncWithRealTime: Boolean = true,
     val useLocationForSunTimes: Boolean = false,
     // A position typed by the user instead of the phone's fix; exclusive with useLocationForSunTimes
-    // (WallpaperPrefs.setUseCustomLocation/setUseLocation). The sun times and Live Weather read whichever is on.
+    // (WallpaperPrefs.setUseCustomLocation/setDeviceLocation). The sun times and Live Weather read whichever is on.
     val useCustomLocation: Boolean = false,
     /**
      * Which of the device's positioning systems [useLocationForSunTimes] means. Stored apart from the
@@ -147,20 +152,15 @@ data class WallpaperSettings(
     val resolvedGpsLatitude: Float? = null,
     val resolvedGpsLongitude: Float? = null,
     /**
-     * When the saved device fix above was **saved**, as epoch millis; 0 when there has never been one.
-     * Written with every fix and read by nothing: the engine reuses a saved fix with no expiry
-     * (`PaperWallpaperService.savedDeviceFix`), and the settings show when the phone took it
-     * ([deviceFixTakenAtMillis]), not when it was saved.
-     */
-    val deviceFixTimestampMillis: Long = 0L,
-    /**
      * When the phone **took** the saved device fix above, as epoch millis: the moment it was saved less
-     * the fix's age, so a stale position the phone held is saved with its true age (decision 112).
-     * The settings say it under the position ("Resolved from the GPS receiver, 3 h ago",
-     * `SettingsUiModel.devicePositionLine`): an old position is still used, a town does not move, but
-     * it says how old it is. 0 when unknown -- never a fix, or a fix saved with its save time alone
-     * ([deviceFixTimestampMillis] without this key), which is then shown with no age until a new fix
-     * arrives. Runtime state of this phone, like the fix: a backup does not carry it.
+     * the fix's age, so a stale position the phone held is saved with its true age (decision 112). The
+     * only time a fix is saved with, and no time of the save is needed: the engine reuses a saved fix
+     * with no expiry (`PaperWallpaperService.savedDeviceFix`), and the settings say this time under the position
+     * ("Resolved from the GPS receiver, 3 h ago", `SettingsUiModel.devicePositionLine`): an old position
+     * is still used, a town does not move, but it says how old it is. 0 when unknown -- never a fix, or
+     * a position a store written before holds without this key, perhaps beside `device_fix_at`, a key
+     * that is not read (decision 166) -- which is then shown with no age until a new fix arrives. Runtime
+     * state of this phone, like the fix: a backup does not carry it.
      */
     val deviceFixTakenAtMillis: Long = 0L,
     /**
@@ -172,22 +172,18 @@ data class WallpaperSettings(
      * it and a restore leaves it.
      */
     val refreshAskedAtMillis: Long = 0L,
-    val fixedHour: Float = 18f, // used only when syncWithRealTime == false
-    val parallaxStrength: Float = 1f, // 0.5 .. 2.0: how far near and far layers move apart while scrolling
+    // Used only when syncWithRealTime == false; read from the store and a backup at the nearest whole hour
+    // (keptFixedHour, decision 162).
+    val fixedHour: Float = 18f,
+    // How far near and far layers move apart while scrolling; read from the store and a backup within
+    // PARALLAX_STRENGTH_MIN .. PARALLAX_STRENGTH_MAX (keptParallaxStrength, decision 162).
+    val parallaxStrength: Float = 1f,
     // The scroll settings are global, not per theme: how the wallpaper moves, not how a theme looks.
     val scrollBackground: Boolean = false, // whether sun/moon/sky scroll with the parallax hills
     val swipeScroll: Boolean = true, // whether swiping between home screens scrolls the wallpaper at all
     // *Paper grain*, for the whole app: the crumpled paper over the scene (engine/PaperGrain.kt). Absent = on, also for
     // whoever updates from a version without it.
     val paperGrain: Boolean = true,
-    /**
-     * The scene's day (`engine/SceneDay.kt`): a count the wallpaper turns at the first showing of a new local date, and
-     * the date (days since 1970-01-01) it was last turned on, null until the first showing. Runtime state of this phone,
-     * like [swipeReported]: a backup does not carry it and a restore leaves it. Absent = day 0.
-     */
-    val sceneDay: Int = 0,
-    val sceneDayDate: Long? = null,
-    val sceneMonth: Int = 0,
     /**
      * Whether this phone's home screen has ever moved the wallpaper with a swipe: written once, by the
      * wallpaper, the first time an engine that is not a preview sees the offset move (`SwipeReport`).
@@ -197,7 +193,8 @@ data class WallpaperSettings(
      */
     val swipeReported: Boolean = false,
     // The continuous drift, independent of swiping: multiplies each frame's time step, not a swipe
-    // offset. On by default, slow.
+    // offset. On by default, slow. Read from the store and a backup within SCROLL_SPEED_MIN .. SCROLL_SPEED_MAX
+    // (keptScrollSpeed, extends decision 162).
     val scrollSpeed: Float = 0.15f,
     val autoThemeByDate: Boolean = false, // opt-in: overrides themeId during known seasonal windows
     /**
@@ -244,7 +241,97 @@ data class WallpaperSettings(
     /** [liveWeatherStatus] resolved. */
     val liveWeather: LiveWeatherStatus
         get() = LiveWeatherStatus.fromStorageId(liveWeatherStatus)
+
+    companion object {
+        /** The least and the most [parallaxStrength] a read of the store or of a backup gives (decision 162). */
+        const val PARALLAX_STRENGTH_MIN = 0.5f
+        const val PARALLAX_STRENGTH_MAX = 2f
+
+        /**
+         * [strength] as a read gives it: below [PARALLAX_STRENGTH_MIN] the least, above [PARALLAX_STRENGTH_MAX] the most,
+         * between them the same number, bit for bit; not a finite number (NaN, infinite), [fallback].
+         */
+        fun keptParallaxStrength(strength: Float, fallback: Float): Float =
+            if (strength.isFinite()) strength.coerceIn(PARALLAX_STRENGTH_MIN, PARALLAX_STRENGTH_MAX) else fallback
+
+        /** The least and the most *Scroll speed* its slider offers, and a read of the store or of a backup gives (extends decision 162). */
+        const val SCROLL_SPEED_MIN = 0f
+        const val SCROLL_SPEED_MAX = 1f
+
+        /**
+         * [speed] as a read gives it: within [SCROLL_SPEED_MIN]..[SCROLL_SPEED_MAX], a number between them the same, bit for
+         * bit; not a finite number, [fallback].
+         */
+        fun keptScrollSpeed(speed: Float, fallback: Float): Float =
+            if (speed.isFinite()) speed.coerceIn(SCROLL_SPEED_MIN, SCROLL_SPEED_MAX) else fallback
+
+        /** The latitudes and longitudes a Custom place can have: the coordinate fields accept nothing outside them. */
+        const val LATITUDE_MIN = -90f
+        const val LATITUDE_MAX = 90f
+        const val LONGITUDE_MIN = -180f
+        const val LONGITUDE_MAX = 180f
+
+        /**
+         * A stored or imported latitude as a read gives it (extends decision 162): one within [LATITUDE_MIN]..[LATITUDE_MAX]
+         * the same, bit for bit; any other, or one that is not finite, is no place and reads [fallback], as a field that is
+         * not a number does. Each coordinate on its own.
+         */
+        fun keptLatitude(latitude: Float, fallback: Float): Float =
+            if (latitude >= LATITUDE_MIN && latitude <= LATITUDE_MAX) latitude else fallback
+
+        /** [keptLatitude] for a longitude, within [LONGITUDE_MIN]..[LONGITUDE_MAX]. */
+        fun keptLongitude(longitude: Float, fallback: Float): Float =
+            if (longitude >= LONGITUDE_MIN && longitude <= LONGITUDE_MAX) longitude else fallback
+
+        /**
+         * *Use a custom place* as the *Location* choice reads the pair (extends decision 162): with *Use device location*
+         * on too the choice is the device's, so the custom place reads off.
+         */
+        fun keptCustomLocation(useDeviceLocation: Boolean, useCustomLocation: Boolean): Boolean =
+            useCustomLocation && !useDeviceLocation
+
+        /** The first and the last hour the *Fixed time* slider offers, one whole hour a step: 24 it never writes. */
+        const val FIXED_HOUR_MIN = 0f
+        const val FIXED_HOUR_MAX = 23f
+
+        /**
+         * A stored or imported fixed hour as a read gives it (decision 162): **the nearest whole hour**, never cut down, so
+         * 6.9999995, which a store or a backup can hold for 7, reads 7, and the scene stays where it was. An hour outside
+         * 0..24 is first brought onto the clock as the scene brings it ([SunPositionCalculator.wrap24]: 30 is 6, -1 is 23), and
+         * one that rounds past [FIXED_HOUR_MAX] reads [FIXED_HOUR_MIN], which is the same hour for the scene (23.6 reads 0). A
+         * whole hour of the slider is the same number, bit for bit (-0 included); one that is not finite reads [fallback].
+         */
+        fun keptFixedHour(hour: Float, fallback: Float): Float {
+            if (!hour.isFinite()) return fallback
+            val inDay = if (hour >= 0f && hour <= 24f) hour else SunPositionCalculator.wrap24(hour)
+            val whole = Math.round(inDay).toFloat()
+            val kept = if (whole > FIXED_HOUR_MAX) SunPositionCalculator.wrap24(whole) else whole
+            // Two `Float`s compared as numbers: -0 equals 0, so -0 comes back as it was read.
+            return if (kept == hour) hour else kept
+        }
+
+        /**
+         * A stored or imported weather provider as the page reads it and shows it (decision 162): an id no choice of the page
+         * writes -- `visual_crossing`, a service the app does not talk to, among them -- reads as [WeatherProviderId.DEFAULT]'s;
+         * a known one is the same.
+         */
+        fun keptWeatherProviderId(id: String?): String = WeatherProviderId.fromStorageId(id).storageId
+
+        /**
+         * An imported device location kind as the page writes it and the store reads it (decision 162): an id no choice of
+         * the page writes -- `GPS` in capitals or ` gps` with a space among them -- reads as [DeviceLocationKind.NETWORK]'s;
+         * `network` and `gps` are the same.
+         */
+        fun keptDeviceLocationKind(id: String?): String = DeviceLocationKind.fromStorageId(id).storageId
+    }
 }
+
+/**
+ * The hour the *Fixed time* slider writes, and awaits, for the one it is handed (decision 162): the nearest whole hour, as
+ * [WallpaperSettings.keptFixedHour] reads it, so 6.9999995, which accessibility's set-progress hands the slider for 7, is
+ * written 7 and the slider lets its copy go when the store reads 7 back. A whole hour is the same number, bit for bit.
+ */
+fun fixedHourAsTheSliderWrites(hour: Float): Float = WallpaperSettings.keptFixedHour(hour, hour)
 
 /** Object categories customised one by one (visibility, density, two day/night colours), per theme,
  * through [WallpaperSettings.pendingCustomization]: the structural ones (houses, buildings, cars,
@@ -255,11 +342,11 @@ data class WallpaperSettings(
 enum class ObjectCategory {
     HOUSES, BUILDINGS, CARS, PARASOLS, TREES,
     // The shops' colours and opening hours (`SHOP_HOURS_ENABLED` and its two hours, which
-    // `resetCategory(SHOPS)` puts back); whether they stand is BUILDINGS' switch. A store without these
+    // `resetCategory(SHOPS)` puts back); whether they stand is their own switch, *Show Shops* (`SHOPS_VISIBLE`). A store without these
     // keys is read as `WallpaperPrefs.readFlatCustomization` says.
     SHOPS,
     // The public buildings (the school, the fire station, the police station, the hospital): colours and opening hours
-    // (`PUBLIC_HOURS_ENABLED` and its two hours), as SHOPS.
+    // (`PUBLIC_HOURS_ENABLED` and its two hours), and a switch of their own, as SHOPS.
     PUBLICS,
     // Visibility and density only: the people's artwork is finished, and a tint over it is what
     // `DESIGN_NOTES.md` decision 25 prevents.
@@ -290,19 +377,25 @@ internal const val THEME_CUSTOMIZATION_KEY_PREFIX = "theme_customization_"
 internal fun fixTakenAt(nowMillis: Long, ageMillis: Long): Long = nowMillis - ageMillis.coerceAtLeast(0L)
 
 /**
- * A place's name or a key as kept: at most [AppBackup.MAX_TEXT_SETTING_CHARS] characters, so a backup gives back every
- * text the app keeps; a character made of two is not cut in half.
+ * [text] at most [limit] characters long. A character made of two (outside the basic plane, an emoji) is not cut in half:
+ * the cut falls before it.
  */
-internal fun keptText(text: String): String {
-    if (text.length <= AppBackup.MAX_TEXT_SETTING_CHARS) return text
-    val end = if (Character.isHighSurrogate(text[AppBackup.MAX_TEXT_SETTING_CHARS - 1])) AppBackup.MAX_TEXT_SETTING_CHARS - 1 else AppBackup.MAX_TEXT_SETTING_CHARS
+internal fun cutWhole(text: String, limit: Int): String {
+    if (text.length <= limit) return text
+    val end = if (Character.isHighSurrogate(text[limit - 1])) limit - 1 else limit
     return text.substring(0, end)
 }
 
 /**
+ * A place's name or a key as kept: at most [AppBackup.MAX_TEXT_SETTING_CHARS] characters ([cutWhole]), so a backup gives
+ * back every text the app keeps. Its setters write it so, and the store and a backup are read so (decision 162).
+ */
+internal fun keptText(text: String): String = cutWhole(text, AppBackup.MAX_TEXT_SETTING_CHARS)
+
+/**
  * `DataStore.edit`, but the write finishes even if the caller's scope is cancelled. A control's write
- * is launched from `rememberCoroutineScope()`, which an Activity recreation (rotation, light/dark, font
- * size) cancels: a tap in that frame would bounce back, the app seeming to ignore the user. A write is a
+ * is launched from `rememberCoroutineScope()`, which leaving the page, or the system taking the Activity
+ * back, cancels: a tap in that frame would bounce back, the app seeming to ignore the user. A write is a
  * few bytes and milliseconds, so making it uninterruptible costs nothing (`DurablePrefsWriteTest`).
  */
 private suspend fun DataStore<Preferences>.editDurably(
@@ -406,8 +499,8 @@ class WallpaperPrefs internal constructor(
         val LIVE_WEATHER_API_KEY = stringPreferencesKey("live_weather_api_key")
         val WEATHER_PROVIDER = stringPreferencesKey("weather_provider")
         // A store may still hold `visual_crossing_api_key` and the provider id `visual_crossing`, a
-        // service the app does not talk to: the key is left unread, and the id reads as the default
-        // (`WeatherProviderId.fromStorageId`, WeatherProviderSelectionTest).
+        // service the app does not talk to: the key is left unread, and the id reads as the default's
+        // (`WallpaperSettings.keptWeatherProviderId`, decision 162).
         val WEATHER_API_COM_API_KEY = stringPreferencesKey("weatherapi_com_api_key")
         val OPEN_WEATHER_API_KEY = stringPreferencesKey("open_weather_api_key")
         val LIVE_WEATHER_STATUS = stringPreferencesKey("live_weather_status")
@@ -415,7 +508,9 @@ class WallpaperPrefs internal constructor(
         val UPDATE_NOTIFICATIONS = booleanPreferencesKey("update_notifications")
         val RESOLVED_GPS_LAT = floatPreferencesKey("resolved_gps_lat")
         val RESOLVED_GPS_LON = floatPreferencesKey("resolved_gps_lon")
-        val DEVICE_FIX_AT = longPreferencesKey("device_fix_at")
+        // A store written before may hold `device_fix_at`, the moment a position was saved: a key that
+        // is not read, left as it is and never written (decision 166). A position is saved with the
+        // moment the phone took it, the key below.
         val DEVICE_FIX_TAKEN_AT = longPreferencesKey("device_fix_taken_at")
         val REFRESH_ASKED_AT = longPreferencesKey("refresh_asked_at")
         val DEVICE_LOCATION_KIND = stringPreferencesKey("device_location_kind")
@@ -457,9 +552,6 @@ class WallpaperPrefs internal constructor(
         val SWIPE_SCROLL = booleanPreferencesKey("swipe_scroll")
         val PAPER_GRAIN = booleanPreferencesKey("paper_grain")
         val SWIPE_REPORTED = booleanPreferencesKey("swipe_reported")
-        val SCENE_DAY = intPreferencesKey("scene_day")
-        val SCENE_DAY_DATE = longPreferencesKey("scene_day_date")
-        val SCENE_MONTH = intPreferencesKey("scene_month")
         val SCROLL_SPEED = floatPreferencesKey("scroll_speed")
         fun mountainVisible(front: Boolean) = booleanPreferencesKey("mountain_${if (front) "front" else "back"}_visible")
         fun mountainDensity(front: Boolean) = floatPreferencesKey("mountain_${if (front) "front" else "back"}_density")
@@ -642,62 +734,86 @@ class WallpaperPrefs internal constructor(
         return settingsOf(prefs)
     }
 
-    /** Every setting [prefs] holds, an absent one read as a fresh install's. */
+    /**
+     * Every setting [prefs] holds, an absent one read as a fresh install's, each within the limits of its control (decision
+     * 162 and its extension): *Parallax strength* and *Scroll speed* within their sliders, a value that is not finite read as
+     * a fresh install's ([WallpaperSettings.keptParallaxStrength], [WallpaperSettings.keptScrollSpeed]); the *Location* pair
+     * as its choice reads it, the device's where both are on ([WallpaperSettings.keptCustomLocation]); a coordinate that is
+     * no place as a fresh install's ([WallpaperSettings.keptLatitude]); a holiday calendar its page would refuse, two windows
+     * of a tier on the same day ([SeasonalCalendar.refusedBySettings]), as the factory one; the fixed hour at the nearest
+     * whole hour ([WallpaperSettings.keptFixedHour]); the weather provider as the page shows it, an id no choice writes as
+     * the default's ([WallpaperSettings.keptWeatherProviderId]); the place's name and the three keys cut as their fields cut
+     * them ([keptText]).
+     */
     private fun settingsOf(prefs: Preferences): WallpaperSettings {
         // The scratch keys are read against the defaults of the theme they are tagged with, so turning
         // Christmas's snowmen off leaves its other categories at Christmas's defaults, not flat ones.
         // Untagged, "sunset" (all off): pendingCustomization applies only to the theme it is tagged with
         // (CustomThemeRegistry.resolveActiveCustomization).
         val pendingThemeId = prefs[Keys.PENDING_CUSTOMIZATION_THEME_ID]
+        val pending = readFlatCustomization(prefs, pendingThemeId ?: "sunset")
+        // An absent setting reads as WallpaperSettings' own default; readUpdateSwitches repeats its two switches'.
+        val fresh = WallpaperSettings()
+        val useDeviceLocation = prefs[Keys.USE_LOCATION] ?: fresh.useLocationForSunTimes
         return WallpaperSettings(
-            themeId = prefs[Keys.THEME_ID] ?: "sunset",
-            syncWithRealTime = prefs[Keys.SYNC_REAL_TIME] ?: true,
-            useLocationForSunTimes = prefs[Keys.USE_LOCATION] ?: false,
-            useCustomLocation = prefs[Keys.USE_CUSTOM_LOCATION] ?: false,
+            themeId = prefs[Keys.THEME_ID] ?: fresh.themeId,
+            syncWithRealTime = prefs[Keys.SYNC_REAL_TIME] ?: fresh.syncWithRealTime,
+            useLocationForSunTimes = useDeviceLocation,
+            useCustomLocation = WallpaperSettings.keptCustomLocation(
+                useDeviceLocation,
+                prefs[Keys.USE_CUSTOM_LOCATION] ?: fresh.useCustomLocation,
+            ),
             deviceLocationKind = DeviceLocationKind.fromStorageId(prefs[Keys.DEVICE_LOCATION_KIND]),
-            customLocationLatitude = prefs[Keys.CUSTOM_LOCATION_LAT] ?: 45.4642f,
-            customLocationLongitude = prefs[Keys.CUSTOM_LOCATION_LON] ?: 9.19f,
-            customLocationLabel = prefs[Keys.CUSTOM_LOCATION_LABEL] ?: "",
-            liveWeatherEnabled = prefs[Keys.LIVE_WEATHER_ENABLED] ?: false,
-            liveWeatherApiKey = prefs[Keys.LIVE_WEATHER_API_KEY] ?: "",
-            weatherProviderId = prefs[Keys.WEATHER_PROVIDER] ?: WeatherProviderId.DEFAULT.storageId,
-            weatherApiComApiKey = prefs[Keys.WEATHER_API_COM_API_KEY] ?: "",
-            openWeatherApiKey = prefs[Keys.OPEN_WEATHER_API_KEY] ?: "",
-            liveWeatherStatus = prefs[Keys.LIVE_WEATHER_STATUS] ?: LiveWeatherStatus.OFF.storageId,
-            automaticUpdateCheckEnabled = prefs[Keys.AUTOMATIC_UPDATE_CHECK] ?: false,
-            updateNotificationsEnabled = prefs[Keys.UPDATE_NOTIFICATIONS] ?: false,
+            customLocationLatitude = WallpaperSettings.keptLatitude(
+                prefs[Keys.CUSTOM_LOCATION_LAT] ?: fresh.customLocationLatitude,
+                fresh.customLocationLatitude,
+            ),
+            customLocationLongitude = WallpaperSettings.keptLongitude(
+                prefs[Keys.CUSTOM_LOCATION_LON] ?: fresh.customLocationLongitude,
+                fresh.customLocationLongitude,
+            ),
+            customLocationLabel = keptText(prefs[Keys.CUSTOM_LOCATION_LABEL] ?: fresh.customLocationLabel),
+            liveWeatherEnabled = prefs[Keys.LIVE_WEATHER_ENABLED] ?: fresh.liveWeatherEnabled,
+            liveWeatherApiKey = keptText(prefs[Keys.LIVE_WEATHER_API_KEY] ?: fresh.liveWeatherApiKey),
+            weatherProviderId = WallpaperSettings.keptWeatherProviderId(prefs[Keys.WEATHER_PROVIDER]),
+            weatherApiComApiKey = keptText(prefs[Keys.WEATHER_API_COM_API_KEY] ?: fresh.weatherApiComApiKey),
+            openWeatherApiKey = keptText(prefs[Keys.OPEN_WEATHER_API_KEY] ?: fresh.openWeatherApiKey),
+            liveWeatherStatus = prefs[Keys.LIVE_WEATHER_STATUS] ?: fresh.liveWeatherStatus,
+            automaticUpdateCheckEnabled = prefs[Keys.AUTOMATIC_UPDATE_CHECK] ?: fresh.automaticUpdateCheckEnabled,
+            updateNotificationsEnabled = prefs[Keys.UPDATE_NOTIFICATIONS] ?: fresh.updateNotificationsEnabled,
             resolvedGpsLatitude = prefs[Keys.RESOLVED_GPS_LAT],
             resolvedGpsLongitude = prefs[Keys.RESOLVED_GPS_LON],
-            deviceFixTimestampMillis = prefs[Keys.DEVICE_FIX_AT] ?: 0L,
-            deviceFixTakenAtMillis = prefs[Keys.DEVICE_FIX_TAKEN_AT] ?: 0L,
-            refreshAskedAtMillis = prefs[Keys.REFRESH_ASKED_AT] ?: 0L,
-            fixedHour = prefs[Keys.FIXED_HOUR] ?: 18f,
-            parallaxStrength = prefs[Keys.PARALLAX_STRENGTH] ?: 1f,
-            scrollBackground = prefs[Keys.SCROLL_BACKGROUND] ?: false,
-            swipeScroll = prefs[Keys.SWIPE_SCROLL] ?: true,
-            paperGrain = prefs[Keys.PAPER_GRAIN] ?: true,
-            swipeReported = prefs[Keys.SWIPE_REPORTED] ?: false,
-            sceneDay = prefs[Keys.SCENE_DAY] ?: 0,
-            sceneDayDate = prefs[Keys.SCENE_DAY_DATE],
-            sceneMonth = prefs[Keys.SCENE_MONTH] ?: 0,
-            scrollSpeed = prefs[Keys.SCROLL_SPEED] ?: 0.15f,
-            autoThemeByDate = prefs[Keys.AUTO_THEME_BY_DATE] ?: false,
-            seasonalCalendar = seasonalCalendarFromJsonString(prefs[Keys.SEASONAL_CALENDAR]),
+            deviceFixTakenAtMillis = prefs[Keys.DEVICE_FIX_TAKEN_AT] ?: fresh.deviceFixTakenAtMillis,
+            refreshAskedAtMillis = prefs[Keys.REFRESH_ASKED_AT] ?: fresh.refreshAskedAtMillis,
+            fixedHour = WallpaperSettings.keptFixedHour(prefs[Keys.FIXED_HOUR] ?: fresh.fixedHour, fresh.fixedHour),
+            parallaxStrength = WallpaperSettings.keptParallaxStrength(
+                prefs[Keys.PARALLAX_STRENGTH] ?: fresh.parallaxStrength,
+                fresh.parallaxStrength,
+            ),
+            scrollBackground = prefs[Keys.SCROLL_BACKGROUND] ?: fresh.scrollBackground,
+            swipeScroll = prefs[Keys.SWIPE_SCROLL] ?: fresh.swipeScroll,
+            paperGrain = prefs[Keys.PAPER_GRAIN] ?: fresh.paperGrain,
+            swipeReported = prefs[Keys.SWIPE_REPORTED] ?: fresh.swipeReported,
+            scrollSpeed = WallpaperSettings.keptScrollSpeed(prefs[Keys.SCROLL_SPEED] ?: fresh.scrollSpeed, fresh.scrollSpeed),
+            autoThemeByDate = prefs[Keys.AUTO_THEME_BY_DATE] ?: fresh.autoThemeByDate,
+            seasonalCalendar = seasonalCalendarFromJsonString(prefs[Keys.SEASONAL_CALENDAR]).let {
+                if (it.refusedBySettings) SeasonalCalendar.DEFAULT else it
+            },
             clothesCalendar = readClothesCalendar(prefs),
-            pendingCustomizationThemeId = prefs[Keys.PENDING_CUSTOMIZATION_THEME_ID],
-            pendingCustomization = readFlatCustomization(prefs, pendingThemeId ?: "sunset"),
+            pendingCustomizationThemeId = pendingThemeId,
+            pendingCustomization = pending,
             // The theme under live edit is in the scratch keys until the user leaves it: folded in, so a
             // reader (a backup taken mid-edit) sees the edit.
-            themeCustomizations = readThemeCustomizations(prefs).let { stored ->
-                if (pendingThemeId == null) stored
-                else stored + (pendingThemeId to readFlatCustomization(prefs, pendingThemeId))
+            themeCustomizations = readThemeCustomizations(prefs, except = pendingThemeId).let { stored ->
+                if (pendingThemeId == null) stored else stored + (pendingThemeId to pending)
             },
         )
     }
 
     /**
      * The customization the scratch keys hold, read against [themeId]'s defaults: what [settingsFlow]
-     * shows and what [ensureFreshPendingTheme] archives.
+     * shows and what [ensureFreshPendingTheme] archives. Each value within the limits of its control, one
+     * that is not finite as the theme starts it ([keptWithinItsControls], extends decision 162).
      */
     private fun readFlatCustomization(prefs: Preferences, themeId: String): SceneCustomization {
         val defaults = defaultCustomizationFor(themeId)
@@ -727,30 +843,30 @@ class WallpaperPrefs internal constructor(
             publics = readPublics(prefs, defaults, shops),
             cars = readVariantConfig(prefs, ObjectCategory.CARS, defaults.cars),
             parasols = readVariantConfig(prefs, ObjectCategory.PARASOLS, defaults.parasols),
-        people = readVariantConfig(prefs, ObjectCategory.PEOPLE, defaults.people),
-        peopleNightDensity = PeopleDensity.resolveNightDensity(
-            stored = prefs[Keys.PEOPLE_NIGHT_DENSITY],
-            dayDensity = prefs[Keys.density(ObjectCategory.PEOPLE)] ?: defaults.people.density,
-        ),
-        // The pedestrians' rule, against the cars' own daytime value.
-        carsNightDensity = PeopleDensity.resolveNightDensity(
-            stored = prefs[Keys.CARS_NIGHT_DENSITY],
-            dayDensity = prefs[Keys.density(ObjectCategory.CARS)] ?: defaults.cars.density,
-        ),
-        keepRoad = prefs[Keys.KEEP_ROAD] ?: false,
-        parkedCars = prefs[Keys.PARKED_CARS] ?: defaults.parkedCars,
-        shopsVisible = placeSwitchRead(prefs, Keys.SHOPS_VISIBLE, defaults.shopsVisible, buildings.visible),
-        publicsVisible = placeSwitchRead(prefs, Keys.PUBLICS_VISIBLE, defaults.publicsVisible, buildings.visible),
-        shopHoursEnabled = shopHoursEnabled,
-        shopOpenHour = shopOpenHour,
-        shopCloseHour = shopCloseHour,
-        towerHoursEnabled = prefs[Keys.TOWER_HOURS_ENABLED] ?: prefs[Keys.BUSINESS_HOURS_ENABLED] ?: defaults.towerHoursEnabled,
-        towerOpenHour = prefs[Keys.TOWER_OPEN_HOUR] ?: prefs[Keys.BUSINESS_OPEN_HOUR] ?: defaults.towerOpenHour,
-        towerCloseHour = prefs[Keys.TOWER_CLOSE_HOUR] ?: prefs[Keys.BUSINESS_CLOSE_HOUR] ?: defaults.towerCloseHour,
-        publicHoursEnabled = prefs[Keys.PUBLIC_HOURS_ENABLED]
-            ?: if (publicsKnown) defaults.publicHoursEnabled else shopHoursEnabled,
-        publicOpenHour = prefs[Keys.PUBLIC_OPEN_HOUR] ?: if (publicsKnown) defaults.publicOpenHour else shopOpenHour,
-        publicCloseHour = prefs[Keys.PUBLIC_CLOSE_HOUR] ?: if (publicsKnown) defaults.publicCloseHour else shopCloseHour,
+            people = readVariantConfig(prefs, ObjectCategory.PEOPLE, defaults.people),
+            peopleNightDensity = PeopleDensity.resolveNightDensity(
+                stored = prefs[Keys.PEOPLE_NIGHT_DENSITY],
+                dayDensity = prefs[Keys.density(ObjectCategory.PEOPLE)] ?: defaults.people.density,
+            ),
+            // The pedestrians' rule, against the cars' own daytime value.
+            carsNightDensity = PeopleDensity.resolveNightDensity(
+                stored = prefs[Keys.CARS_NIGHT_DENSITY],
+                dayDensity = prefs[Keys.density(ObjectCategory.CARS)] ?: defaults.cars.density,
+            ),
+            keepRoad = prefs[Keys.KEEP_ROAD] ?: false,
+            parkedCars = prefs[Keys.PARKED_CARS] ?: defaults.parkedCars,
+            shopsVisible = placeSwitchRead(prefs, Keys.SHOPS_VISIBLE, defaults.shopsVisible, buildings.visible),
+            publicsVisible = placeSwitchRead(prefs, Keys.PUBLICS_VISIBLE, defaults.publicsVisible, buildings.visible),
+            shopHoursEnabled = shopHoursEnabled,
+            shopOpenHour = shopOpenHour,
+            shopCloseHour = shopCloseHour,
+            towerHoursEnabled = prefs[Keys.TOWER_HOURS_ENABLED] ?: prefs[Keys.BUSINESS_HOURS_ENABLED] ?: defaults.towerHoursEnabled,
+            towerOpenHour = prefs[Keys.TOWER_OPEN_HOUR] ?: prefs[Keys.BUSINESS_OPEN_HOUR] ?: defaults.towerOpenHour,
+            towerCloseHour = prefs[Keys.TOWER_CLOSE_HOUR] ?: prefs[Keys.BUSINESS_CLOSE_HOUR] ?: defaults.towerCloseHour,
+            publicHoursEnabled = prefs[Keys.PUBLIC_HOURS_ENABLED]
+                ?: if (publicsKnown) defaults.publicHoursEnabled else shopHoursEnabled,
+            publicOpenHour = prefs[Keys.PUBLIC_OPEN_HOUR] ?: if (publicsKnown) defaults.publicOpenHour else shopOpenHour,
+            publicCloseHour = prefs[Keys.PUBLIC_CLOSE_HOUR] ?: if (publicsKnown) defaults.publicCloseHour else shopCloseHour,
             trees = readVariantConfig(prefs, ObjectCategory.TREES, defaults.trees),
             snowmen = readVariantConfig(prefs, ObjectCategory.SNOWMEN, defaults.snowmen),
             gifts = readVariantConfig(prefs, ObjectCategory.GIFTS, defaults.gifts),
@@ -885,7 +1001,7 @@ class WallpaperPrefs internal constructor(
             headlessHorsemanEnabled = prefs[Keys.HEADLESS_HORSEMAN_ENABLED] ?: defaults.headlessHorsemanEnabled,
             santaEnabled = prefs[Keys.SANTA_ENABLED] ?: defaults.santaEnabled,
             fireworksEnabled = prefs[Keys.FIREWORKS_ENABLED] ?: defaults.fireworksEnabled,
-        ).let { DecorationExclusion.resolvedOn(it, defaults, themeId) }.let { RainToSnow.resolved(it, defaults) }.let { read ->
+        ).keptWithinItsControls(defaults).let { DecorationExclusion.resolvedOn(it, defaults, themeId) }.let { RainToSnow.resolved(it, defaults) }.let { read ->
             // A store without *Keep the road* was written before it existed: read as the scene it drew (decisions 102
             // and 104), until the first edit writes what it reads ([pinKeepRoad]).
             if (prefs[Keys.KEEP_ROAD] != null) read else read.readAsDrawnBefore(SceneObjectCatalog.streetDrawnBefore(themeId))
@@ -951,17 +1067,16 @@ class WallpaperPrefs internal constructor(
             prefs[Keys.colorDay2(category)] != null || prefs[Keys.colorNight2(category)] != null ||
             prefs[Keys.autoMode1(category)] != null || prefs[Keys.autoMode2(category)] != null
 
-    /** Every theme that has a persisted customization of its own, keyed by theme id. */
-    private fun readThemeCustomizations(prefs: Preferences): Map<String, SceneCustomization> {
+    /** Every theme that has a persisted customization of its own, keyed by theme id; [except]'s is not read: its live edit stands for it. */
+    private fun readThemeCustomizations(prefs: Preferences, except: String?): Map<String, SceneCustomization> {
         val out = HashMap<String, SceneCustomization>()
         for ((key, value) in prefs.asMap()) {
             val id = key.name.removePrefix(THEME_CUSTOMIZATION_KEY_PREFIX)
-            if (id === key.name || value !is String) continue
+            if (id === key.name || value !is String || id == except) continue
             out[id] = sceneCustomizationFromJson(runCatching { JSONObject(value) }.getOrNull(), themeKnownAs(id))
         }
         return out
     }
-
 
     /**
      * Writes [c] into the flat scratch keys -- the inverse of [readFlatCustomization], key for key,
@@ -1110,7 +1225,6 @@ class WallpaperPrefs internal constructor(
         this[Keys.FIREWORKS_ENABLED] = c.fireworksEnabled
     }
 
-
     /**
      * [replaceAll], plus the saved-themes document the caller is about to apply to the other store.
      *
@@ -1138,8 +1252,8 @@ class WallpaperPrefs internal constructor(
      * Used by backup import and its rollback. **One `edit` block**, so a reader sees the whole previous
      * state or the whole new one, never a mixture; keeping it in step with `CustomThemeStore` is
      * [BackupRepository]'s job. The scratch keys and their marker are cleared, not restored: the
-     * restored per-theme blobs are the truth. Runtime state a backup does not carry (the GPS fix, its
-     * times, the page's last refresh ask, the live weather status) is left as it is on this device.
+     * restored per-theme blobs are the truth. Runtime state a backup does not carry (the GPS fix and when
+     * it was taken, the page's last refresh ask, the live weather status) is left as it is on this device.
      */
     suspend fun replaceAll(
         settings: AppBackup.BackupSettings,
@@ -1189,7 +1303,7 @@ class WallpaperPrefs internal constructor(
         }
     }
 
-    suspend fun setTheme(themeId: String) = store.editDurably { it[Keys.THEME_ID] = themeId }
+    suspend fun setTheme(themeId: String) = store.editDurably { it.chooseTheme(themeId) }
 
     /**
      * [themeId] chosen **and shown**: *Automatic theme by date* off in the same edit, what a yes to "The
@@ -1197,25 +1311,48 @@ class WallpaperPrefs internal constructor(
      * would draw the previous pick for a frame or more.
      */
     suspend fun setThemeTurningAutoThemeOff(themeId: String) = store.editDurably {
-        it[Keys.THEME_ID] = themeId
+        it.chooseTheme(themeId)
         it[Keys.AUTO_THEME_BY_DATE] = false
     }
+
+    /**
+     * [themeId] chosen. A random theme it replaces is gone for good -- its name is its street, and no card leads back to
+     * it -- so the edits made to it go in the same write, with those of any random theme replaced before.
+     */
+    private fun MutablePreferences.chooseTheme(themeId: String) {
+        this[Keys.THEME_ID] = themeId
+        removeEditsOf(editedThemes().filter { RandomSceneGenerator.isRandomThemeId(it) && it != themeId }.toSet())
+    }
+
+    /**
+     * What the settings hold of a saved theme about to be deleted, in one write: the edits made to it, and the choice of it,
+     * which passes to Sunset, the theme drawn when the chosen one does not exist ([ThemeCatalog.knownId]). With them go the
+     * edits of saved themes deleted by an earlier release, which left them: those of none of [saved], the ids there are; null, a saved theme cannot be read and its edits may be among them: they stay.
+     */
+    suspend fun forgetSavedTheme(themeId: String, saved: Set<String>?) = store.editDurably {
+        if (it[Keys.THEME_ID] == themeId) it[Keys.THEME_ID] = ThemeCatalog.SUNSET.id
+        it.removeEditsOf(it.editedThemes().filter { id -> id == themeId || (saved != null && id.startsWith(CUSTOM_THEME_ID_PREFIX) && id !in saved) }.toSet())
+    }
+
+    /** The themes whose edits are kept, put aside or in the live edit. */
+    private fun Preferences.editedThemes(): List<String> =
+        asMap().keys.mapNotNull { key -> key.name.removePrefix(THEME_CUSTOMIZATION_KEY_PREFIX).takeIf { it != key.name } } +
+            listOfNotNull(this[Keys.PENDING_CUSTOMIZATION_THEME_ID])
 
     suspend fun setSyncWithRealTime(enabled: Boolean) =
         store.editDurably { it[Keys.SYNC_REAL_TIME] = enabled }
 
-    /** Mutually exclusive with [setUseCustomLocation] -- enabling device-location mode always
-     * turns custom location off in the same edit. */
-    suspend fun setUseLocation(enabled: Boolean) =
+    /** The location off: neither the phone's nor the written one, in one edit. */
+    suspend fun setLocationOff() =
         store.editDurably {
-            it[Keys.USE_LOCATION] = enabled
-            if (enabled) it[Keys.USE_CUSTOM_LOCATION] = false
+            it[Keys.USE_LOCATION] = false
+            it[Keys.USE_CUSTOM_LOCATION] = false
         }
 
     /**
      * Turns on device location and says which positioning system it may use, in one edit: written
      * apart, the engine could see location on with the previous kind and start a fix from the wrong
-     * system. Custom location is cleared, as [setUseLocation] does.
+     * system. Custom location is cleared: the two are never on together.
      */
     suspend fun setDeviceLocation(kind: DeviceLocationKind) =
         store.editDurably {
@@ -1224,11 +1361,11 @@ class WallpaperPrefs internal constructor(
             it[Keys.USE_CUSTOM_LOCATION] = false
         }
 
-    /** Mutually exclusive with [setUseLocation] -- see that function's own doc comment. */
-    suspend fun setUseCustomLocation(enabled: Boolean) =
+    /** The written location in use, the phone's off in the same edit: the two are never on together. */
+    suspend fun setUseCustomLocation() =
         store.editDurably {
-            it[Keys.USE_CUSTOM_LOCATION] = enabled
-            if (enabled) it[Keys.USE_LOCATION] = false
+            it[Keys.USE_CUSTOM_LOCATION] = true
+            it[Keys.USE_LOCATION] = false
         }
 
     suspend fun setCustomLocation(latitude: Float, longitude: Float, label: String) =
@@ -1302,10 +1439,10 @@ class WallpaperPrefs internal constructor(
         store.editDurably { it[Keys.LIVE_WEATHER_STATUS] = status.storageId }
 
     /**
-     * Saves the position the device reported, with the moment it was saved and the moment the phone took
-     * it, [ageMillis] before ([fixTakenAt]): the fallback of the whole device-location path, surviving a
-     * reboot and a spell with no signal, so the scene keeps the right town when the provider is slow, and
-     * the settings say how old it is (decision 112).
+     * Saves the position the device reported, with the moment the phone took it, [ageMillis] before now
+     * ([fixTakenAt]): the fallback of the whole device-location path, surviving a reboot and a spell with
+     * no signal, so the scene keeps the right town when the provider is slow, and the settings say how old
+     * it is (decision 112).
      */
     suspend fun setResolvedGpsLocation(latitude: Float, longitude: Float, ageMillis: Long) =
         store.editDurably { it.putDeviceFix(latitude, longitude, ageMillis, System.currentTimeMillis()) }
@@ -1328,10 +1465,14 @@ class WallpaperPrefs internal constructor(
      */
     suspend fun askRefreshNow() = store.editDurably { it[Keys.REFRESH_ASKED_AT] = System.currentTimeMillis() }
 
+    /**
+     * A device fix as it is saved: the position and the moment the phone took it, [ageMillis] before
+     * [nowMillis] ([fixTakenAt], [WallpaperSettings.deviceFixTakenAtMillis]), and nothing else. A
+     * `device_fix_at` a store written before holds is left as it is, not read (decision 166).
+     */
     private fun MutablePreferences.putDeviceFix(latitude: Float, longitude: Float, ageMillis: Long, nowMillis: Long) {
         this[Keys.RESOLVED_GPS_LAT] = latitude
         this[Keys.RESOLVED_GPS_LON] = longitude
-        this[Keys.DEVICE_FIX_AT] = nowMillis
         this[Keys.DEVICE_FIX_TAKEN_AT] = fixTakenAt(nowMillis, ageMillis)
     }
 
@@ -1355,14 +1496,6 @@ class WallpaperPrefs internal constructor(
      */
     suspend fun setSwipeReported() =
         store.editDurably { it[Keys.SWIPE_REPORTED] = true }
-
-    /** The scene's day turned ([com.paperscrape.livewallpaper.engine.SceneDay.turn]): its count, its date and the month count. */
-    suspend fun setSceneDay(day: Int, date: Long, month: Int) =
-        store.editDurably {
-            it[Keys.SCENE_DAY] = day
-            it[Keys.SCENE_DAY_DATE] = date
-            it[Keys.SCENE_MONTH] = month
-        }
 
     suspend fun setScrollSpeed(speed: Float) =
         store.editDurably { it[Keys.SCROLL_SPEED] = speed }
@@ -1410,9 +1543,9 @@ class WallpaperPrefs internal constructor(
     /** Puts every window back on its code-declared dates. */
     suspend fun resetSeasonalCalendar() = setSeasonalCalendar(SeasonalCalendar.DEFAULT)
 
-    // Every mutator below except resetAllCategories (which removes the tag) stamps
-    // PENDING_CUSTOMIZATION_THEME_ID = forThemeId in the same edit: the live edit applies only to the
-    // theme it is tagged with (CustomThemeRegistry.resolveActiveCustomization).
+    // Every mutator below except resetAllCategories and resetCustomizations (which remove the tag when the scratch is a
+    // reset theme's) stamps PENDING_CUSTOMIZATION_THEME_ID = forThemeId in the same edit: the live edit applies only to
+    // the theme it is tagged with (CustomThemeRegistry.resolveActiveCustomization).
 
     suspend fun setCategoryVisible(category: ObjectCategory, visible: Boolean, forThemeId: String) =
         store.editDurably { it.ensureFreshPendingTheme(forThemeId)
@@ -1422,9 +1555,35 @@ class WallpaperPrefs internal constructor(
 
     suspend fun setCategoryDensity(category: ObjectCategory, density: Float, forThemeId: String) =
         store.editDurably { it.ensureFreshPendingTheme(forThemeId)
+            it.pinNightDensity(category, forThemeId)
             it[Keys.density(category)] = density
             it[Keys.PENDING_CUSTOMIZATION_THEME_ID] = forThemeId
         }
+
+    /**
+     * "None at 0% by day and by night - tap to bring them back": [density] by day, and by night too where the night was never
+     * set and is at 0 only because it reads as the day.
+     */
+    suspend fun bringBack(category: ObjectCategory, density: Float, forThemeId: String) =
+        store.editDurably { it.ensureFreshPendingTheme(forThemeId)
+            it[Keys.density(category)] = density
+            it[Keys.PENDING_CUSTOMIZATION_THEME_ID] = forThemeId
+        }
+
+    /**
+     * The people's and the cars' night density never set reads as the day's (`PeopleDensity.resolveNightDensity`): before
+     * the day's changes it is written as it reads, so the day's slider moves the day alone.
+     */
+    private fun MutablePreferences.pinNightDensity(category: ObjectCategory, themeId: String) {
+        val night = when (category) {
+            ObjectCategory.PEOPLE -> Keys.PEOPLE_NIGHT_DENSITY
+            ObjectCategory.CARS -> Keys.CARS_NIGHT_DENSITY
+            else -> return
+        }
+        if (this[night] != null) return
+        val read = readFlatCustomization(this, themeId)
+        this[night] = if (category == ObjectCategory.PEOPLE) read.peopleNightDensity else read.carsNightDensity
+    }
 
     /** The night-time pedestrian density. The daytime one is `setCategoryDensity(PEOPLE, ...)`. */
     suspend fun setPeopleNightDensity(density: Float, forThemeId: String) =
@@ -1494,7 +1653,7 @@ class WallpaperPrefs internal constructor(
             it[Keys.PENDING_CUSTOMIZATION_THEME_ID] = forThemeId
         }
 
-    /** The public buildings' opening hours on or off (the school's: the two stations never close). */
+    /** The public buildings' opening hours on or off (the school's: the two stations and the hospital never close). */
     suspend fun setPublicHoursEnabled(enabled: Boolean, forThemeId: String) =
         store.editDurably { it.ensureFreshPendingTheme(forThemeId)
             it[Keys.PUBLIC_HOURS_ENABLED] = enabled
@@ -1599,7 +1758,7 @@ class WallpaperPrefs internal constructor(
 
     suspend fun setMountainDensity(front: Boolean, density: Float, forThemeId: String) =
         store.editDurably { it.ensureFreshPendingTheme(forThemeId)
-            it[Keys.mountainDensity(front)] = density
+            it.editingGround(forThemeId) { this[Keys.mountainDensity(front)] = density }
             it[Keys.PENDING_CUSTOMIZATION_THEME_ID] = forThemeId
         }
 
@@ -1733,10 +1892,16 @@ class WallpaperPrefs internal constructor(
         setAutoMode(Keys.autoMode2(category), mode, forThemeId)
 
     suspend fun setHillsAutoMode(mode: AutoColorMode, forThemeId: String) =
-        setAutoMode(Keys.HILLS_AUTO_MODE, mode, forThemeId)
+        store.editDurably { it.ensureFreshPendingTheme(forThemeId)
+            it.editingGround(forThemeId) { this[Keys.HILLS_AUTO_MODE] = mode.storageId }
+            it[Keys.PENDING_CUSTOMIZATION_THEME_ID] = forThemeId
+        }
 
     suspend fun setMountainAutoMode(front: Boolean, mode: AutoColorMode, forThemeId: String) =
-        setAutoMode(Keys.mountainAutoMode(front), mode, forThemeId)
+        store.editDurably { it.ensureFreshPendingTheme(forThemeId)
+            it.editingGround(forThemeId) { this[Keys.mountainAutoMode(front)] = mode.storageId }
+            it[Keys.PENDING_CUSTOMIZATION_THEME_ID] = forThemeId
+        }
 
     suspend fun setLakeAutoMode(mode: AutoColorMode, forThemeId: String) =
         setAutoMode(Keys.LAKE_AUTO_MODE, mode, forThemeId)
@@ -1951,10 +2116,7 @@ class WallpaperPrefs internal constructor(
 
     /** Ground flowers on or off. Independent of every other flag. */
     suspend fun setFlowersEnabled(enabled: Boolean, forThemeId: String) =
-        store.editDurably { it.ensureFreshPendingTheme(forThemeId)
-            it[Keys.FLOWERS_ENABLED] = enabled
-            it[Keys.PENDING_CUSTOMIZATION_THEME_ID] = forThemeId
-        }
+        setFlag(Keys.FLOWERS_ENABLED, enabled, forThemeId)
 
     /**
      * The Palms switch, on any theme: on a layout that plants palms, whether they stay palms; on one
@@ -1984,10 +2146,7 @@ class WallpaperPrefs internal constructor(
 
     /** The horror sky, independent of [setHalloweenEnabled] in both directions. */
     suspend fun setHorrorSkyEnabled(enabled: Boolean, forThemeId: String) =
-        store.editDurably { it.ensureFreshPendingTheme(forThemeId)
-            it[Keys.HORROR_SKY_ENABLED] = enabled
-            it[Keys.PENDING_CUSTOMIZATION_THEME_ID] = forThemeId
-        }
+        setFlag(Keys.HORROR_SKY_ENABLED, enabled, forThemeId)
 
     /** Mutually exclusive with [setFallColorsEnabled] -- see that function's own doc comment. */
     suspend fun setWinterColorsEnabled(enabled: Boolean, forThemeId: String) =
@@ -1999,10 +2158,7 @@ class WallpaperPrefs internal constructor(
         }
 
     suspend fun setSantaEnabled(enabled: Boolean, forThemeId: String) =
-        store.editDurably { it.ensureFreshPendingTheme(forThemeId)
-            it[Keys.SANTA_ENABLED] = enabled
-            it[Keys.PENDING_CUSTOMIZATION_THEME_ID] = forThemeId
-        }
+        setFlag(Keys.SANTA_ENABLED, enabled, forThemeId)
 
     /** *Fireworks*, a plain per-theme switch as [setSantaEnabled]. */
     suspend fun setFireworksEnabled(enabled: Boolean, forThemeId: String) =
@@ -2013,7 +2169,8 @@ class WallpaperPrefs internal constructor(
      * the theme's own on [forThemeId] only (`DESIGN_NOTES.md` decision 42) -- the seasonal palette and the
      * snow and leaf piles, the seven decorations with their densities and colours
      * ([ObjectCategory.DECORATIONS]), and the switches: the three Christmas ones, Santa, the fireworks, Halloween
-     * and its six, the horror sky, the flowers. Not the palms, whose switch is on the Trees page ([resetCategory]).
+     * and its six, the horror sky, the flowers, *Turn rain to snow*. Not the palms, whose switch is on the Trees page
+     * ([resetCategory]).
      *
      * **Removed, not set false**: a reset means "forget what I chose", and the theme's own default may
      * be on (Winter, Christmas, New Year and Autumn turn their palettes on, Christmas its Santa).
@@ -2137,21 +2294,12 @@ class WallpaperPrefs internal constructor(
     /**
      * Removes every per-theme scratch key (not the global settings, such as scroll speed or Live
      * Weather). Used by [ensureFreshPendingTheme] on a theme change, [resetAllCategories] ("Reset this
-     * theme's scene") and [replaceAll] (a backup restore). **Every key a `forThemeId` setter writes
-     * belongs here**: one left out survives every wipe and leaks one theme's value into the next theme
-     * edited, a reset and a restore.
+     * theme's scene"), [resetCustomizations] and [replaceAll] (a backup restore). **Every key a
+     * `forThemeId` setter writes belongs here**: one left out survives every wipe and leaks one theme's
+     * value into the next theme edited, a reset and a restore.
      */
     private fun MutablePreferences.clearAllThemeCustomizationKeys() {
-        for (category in ObjectCategory.entries) {
-            remove(Keys.visible(category))
-            remove(Keys.density(category))
-            remove(Keys.colorDay1(category))
-            remove(Keys.colorNight1(category))
-            remove(Keys.colorDay2(category))
-            remove(Keys.colorNight2(category))
-            remove(Keys.autoMode1(category))
-            remove(Keys.autoMode2(category))
-        }
+        for (category in ObjectCategory.entries) removeCategoryKeys(category)
         // The nine pair modes outside the per-category loop, for the reason removeCategoryKeys gives.
         remove(Keys.HILLS_AUTO_MODE)
         remove(Keys.mountainAutoMode(true))
@@ -2274,7 +2422,8 @@ class WallpaperPrefs internal constructor(
     }
 
     /**
-     * [edit], a change of [forThemeId]'s ground -- its hills' colours, its mountains' colours or whether they show -- and,
+     * [edit], a change of [forThemeId]'s ground -- its hills' and its mountains' colours or their automatic mode, whether the
+     * mountains show and how many -- and,
      * on a theme whose three groups start from the die ([rollsBuildingColours]), the die thrown again for each group
      * whose colours are still the die's on the ground before ([BuildingColourDice.rerolledOver],
      * decision 53): their four colours written in their keys. A colour the user
@@ -2475,27 +2624,23 @@ class WallpaperPrefs internal constructor(
      * cannot leave some reset and the rest not: *Advanced & about*'s "Reset current edits to built-in
      * themes".
      */
-    suspend fun resetCustomizations(themeIds: Set<String>) = store.editDurably { prefs ->
-        val pending = prefs[Keys.PENDING_CUSTOMIZATION_THEME_ID]
-        if (pending != null && pending in themeIds) {
-            prefs.clearAllThemeCustomizationKeys()
-            prefs.remove(Keys.PENDING_CUSTOMIZATION_THEME_ID)
-        }
-        for (id in themeIds) prefs.remove(Keys.themeCustomization(id))
-    }
+    suspend fun resetCustomizations(themeIds: Set<String>) = store.editDurably { it.removeEditsOf(themeIds) }
 
-    /** Resets [forThemeId]'s whole customization to its defaults: removes its archive and -- only
-     * if the scratch space is this theme's -- clears every per-theme scratch key and the
-     * pending-edit tag. */
-    suspend fun resetAllCategories(forThemeId: String) = store.editDurably { prefs ->
-        // Only if the scratch is *this* theme's, or the theme under live edit would be reset
-        // (`ThemeCustomizationPersistenceTest.resetIsTheOnlyThingThatRemovesACustomization`).
-        if (prefs[Keys.PENDING_CUSTOMIZATION_THEME_ID] == forThemeId) {
-            prefs.clearAllThemeCustomizationKeys()
-            prefs.remove(Keys.PENDING_CUSTOMIZATION_THEME_ID)
+    /** Resets [forThemeId]'s whole customization to its defaults ([removeEditsOf]). */
+    suspend fun resetAllCategories(forThemeId: String) = store.editDurably { it.removeEditsOf(setOf(forThemeId)) }
+
+    /**
+     * Removes every edit made to the themes in [themeIds]: each one's archive, or the old look would come back at the next
+     * edit, and -- only if the scratch space is one of theirs, or the theme under live edit would be reset
+     * (`ThemeCustomizationPersistenceTest.resetIsTheOnlyThingThatRemovesACustomization`) -- every per-theme scratch key and
+     * the pending-edit tag.
+     */
+    private fun MutablePreferences.removeEditsOf(themeIds: Set<String>) {
+        val pending = this[Keys.PENDING_CUSTOMIZATION_THEME_ID]
+        if (pending != null && pending in themeIds) {
+            clearAllThemeCustomizationKeys()
+            remove(Keys.PENDING_CUSTOMIZATION_THEME_ID)
         }
-        // The archive goes too, or the old look would come back at the next edit: a reset is the one
-        // place a customization is meant to disappear.
-        prefs.remove(Keys.themeCustomization(forThemeId))
+        for (id in themeIds) remove(Keys.themeCustomization(id))
     }
 }

@@ -93,7 +93,7 @@ class PrecipitationContrastTest {
             get() = "%s %02d:%02d %s".format(theme, hour.toInt(), ((hour - hour.toInt()) * 60f).toInt(), weather)
 
         /** `PaperRenderer.skyAbove`, restated: the gradient runs top to bottom of the *screen*. */
-        fun skyAt(yFraction: Float): Int = blendARGB(skyTop, skyBottom, yFraction.coerceIn(0f, 1f))
+        fun skyAt(yFraction: Float): Int = SceneColour.blendArgb(skyTop, skyBottom, yFraction.coerceIn(0f, 1f))
     }
 
     /**
@@ -124,13 +124,13 @@ class PrecipitationContrastTest {
                 val hour = step / 12f
                 val phase = SunPositionCalculator.compute(hour24 = hour)
                 val blend = phase.dayBlend.coerceIn(0f, 1f)
-                val cloudRaw = blendARGB(c.clouds.colorNight, c.clouds.colorDay, blend)
+                val cloudRaw = SceneColour.blendArgb(c.clouds.colorNight, c.clouds.colorDay, blend)
                 for ((storm, name) in weathers) {
                     val (top, bottom) = skyGradient(c, phase, storm)
                     out += Situation(
                         theme.id, hour, name, blend, top, bottom,
                         StormAtmosphere.dimCloud(cloudRaw, storm),
-                        blendARGB(c.hillsColorNight, c.hillsColorDay, blend),
+                        SceneColour.blendArgb(c.hillsColorNight, c.hillsColorDay, blend),
                     )
                 }
             }
@@ -139,22 +139,17 @@ class PrecipitationContrastTest {
     }
 
     /**
-     * `drawSky`'s two ends, including the horror branch.
+     * `drawSky`'s two ends, through the same [SkyGradient] calls, including the horror branch.
      *
-     * The horror sky returns before the weather is applied, so it is never dimmed — restating that
-     * here rather than "simplifying" it is what keeps this measurement about the sky that is drawn.
+     * The horror sky returns before the weather is applied, so it is never dimmed: kept here as
+     * `drawSky` has it, so this measurement is about the sky that is drawn.
      */
     private fun skyGradient(c: SceneCustomization, phase: SunPositionCalculator.DayPhase, storm: Float): Pair<Int, Int> {
-        val blend = phase.dayBlend.coerceIn(0f, 1f)
         if (c.horrorSkyEnabled) {
-            return blendARGB(HORROR_TOP_NIGHT, HORROR_TOP_DAY, blend) to
-                blendARGB(HORROR_LOW_NIGHT, HORROR_LOW_DAY, blend)
+            return SkyGradient.horrorTop(phase.dayBlend) to SkyGradient.horrorBottom(phase.dayBlend)
         }
-        val twilightWeight = (1f - kotlin.math.abs(blend * 2f - 1f)).coerceIn(0f, 1f)
-        val twilight = if (phase.progress < 0.5f) c.sky.colorSunriseLow else c.sky.colorSunsetLow
-        val nightToTwilight = blendARGB(c.sky.colorNightLow, twilight, blend)
-        val bottom = blendARGB(nightToTwilight, c.sky.colorDayLow, (blend - twilightWeight * 0.3f).coerceIn(0f, 1f))
-        val top = blendARGB(c.sky.colorNightHigh, c.sky.colorDayHigh, blend)
+        val top = SkyGradient.top(c.sky, phase.dayBlend)
+        val bottom = SkyGradient.bottom(c.sky, phase.dayBlend, phase.progress)
         return StormAtmosphere.dimSky(top, storm) to StormAtmosphere.dimSky(bottom, storm)
     }
 
@@ -180,12 +175,12 @@ class PrecipitationContrastTest {
 
     private fun rainAt(blend: Float): Int {
         val p = SceneCustomization.DEFAULT.precipitation
-        return blendARGB(p.rainColorNight, p.rainColorDay, blend)
+        return SceneColour.blendArgb(p.rainColorNight, p.rainColorDay, blend)
     }
 
     private fun snowAt(blend: Float): Int {
         val p = SceneCustomization.DEFAULT.precipitation
-        return blendARGB(p.snowColorNight, p.snowColorDay, blend)
+        return SceneColour.blendArgb(p.snowColorNight, p.snowColorDay, blend)
     }
 
     /**
@@ -193,7 +188,7 @@ class PrecipitationContrastTest {
      * linear in the channels, so the seen difference is the colour difference scaled by the alpha.
      */
     private fun seenGap(drop: Int, background: Int, alpha: Int): Float =
-        kotlin.math.abs(luma(drop) - luma(background)) * (alpha / 255f)
+        kotlin.math.abs(PrecipitationContrast.rec601Luma(drop) - PrecipitationContrast.rec601Luma(background)) * (alpha / 255f)
 
     // ------------------------------------------------------------------ the assertions
 
@@ -370,7 +365,7 @@ class PrecipitationContrastTest {
         var touched = 0
         var worstShift = 0f
         for (s in sits) {
-            val drop = blendARGB(PaperRenderer.BLOOD_RAIN_NIGHT, PaperRenderer.BLOOD_RAIN_DAY, s.blend)
+            val drop = SceneColour.blendArgb(PaperRenderer.BLOOD_RAIN_NIGHT, PaperRenderer.BLOOD_RAIN_DAY, s.blend)
             val corrected = drawnFor(drop, s, needed)
             if (corrected != drop) touched++
             worstShift = maxOf(worstShift, dE(corrected, drop))
@@ -395,24 +390,22 @@ class PrecipitationContrastTest {
     }
 
     @Test
-    fun `the renderer draws the blood rain in place of the theme's colours, twice as thick, and gives them back`() {
-        val source = File(repoRoot(), "app/src/main/kotlin/com/paperscrape/livewallpaper/engine/PaperRenderer.kt").readText()
-        val body = source.substringAfter("private fun drawPrecipitation(").substringBefore("\n    }")
-        // The renderer draws by one pure rule, which `BloodRainLiveWeatherTest` runs on a forecast too.
-        assertTrue(body.contains("val blood = PrecipitationLook.blood(kind, sceneCustomization)"))
-        assertTrue(body.contains("val themeColour = PrecipitationLook.colour(kind, blood, precip, dayPhase.dayBlend)"))
-        assertTrue("twice as thick", body.contains("RAIN_STROKE_WIDTH_METRES * metrePx * PrecipitationLook.strokeFactor(blood)"))
-        val look = File(repoRoot(), "app/src/main/kotlin/com/paperscrape/livewallpaper/engine/PrecipitationLook.kt").readText()
-        assertTrue(look.contains("fun blood(kind: Int, c: SceneCustomization): Boolean = kind == RAIN && c.bloodRainEnabled"))
-        assertTrue(look.contains("blood -> SceneColour.blendArgb(PaperRenderer.BLOOD_RAIN_NIGHT, PaperRenderer.BLOOD_RAIN_DAY, dayBlend.coerceIn(0f, 1f))"))
+    fun `the blood rain takes the place of the theme's colours, twice as thick, and gives them back`() {
+        // That the renderer draws by this rule is `BloodRainLiveWeatherTest`'s, which runs it on a forecast too.
+        val lookText = File(repoRoot(), "app/src/main/kotlin/com/paperscrape/livewallpaper/engine/PrecipitationLook.kt").readText()
+        val look = codeLines(lookText)
+        assertTrue("fun blood(kind: Int, c: SceneCustomization): Boolean = kind == RAIN && c.bloodRainEnabled" in look)
+        assertTrue(
+            "blood -> SceneColour.blendArgb(PaperRenderer.BLOOD_RAIN_NIGHT, PaperRenderer.BLOOD_RAIN_DAY, dayBlend.coerceIn(0f, 1f))" in look,
+        )
         assertEquals(2f, PaperRenderer.BLOOD_RAIN_THICKER, 0f)
         // The user's rain colours are never written by the switch: its setter writes its own key, refused while *Turn rain to
         // snow* is on (decision 140), and no other.
         val prefs = File(repoRoot(), "app/src/main/kotlin/com/paperscrape/livewallpaper/prefs/WallpaperPrefs.kt").readText()
-        val setter = prefs.substringAfter("suspend fun setBloodRainEnabled(").substringBefore("\n\n")
-        assertTrue(setter.contains("it[Keys.BLOOD_RAIN_ENABLED] = enabled"))
+        val setter = prefs.substringAfter("suspend fun setBloodRainEnabled(", "").substringBefore("\n\n")
+        assertTrue("it[Keys.BLOOD_RAIN_ENABLED] = enabled" in codeLines(setter))
         assertFalse(setter.contains("RAIN_COLOR"))
-        assertTrue("snow stays snow", look.contains("const val SNOW = 2") && !look.contains("kind == SNOW && c.bloodRainEnabled"))
+        assertTrue("snow stays snow", "const val SNOW = 2" in look && !lookText.contains("kind == SNOW && c.bloodRainEnabled"))
     }
 
     /**
@@ -440,7 +433,7 @@ class PrecipitationContrastTest {
                 var flips = 0
                 var previous: Float? = null
                 for (s in day) {
-                    val drawn = luma(drawnFor(rainAt(s.blend), s, need))
+                    val drawn = PrecipitationContrast.rec601Luma(drawnFor(rainAt(s.blend), s, need))
                     if (previous != null && kotlin.math.abs(drawn - previous) > 20f) flips++
                     previous = drawn
                 }
@@ -485,7 +478,7 @@ class PrecipitationContrastTest {
     }
 
     /**
-     * The function above is the renderer's own, so this is what ties the renderer to it.
+     * The function the sweeps measure is the renderer's own, so this is what ties the renderer to it.
      *
      * The sweeps call [PrecipitationContrast.standOffFromSky], which is what `drawPrecipitation`
      * calls; without this test they would keep passing over a `drawPrecipitation` that had stopped
@@ -500,28 +493,35 @@ class PrecipitationContrastTest {
                 "is not the one it draws with",
             !source.contains("fun standOffFromSky("),
         )
-        val body = source.substringAfter("private fun drawPrecipitation(").substringBefore("\n    }")
+        val body = codeLines(source.substringAfter("private fun drawPrecipitation(", "").substringBefore("\n    }"))
         assertTrue(
-            "drawPrecipitation no longer calls PrecipitationContrast.standOffFromSky, so the drop's " +
+            "drawPrecipitation no longer paints with PrecipitationContrast.standOffFromSky, so the drop's " +
                 "colour is a constant again and every number in this file is about nothing",
-            body.contains("PrecipitationContrast.standOffFromSky(themeColour, dropLuma, skyLumaLow, skyLumaHigh, neededColourGap)"),
+            "precipPaint.color = PrecipitationContrast.standOffFromSky(themeColour, dropLuma, skyLumaLow, skyLumaHigh, neededColourGap)" in body,
         )
         assertTrue(
             "drawPrecipitation no longer divides the gap by the alpha it draws at, so the gap this " +
                 "file measures on the composited stroke is not the gap the renderer reaches",
-            body.contains("PRECIPITATION_MIN_LUMA_GAP * 255f / baseAlpha"),
+            "val neededColourGap = PRECIPITATION_MIN_LUMA_GAP * 255f / baseAlpha" in body,
         )
-        assertTrue(
+        val bothEnds = listOf(
+            "val skyLumaAtFallStart = PrecipitationContrast.rec601Luma(skyAbove(fallStartY))",
+            "val skyLumaAtHorizon = PrecipitationContrast.rec601Luma(skyAbove(precipHorizonY))",
+            "val skyLumaLow = kotlin.math.min(skyLumaAtFallStart, skyLumaAtHorizon)",
+            "val skyLumaHigh = kotlin.math.max(skyLumaAtFallStart, skyLumaAtHorizon)",
+        )
+        assertEquals(
             "the correction is no longer derived against both ends of the fall, so it clears one " +
                 "sky for a drop that crosses many",
-            body.contains("skyLumaAtFallStart") && body.contains("skyLumaAtHorizon") &&
-                body.contains("skyLumaLow") && body.contains("skyLumaHigh"),
+            bothEnds, bothEnds.filter { it in body },
+        )
+        val horror = codeLines(
+            source.substringAfter("if (sceneCustomization.horrorSkyEnabled) {", "").substringBefore("\n            return"),
         )
         assertTrue(
             "the sky's own colours are recorded before the horror branch returns, or a lake and " +
                 "the rain under a horror sky are both derived against a colour never computed",
-            source.substringAfter("if (sceneCustomization.horrorSkyEnabled) {")
-                .substringBefore("\n            return").contains("skyTopColorNow = horrorTop"),
+            "skyTopColorNow = horrorTop" in horror,
         )
     }
 
@@ -573,10 +573,13 @@ class PrecipitationContrastTest {
 
     /** What the renderer draws for [s]: one colour for the whole fall. */
     private fun drawnFor(base: Int, s: Situation, neededGap: Float): Int {
-        val a = luma(s.skyAt(fallTopFraction))
-        val b = luma(s.skyAt(horizonFraction))
-        return PrecipitationContrast.standOffFromSky(base, luma(base), minOf(a, b), maxOf(a, b), neededGap)
+        val a = PrecipitationContrast.rec601Luma(s.skyAt(fallTopFraction))
+        val b = PrecipitationContrast.rec601Luma(s.skyAt(horizonFraction))
+        return PrecipitationContrast.standOffFromSky(base, PrecipitationContrast.rec601Luma(base), minOf(a, b), maxOf(a, b), neededGap)
     }
+
+    /** [text]'s lines, each cut at a line comment and trimmed: a whole line is compared, not a piece of one. */
+    private fun codeLines(text: String): List<String> = text.lines().map { it.substringBefore("//").trim() }
 
     private fun repoRoot(): File {
         // `dir` is declared nullable and walked to null rather than tested through `parentFile`:
@@ -591,32 +594,6 @@ class PrecipitationContrastTest {
     }
 
     private companion object {
-        /** `PaperRenderer`'s horror sky, which is `private` to its companion. */
-        const val HORROR_TOP_NIGHT = 0xFF07060A.toInt()
-        const val HORROR_TOP_DAY = 0xFF1A1020.toInt()
-        const val HORROR_LOW_NIGHT = 0xFFB03A06.toInt()
-        const val HORROR_LOW_DAY = 0xFFF07A10.toInt()
-
-        /** `ColorUtils.blendARGB`, written out: it reaches `android.graphics.Color`, which throws
-         * "not mocked" on the unit-test classpath. */
-        fun blendARGB(from: Int, to: Int, ratio: Float): Int {
-            val r = ratio.coerceIn(0f, 1f)
-            val inverse = 1f - r
-            val a = (((from ushr 24) and 0xFF) * inverse + ((to ushr 24) and 0xFF) * r).toInt()
-            val rr = (((from shr 16) and 0xFF) * inverse + ((to shr 16) and 0xFF) * r).toInt()
-            val g = (((from shr 8) and 0xFF) * inverse + ((to shr 8) and 0xFF) * r).toInt()
-            val b = ((from and 0xFF) * inverse + (to and 0xFF) * r).toInt()
-            return (a shl 24) or (rr shl 16) or (g shl 8) or b
-        }
-
-        /** Rec. 601 luma, the weighting `StormAtmosphere.dim` and `drawWaterline` use. */
-        fun luma(color: Int): Float {
-            val r = (color shr 16) and 0xFF
-            val g = (color shr 8) and 0xFF
-            val b = color and 0xFF
-            return (r * 299 + g * 587 + b * 114) / 1000f
-        }
-
         fun lab(color: Int): Triple<Float, Float, Float> {
             fun linear(v: Int): Float {
                 val c = v / 255f

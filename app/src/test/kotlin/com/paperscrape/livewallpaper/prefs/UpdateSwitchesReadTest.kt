@@ -17,13 +17,13 @@ import java.io.FileNotFoundException
 import java.io.IOException
 
 /**
- * **A passing read error of the settings does not stop the update checks** (v5.15C2, inventory I-968).
+ * **A passing read error of the settings does not stop the update checks.**
  *
  * The update job reads the two update switches at every run and whenever it is reconciled
- * ([WallpaperPrefs.readUpdateSwitches]). Until v5.15C2 the read went through [PrefsRecovery.recoveringFromReadErrors],
- * which answers an `IOException` with a fresh install's preferences "for this emission only" -- right for a flow that
- * will read again, wrong for one read that is acted on: both switches read off, and the job was cancelled until the
- * next start of the wallpaper or of the settings. Now the read says it could not read (null), and the job is left as
+ * ([WallpaperPrefs.readUpdateSwitches]). A read through [PrefsRecovery.recoveringFromReadErrors], which answers an
+ * `IOException` with a fresh install's preferences "for this emission only", is right for a flow that will read again
+ * and wrong for one read that is acted on: both switches would read off, and the job would stay cancelled until the
+ * next start of the wallpaper or of the settings. So the read says it could not read (null), and the job is left as
  * it is (`UpdateCheckSchedule.Reconcile.LEAVE`, `Before.UNREAD`).
  */
 class UpdateSwitchesReadTest {

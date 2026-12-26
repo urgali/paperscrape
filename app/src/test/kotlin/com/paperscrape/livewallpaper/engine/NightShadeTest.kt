@@ -5,24 +5,23 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The shade a fixed-art sprite is drawn under, which before v5.1 was always noon.
+ * The shade a fixed-art sprite is drawn under, at every hour.
  *
- * **The defect this pins is that nothing was wrong with any one sprite.** Every object that dims
- * at dusk dims as a side effect of being *tinted*: its colour is interpolated between the user's
- * day and night values and multiplied over a mask. A sprite drawn in its own colours has no tint
- * to interpolate, so it kept midday values under a midnight sky and no per-sprite check could see
- * it -- the pixels were exactly as authored, which is what fixed art is supposed to be. Measured
- * on the shipped palms: a frond read (107,168,79) at 13:00 and (107,168,79) at 23:00, while the
- * wall of the house beside it fell to 0.40 of its own daytime value.
+ * **The defect this prevents is one no per-sprite check can see.** Every object that dims at dusk
+ * dims as a side effect of being *tinted*: its colour is interpolated between the user's day and
+ * night values and multiplied over a mask. A sprite drawn in its own colours has no tint to
+ * interpolate, so unshaded it keeps midday values under a midnight sky -- the pixels exactly as
+ * authored, which is what fixed art is supposed to be -- while the wall of the house beside it
+ * falls to 0.40 of its own daytime value.
  *
  * [SceneColour.neutralShade] is the answer, and what is worth testing about it is that the factor
  * is **derived from the scene's own pair** rather than picked: change the pair and the shade
  * follows, which is the property that keeps a palm and the tree next to it losing their light
  * together.
  *
- * Only the palms are shaded in v5.1. The rest of the fixed-art library still stands lit at
- * midnight, deliberately and recorded as a defect rather than swept in here, because each of those
- * sprites needs its own judgement about what its night looks like.
+ * The palms and the firs are drawn under [SceneCustomization.nightShadeFor]. The rest of the
+ * fixed-art library stands lit at midnight, because each of those sprites needs its own judgement
+ * about what its night looks like.
  */
 class NightShadeTest {
 
@@ -33,9 +32,8 @@ class NightShadeTest {
 
     @Test
     fun `noon is the multiply identity, so a shaded blit is the blit it replaces`() {
-        // Not "close to white": exactly white. A shade that was 254 at midday would mean every
-        // fixed-art sprite in the scene changed colour the day this shipped, which is not what a
-        // night fix is allowed to do.
+        // Not "close to white": exactly white. A shade of 254 at midday would change the colour of
+        // every shaded sprite by day, which a night shade must not do.
         val c = SceneCustomization.DEFAULT
         assertEquals(0xFFFFFFFF.toInt(), SceneColour.neutralShade(0xFF8AA25C.toInt(), 0xFF3F4A2A.toInt(), 1f))
         assertEquals(0xFFFFFFFF.toInt(), c.nightShadeFor(spec(SceneObjectType.PALM_TREE), 1f))
@@ -97,7 +95,7 @@ class NightShadeTest {
         val c = SceneCustomization.DEFAULT
         val palm = spec(SceneObjectType.PALM_TREE)
         assertTrue(
-            "the palm is drawn at full daylight at midnight, which is what v5.1 fixed",
+            "the palm is drawn at full daylight at midnight",
             level(c.nightShadeFor(palm, 0f)) < level(c.nightShadeFor(palm, 1f)),
         )
         // And it is the *tree* category's pair it reads, not some palm-only constant: a palm and
@@ -112,7 +110,7 @@ class NightShadeTest {
     @Test
     fun `a black day colour is left alone rather than dividing by zero`() {
         // There is no "fraction of no light". Full daylight is the honest answer and it is also
-        // the safe one: the artwork is drawn as authored, which is what it did before v5.1.
+        // the safe one: the artwork is drawn as authored.
         assertEquals(0xFFFFFFFF.toInt(), SceneColour.neutralShade(0xFF000000.toInt(), 0xFF000000.toInt(), 0f))
     }
 

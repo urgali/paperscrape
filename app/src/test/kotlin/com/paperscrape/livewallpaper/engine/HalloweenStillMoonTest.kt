@@ -8,7 +8,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * **The still Halloween moon** (*Moon stays in place*, `DESIGN_NOTES.md` §12, decision 86): the carved moon standing still
+ * **The still Halloween moon** (*Moon stays in place*, decision 86): the carved moon standing still
  * in the sky, low over the roofs, instead of crossing it with the sun and the moon.
  *
  * In force exactly with *Halloween*, *Moon* and its own switch, whatever *Show Sun*, *Horror sky* and the night by day; its
@@ -18,7 +18,7 @@ import java.io.File
  * at every scroll (decision 19).
  * When: with the night by day at every hour, all out; without, never with the sun, coming out after sunset and fading
  * before sunrise where it stands, with the sun's times of a fixed hour (6:00 and 20:00) and of a short day of a real place
- * (7:15 and 17:30). Off, the moon crosses the sky as before: the phase is left as it is.
+ * (7:15 and 17:30). Off, the moon crosses the sky on its arc: the phase is left as it is.
  */
 class HalloweenStillMoonTest {
 
@@ -50,7 +50,6 @@ class HalloweenStillMoonTest {
 
     @Test
     fun `it stands in the middle under the clouds, its middle always above the hills and its foot from 68 percent up, following Sun and cloud height`() {
-        val radius = w * PaperRenderer.CELESTIAL_RADIUS_FRACTION * 2f
         // Under the clouds, which follow the sun (decision 106): from 0.53 of the height at the slider's foot to 0.457 at its top.
         assertEquals("0.484 of the height as the slider comes", 0.484f, StillMoon.centreY(w, h, 0.42f) / h, 0.005f)
         assertEquals("0.53 at its lowest", 0.53f, StillMoon.centreY(w, h, SUN_CLOUD_HEIGHT_MIN) / h, 0.005f)
@@ -78,7 +77,6 @@ class HalloweenStillMoonTest {
             last = cy
         }
         assertEquals("in the middle across", 0.5f, StillMoon.X, 0f)
-        assertTrue(radius > 0f)
     }
 
     @Test
@@ -152,7 +150,7 @@ class HalloweenStillMoonTest {
     }
 
     /**
-     * **Off, the moon crosses the sky as before; and in every order of the frames** ([StillMoonFrame], the renderer's own):
+     * **Off, the moon crosses the sky on its arc; and in every order of the frames** ([StillMoonFrame], the renderer's own):
      * out of force or with the sun up, the frame's own phase and the moon whole -- turned off at dusk with the moon half out,
      * the next frame has it whole and on its arc --; in force, one phase made for each phase the engine hands it, made again
      * when the slider or the screen moves its place, the moon's phase of the month kept current.

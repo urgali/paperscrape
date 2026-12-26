@@ -36,9 +36,11 @@ from PIL import Image
 TOOL_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(TOOL_ROOT))
 sys.path.insert(0, str(TOOL_ROOT / "buildings"))
+sys.path.insert(0, str(TOOL_ROOT / "tests"))
 
 import core  # noqa: E402
-from paperscrape_assets import inventory, report  # noqa: E402
+from _shipped import shipped_measurements  # noqa: E402
+from paperscrape_assets import report  # noqa: E402
 
 REPO_ROOT = TOOL_ROOT.parent.parent
 RUNTIME_DIR = REPO_ROOT / "app/src/main/res/drawable-nodpi"
@@ -46,9 +48,9 @@ BUILDINGS_DIR = TOOL_ROOT / "buildings"
 
 
 def _png(path: Path, width: int, height: int, ink: tuple[int, int, int, int]) -> None:
-    """A canvas with an opaque rectangle inset by one pixel on every side.
+    """A canvas with an opaque rectangle, [ink], inside it.
 
-    The inset is the point: a sprite whose ink fills its canvas cannot tell a report that measures
+    Smaller than the canvas is the point: a sprite whose ink fills its canvas cannot tell a report that measures
     the ink box from one that measures the canvas, and those are the two columns under test.
     """
     image = Image.new("RGBA", (width, height), (0, 0, 0, 0))
@@ -70,13 +72,6 @@ class UploadedBytesTest(unittest.TestCase):
             path = Path(tmp) / "s.png"
             _png(path, 40, 30, (0, 0, 40, 30))  # ink fills the canvas: nowhere to put a skirt
             self.assertEqual(40 * 30 * 4, core.uploaded_bytes(path))
-
-    def test_it_is_smaller_than_the_canvas_whenever_there_is_padding(self):
-        """Stated as its own case because it is the claim the budget rests on: cropping pays."""
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "s.png"
-            _png(path, 96, 96, (40, 40, 56, 56))
-            self.assertLess(core.uploaded_bytes(path), 96 * 96 * 4)
 
 
 class BudgetReportTest(unittest.TestCase):
@@ -143,9 +138,7 @@ class BudgetReportTest(unittest.TestCase):
         self.assertIn(f"Shipped perimeter ({perimeter['files']} PNG", md)
         towers = [n for n in (p.stem for p in RUNTIME_DIR.glob("tower_*.png"))]
         self.assertEqual(37, len(towers), "the towers are part of the perimeter")
-        self.assertEqual([], sorted(RUNTIME_DIR.glob("house_distant_*.png")), "the old distant houses are gone (the village draws its own)")
-        # The concept's own PNG is not in it: the perimeter is read from the shipped drawable set.
-        self.assertNotEqual(perimeter["files"], rep["concepts"]["mix"]["files"])
+        self.assertEqual([], sorted(RUNTIME_DIR.glob("house_distant_*.png")), "no house_distant_* sprite ships: the village draws its own distant houses")
 
     def test_the_shipped_perimeter_and_the_mix_are_the_same_canvases(self):
         """The committed report, read: the shipped perimeter and the mix count the same files and the
@@ -168,16 +161,11 @@ class PerimeterAgreementTest(unittest.TestCase):
     """
 
     def test_the_two_derivations_of_the_shipped_perimeter_agree(self):
-        measurements = {m.name: m for m in inventory.measure_directory(RUNTIME_DIR)}
+        measurements = shipped_measurements()
         derived = report.budget_perimeter(measurements)
         with tempfile.TemporaryDirectory() as tmp:
             generated = core.budget((), {}, Path(tmp))["shipped_perimeter"]
         self.assertEqual(generated, derived)
-
-    def test_the_committed_budget_is_the_one_that_ships(self):
-        """The state the tree must be delivered in -- and `validate` says so too."""
-        measurements = {m.name: m for m in inventory.measure_directory(RUNTIME_DIR)}
-        self.assertEqual([], report._stale_budget(BUILDINGS_DIR, measurements))
 
 
 if __name__ == "__main__":

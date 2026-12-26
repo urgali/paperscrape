@@ -1,12 +1,8 @@
 """Recovery of a sprite's geometry by measurement rather than by eye.
 
-This is committed, not scratch work. The SVG sources it was written for -- two house
-trims, a road line and a tower canopy, recorded in `reports/geometry-fit.json`, none of
-which ships any more (their sources were removed in v5.10) -- carried numbers, a corner
-radius of 6, of 9, of 12, and without this module those numbers would have been
-unexplained constants of exactly the kind the project keeps having to re-derive by hand.
-Running `python3 -m paperscrape_assets fit` reproduced every one of them from the PNG
-that shipped then.
+Recovers a rectangle's or a rounded rectangle's geometry from a shipped PNG by
+sweeping its one free parameter: the `fit` command writes what it recovers to
+`reports/geometry-fit.json`, and `tests/test_fidelity.py` holds it on `car_lamp_front`.
 
 Only two shape families are implemented, and that is the point rather than a
 limitation. A rectangle and a rounded rectangle are fully determined by their
@@ -23,7 +19,7 @@ The best-scoring radius is reported alongside the nearest multiple of
 `SPRITE_PIXELS_PER_UNIT`, with the score of both. Where snapping costs nothing
 measurable, the snapped value is the one that goes into the source: the sprite
 grid says a SCENE_UNITS sprite is authored at three pixels per on-screen unit, so
-a radius of 9 is two units and a radius of 9.1 is two units plus a rounding
+a radius of 9 is three units and a radius of 9.1 is three units plus a rounding
 artefact of whatever produced the original.
 """
 
@@ -75,9 +71,9 @@ def rounded_rect_svg(
     rectangle in the source, not as a rounded one whose rounding was set to
     nothing.
 
-    ``note`` becomes an XML comment. Every committed source carries one, saying
-    where its numbers came from, so a reader never has to treat a radius as an
-    arbitrary constant.
+    ``note`` becomes an XML comment saying where the numbers came from, so a
+    reader of the written source does not have to treat a radius as an arbitrary
+    constant.
     """
     radius_attr = "" if radius <= 0 else f' rx="{_number(radius)}" ry="{_number(radius)}"'
     # A double hyphen cannot appear inside an XML comment, and the project's prose

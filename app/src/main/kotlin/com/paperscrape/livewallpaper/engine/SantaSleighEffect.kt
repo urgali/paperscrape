@@ -21,11 +21,11 @@ import kotlin.math.sin
 class SantaSleighEffect {
 
     /**
-     * Blits the sleigh: its centre, its facing (+1/-1), its alpha and the turn of its flight's slope in degrees ([pathDegrees]).
+     * Blits the sleigh: its centre, its facing (+1/-1) and the turn of its flight's slope in degrees ([pathDegrees]).
      * A `fun interface` with `Float` parameters rather than a function type, which would box the floats on every call.
      */
     fun interface SleighBlit {
-        fun blit(x: Float, y: Float, dir: Float, alpha: Float, pathDegrees: Float)
+        fun blit(x: Float, y: Float, dir: Float, pathDegrees: Float)
     }
 
     private data class FallingGift(
@@ -218,8 +218,8 @@ class SantaSleighEffect {
      * while any are falling or resting on the pavement; their state lives in this class.
      *
      * [spriteDraw] receives the sleigh's current center (x, y), on its slow wave, its facing direction (+1/-1, already
-     * accounting for [reverse]), its alpha (1: the group comes in and goes out whole, past the edges, never faded) and
-     * the turn of the wave's slope -- called once per frame while it flies.
+     * accounting for [reverse]) and the turn of the wave's slope -- called once per frame while it flies. The group is
+     * never faded: it comes in and goes out whole, past the edges.
      */
     fun draw(canvas: SceneCanvas, elapsedSeconds: SceneTime, screenWidth: Float, spriteDraw: SleighBlit) {
         // By index: a `for (g in fallingGifts)` builds an iterator every frame.
@@ -238,7 +238,7 @@ class SantaSleighEffect {
         // The group's nose follows the wave's slope: dy/dx on the screen, y down and x the way it flies.
         val slope = cos(flightProgress * WAVE_RADIANS) * WAVE_RADIANS * waveAmpPx / (screenWidth + marginPx * 2f)
         val pathDegrees = Math.toDegrees(atan((-slope * motion(reverse)).toDouble())).toFloat()
-        spriteDraw.blit(x, flightY + bob - waveLift(flightProgress), dir, 1f, pathDegrees)
+        spriteDraw.blit(x, flightY + bob - waveLift(flightProgress), dir, pathDegrees)
     }
 
     companion object {

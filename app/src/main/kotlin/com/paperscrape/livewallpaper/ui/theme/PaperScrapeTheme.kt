@@ -8,11 +8,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 /**
- * The four colours the app has always been built on. Every role below is derived from these by
+ * The four colours the app is built on. Every role below is derived from these by
  * lightening or darkening within the same hue family, except tertiary (the wallpaper's own day
  * sky) and error (a warm brick) -- no new identity is introduced.
  *
- * `PaperOrange` and `PaperOrangeDark` are the wallpaper's own sunset hills (`SceneTheme.SUNSET`
+ * `PaperOrange` and `PaperOrangeDark` are the wallpaper's own sunset hills (`ThemeCatalog.SUNSET`
  * uses exactly these two values in `hillColorsDay`), `PaperCream` is the paper stock the settings
  * UI is printed on, and `PaperNight` is the night sky the dark scheme sits against.
  */
@@ -22,18 +22,18 @@ private val PaperCream = Color(0xFFFFF7EC)
 private val PaperNight = Color(0xFF1B1B2F)
 
 /**
- * The full Material 3 light scheme.
+ * The Material 3 light scheme.
  *
- * Only four roles used to be defined (`primary`, `secondary`, `background`, `surface`), so the
- * remaining roles fell back to Material 3's baseline palette -- which is violet. Switch tracks,
- * inactive slider tracks, containers, dialog surfaces and every "variant" role therefore rendered
- * off-brand next to the cream and orange the app actually is. Each value below is a tone of the
- * four constants above, except tertiary (the wallpaper's own sky) and error (a warm brick):
+ * Beyond `primary`, `secondary`, `background` and `surface`, the roles of switch tracks, inactive
+ * slider tracks, containers, dialog surfaces and the "variant" roles are set here: a role left out
+ * falls back to Material 3's baseline palette, which is violet, off-brand next to the cream and
+ * orange the app is. Each value below is a tone of the four constants above, except tertiary (the
+ * wallpaper's own sky) and error (a warm brick):
  *
  * - **primary family** -- `PaperOrangeDark` itself, with a light tint of it as the container.
  * - **secondary family** -- the same hue desaturated, so secondary containers read as paper rather
  *   than as a second accent competing with primary.
- * - **tertiary family** -- the wallpaper's own day sky (`SceneTheme.SUNSET.skyDay`), the one cool
+ * - **tertiary family** -- the wallpaper's own day sky (`ThemeCatalog.SUNSET.skyDay`), the one cool
  *   colour that already exists in the product, used sparingly.
  * - **surface family** -- `PaperCream` stepped darker for each container level, which is what
  *   gives a grouped list its container without needing a border or a divider per row.
@@ -139,7 +139,6 @@ fun PaperScrapeTheme(
 ) {
     MaterialTheme(
         colorScheme = if (darkTheme) DarkColors else LightColors,
-        typography = MaterialTheme.typography,
         content = content,
     )
 }

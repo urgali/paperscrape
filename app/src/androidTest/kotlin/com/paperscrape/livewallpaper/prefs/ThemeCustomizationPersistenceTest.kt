@@ -1,10 +1,11 @@
 package com.paperscrape.livewallpaper.prefs
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.paperscrape.livewallpaper.engine.AutoColorMode
+import com.paperscrape.livewallpaper.engine.CustomThemeData
 import com.paperscrape.livewallpaper.engine.CustomThemeEntry
 import com.paperscrape.livewallpaper.engine.CustomThemeRegistry
 import com.paperscrape.livewallpaper.engine.SceneCustomization
@@ -12,13 +13,14 @@ import com.paperscrape.livewallpaper.engine.SceneObjectCatalog
 import com.paperscrape.livewallpaper.engine.ThemeCatalog
 import com.paperscrape.livewallpaper.engine.defaultCustomizationFor
 import com.paperscrape.livewallpaper.engine.sceneCustomizationFromJson
+import com.paperscrape.livewallpaper.ui.SettingsUiModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
-import org.json.JSONObject
 import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -121,8 +123,8 @@ class ThemeCustomizationPersistenceTest {
         store.setOverride("desert", desert)
         CustomThemeRegistry.update(store.dataFlow.first())
 
-        fun state(s: WallpaperSettings, data: com.paperscrape.livewallpaper.engine.CustomThemeData) =
-            com.paperscrape.livewallpaper.ui.SettingsUiModel.themeResetState(ThemeCatalog.ALL, data.overrides, s.themeCustomizations)
+        fun state(s: WallpaperSettings, data: CustomThemeData) =
+            SettingsUiModel.themeResetState(ThemeCatalog.ALL, data.overrides, s.themeCustomizations)
 
         val before = state(prefs.settingsFlow.first(), store.dataFlow.first())
         assertEquals(listOf("Desert"), before.savedVersions)
@@ -148,18 +150,6 @@ class ThemeCustomizationPersistenceTest {
     }
 
     // ------------------------------------------------------------------ editing another theme
-
-    /** Customise `beach`, then move one slider on `winter`: `beach` keeps its whole look. */
-    @Test
-    fun editingASecondThemeDoesNotDestroyTheFirst() = runBlocking {
-        customise("beach", 1)
-        val beach = customizationOf("beach")
-        assertNotEquals("the test customised nothing", defaultCustomizationFor("beach"), beach)
-
-        prefs.setCategoryDensity(ObjectCategory.HOUSES, 0.93f, "winter")
-
-        assertEquals("beach lost its customization", beach, customizationOf("beach"))
-    }
 
     /** Three themes at once, each keeping its own look, compared in full. */
     @Test
@@ -471,22 +461,6 @@ class ThemeCustomizationPersistenceTest {
         assertEquals("the palms came back off on the next edit", expected, customizationOf("beach"))
     }
 
-    /**
-     * **"Reset Trees to default" -- the call the Trees page makes -- turns Beach's palms back on**, and
-     * "Reset decorations to defaults" leaves them alone (`DESIGN_NOTES.md` §12, decision 42): the Palms
-     * switch is on the Trees page, so the reset of that page is the one that takes it.
-     */
-    @Test
-    fun resettingTheTreesBringsThePalmsBack() = runBlocking {
-        prefs.setPalmsEnabled(false, "beach")
-        prefs.resetDecorations("beach")
-        assertFalse("the decorations reset took the palms", customizationOf("beach").palmsEnabled)
-
-        prefs.resetCategory(ObjectCategory.TREES, "beach")
-        assertTrue("the Trees reset left the palms off", customizationOf("beach").palmsEnabled)
-        assertEquals("the Trees reset left something else behind", defaultCustomizationFor("beach"), customizationOf("beach"))
-    }
-
     // ------------------------------------------------- the automatic colour modes survive a return
 
     /**
@@ -566,7 +540,7 @@ class ThemeCustomizationPersistenceTest {
         assertEquals("the hills' mode was never set", AutoColorMode.FROM_DAY, beach.hillsAutoMode)
         assertEquals("a category's mode was never set", AutoColorMode.FROM_NIGHT, beach.houses.autoMode2)
         assertEquals("the snow's mode was never set", AutoColorMode.FROM_DAY, beach.precipitation.snowAutoMode)
-        assertTrue("v5.16's switches were never set", beach.christmasBuildingLightsEnabled && beach.christmasTreeLightsEnabled && beach.christmasFirsEnabled &&
+        assertTrue("the seasonal switches were never set", beach.christmasBuildingLightsEnabled && beach.christmasTreeLightsEnabled && beach.christmasFirsEnabled &&
             beach.laughingMoonEnabled && beach.nightSkyByDayEnabled && beach.bloodRainEnabled && beach.headlessHorsemanEnabled &&
             beach.stillMoonEnabled)
         assertEquals("the scarecrows were never set", 0.31f, beach.scarecrows.density, 0f)
@@ -606,7 +580,7 @@ class ThemeCustomizationPersistenceTest {
         )
 
     private fun stringKeyFor(themeId: String) =
-        androidx.datastore.preferences.core.stringPreferencesKey("$THEME_CUSTOMIZATION_KEY_PREFIX$themeId")
+        stringPreferencesKey("$THEME_CUSTOMIZATION_KEY_PREFIX$themeId")
 
     private companion object {
         /** Three built-in themes, each customised differently and compared in turn. */

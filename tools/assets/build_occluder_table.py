@@ -71,7 +71,7 @@ FAMILIES = {
     },
     "TREE_CROWN": {
         # Each crown's snow sits on the crown's top a little proud of its edge (the cap's own under-paper), so it is a
-        # member, not an overlay: its ink is in the boxes too.
+        # member: its ink is in the boxes too.
         "sprites": [
             "tree_canopy_oak", "tree_canopy_drop", "tree_canopy_poplar", "tree_dead_branches",
             "tree_canopy_oak_snowcap", "tree_canopy_drop_snowcap", "tree_canopy_poplar_snowcap",
@@ -90,7 +90,7 @@ FAMILIES = {
         # folded in -- the space the occlusion geometry is stated in. Getting these two confused
         # would put the whole crown 38 units too low.
         "object_origin": (("TreeSpriteLayout.FLAT_CANOPY_X", -50.0), ("TreeSpriteLayout.FLAT_CANOPY_Y", -118.0)),
-        "doc": "The leafy tree's crown, in its four drawings: the oak, the drop, the poplar and Halloween's bare branches.",
+        "doc": "The leafy tree's crown, in its seven drawings: the oak, the drop, the poplar, Halloween's bare branches, then the oak's, the drop's and the poplar's snow caps.",
     },
 }
 
@@ -106,7 +106,8 @@ PARASOL = {
 
 
 def ink_profile(mask: np.ndarray) -> dict[str, float]:
-    """The share of the content box that carries ink. One line, and it is the whole measurement.
+    """The share of the content box that carries ink, whole, in its fullest row and column, and in its two halves: the
+    figures of `inventory._content_profile`, on a mask with no box of its own.
 
     Ink is `alpha > 0`, not `alpha == 255`: an antialiased edge stops part of what is behind it,
     and the failure this rule guards against is declaring a shop unhidden when it is hidden, so
@@ -190,45 +191,6 @@ def _origin_aliases() -> dict[str, str]:
     return aliases
 
 
-def _check_overlays(family: str, spec: dict) -> list[str]:
-    """An overlay may only be left out of the box if its ink is inside the members' ink."""
-    overlays = spec.get("overlays", ())
-    if not overlays:
-        return []
-    # Compared in ORIGIN space, not canvas space: the family shares a blit origin, not a canvas
-    # size (a crown's snow cap or the bare branches are narrower than the crown they sit on). The origin is each canvas's own (0, 0), so top-left alignment in a
-    # frame as large as the largest member *is* the scene-space comparison.
-    masks = {name: _alpha_mask(name) for name in list(spec["sprites"]) + list(overlays)}
-    rows = max(mask.shape[0] for mask in masks.values())
-    columns = max(mask.shape[1] for mask in masks.values())
-
-    def framed(mask: np.ndarray) -> np.ndarray:
-        out = np.zeros((rows, columns), dtype=bool)
-        out[: mask.shape[0], : mask.shape[1]] = mask
-        return out
-
-    union = np.zeros((rows, columns), dtype=bool)
-    for name in spec["sprites"]:
-        union |= framed(masks[name])
-    problems = []
-    for name in overlays:
-        # An overlay with a member of its own is held to that member (they share an origin); else to the union.
-        member = spec.get("overlay_of", {}).get(name)
-        cover = framed(masks[member]) if member else union
-        outside = int((framed(masks[name]) & ~cover).sum())
-        if outside:
-            problems.append(
-                f"{family}: {name} puts {outside} px of ink outside every member's silhouette, "
-                f"so it is not covered by them and must be declared as a member"
-            )
-    return problems
-
-
-def _alpha_mask(name: str) -> np.ndarray:
-    with Image.open(RUNTIME_DIR / f"{name}.png") as image:
-        return np.array(image.convert("RGBA"))[..., 3] > 0
-
-
 def check_call_sites() -> None:
     """Every declared drawing must be blitted at the declared origin, in the renderer, and no
     undeclared drawing may be blitted there.
@@ -247,7 +209,7 @@ def check_call_sites() -> None:
 
     problems = []
     for family, spec in FAMILIES.items():
-        declared = set(spec["sprites"]) | set(spec.get("overlays", ()))
+        declared = set(spec["sprites"])
         origins = {name: spec.get("origins", {}).get(name, (spec["blit_origin"], None))[0] for name in declared}
         for name in spec["sprites"]:
             if (name, *origins[name]) not in blits:
@@ -256,7 +218,6 @@ def check_call_sites() -> None:
             at_origin = {sprite for sprite, ox, oy in blits if (ox, oy) == origin}
             for surplus in sorted(at_origin - declared):
                 problems.append(f"{family}: {surplus} is blitted at {origin} but is not declared")
-        problems.extend(_check_overlays(family, spec))
     if problems:
         raise SystemExit("call-site check failed:\n  " + "\n  ".join(problems))
 

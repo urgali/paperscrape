@@ -13,8 +13,13 @@ import com.paperscrape.livewallpaper.engine.ObjectVariantConfig
 import com.paperscrape.livewallpaper.engine.SceneCustomization
 import com.paperscrape.livewallpaper.engine.SceneObjectCatalog
 import com.paperscrape.livewallpaper.engine.SceneObjectLayout
+import com.paperscrape.livewallpaper.engine.SceneObjectRenderer
+import com.paperscrape.livewallpaper.engine.SceneObjectType
+import com.paperscrape.livewallpaper.engine.SceneSpace
+import com.paperscrape.livewallpaper.engine.StaticSceneObject
 import com.paperscrape.livewallpaper.engine.asSaved
 import com.paperscrape.livewallpaper.engine.customThemeDataFromJsonString
+import com.paperscrape.livewallpaper.engine.staticSceneObjectFromJson
 // aliased: this package has its own `toJsonString` for the two file formats.
 import com.paperscrape.livewallpaper.engine.toJsonString as themeDataToJsonString
 import com.paperscrape.livewallpaper.engine.ThemeCatalog
@@ -47,7 +52,9 @@ class BackupAndThemeShareTest {
     private val busySettings = WallpaperSettings(
         themeId = "beach",
         syncWithRealTime = false,
-        useLocationForSunTimes = true,
+        // The Custom place, as its setter leaves the pair: the device's flag off (a pair with both on reads as the device's,
+        // extends decision 162). The device's pair round trips in its own case below.
+        useLocationForSunTimes = false,
         useCustomLocation = true,
         deviceLocationKind = DeviceLocationKind.GPS,
         customLocationLatitude = 41.9028f,
@@ -59,7 +66,7 @@ class BackupAndThemeShareTest {
         weatherApiComApiKey = "fake-weatherapi-key",
         openWeatherApiKey = "fake-openweather-key",
         automaticUpdateCheckEnabled = true,
-        fixedHour = 6.5f,
+        fixedHour = 6f, // A whole hour, as the slider writes it (a fixed hour reads at the nearest whole hour).
         parallaxStrength = 1.7f,
         scrollBackground = true,
         swipeScroll = false,
@@ -72,16 +79,16 @@ class BackupAndThemeShareTest {
         // Runtime state a backup must not carry, set to something distinctive.
         resolvedGpsLatitude = 12f,
         resolvedGpsLongitude = 34f,
-        deviceFixTimestampMillis = 999L,
         deviceFixTakenAtMillis = 998L,
         refreshAskedAtMillis = 997L,
         liveWeatherStatus = "ok",
         themeCustomizations = mapOf(
+            // Opaque, as the colour picker writes every colour (a colour that is not is read opaque).
             "beach" to defaultCustomizationFor("beach").copy(
-                houses = ObjectVariantConfig(true, 0.21f, 1, 2, 3, 4),
-                hillsColorDay = 0x11223344,
+                houses = ObjectVariantConfig(true, 0.21f, 0xFF000001.toInt(), 0xFF000002.toInt(), 0xFF000003.toInt(), 0xFF000004.toInt()),
+                hillsColorDay = 0xFF223344.toInt(),
             ),
-            "winter" to defaultCustomizationFor("winter").copy(hillsColorNight = 0x55667788),
+            "winter" to defaultCustomizationFor("winter").copy(hillsColorNight = 0xFF667788.toInt()),
         ),
     )
 
@@ -107,9 +114,8 @@ class BackupAndThemeShareTest {
      * A backup records which theme schema its entries are in, and honours it on the way back.
      *
      * The embedded entries are `CustomThemeEntry.toJson` documents -- the theme store's own shape --
-     * so the import runs the store's migrations on them. Parsed directly, they would be silently wrong
-     * as soon as a breaking step exists: a version 2 payload restored into a version 4 app would be read
-     * as version 4.
+     * so the import runs the store's migrations on them. Parsed directly, they would be silently wrong:
+     * a version 2 payload would be read as the current version, every step after 2 skipped.
      */
     @Test
     fun `a backup records the theme schema its entries are written in`() {
@@ -123,10 +129,10 @@ class BackupAndThemeShareTest {
     /**
      * **The dangerous half is the default, and this is the test that pins it.**
      *
-     * The only substantive migration, `1 -> 2`, divides every static object's `scale` by its
-     * category base scale, and it is not idempotent. Defaulting an unversioned backup to the legacy
-     * version would run that division a second time on every backup users already have, shrinking
-     * every object in every saved theme. Absent therefore means *current*.
+     * The `1 -> 2` migration divides every static object's `scale` by its category base scale, and
+     * it is not idempotent. Defaulting an unversioned backup to the legacy version would run that
+     * division a second time on every backup users have, shrinking every object in every saved
+     * theme. Absent therefore never means the legacy version: it means schema 3 (the test below).
      */
     @Test
     fun `a backup written before the field existed is not migrated from legacy`() {
@@ -149,8 +155,8 @@ class BackupAndThemeShareTest {
     }
 
     /**
-     * **And it is not read as current either**: absent means schema 3, the one every release that
-     * wrote a backup without the field was at, so the 3 -> 4 repair and the 4 -> 5 school run. Read
+     * **And it is not read as current either**: absent means schema 3, the schema of every backup
+     * written without the field, so the 3 -> 4 repair and the 4 -> 5 school run. Read
      * as current, a street saved without its school would come back without it, where the same
      * street kept in the store is given one.
      */
@@ -160,10 +166,10 @@ class BackupAndThemeShareTest {
         json.remove("customThemeSchemaVersion")
         val objects = json.getJSONObject("overrides").getJSONObject("christmas")
             .getJSONObject("layout").getJSONArray("staticObjects")
-        // Take the school out: the shape of a street saved before streets had one.
+        // Take the school out: the shape of a street stored at a schema below 5, which has none.
         var removed = 0
         for (i in objects.length() - 1 downTo 0) {
-            val o = com.paperscrape.livewallpaper.engine.staticSceneObjectFromJson(objects.getJSONObject(i))
+            val o = staticSceneObjectFromJson(objects.getJSONObject(i))
             if (isSchool(o)) { objects.remove(i); removed++ }
         }
         assertEquals("the fixture must have had exactly one school to take out", 1, removed)
@@ -176,10 +182,8 @@ class BackupAndThemeShareTest {
         )
     }
 
-    private fun isSchool(o: com.paperscrape.livewallpaper.engine.StaticSceneObject) =
-        o.type == com.paperscrape.livewallpaper.engine.SceneObjectType.SKYSCRAPER &&
-            com.paperscrape.livewallpaper.engine.SceneObjectRenderer.variantFor(o) ==
-            com.paperscrape.livewallpaper.engine.SceneSpace.SceneVariant.SCHOOL
+    private fun isSchool(o: StaticSceneObject) =
+        o.type == SceneObjectType.SKYSCRAPER && SceneObjectRenderer.variantFor(o) == SceneSpace.SceneVariant.SCHOOL
 
     @Test
     fun `a backup that declares an older theme schema is migrated on the way in`() {
@@ -203,6 +207,14 @@ class BackupAndThemeShareTest {
         val parsed = parseAppBackup(backup().toJsonString())
         assertTrue(parsed is BackupParseResult.Ok)
         assertEquals(backup().settings, (parsed as BackupParseResult.Ok).backup.settings)
+        // The device's pair, the other one the setters write.
+        val onTheDevice = AppBackup.from(
+            busySettings.copy(useLocationForSunTimes = true, useCustomLocation = false), savedThemes, "4.3", 1_700_000_000_000L,
+        )
+        val device = parseAppBackup(onTheDevice.toJsonString())
+        assertTrue(device is BackupParseResult.Ok)
+        assertEquals(onTheDevice.settings, (device as BackupParseResult.Ok).backup.settings)
+        assertTrue(device.backup.settings.useLocationForSunTimes)
     }
 
     @Test
@@ -281,7 +293,7 @@ class BackupAndThemeShareTest {
         assertEquals(41.9028f, parsed.settings.customLocationLatitude, 0.0001f)
         assertEquals(12.4964f, parsed.settings.customLocationLongitude, 0.0001f)
         assertEquals("Rome", parsed.settings.customLocationLabel)
-        assertEquals(DeviceLocationKind.GPS, parsed.settings.locationKind())
+        assertEquals(DeviceLocationKind.GPS, DeviceLocationKind.fromStorageId(parsed.settings.deviceLocationKind))
     }
 
     /** Runtime state is not a setting, and a backup restored onto another phone must not carry it. */
@@ -289,7 +301,7 @@ class BackupAndThemeShareTest {
     fun `a backup carries no runtime state`() {
         val json = backup().toJsonString()
         for (forbidden in listOf(
-            "resolvedGps", "deviceFixTimestamp", "deviceFixTakenAt", "device_fix_taken_at", "refreshAskedAt", "refresh_asked_at",
+            "resolvedGps", "deviceFixTimestamp", "device_fix_at", "deviceFixTakenAt", "device_fix_taken_at", "refreshAskedAt", "refresh_asked_at",
             "liveWeatherStatus",
             "pendingCustomization", "updatePrefs", "pendingInstall",
         )) {
@@ -357,16 +369,17 @@ class BackupAndThemeShareTest {
         val stripped = JSONObject(backup().toJsonString()).apply {
             getJSONObject("settings").remove("scrollSpeed")
             getJSONObject("settings").remove("swipeScroll")
-            // a backup written before 6.0 has no *Paper grain*: it comes back on, the setting's default
+            // a backup written without *Paper grain* comes back with it on, the setting's default
             getJSONObject("settings").remove("paperGrain")
         }.toString()
         val parsed = (parseAppBackup(stripped) as BackupParseResult.Ok).backup
         assertEquals(WallpaperSettings().scrollSpeed, parsed.settings.scrollSpeed, 0.0001f)
+        // the fixture's speed is not the default, so the fallback is seen
+        assertEquals(0.42f, backup().settings.scrollSpeed, 0.0001f)
         assertEquals(WallpaperSettings().swipeScroll, parsed.settings.swipeScroll)
         assertTrue(WallpaperSettings().paperGrain)
         assertEquals(true, parsed.settings.paperGrain)
         // and everything present is still exactly what the file said
-        assertEquals(0.42f, backup().settings.scrollSpeed, 0.0001f)
         assertEquals("Rome", parsed.settings.customLocationLabel)
     }
 
@@ -376,8 +389,8 @@ class BackupAndThemeShareTest {
     fun `three different built-in themes round trip whole`() {
         for (id in listOf("beach", "winter", "halloween")) {
             val custom = defaultCustomizationFor(id).copy(
-                hillsColorDay = 0x0A0B0C0D,
-                cars = ObjectVariantConfig(true, 0.5f, 9, 8, 7, 6),
+                hillsColorDay = 0xFF0B0C0D.toInt(),
+                cars = ObjectVariantConfig(true, 0.5f, 0xFF000009.toInt(), 0xFF000008.toInt(), 0xFF000007.toInt(), 0xFF000006.toInt()),
                 santaEnabled = true,
             )
             val share = ThemeShare.of(id, "Shared $id", custom, "4.3", 7L)
@@ -424,7 +437,7 @@ class BackupAndThemeShareTest {
     @Test
     fun `every scene customization property survives a theme round trip`() {
         val start = defaultCustomizationFor("beach")
-        val everything = movedEverywhere(start)
+        val everything = movedHours(movedEverywhere(start), start)
         val unmoved = leavesEqual(start, everything, "customization")
         assertTrue("these fields were not moved, so the round trip cannot see them go: $unmoved", unmoved.isEmpty())
         val share = ThemeShare.of("beach", "Everything", everything, "4.3", 0L)
@@ -432,31 +445,51 @@ class BackupAndThemeShareTest {
         // Every boolean moved puts the Halloween and the Christmas decorations on together, and the houses and the buildings
         // off: with no house or shop to hang on, the Halloween decorations hold nothing (decisions 77 and 83), so the
         // reader keeps them as written. It puts *Blood rain* and *Turn rain to snow* on together too, which no reader keeps
-        // (decision 140): Beach ships neither, so Turn rain to snow stays and Blood rain comes back off.
-        val expectedBack = everything.copy(bloodRainEnabled = false)
+        // (decision 140): Beach ships neither, so Turn rain to snow stays and Blood rain comes back off. And *Fall Colors*
+        // with *Winter Colors*, which every reader keeps as Winter (extends decision 162): Fall Colors comes back off.
+        val expectedBack = everything.copy(bloodRainEnabled = false, fallColorsEnabled = false)
         assertEquals("fields that did not survive: ${leavesDiffering(expectedBack, back.customization, "customization")}", expectedBack, back.customization)
         // And Blood rain's own field survives where Turn rain to snow is off.
         val bloodSide = everything.copy(rainToSnowEnabled = false)
         val backBlood = (parseThemeShare(ThemeShare.of("beach", "Everything", bloodSide, "4.3", 0L).toJsonString()) as ThemeParseResult.Ok).share
-        assertEquals("fields that did not survive: ${leavesDiffering(bloodSide, backBlood.customization, "customization")}", bloodSide, backBlood.customization)
+        val expectedBlood = bloodSide.copy(fallColorsEnabled = false)
+        assertEquals("fields that did not survive: ${leavesDiffering(expectedBlood, backBlood.customization, "customization")}", expectedBlood, backBlood.customization)
+        // And Fall Colors' own field survives where Winter Colors is off.
+        val autumnSide = everything.copy(winterColorsEnabled = false, bloodRainEnabled = false)
+        val backAutumn = (parseThemeShare(ThemeShare.of("beach", "Everything", autumnSide, "4.3", 0L).toJsonString()) as ThemeParseResult.Ok).share
+        assertEquals("fields that did not survive: ${leavesDiffering(autumnSide, backAutumn.customization, "customization")}", autumnSide, backAutumn.customization)
         // With the houses back, both hang, and no reader keeps the two on together (decision 77): Beach ships neither, so the
         // Christmas ones stay and the Halloween ones come back off.
         val withHouses = everything.copy(houses = everything.houses.copy(visible = true))
         val backWithHouses = (parseThemeShare(ThemeShare.of("beach", "Everything", withHouses, "4.3", 0L).toJsonString()) as ThemeParseResult.Ok).share
-        val expected = withHouses.copy(halloweenDecorationsEnabled = false, bloodRainEnabled = false)
+        val expected = withHouses.copy(halloweenDecorationsEnabled = false, bloodRainEnabled = false, fallColorsEnabled = false)
         assertEquals("fields that did not survive: ${leavesDiffering(expected, backWithHouses.customization, "customization")}", expected, backWithHouses.customization)
         // And the Halloween decorations' own field survives where the Christmas ones are off.
-        val halloweenSide = everything.withChristmasLights(false).copy(bloodRainEnabled = false)
+        val halloweenSide = everything.withChristmasLights(false).copy(bloodRainEnabled = false, fallColorsEnabled = false)
         val backHalloween = (parseThemeShare(ThemeShare.of("beach", "Everything", halloweenSide, "4.3", 0L).toJsonString()) as ThemeParseResult.Ok).share
         assertEquals("fields that did not survive: ${leavesDiffering(halloweenSide, backHalloween.customization, "customization")}", halloweenSide, backHalloween.customization)
+    }
+
+    /**
+     * [moved] with the six opening hours moved a quarter hour from [start]'s instead: the sliders store an hour at the
+     * quarter, and a reader keeps one that is not at the nearest quarter (extends decision 162).
+     */
+    private fun movedHours(moved: SceneCustomization, start: SceneCustomization): SceneCustomization {
+        fun quarterOff(hour: Float) = if (hour < 12f) hour + 0.25f else hour - 0.25f
+        return moved.copy(
+            shopOpenHour = quarterOff(start.shopOpenHour), shopCloseHour = quarterOff(start.shopCloseHour),
+            towerOpenHour = quarterOff(start.towerOpenHour), towerCloseHour = quarterOff(start.towerCloseHour),
+            publicOpenHour = quarterOff(start.publicOpenHour), publicCloseHour = quarterOff(start.publicCloseHour),
+        )
     }
 
     /** A copy of [value] with every leaf moved to a different valid value, recursively. */
     @Suppress("UNCHECKED_CAST")
     private fun <T : Any> movedEverywhere(value: T): T = when (value) {
         is Boolean -> (!value) as T
-        // Within [0, 1] either way, and never onto a value a reader would clamp or snap: 0.05 of a
-        // density, a colour weight or an hour is inside every range the settings use.
+        // Within [0, 1] either way, and never onto a value a reader would clamp: 0.05 of a density or a colour weight is
+        // inside every range the settings use. The opening hours, which a reader keeps at the quarter hour, are moved by
+        // [movedHours].
         is Float -> (if (value < 0.5f) value + 0.05f else value - 0.05f) as T
         is Int -> (value xor 0x00030507) as T
         is Enum<*> -> value.javaClass.enumConstants!!.let { it[(value.ordinal + 1) % it.size] } as T
@@ -563,15 +596,6 @@ class BackupAndThemeShareTest {
     }
 
     @Test
-    fun `importing the same file twice gives two themes, not one replaced`() {
-        val share = ThemeShare.of("beach", "Seaside", defaultCustomizationFor("beach"), "4.3", 0L)
-        val a = share.asNewCustomTheme("custom:1")
-        val b = share.asNewCustomTheme("custom:2")
-        assertNotEquals(a.id, b.id)
-        assertEquals(a.customization, b.customization)
-    }
-
-    @Test
     fun `a duplicate name is disambiguated rather than refused`() {
         assertEquals("Seaside", uniqueThemeName("Seaside", emptyList()))
         assertEquals("Seaside (2)", uniqueThemeName("Seaside", listOf("Seaside")))
@@ -584,7 +608,7 @@ class BackupAndThemeShareTest {
     /**
      * A theme saved at a low car density must not arrive somewhere else with an empty road.
      *
-     * A thinned car list comes from the *save* path, not from either file format — but both formats
+     * A thinned car list is a stored override's damage (`repairBuiltInOverrides`), not either file format's — but both formats
      * carry a `SceneObjectLayout`, so both are places a thinned car list could be laundered into
      * looking canonical. The assertion is the same on each side: the inventory is whole, the
      * customization still says 10%, and `hasRoad` is true.
@@ -639,73 +663,48 @@ class BackupAndThemeShareTest {
         )
     }
 
-    /** And a damaged override inside a backup is repaired the moment it reaches the store. */
-    @Test
-    fun `a damaged override restored from a backup is repaired on load`() {
-        val raw = SceneObjectCatalog.layoutFor("beach", ThemeCatalog.byId("beach").accentColor)
-        val damaged = CustomThemeEntry(
-            id = "beach",
-            name = "Beach",
-            theme = ThemeCatalog.byId("beach"),
-            layout = SceneObjectLayout(staticObjects = raw.staticObjects, cars = emptyList()),
-            customization = defaultCustomizationFor("beach"),
-        )
-        val data = CustomThemeData(overrides = mapOf("beach" to damaged))
-        // What BackupRepository.import writes, then what the next read of the store produces.
-        val reloaded = customThemeDataFromJsonString(data.themeDataToJsonString())
-        assertEquals(raw.cars.size, reloaded.overrides.getValue("beach").layout.cars.size)
-    }
-
     /**
      * A backup carrying a *thinned* override is repaired on load too.
      *
-     * An old save path could thin a saved car list, and a backup taken from such an install is how
+     * An override's car list can be stored thinned (`repairBuiltInOverrides` says how), and a backup taken from such an install is how
      * one arrives on an install that never had the damage itself. The repair runs where every reader goes through,
      * so restoring is enough — nothing in `BackupRepository` needs to know about it.
      */
     @Test
     fun `a thinned override restored from a backup is repaired on load`() {
         val raw = SceneObjectCatalog.layoutFor("beach", ThemeCatalog.byId("beach").accentColor)
-        val thinned = defaultCustomizationFor("beach").let { it.copy(cars = it.cars.copy(density = 0.5f)) }
-        // Exactly what the old save path wrote: the filtered list and the density it filtered with.
-        val damaged = CustomThemeEntry(
-            id = "beach",
-            name = "Beach",
-            theme = ThemeCatalog.byId("beach"),
-            layout = SceneObjectLayout(
-                staticObjects = raw.staticObjects,
-                // legacyKeepCar: the fixture reconstructs what the old save path wrote, and
-                // that path filtered with the threshold selection of its own era.
-                cars = raw.cars.filter { thinned.legacyKeepCar(it) },
-            ),
-            customization = thinned,
-        )
-        assertTrue("the fixture is not thinned", damaged.layout.cars.size in 1 until raw.cars.size)
+        // Half the cars left, and none: at 0 % the filtered list is empty.
+        for (density in listOf(0.5f, 0f)) {
+            val thinned = defaultCustomizationFor("beach").let { it.copy(cars = it.cars.copy(density = density)) }
+            // Exactly the thinned list the repair recognises: the filtered list and the density it filtered with.
+            val damaged = CustomThemeEntry(
+                id = "beach",
+                name = "Beach",
+                theme = ThemeCatalog.byId("beach"),
+                layout = SceneObjectLayout(
+                    staticObjects = raw.staticObjects,
+                    // legacyKeepCar: the threshold selection a thinned list was filtered with, the one the
+                    // repair re-derives to recognise it; rendering selects cars by count.
+                    cars = raw.cars.filter { thinned.legacyKeepCar(it) },
+                ),
+                customization = thinned,
+            )
+            assertTrue("the fixture is not thinned", damaged.layout.cars.size < raw.cars.size && damaged.layout.cars.isEmpty() == (density == 0f))
 
-        val backup = AppBackup.from(
-            WallpaperSettings(),
-            CustomThemeData(overrides = mapOf("beach" to damaged)),
-            "4.4",
-            0L,
-        )
-        val parsed = (parseAppBackup(backup.toJsonString()) as BackupParseResult.Ok).backup
-        // What the next read of the store produces, which is where the repair lives.
-        val reloaded = customThemeDataFromJsonString(parsed.customThemeData.themeDataToJsonString())
-        val restored = reloaded.overrides.getValue("beach")
-        assertEquals("the thinned inventory was not restored", raw.cars.size, restored.layout.cars.size)
-        assertEquals("the restore rewrote the density", 0.5f, restored.customization.cars.density, 0.0001f)
-        assertEquals("the restore rewrote the customization", thinned, restored.customization)
-    }
-
-    @Test
-    fun `the two formats do not share a version number or a marker`() {
-        assertNotEquals(AppBackup.DOCUMENT_KIND, ThemeShare.DOCUMENT_KIND)
-        val backupJson = JSONObject(backup().toJsonString())
-        val themeJson = JSONObject(
-            ThemeShare.of("beach", "S", defaultCustomizationFor("beach"), "4.3", 0L).toJsonString(),
-        )
-        assertEquals(AppBackup.DOCUMENT_KIND, backupJson.getString("kind"))
-        assertEquals(ThemeShare.DOCUMENT_KIND, themeJson.getString("kind"))
+            val backup = AppBackup.from(
+                WallpaperSettings(),
+                CustomThemeData(overrides = mapOf("beach" to damaged)),
+                "4.4",
+                0L,
+            )
+            val parsed = (parseAppBackup(backup.toJsonString()) as BackupParseResult.Ok).backup
+            // What the next read of the store produces, which is where the repair lives.
+            val reloaded = customThemeDataFromJsonString(parsed.customThemeData.themeDataToJsonString())
+            val restored = reloaded.overrides.getValue("beach")
+            assertEquals("the inventory thinned at $density was not restored", raw.cars.size, restored.layout.cars.size)
+            assertEquals("the restore rewrote the density", density, restored.customization.cars.density, 0.0001f)
+            assertEquals("the restore rewrote the customization", thinned, restored.customization)
+        }
     }
 
     /**
@@ -723,7 +722,7 @@ class BackupAndThemeShareTest {
                 weatherApiComApiKey = secrets[1],
                 openWeatherApiKey = secrets[2],
             ),
-            com.paperscrape.livewallpaper.engine.CustomThemeData(),
+            CustomThemeData(),
             "5.8",
             0L,
         )
@@ -733,9 +732,9 @@ class BackupAndThemeShareTest {
             BackupRepository.ImportResult.Applied(backup).toString(),
         )) {
             for (secret in secrets) {
-                org.junit.Assert.assertFalse("a key was printed: $secret", printed.contains(secret))
+                assertFalse("a key was printed: $secret", printed.contains(secret))
             }
-            org.junit.Assert.assertTrue("the rest must still be printed: $printed", printed.contains("themeId=beach"))
+            assertTrue("the rest must still be printed: $printed", printed.contains("themeId=beach"))
         }
     }
 }

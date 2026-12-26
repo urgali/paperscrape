@@ -10,6 +10,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.paperscrape.livewallpaper.engine.MountainLayerConfig
+import com.paperscrape.livewallpaper.engine.AMOUNT_MAX
+import com.paperscrape.livewallpaper.engine.AMOUNT_MIN
 import com.paperscrape.livewallpaper.engine.ObjectVariantConfig
 import com.paperscrape.livewallpaper.engine.StorefrontGroup
 import com.paperscrape.livewallpaper.engine.defaultCustomizationFor
@@ -72,8 +74,8 @@ internal fun defaultDensityOf(category: ObjectCategory, forThemeId: String): Flo
  * Visibility, density, two day/night colour pairs and a reset for one object category.
  *
  * With the automatic day/night colour modes, and the optional switch, label and night-twin slot
- * below. Each of the six seasonal categories shows it behind its season, reached deliberately,
- * exactly like every Scene Objects category: expanded inline, one after another, on a single
+ * below. Each of the seven seasonal decorations shows it behind its season, reached deliberately,
+ * exactly like every World & scene category: expanded inline, one after another, on a single
  * screen, they would be about sixty controls in one scroll, with each category's own season
  * named in a heading far above it.
  */
@@ -86,14 +88,12 @@ internal fun ObjectCategorySection(
     prefs: WallpaperPrefs,
     scope: CoroutineScope,
     onEditColor: (label: String, color: Int, onChange: (Int) -> Unit) -> Unit,
-    showTitle: Boolean = true,
     /**
-     * Whether to draw the "Show X" switch, for the same reason [showTitle] exists: the caller has
-     * already drawn one.
+     * Whether to draw the "Show X" switch: false where the caller has already drawn one.
      *
-     * The six seasonal decorations reach this block through `SeasonsScreen.DecorationRows`, which
-     * puts the category's switch on the season's own screen and a "X options -- Density and
-     * colours" row directly under it. Drawn here too, the switch would be rendered twice for one
+     * The seven seasonal decorations reach this block through `SeasonsScreen.DecorationOptionsScreen`, opened from
+     * `SeasonsScreen.DecorationRows`, which puts the category's switch on the season's own screen and a "X options"
+     * row directly under it. Drawn here too, the switch would be rendered twice for one
      * `config.visible` and one `setCategoryVisible`, one tap apart, and the second one would
      * contradict the row that led to it. The World & scene categories have no such outer switch --
      * there the parent row only summarises -- so they keep it, and the default is `true`.
@@ -101,28 +101,21 @@ internal fun ObjectCategorySection(
     showVisibilitySwitch: Boolean = true,
     /**
      * The category's own switch row, drawn where the *Show X* switch would be: the cars', which reads both densities
-     * as the people's does and has *Keep the road* under it. Null draws the plain *Show X*.
+     * and has *Keep the road* and *Parked cars* under it, and the parasols' while the lake gives them no shore (locked,
+     * a tap to the Lake page). Null draws the plain *Show X*.
      */
     visibilitySwitch: (@Composable () -> Unit)? = null,
-    /** What the density slider calls itself -- "Day density" where a night twin sits beside it. */
+    /** What the density slider calls itself -- "Day density" where a night twin sits under it. Its value is the per cent. */
     densityLabel: String = "Density",
     /**
-     * How the density slider prints its value: the per cent, or the caller's words for an end that
-     * means something else.
+     * The line under *Show X* when no line about none standing is due (0 %, an amount that keeps none, a theme with
+     * none): "X can appear in every theme", or the caller's.
      */
-    densityValue: (Float) -> String = { "${(it * 100).toInt()}%" },
-    /** The line under *Show X* when it is not the 0 % one: "X can appear in every theme", or the caller's. */
     switchSubtitle: String? = null,
     /**
-     * Whether at 0 % density the wallpaper draws none of this category -- houses, towers, trees, parasols,
-     * the six decorations -- so the switch reads off there and says so (decision 40). Not the cars, whose
-     * switch reads both densities on its own row.
-     */
-    noneAtZero: Boolean = false,
-    /**
-     * Whether one of the category stands at its density on this theme ([StandingObjects]), for a [noneAtZero] category:
-     * above 0 % a theme's street can keep none, and the switch then reads off too and says so. Read by those alone: the
-     * other categories' switch is their flag.
+     * Whether one of the category stands at its density on this theme ([StandingObjects]). At 0 % the wallpaper draws
+     * none, and above it a theme's street can keep none: the switch then reads off and says so (decision 40). Read by the
+     * plain *Show X* alone.
      */
     stands: Boolean,
     /**
@@ -131,8 +124,8 @@ internal fun ObjectCategorySection(
      * off and locked, says the theme has none, and writes nothing. The slider stays as its switch's stored state makes it.
      */
     onTheme: Boolean,
-    /** Rendered directly under the density slider -- the cars put their night twin here, so the
-     * pair reads as a pair instead of being split by the colour section. */
+    /** Rendered directly under the density slider -- the cars put their night twin here, so the pair reads as a pair
+     * instead of being split by the colour section; the towers their line and opening hours, the trees the Palms switch. */
     afterDensity: @Composable () -> Unit = {},
     /**
      * The line over the two colour pairs: what the colours are for. Buildings says they are the
@@ -149,48 +142,41 @@ internal fun ObjectCategorySection(
     densityLocked: Boolean = false,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (showTitle) SectionTitle(title)
-
         if (visibilitySwitch != null) {
             visibilitySwitch()
         } else if (showVisibilitySwitch) {
             val shown = SettingsUiModel.amountSwitch(config.visible, config.density, stands, onTheme)
-            val atZero = noneAtZero && shown.noneAtZero
             val noneOnTheme = shown.noneOnThisTheme
             SettingSwitchRow(
                 title = "Show $title",
                 subtitle = when {
                     noneOnTheme -> SettingsUiModel.noneOnThisThemeLine(title.lowercase())
-                    atZero -> NONE_AT_ZERO_LINE
-                    noneAtZero && shown.noneAtThisAmount -> SettingsUiModel.noneAtThisAmountLine(config.density)
+                    shown.noneAtZero -> NONE_AT_ZERO_LINE
+                    shown.noneAtThisAmount -> SettingsUiModel.noneAtThisAmountLine(config.density)
                     else -> switchSubtitle ?: "$title can appear in every theme"
                 },
-                checked = if (noneOnTheme) false else if (noneAtZero) shown.shownOn else config.visible,
+                checked = shown.shownOn,
                 enabled = !noneOnTheme,
                 // On a street with none of the category the switch is locked, and a tap writes nothing either way: the
                 // stored choice stays ([AmountTap.NoneOnThisTheme]).
                 onCheckedChange = { wanted ->
-                    if (noneAtZero) {
-                        scope.applyAmountTap(
-                            SettingsUiModel.amountTap(wanted, config.density, defaultDensityOf(category, forThemeId), stands, onTheme),
-                            setVisible = { prefs.setCategoryVisible(category, it, forThemeId) },
-                            setAmount = { prefs.setCategoryDensity(category, it, forThemeId) },
-                        )
-                    } else if (!noneOnTheme) {
-                        scope.launch { prefs.setCategoryVisible(category, wanted, forThemeId) }
-                    }
+                    scope.applyAmountTap(
+                        SettingsUiModel.amountTap(wanted, config.density, defaultDensityOf(category, forThemeId), stands, onTheme),
+                        setVisible = { prefs.setCategoryVisible(category, it, forThemeId) },
+                        setAmount = { prefs.setCategoryDensity(category, it, forThemeId) },
+                    )
                 },
             )
         }
 
-        // **Locked while the switch is off**: there it would move and draw nothing. Not
+        // **Locked while the switch is off**, or while [densityLocked] says so: there it would move and draw nothing. Not
         // at 0 %, where the switch reads off because of it and it is how the amount comes back.
         val densityLive = SettingsUiModel.amountSliderEnabled(config.visible) && !densityLocked
         PreferenceSlider(
-            label = { shown -> Text("$densityLabel: ${densityValue(shown)}", style = MaterialTheme.typography.bodyMedium) },
+            label = { shown -> Text("$densityLabel: ${percentOf(shown)}%", style = MaterialTheme.typography.bodyMedium) },
             value = config.density,
             onCommit = { committed -> scope.launch { prefs.setCategoryDensity(category, committed, forThemeId) } },
-            valueRange = 0f..1f,
+            valueRange = AMOUNT_MIN..AMOUNT_MAX,
             enabled = densityLive,
         )
         if (!densityLive && !showVisibilitySwitch) {
@@ -209,20 +195,7 @@ internal fun ObjectCategorySection(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            DayNightColorPair(
-                dayLabel = "Day Color 1", nightLabel = "Night Color 1",
-                dayColor = config.colorDay1, nightColor = config.colorNight1, mode = config.autoMode1,
-                onEditDay = { onEditColor("$title - Day Color 1", config.colorDay1) { c -> scope.launch { prefs.setCategoryColorDay1(category, c, forThemeId) } } },
-                onEditNight = { onEditColor("$title - Night Color 1", config.colorNight1) { c -> scope.launch { prefs.setCategoryColorNight1(category, c, forThemeId) } } },
-                onModeChange = { scope.launch { prefs.setCategoryAutoMode1(category, it, forThemeId) } },
-            )
-            DayNightColorPair(
-                dayLabel = "Day Color 2", nightLabel = "Night Color 2",
-                dayColor = config.colorDay2, nightColor = config.colorNight2, mode = config.autoMode2,
-                onEditDay = { onEditColor("$title - Day Color 2", config.colorDay2) { c -> scope.launch { prefs.setCategoryColorDay2(category, c, forThemeId) } } },
-                onEditNight = { onEditColor("$title - Night Color 2", config.colorNight2) { c -> scope.launch { prefs.setCategoryColorNight2(category, c, forThemeId) } } },
-                onModeChange = { scope.launch { prefs.setCategoryAutoMode2(category, it, forThemeId) } },
-            )
+            CategoryColourPairs(title, config, category, forThemeId, prefs, scope, onEditColor)
         }
 
         // Also the palms, on the Trees page: `WallpaperPrefs.resetCategory`.
@@ -236,7 +209,7 @@ internal fun ObjectCategorySection(
 }
 
 /**
- * The page of one group of the buildings among the houses (`DESIGN_NOTES.md` §12, decisions 62 and 63:
+ * The page of one group of the buildings among the houses (decisions 62 and 63:
  * four rows in *Landscape*, each with its page): the shops -- the restaurant, the bar and the shop --
  * or the public buildings -- the school, the fire station, the police station and the hospital.
  *
@@ -259,7 +232,7 @@ internal fun StorefrontGroupSection(
     scope: CoroutineScope,
     onEditColor: (label: String, color: Int, onChange: (Int) -> Unit) -> Unit,
     /** The group's opening hours, between the line and the colours, as the towers' are on theirs. */
-    openingHours: @Composable () -> Unit = {},
+    openingHours: @Composable () -> Unit,
     /**
      * Whether the street has a place among the houses ([StandingObjects.themeHasPlaces]): with none, none of the group
      * stands at any setting, the line says so, and it leads nowhere.
@@ -285,26 +258,55 @@ internal fun StorefrontGroupSection(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         openingHours()
-        DayNightColorPair(
-            dayLabel = "Day Color 1", nightLabel = "Night Color 1",
-            dayColor = config.colorDay1, nightColor = config.colorNight1, mode = config.autoMode1,
-            onEditDay = { onEditColor("$title - Day Color 1", config.colorDay1) { c -> scope.launch { prefs.setCategoryColorDay1(category, c, forThemeId) } } },
-            onEditNight = { onEditColor("$title - Night Color 1", config.colorNight1) { c -> scope.launch { prefs.setCategoryColorNight1(category, c, forThemeId) } } },
-            onModeChange = { scope.launch { prefs.setCategoryAutoMode1(category, it, forThemeId) } },
-        )
-        DayNightColorPair(
-            dayLabel = "Day Color 2", nightLabel = "Night Color 2",
-            dayColor = config.colorDay2, nightColor = config.colorNight2, mode = config.autoMode2,
-            onEditDay = { onEditColor("$title - Day Color 2", config.colorDay2) { c -> scope.launch { prefs.setCategoryColorDay2(category, c, forThemeId) } } },
-            onEditNight = { onEditColor("$title - Night Color 2", config.colorNight2) { c -> scope.launch { prefs.setCategoryColorNight2(category, c, forThemeId) } } },
-            onModeChange = { scope.launch { prefs.setCategoryAutoMode2(category, it, forThemeId) } },
-        )
+        CategoryColourPairs(title, config, category, forThemeId, prefs, scope, onEditColor)
         OutlinedButton(
             onClick = { scope.launch { prefs.resetCategory(category, forThemeId) } },
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text("Reset $title to default")
         }
+    }
+}
+
+/**
+ * A category's two day/night colour pairs, Color 1 and Color 2, each edited through [onEditColor] and written to the
+ * category's own keys: the same two pairs on an [ObjectCategorySection] and on a [StorefrontGroupSection].
+ */
+@Composable
+private fun CategoryColourPairs(
+    title: String,
+    config: ObjectVariantConfig,
+    category: ObjectCategory,
+    forThemeId: String,
+    prefs: WallpaperPrefs,
+    scope: CoroutineScope,
+    onEditColor: (label: String, color: Int, onChange: (Int) -> Unit) -> Unit,
+) {
+    DayNightColorPair(
+        dayLabel = "Day Color 1", nightLabel = "Night Color 1",
+        dayColor = config.colorDay1, nightColor = config.colorNight1, mode = config.autoMode1,
+        onEditDay = { onEditColor("$title - Day Color 1", config.colorDay1) { c -> scope.launch { prefs.setCategoryColorDay1(category, c, forThemeId) } } },
+        onEditNight = { onEditColor("$title - Night Color 1", config.colorNight1) { c -> scope.launch { prefs.setCategoryColorNight1(category, c, forThemeId) } } },
+        onModeChange = { scope.launch { prefs.setCategoryAutoMode1(category, it, forThemeId) } },
+    )
+    DayNightColorPair(
+        dayLabel = "Day Color 2", nightLabel = "Night Color 2",
+        dayColor = config.colorDay2, nightColor = config.colorNight2, mode = config.autoMode2,
+        onEditDay = { onEditColor("$title - Day Color 2", config.colorDay2) { c -> scope.launch { prefs.setCategoryColorDay2(category, c, forThemeId) } } },
+        onEditNight = { onEditColor("$title - Night Color 2", config.colorNight2) { c -> scope.launch { prefs.setCategoryColorNight2(category, c, forThemeId) } } },
+        onModeChange = { scope.launch { prefs.setCategoryAutoMode2(category, it, forThemeId) } },
+    )
+}
+
+/**
+ * The colour dialog of a screen that edits colours: while [target] is set, the picker for it; Confirm writes the colour
+ * through [ColorEditTarget.onChange], and Confirm and Dismiss both call [onDone], which clears the target.
+ */
+@Composable
+internal fun ColorEditDialog(target: ColorEditTarget?, onDone: () -> Unit) {
+    if (target != null) {
+        ColorPickerDialog(title = target.label, initialColor = target.color,
+            onConfirm = { c -> target.onChange(c); onDone() }, onDismiss = onDone)
     }
 }
 
@@ -328,7 +330,7 @@ internal fun MountainLayerSection(
     prefs: WallpaperPrefs,
     scope: CoroutineScope,
     onEditColor: (label: String, color: Int, onChange: (Int) -> Unit) -> Unit,
-    winter: WinterLandscapeUiState? = null,
+    winter: WinterLandscapeUiState?,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // On only while the layer draws a mountain (decision 40): at 0 % it
@@ -363,10 +365,10 @@ internal fun MountainLayerSection(
             )
         }
         PreferenceSlider(
-            label = { shown -> Text("Density: ${(shown * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium) },
+            label = { shown -> Text("Density: ${percentOf(shown)}%", style = MaterialTheme.typography.bodyMedium) },
             value = config.density,
             onCommit = { committed -> scope.launch { prefs.setMountainDensity(front, committed, forThemeId) } },
-            valueRange = 0f..1f,
+            valueRange = AMOUNT_MIN..AMOUNT_MAX,
             // Locked with the layer hidden: there it would move and draw nothing.
             enabled = SettingsUiModel.amountSliderEnabled(config.visible),
         )

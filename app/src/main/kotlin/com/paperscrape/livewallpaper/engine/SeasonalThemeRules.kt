@@ -14,34 +14,22 @@ import java.time.temporal.ChronoUnit
  *
  * ### The dates are data, and the user owns them
  *
- * Every window's dates used to live inside the lambda that tested them, which is why they could
- * not be shown, stored or changed. They are [SeasonalCalendar] now — a small document the user
- * edits on the Holiday calendar screen — and this object is the thing that reads it. What the user
- * may move is **only the dates**: [CalendarWindow] decides which windows exist, what they are
- * called, which theme each picks and the order they are checked in, and none of that is a
- * preference.
+ * The windows' dates are [SeasonalCalendar] — a small document the user edits on the Holiday
+ * calendar screen — and this object is the thing that reads it. What the user may move is **only
+ * the dates**: [CalendarWindow] decides which windows exist, what they are called, which theme each
+ * picks and the order they are checked in, and none of that is a preference.
  *
  * ### The seasons are a continuous ribbon
  *
- * It used to cover four windows and return `null` for the rest, leaving the caller on whatever the
- * user last picked by hand. That made "automatic" mean "automatic in December, at Easter and over
- * the summer", which is not a setting anybody can predict the behaviour of. **Every date now
- * resolves** on the factory calendar; a user who drags a season boundary can still open a gap
- * (see [themeForDate]).
- *
- * v5.1 made that true of the seasons themselves rather than of the table as a whole. The shipped
- * seasons covered 296 days and left 69 — all of October, all of December, 1–7 January — with no
- * season under them at all; every one of those days happened to be inside an occasion, so the
- * calendar looked complete while resting on the occasions to be so. The moment a user shortened
- * Halloween, October would have had nothing underneath. The four seasons now partition the year on
- * meteorological boundaries, and an occasion passes *over* a season rather than standing in for one.
+ * On the factory calendar **every date resolves**: the four seasons partition the year on
+ * meteorological boundaries, and an occasion passes *over* a season rather than standing in for
+ * one, so a user who shortens Halloween still has autumn under October. A user who drags a season
+ * boundary can open a gap (see [themeForDate]).
  *
  * ### Precedence is a list, not an accident
  *
- * The old table relied on ordering alone, with a comment asking the next editor to keep narrow
- * windows above broad ones — and its two December windows overlapped in a way that made Christmas
- * unreachable on 30 and 31 December. Occasions are a separate ordered tier checked before the
- * seasons, and the seasons partition what is left and cannot overlap each other:
+ * Occasions are a separate ordered tier checked before the seasons, and the seasons beneath them do
+ * not overlap each other (the Holiday calendar screen saves no dates that would):
  *
  * 1. **Easter** — moves every year, so it wins wherever it lands.
  * 2. **Halloween**
@@ -55,25 +43,14 @@ import java.time.temporal.ChronoUnit
  */
 object SeasonalThemeRules {
 
-    /** Between [from] and [to] inclusive on the month-and-day, wrapping across the year end. */
-    private fun between(date: LocalDate, from: MonthDay, to: MonthDay): Boolean {
-        val md = MonthDay.from(date)
-        return if (from <= to) md >= from && md <= to else md >= from || md <= to
-    }
-
     private fun matches(date: LocalDate, window: CalendarWindow, calendar: SeasonalCalendar): Boolean =
         if (window.isComputed) {
             // Easter is the one window with no dates: it has a computed Sunday and two lengths.
             val daysFromEaster = ChronoUnit.DAYS.between(computeEasterSunday(date.year), date)
             calendar.easter.covers(daysFromEaster)
         } else {
-            val span = calendar.spanFor(window)
-            between(date, span.start, span.end)
+            MonthDay.from(date) in calendar.spanFor(window)
         }
-
-    private fun windowFor(date: LocalDate, calendar: SeasonalCalendar): CalendarWindow? =
-        CalendarWindow.OCCASIONS.firstOrNull { matches(date, it, calendar) }
-            ?: CalendarWindow.SEASONS.firstOrNull { matches(date, it, calendar) }
 
     /**
      * The themeId for [date], which is **the device's local date** by default.
@@ -85,18 +62,18 @@ object SeasonalThemeRules {
      *
      * `null` means no window covers [date]. With the factory calendar that cannot happen — the
      * seasons are a partition — but a user may move a season and open a gap, and the caller
-     * already falls back to the theme they picked by hand.
+     * falls back to the theme they picked by hand.
      */
     fun themeForDate(
         date: LocalDate = LocalDate.now(),
         calendar: SeasonalCalendar = SeasonalCalendar.DEFAULT,
-    ): String? = windowFor(date, calendar)?.themeId
+    ): String? = windowForDate(date, calendar)?.themeId
 
     /** Same as [themeForDate], but the window's label, for the settings screen to display. */
     fun labelForDate(
         date: LocalDate = LocalDate.now(),
         calendar: SeasonalCalendar = SeasonalCalendar.DEFAULT,
-    ): String? = windowFor(date, calendar)?.label
+    ): String? = windowForDate(date, calendar)?.label
 
     /**
      * The *season* covering [date], with the occasions above it ignored.
@@ -114,11 +91,17 @@ object SeasonalThemeRules {
         calendar: SeasonalCalendar = SeasonalCalendar.DEFAULT,
     ): CalendarWindow? = CalendarWindow.SEASONS.firstOrNull { matches(date, it, calendar) }
 
-    /** The window covering [date], for a screen that needs more than its name. */
+    /**
+     * The window covering [date]: the first occasion that covers it, else its season, in
+     * [CalendarWindow]'s order. [themeForDate] and [labelForDate] read its theme and its label; a
+     * screen or the launcher icon that needs more than its name reads it whole.
+     */
     fun windowForDate(
         date: LocalDate = LocalDate.now(),
         calendar: SeasonalCalendar = SeasonalCalendar.DEFAULT,
-    ): CalendarWindow? = windowFor(date, calendar)
+    ): CalendarWindow? =
+        CalendarWindow.OCCASIONS.firstOrNull { matches(date, it, calendar) }
+            ?: CalendarWindow.SEASONS.firstOrNull { matches(date, it, calendar) }
 
     /**
      * The dates Easter's window spans in [year], for display.

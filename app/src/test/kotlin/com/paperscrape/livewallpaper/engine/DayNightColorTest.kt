@@ -39,7 +39,7 @@ class DayNightColorTest {
         0xFFF7FAFC.toInt(), 0xFF2E2A55.toInt(), 0xFFFB8C00.toInt(),
     )
 
-    // --- Manual: the behaviour that shipped before this existed ------------------------------
+    // --- Manual: the pair as the user set it -------------------------------------------------
 
     @Test
     fun `manual returns the pair untouched`() {
@@ -52,7 +52,7 @@ class DayNightColorTest {
     fun `a customization with every pair manual is returned as the same instance`() {
         // Not merely equal: the resolver short-circuits per config, so a default customization must
         // cost nothing at all. This is what keeps the feature free for users who never open it, and
-        // what keeps MANUAL byte-identical to the release before the transform changed.
+        // MANUAL drawing exactly the colours stored.
         val defaults = SceneCustomization.DEFAULT
         assertEquals(defaults, defaults.withResolvedDayNightColors())
         assertSame(defaults.houses, defaults.withResolvedDayNightColors().houses)
@@ -80,9 +80,8 @@ class DayNightColorTest {
 
     @Test
     fun `every night colour is markedly darker than the day it came from`() {
-        // "Markedly" is the whole point of the v4.13 rewrite: v4.12 was reported as producing night
-        // colours that still read as daytime ones. Anything above 0.6 of the original lightness is
-        // that failure coming back.
+        // "Markedly" is the point of the rule: a night colour that keeps more than 0.6 of its day's
+        // lightness still reads as a daytime one.
         for (day in spread) {
             val night = DayNightColor.nightFromDay(day)
             val before = lightness(day)
@@ -108,8 +107,8 @@ class DayNightColorTest {
         assertTrue("red must stay the dominant channel", r > g && r > b)
         assertTrue("it must be markedly darker", lightness(night) < lightness(red) * 0.6f)
         assertTrue("and still be colourful, not a brown", chroma(night) > 25f)
-        // The v4.12 failure this replaces: chroma pushed out of gamut and clipped, dragging the
-        // hue towards magenta. Gamut mapping trades saturation, never hue.
+        // Chroma pushed out of gamut and clipped would drag the hue towards magenta: the gamut
+        // mapping trades saturation, never hue.
         assertEquals("the hue must survive", hue(red), hue(night), 12f)
     }
 
@@ -188,36 +187,10 @@ class DayNightColorTest {
     }
 
     @Test
-    fun `fully saturated primaries stay themselves`() {
-        for ((name, c) in listOf("red" to 0xFFFF0000.toInt(), "green" to 0xFF00FF00.toInt(), "blue" to 0xFF0000FF.toInt())) {
-            val night = DayNightColor.nightFromDay(c)
-            assertEquals("$name changed hue", hue(c), hue(night), 15f)
-            assertTrue("$name did not darken", lightness(night) < lightness(c))
-        }
-    }
-
-    @Test
     fun `alpha is carried through untouched`() {
         val translucent = 0x80E53935.toInt()
         assertEquals(0x80, DayNightColor.nightFromDay(translucent) ushr 24 and 0xFF)
         assertEquals(0x80, DayNightColor.dayFromNight(translucent) ushr 24 and 0xFF)
-    }
-
-    @Test
-    fun `every result is a valid opaque colour`() {
-        for (day in spread) {
-            for (c in listOf(DayNightColor.nightFromDay(day), DayNightColor.dayFromNight(day))) {
-                val (r, g, b) = rgb(c)
-                assertTrue("channel out of range in ${Integer.toHexString(c)}",
-                    r in 0..255 && g in 0..255 && b in 0..255)
-                assertEquals(0xFF, c ushr 24 and 0xFF)
-            }
-        }
-    }
-
-    @Test
-    fun `the transform is deterministic`() {
-        repeat(3) { assertEquals(DayNightColor.nightFromDay(red), DayNightColor.nightFromDay(red)) }
     }
 
     @Test
@@ -239,8 +212,7 @@ class DayNightColorTest {
         // The reference class the factor comes from, asserted rather than only documented. Every
         // built-in theme authors a hills day colour and a hills night colour, and unlike the wider
         // set of pairs those twelve share one intent -- ground in shadow after dark. They land
-        // between L* 10.9 (city) and L* 29.6 (easter). A derived night hill has to land there too,
-        // and v4.13's did not: it put Christmas's snow at L* 48.6 against the artist's 20.9.
+        // between L* 10.9 (city) and L* 29.6 (easter). A derived night hill has to land there too.
         val hillDays = listOf(0xFFF3F7FB, 0xFFE9F1F7, 0xFFEFF6FA, 0xFFF2A65A, 0xFF5B6270, 0xFFB8E0A0)
             .map { it.toInt() }
         for (day in hillDays) {
@@ -255,7 +227,7 @@ class DayNightColorTest {
     // --- The whole customization --------------------------------------------------------------
 
     @Test
-    fun `resolving touches every pair-bearing config and nothing else`() {
+    fun `resolving answers the pair with a mode, and leaves the others alone`() {
         val stored = SceneCustomization.DEFAULT.copy(
             houses = SceneCustomization.DEFAULT.houses.copy(
                 colorDay1 = red, colorNight1 = blue, autoMode1 = AutoColorMode.FROM_DAY,

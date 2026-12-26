@@ -85,7 +85,7 @@ internal class FireworkDrawer(private val sprites: SpriteBlitter) {
                 val back = k * ROCKET_TRAIL_STEP
                 val yk = rocketY(fx, b, (u - back).coerceAtLeast(0f)) + k * 2f * unit
                 val xk = fx.burstX[b] + sin((age - back) * ROCKET_WOBBLE_RATE + rot) * ROCKET_WOBBLE * unit
-                disc(canvas, xk, yk, (3f - k * 0.38f) * unit, CREAM_COLOUR, (210 - k * 34).coerceAtLeast(30))
+                disc(canvas, xk, yk, (3f - k * 0.38f) * unit, CREAM_COLOUR, 210 - k * 34)
             }
             disc(canvas, x, y, 3.2f * unit, CREAM_COLOUR, 255)
         } else {

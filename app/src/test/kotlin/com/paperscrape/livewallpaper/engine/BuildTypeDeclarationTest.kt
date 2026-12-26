@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * **The build types this project declares, and what keeps the fourth one from becoming shippable.**
+ * **The build types this project declares, and what keeps the third one, `perf`, from becoming shippable.**
  *
  * The `perf` build type — a release-like build, signed with the committed debug keystore, that the
  * CPU protocol is measured on — is committed: a rule to build it by hand and delete it afterwards
@@ -16,13 +16,13 @@ import org.junit.Test
  * **Committing it is only safe if it cannot quietly turn into something a user could install, and if
  * nothing in CI ever builds it.** Both are checked here rather than trusted:
  *
- * - the declared set of build types is pinned, so a fifth one cannot appear unnoticed;
+ * - the declared set of build types is pinned, so a fourth one cannot appear unnoticed;
  * - `perf` is pinned to the debug signing config and the `.debug` application id suffix, so it can
  *   never be signed with the release key nor install over a real installation;
- * - no workflow builds it, and the release workflow builds `assembleRelease`.
+ * - no workflow builds it (that the release job builds `assembleRelease` is `ReleaseWorkflowTest`'s).
  *
  * `initWith(release)` plus a debug signing config is a build that looks like a release and is not
- * one; what keeps it from ever being one is the last two assertions, not this comment.
+ * one; what keeps it from ever being one is the last two tests, not this comment.
  *
  * **What this class reads — `app/build.gradle.kts` and the workflow files — is declared as an input
  * of every `Test` task** at the bottom of `app/build.gradle.kts`: the task's other inputs are the
@@ -80,7 +80,7 @@ class BuildTypeDeclarationTest {
         )
         assertTrue(
             "perf is debuggable again, which is exactly what it exists not to be: a debug build is " +
-                "not what users run, and v4.26 measured a whole conclusion that was an artefact of one",
+                "not what users run, and a whole conclusion measured on one can be an artefact of it",
             block.contains("isDebuggable = false"),
         )
     }
@@ -89,13 +89,13 @@ class BuildTypeDeclarationTest {
      * **Nothing that reaches a user is built from `perf`, and this is the check rather than the
      * claim.**
      *
-     * The release job builds `assembleRelease`; the checks build `assembleDebug`, `test` and `lint`.
-     * If a workflow ever names this build type, committing it stops being free and the decision has
+     * The release job builds `assembleRelease` (`ReleaseWorkflowTest`); the checks build `assembleDebug`, `test`
+     * and `lint`. If a workflow ever names this build type, committing it stops being free and the decision has
      * to be taken again. **Nor may a workflow run the aggregate `assemble`, `build` or `bundle`**:
      * each builds every variant, `perf` among them, without naming it.
      */
     @Test
-    fun `no workflow builds perf, and the release workflow builds assembleRelease`() {
+    fun `no workflow builds perf`() {
         val workflows = File(repoRoot(), ".github/workflows").listFiles()
             ?.filter { it.name.endsWith(".yml") || it.name.endsWith(".yaml") }
             ?: emptyList()
@@ -119,11 +119,6 @@ class BuildTypeDeclarationTest {
                 )
             }
         }
-        assertTrue(
-            "no workflow builds assembleRelease any more, so what CI publishes is not what this " +
-                "test was written against",
-            workflows.any { it.readText().contains("assembleRelease") },
-        )
     }
 
     private fun repoRoot(): File {

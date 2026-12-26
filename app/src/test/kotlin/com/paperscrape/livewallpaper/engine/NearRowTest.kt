@@ -45,7 +45,7 @@ class NearRowTest {
         )
         for ((name, pair) in before) assertEquals(name, pair.first - lift, pair.second, 1e-5f)
         assertEquals("the crest's band is as tall", 0.40f, SceneSpace.HILL_LAYER_HEIGHT_FRACTION, 0f)
-        // The projection of every line is what it was: nothing changes size.
+        // The projection of every line is the unlifted line's: nothing changes size.
         for (depth in listOf(0f, 0.28f, 0.5f, 0.8f, 1f)) {
             val old = ((0.704f + depth * (0.790f - 0.704f)) - 0.655f) / (0.846f - 0.655f)
             assertEquals("depth $depth", old, SceneSpace.depthScale(depth), 2e-5f)
@@ -69,8 +69,9 @@ class NearRowTest {
         assertEquals(0.922f, SceneSpace.nearRowFeetYFraction(1f), 1e-6f)
         assertEquals(0.880f, SceneSpace.nearRowFeetYFraction(0.5f), 1e-6f)
         assertEquals(0.930f, SceneSpace.NEAR_PAVEMENT_FAR_Y_FRACTION, 0f)
-        // The near pavement's rows are the pavement's, moved down: its nearest walker still on the screen.
-        val deepest = SceneSpace.PAVEMENT_NEAR_Y_FRACTION + 0.012f + SceneSpace.NEAR_PAVEMENT_SHIFT_FRACTION
+        // The near pavement's rows are the pavement's, moved down: its nearest walker, the generator's spread below the near
+        // line, still on the screen.
+        val deepest = SceneSpace.PAVEMENT_NEAR_Y_FRACTION + PedestrianPopulation.MEMBER_ROW_SPREAD + SceneSpace.NEAR_PAVEMENT_SHIFT_FRACTION
         assertTrue("the near pavement's deepest walker at $deepest", deepest < 1f)
         // Every foot of the row above the near pavement, so its people walk in front of the whole row.
         assertTrue(SceneSpace.NEAR_PAVEMENT_FAR_Y_FRACTION > SceneSpace.NEAR_ROW_FEET_BOTTOM_Y_FRACTION)
@@ -162,7 +163,6 @@ class NearRowTest {
                 assertTrue("$variant: no floor", floor > 0f)
                 for (roll in listOf(0.82f, 1f)) {
                     val drawn = variant.baseScale * roll * size * SceneSpace.sceneScale(height)
-                    println("NEAR_PLACE_FLOOR $variant at ${height.toInt()} px, roll $roll: drawn / floor = ${"%.3f".format(drawn / floor)}")
                     assertTrue("$variant at ${height.toInt()} px, roll $roll: drawn $drawn under the floor $floor", drawn > floor)
                 }
             }
@@ -331,25 +331,36 @@ class NearRowTest {
             "drawPeople(canvas, geom, screenWidth, screenHeight, elapsedSeconds, dayBlend, nearPavement)",
         ).map { draw.indexOf(it).also { at -> assertTrue("missing: $it", at >= 0) } }
         assertEquals("the order", order.sorted(), order)
-        // By the street's switches, but for the parasols, which stand on the lake's shore (decision 137).
-        assertTrue(text.contains(".filter { it.source.type != SceneObjectType.PARASOL && customization.keepCandidate(it.source, layout.densityScheme) }"))
-        assertTrue(text.contains(".filter { k -> customization.keepCandidate(nearPlan.shopSources[k], layout.densityScheme) }"))
-        assertTrue(text.contains("nearRuntimes = buildNearRuntimes()"))
-        assertTrue(text.contains("val groundY = screenHeight * SceneSpace.nearRowFeetYFraction(r.spec.depthFraction)"))
-        for (file in listOf("ThemePreviewScene.kt")) {
-            val card = source(file)
-            assertFalse("$file draws the near row", Regex("""NEAR_ROW|nearRow|NearRow|NEAR_PAVEMENT|NEAR_MEADOW""").containsMatchIn(card))
+        // By the street's switches, but for the parasols, which stand on the lake's shore (decision 137): whole lines,
+        // comments taken off.
+        val lines = text.lines().map { it.substringBefore("//").trim() }
+        for (line in listOf(
+            ".filter { (_, it) -> it.source.type != SceneObjectType.PARASOL && customization.keepCandidate(it.source, layout.densityScheme) }",
+            ".filter { k -> customization.keepCandidate(nearPlan.shopSources[k], layout.densityScheme) }",
+            "nearRuntimes = buildNearRuntimes()",
+            "val groundY = screenHeight * SceneSpace.nearRowFeetYFraction(r.spec.depthFraction)",
+        )) {
+            assertTrue("missing line: $line", line in lines)
         }
+        val card = source("ThemePreviewScene.kt")
+        assertFalse("ThemePreviewScene.kt draws the near row", Regex("""NEAR_ROW|nearRow|NearRow|NEAR_PAVEMENT|NEAR_MEADOW""").containsMatchIn(card))
     }
 
     /** The hills' paper reaches the screen's bottom under the near row, and the birds fly the upper sky lifted with the ground. */
     @Test
     fun `the hills reach the bottom of the screen and the birds are lifted with the ground`() {
-        val text = source("PaperRenderer.kt")
-        assertTrue(text.contains("private fun hillPaperBottom(top: Float, height: Float): Float = maxOf(top + height, screenHeight.toFloat())"))
-        assertTrue(text.contains("path.moveTo(startX - seam, bottom)"))
-        assertTrue(text.contains("path.lineTo(startX + width + seam, bottom)"))
-        assertEquals("the band's bottom is above the screen's", true, SceneSpace.HILL_LAYER_TOP_FRACTION + SceneSpace.HILL_LAYER_HEIGHT_FRACTION < 1f)
+        val renderer = source("PaperRenderer.kt").lines().map { it.substringBefore("//").trim() }
+        assertTrue("the paper's bottom is the screen's at least",
+            "private fun hillPaperBottom(top: Float, height: Float): Float = maxOf(top + height, screenHeight.toFloat())" in renderer)
+        assertTrue(
+            "the hills' path is built down to that bottom",
+            "shape, SceneState.seed, h, screenWidth.toFloat(), top, height, hillPaperBottom(top, height), hillsVariation," in renderer,
+        )
+        // Each stretch's skyline is built by the endless hills, from that bottom at both ends.
+        val hills = source("EndlessHills.kt").lines().map { it.trim() }
+        assertTrue("the path starts at the bottom", "path.moveTo(startX - seam, bottom)" in hills)
+        assertTrue("the path ends at the bottom", "path.lineTo(startX + width + seam, bottom)" in hills)
+        assertTrue("the band's bottom is above the screen's", SceneSpace.HILL_LAYER_TOP_FRACTION + SceneSpace.HILL_LAYER_HEIGHT_FRACTION < 1f)
         // The swallows' lanes in the upper sky, within the birds' band (0 to 0.30 of the screen).
         assertTrue(source("SwallowFlight.kt").lines().any { it.trim() == "val lane = CandidateNoise.range(crossingSeed, i, CandidateNoise.CH_Y, LANE_TOP, LANE_BOTTOM)" })
         assertTrue(SwallowFlight.LANE_TOP >= 0f && SwallowFlight.LANE_BOTTOM <= 0.30f && SwallowFlight.LANE_TOP < SwallowFlight.LANE_BOTTOM)

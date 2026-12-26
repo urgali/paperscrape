@@ -1,5 +1,6 @@
 package com.paperscrape.livewallpaper.ui
 
+import com.paperscrape.livewallpaper.engine.TestFiles
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -9,25 +10,24 @@ import org.junit.Test
 /**
  * **The lake overrides its boats and dolphins; it does not overwrite the user's preferences.**
  *
- * ### The behaviour this is about, and where it already lived
+ * ### The behaviour this is about
  *
- * `PaperRenderer.updateLakeBandY` returns early while `lake.visible` is false, so `drawLake`
- * never reaches the sailboats or the dolphins. That is correct: there is no water for them to
- * float on. What v5.7C changes is the settings screen, which -- on *Lake, boats and dolphins*,
- * with **Show Lake** off -- still drew "Show Sailboats" and "Show Dolphins" reading **on**, with
- * both density sliders fully live. Four controls that move without effect, on the screen a user
- * meets first: the shipped Sunset theme has the lake off out of the box.
+ * `PaperRenderer.updateLakeBandY` returns early while the lake draws no water (off, or at 0 %
+ * height), so `drawLake` never reaches the sailboats or the dolphins: there is no water for them
+ * to float on. The settings screen says the same: on *Lake, boats and dolphins*, with **Show
+ * Lake** off, "Show Sailboats" and "Show Dolphins" read off and the two density sliders are
+ * locked, rather than four controls that move without effect -- on a screen a user meets early:
+ * most built-in themes, Sunset among them, ship the lake off.
  *
- * This is the same defect `MoonPhaseControlTest` pins for Halloween and the moon, one screen
- * over, and it is fixed the same way for the same reason -- so this test is deliberately that
- * test's shape, and the two should be read together.
+ * `MoonPhaseControlTest` holds the same rule for Halloween and the moon, one screen over, so this
+ * test is deliberately that test's shape, and the two should be read together.
  *
  * ### Two halves, and why neither proves the invariant alone
  *
  * **The rule** is [SettingsUiModel.lakeContents]: shown off and locked while the lake is off, the
  * stored values otherwise. A pure function of three booleans, so all eight combinations are
- * asserted directly, including the property that matters most -- that the *stored* values never
- * decide interactivity.
+ * asserted directly, and with them the property that matters most -- that the *stored* values
+ * never decide interactivity.
  *
  * **The wiring** cannot be reached that way. This project has no Compose UI test infrastructure
  * (not one `createComposeRule` in the tree), so there is no way to tap a switch and read a
@@ -38,10 +38,10 @@ import org.junit.Test
  * **What the source half actually proves.** That the four rows read their `checked` and `enabled`
  * from the derivation rather than from the raw flags; that all three inputs come from the same
  * resolved `customization`, which is what makes the override per-theme; and -- the load-bearing
- * one -- that each of the four lake-contents preferences has **exactly one writer in the whole of
- * `src/main`**, its own control's callback. Together those say the stored values cannot be
- * reached by the lake path at all, which is the only way "the preferences survive" can be proved
- * rather than observed once.
+ * one -- that each of the four lake-contents preferences is written **only by its own row in the
+ * whole of `src/main`**, behind a touch. Together those say the stored values cannot be reached
+ * by the lake path at all, which is the only way "the preferences survive" can be proved rather
+ * than observed once.
  *
  * The rule it comes from is written down already, in `PeopleDensity.resolveNightDensity`: a
  * settings change is not entitled to silently alter what an existing user had set up. Writing
@@ -51,6 +51,12 @@ class LakeContentsControlTest {
 
     // ------------------------------------------------------------------ the rule
 
+    /**
+     * Every combination of the stored values is live, so only the lake decides whether the four are
+     * locked: interactivity that also hung on the stored values would give a slider live only while
+     * its own switch is on, and leave the *sliders* live under a switch that is locked off. And what
+     * is stored is what shows -- the moment the lake goes on, since the override never writes.
+     */
     @Test
     fun `with the lake on the controls are the stored values, live`() {
         for (boats in listOf(true, false)) {
@@ -68,6 +74,7 @@ class LakeContentsControlTest {
         }
     }
 
+    /** Every combination of the stored values is locked off: the lake alone decides. */
     @Test
     fun `with the lake off the controls are off and locked, whatever is stored`() {
         for (boats in listOf(true, false)) {
@@ -85,50 +92,6 @@ class LakeContentsControlTest {
         }
     }
 
-    /**
-     * Only the lake decides whether the four are locked.
-     *
-     * Stated separately because it is the property a future edit is most likely to break: making
-     * interactivity depend on the stored values as well would produce a slider that is live only
-     * while its own switch is on, which looks reasonable and is a different feature from the one
-     * approved -- and it would leave the *sliders* live under a switch that is locked off.
-     */
-    @Test
-    fun `only the lake decides whether the four controls are locked`() {
-        val interactivity = buildSet {
-            for (boats in listOf(true, false)) {
-                for (dolphins in listOf(true, false)) {
-                    add(SettingsUiModel.lakeContents(true, boats, dolphins).interactive)
-                }
-            }
-        }
-        assertEquals("with the lake on, always live", setOf(true), interactivity)
-        val locked = buildSet {
-            for (boats in listOf(true, false)) {
-                for (dolphins in listOf(true, false)) {
-                    add(SettingsUiModel.lakeContents(false, boats, dolphins).interactive)
-                }
-            }
-        }
-        assertEquals("with the lake off, never live", setOf(false), locked)
-    }
-
-    /**
-     * The stored values come back the moment the lake goes on -- the whole point of overriding
-     * rather than writing.
-     */
-    @Test
-    fun `turning the lake back on restores exactly what was stored`() {
-        for (boats in listOf(true, false)) {
-            for (dolphins in listOf(true, false)) {
-                assertTrue(SettingsUiModel.lakeContents(false, boats, dolphins).blockedByLakeOff)
-                val back = SettingsUiModel.lakeContents(true, boats, dolphins)
-                assertEquals("the preference is overridden, never replaced", boats, back.sailboatsShownOn)
-                assertEquals("the preference is overridden, never replaced", dolphins, back.dolphinsShownOn)
-            }
-        }
-    }
-
     // ------------------------------------------------------------------ the wiring
 
     @Test
@@ -138,8 +101,8 @@ class LakeContentsControlTest {
             "the screen must build the state through SettingsUiModel.lakeContents",
             body.contains("SettingsUiModel.lakeContents("),
         )
-        // Since v5.10C through the 0 % rule too (`SettingsUiModel.amountSwitch`), which reads the
-        // derivation's answer rather than the stored flag.
+        // Through the 0 % rule too (`SettingsUiModel.amountSwitch`), which reads the derivation's
+        // answer rather than the stored flag.
         assertTrue(
             "the sailboat switch must be drawn from the derivation",
             body.contains("SettingsUiModel.amountSwitch(lakeContents.sailboatsShownOn,") && body.contains("checked = sailboats.shownOn"),
@@ -154,11 +117,11 @@ class LakeContentsControlTest {
             Regex("""enabled = lakeContents\.interactive""").findAll(body).count(),
         )
         assertFalse(
-            "the raw flag must not reach the switch any more -- that is the control that lied",
+            "the raw flag must not reach the switch -- it would show what the scene does not draw",
             body.contains("checked = customization.lake.sailboatsVisible"),
         )
         assertFalse(
-            "the raw flag must not reach the switch any more -- that is the control that lied",
+            "the raw flag must not reach the switch -- it would show what the scene does not draw",
             body.contains("checked = customization.lake.dolphinsVisible"),
         )
     }
@@ -171,7 +134,7 @@ class LakeContentsControlTest {
     @Test
     fun `the override and the values it overrides are read from the same theme's customization`() {
         val body = lakeSubScreenSource()
-        // The lake as its switch shows it: on, and above 0 % height since v5.10E (inventory I-293).
+        // The lake as its switch shows it: on, and above 0 % height.
         assertTrue(body.contains("val lake = SettingsUiModel.amountSwitch(customization.lake.visible, customization.lake.height)"))
         assertTrue(body.contains("lakeVisible = lake.shownOn"))
         assertTrue(body.contains("storedSailboatsVisible = customization.lake.sailboatsVisible"))
@@ -186,9 +149,9 @@ class LakeContentsControlTest {
      * invisible to every other test in this suite and would destroy the user's setup on the first
      * frame of the screen.
      *
-     * One writer each until v5.10C. Since then a density has two, both in its own row and both
-     * behind a touch: its slider, and its switch turned on at 0 %, which brings the theme's density
-     * back so the boats appear (`applyAmountTap`'s `setAmount`, row 8 of the maintainer's table).
+     * A switch has one writer; a density has two, both in its own row and both behind a touch: its
+     * slider, and its switch turned on at 0 %, which brings the theme's density back so the boats
+     * appear (`applyAmountTap`'s `setAmount`).
      */
     @Test
     fun `nothing but its own control ever writes a lake-contents preference`() {
@@ -198,7 +161,7 @@ class LakeContentsControlTest {
             "setLakeDolphinsVisible",
             "setLakeDolphinsDensity",
         )) {
-            val callers = mainSources()
+            val callers = TestFiles.mainSources()
                 .filter { it.name != "WallpaperPrefs.kt" }
                 .flatMap { file ->
                     file.readLines().withIndex()
@@ -248,24 +211,8 @@ class LakeContentsControlTest {
             .substringBefore("\nprivate fun ")
 
     private fun prefsSource(): File =
-        moduleRoot().resolve("src/main/kotlin/com/paperscrape/livewallpaper/prefs/WallpaperPrefs.kt")
+        TestFiles.locate("src/main/kotlin/com/paperscrape/livewallpaper/prefs/WallpaperPrefs.kt")
 
     private fun uiSource(name: String): File =
-        moduleRoot().resolve("src/main/kotlin/com/paperscrape/livewallpaper/ui/$name")
-
-    private fun mainSources(): List<File> =
-        moduleRoot().resolve("src/main/kotlin").walkTopDown().filter { it.extension == "kt" }.toList()
-
-    /** The `app` module directory, found the way the other source-reading tests find theirs. */
-    private fun moduleRoot(): File {
-        var dir: File? = File(".").absoluteFile
-        while (dir != null) {
-            for (prefix in listOf("", "app/")) {
-                val root = if (prefix.isEmpty()) dir else File(dir, "app")
-                if (File(root, "src/main/kotlin/com/paperscrape/livewallpaper/ui").isDirectory) return root
-            }
-            dir = dir.parentFile
-        }
-        error("app module root not found from ${File(".").absolutePath}")
-    }
+        TestFiles.locate("src/main/kotlin/com/paperscrape/livewallpaper/ui/$name")
 }

@@ -142,7 +142,7 @@ object UpdateCheckSchedule {
     /**
      * Whether a run asks GitHub: [wanted] as the switches were read (null: they could not be), [mayPost] the
      * permission's answer ([UpdateNotificationPolicy.mayPost]), [blockedByPhone] the phone's settings'
-     * ([UpdateNotifier.PhoneState.blocks] with the switch on). A check whose result could not be shown to
+     * ([UpdateNotifier.PhoneState.blocks]). A check whose result could not be shown to
      * anybody is a request made for nothing (with the permission alone read here, the channel or the app's
      * notifications turned off would be found only when posting).
      */
@@ -165,8 +165,8 @@ object UpdateCheckSchedule {
         AFTER_LIMIT,
     }
 
-    /** The decision for [result]; null is "no check was made" ([Next.DONE]). */
-    fun afterCheck(result: UpdateCheckResult?): Next = when {
+    /** The decision for [result]. */
+    fun afterCheck(result: UpdateCheckResult): Next = when {
         result is UpdateCheckResult.Unreachable && result.reason == UpdateCheckResult.Unreachable.Reason.RATE_LIMITED -> Next.AFTER_LIMIT
         result is UpdateCheckResult.Unreachable -> Next.RETRY
         else -> Next.DONE

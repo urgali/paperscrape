@@ -19,8 +19,8 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * **"The home screen has moved the wallpaper with a swipe" is this phone's, and it stays** (v5.10E,
- * inventory I-222). The wallpaper writes it once ([WallpaperPrefs.setSwipeReported]) and *Swipe scroll*
+ * **"The home screen has moved the wallpaper with a swipe" is this phone's, and it stays.**
+ * The wallpaper writes it once ([WallpaperPrefs.setSwipeReported]) and *Swipe scroll*
  * reads on from then (`SettingsUiModel.swipeScroll`). It is runtime state of this phone, like the
  * resolved GPS fix: a backup does not carry it -- a backup from a phone whose home screen reports swipes,
  * restored on one whose home screen does not, would put the switch back on over nothing -- and a restore

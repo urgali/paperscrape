@@ -30,8 +30,7 @@ internal class HeadlightCone {
 
     /** One paper of the cone, [k] of its length, at [alpha]: a convex quad from the lamp's face to the road. */
     private fun paper(canvas: SceneCanvas, front: Float, top: Float, bottom: Float, k: Float, alpha: Int) {
-        paint.color = LIGHT
-        paint.setAlphaWithoutAllocating(alpha)
+        paint.setColourWithAlpha(LIGHT, alpha)
         val tipX = front - LENGTH * k
         shape.reset()
         shape.moveTo(front, top)

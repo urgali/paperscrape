@@ -1,5 +1,6 @@
 package com.paperscrape.livewallpaper.ui
 
+import com.paperscrape.livewallpaper.engine.TestFiles
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -49,8 +50,6 @@ class MenuLinesTest {
     fun `an accent line stays whole and every other line collapses`() {
         assertTrue("a plain line", SupportingLine.collapses(isAccent = false))
         assertFalse("an accent line, as the app ships (decision 113)", SupportingLine.collapses(isAccent = true))
-        assertTrue("an accent line when accent lines are collapsed too", SupportingLine.collapses(isAccent = true, clampAccentLines = true))
-        assertTrue(SupportingLine.collapses(isAccent = false, clampAccentLines = false))
     }
 
     @Test
@@ -103,16 +102,6 @@ class MenuLinesTest {
             .map { it.substringBefore(" //").trim() }
             .filter { it.isNotEmpty() }
 
-    private fun source(path: String): String {
-        val suffix = "src/main/kotlin/com/paperscrape/livewallpaper/$path"
-        var dir: java.io.File? = java.io.File(".").absoluteFile
-        while (dir != null) {
-            for (prefix in listOf("", "app/")) {
-                val f = java.io.File(dir, "$prefix$suffix")
-                if (f.isFile) return f.readText()
-            }
-            dir = dir.parentFile
-        }
-        error("source not found: $suffix")
-    }
+    private fun source(path: String): String =
+        TestFiles.locate("src/main/kotlin/com/paperscrape/livewallpaper/$path").readText()
 }

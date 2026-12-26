@@ -14,7 +14,7 @@ import kotlin.random.Random
  *
  * The renderer keeps state between frames: the scroll accumulator, the cloud-cover fade, the lightning timer,
  * the wave slots, the firework, sleigh and Headless Horseman effects and the night by day's phase, plus caches
- * (the star field per screen size and density, so stars do not jump, and the hill silhouettes).
+ * (the star field per screen size and sky, so stars do not jump, and the hill silhouettes).
  *
  * Every element is a flat, exact colour fill; *Paper grain* (on by default) lays a crinkled paper of mean 0 over
  * what each draw writes, moved with the street ([paperGrain], [PaperGrain], `DESIGN_NOTES.md` §12, decision 2).
@@ -27,14 +27,11 @@ class PaperRenderer(
     var theme: SceneTheme = ThemeCatalog.SUNSET
 
     /**
-     * The scene's day ([SceneDay]), handed in by the service, which turns it only while the wallpaper is not seen: the
-     * sky's and the far's seeds ([seedFor]), the stars ([StarSky.onDay]) and the street's and the people's
-     * ([SceneObjectRenderer]) are drawn from it. 0 until a store says otherwise.
+     * The number the sky's and the far's seeds ([seedFor]) and the stars ([StarSky.withSalt]) take their salt from
+     * ([SceneSalt.skySalt]): the scene's seed's ([SceneState]), never 0, so the sky is the scene's own. The date never
+     * changes it (decision 146).
      */
-    var sceneDay: Int = 0
-
-    /** The scene's month ([SceneDay.monthSalt]), handed in with the day: a random theme's street is made again from it. */
-    var sceneMonth: Int = 0
+    private val skyNumber: Int get() = (SceneState.seed and 0x3FFFFFF) or 1
 
     /** The rain and the snow, each drop stopping on the ground of its distance ([drawPrecipitation], decision 138). */
     private val groundedPrecipitation = GroundedPrecipitation()
@@ -42,6 +39,14 @@ class PaperRenderer(
     var swipeScrollEnabled: Boolean = true // whether homeScreenOffset contributes to scrollProgress at all
     var scrollSpeed: Float = 0.15f // 0..1, continuous auto-scroll rate, independent of swiping
     private var continuousScrollAccum = 0.0 // grows without bound in one direction; see scrollProgress
+
+    init {
+        // The scene's seed and where it was (decision 148): read once a process, off the frame.
+        SceneState.load(context)
+        // The scroll is written in three places only (`StorefrontStreetTest` reads them).
+        continuousScrollAccum = SceneState.position
+        SceneStreets.load(context)
+    }
 
     /**
      * The one scroll position every layer scrolls by: the continuous drift, which advances in one direction
@@ -59,8 +64,21 @@ class PaperRenderer(
             return continuousScrollAccum + swipe
         }
 
+    /**
+     * Whether this renderer's scene is the wallpaper's, whose place and buildings are kept ([SceneState], [SceneStreets]); false
+     * for the system picker's preview, which starts from the wallpaper's and leaves no trace of where it went.
+     */
+    var keepsScene: Boolean = true
+
+    /** Hands the scene's place and the street's buildings to be kept (decisions 148 and 169). Nothing allocated. */
+    private fun keepScene() {
+        if (!keepsScene) return
+        objectRenderer.endless?.let { SceneStreets.remember(objectRendererThemeId, objectRenderer.endlessDice) }
+        SceneState.save(continuousScrollAccum)
+    }
+
     /** The candidate seed for one effect in the current theme ([Companion.seedFor]). */
-    private fun seedFor(effectOrdinal: Int): Int = PaperRenderer.seedFor(theme, effectOrdinal, sceneDay)
+    private fun seedFor(effectOrdinal: Int): Int = PaperRenderer.seedFor(theme, effectOrdinal, skyNumber)
 
     /**
      * One layer's parallax shift, wrapped into `(-tileWidth, 0]`. The product and the wrap are done in `Double`
@@ -69,14 +87,36 @@ class PaperRenderer(
      * layer multiplies it by its own parallax and by [parallaxStrength] (continuous over `0.5..2`), so no
      * period is a whole number of tiles for all of them.
      */
-    private fun wrappedScrollShift(parallax: Double, tileWidth: Float): Float {
-        var shift = (-scrollProgress * screenWidth * parallax) % tileWidth
-        if (shift > 0.0) shift -= tileWidth
-        return shift.toFloat()
-    }
+    private fun wrappedScrollShift(parallax: Double, tileWidth: Float): Float = wrappedShift(-scrollProgress * screenWidth * parallax, tileWidth)
 
+    /**
+     * How many tiles [wrappedScrollShift] took off: the stretch a layer's copy draws is its own number less this one. Worked
+     * out in `Double` from the wrap's own unwrapped product, so the two never disagree by an ulp.
+     */
+    private fun tileBias(parallax: Double, wrappedShift: Float, tileWidth: Float): Int =
+        tilesTakenOff(-scrollProgress * screenWidth * parallax, wrappedShift, tileWidth)
+
+    /**
+     * *Parallax strength*, which scales how fast every layer moves against [scrollProgress]. A change keeps every layer where
+     * it is: the drift is rescaled by the old strength over the new one, so `scrollProgress * strength` -- each
+     * layer's position, its parallax aside -- does not move, and no stretch jumps for another. The first value a renderer is
+     * given is the store's, the one the kept position was drifted under: it rescales nothing. So the engine gives none before
+     * the store's settings have arrived (`PaperWallpaperService`, `settingsApplied`).
+     */
     var parallaxStrength: Float = 1f
-    var hillsVariation: Float = 1f // 0..1, see buildBaseHillPath's own doc comment
+        set(value) {
+            if (parallaxStrengthGiven && value != field && field > 0f && value > 0f) {
+                val swipe = if (swipeScrollEnabled) homeScreenOffset else 0f
+                continuousScrollAccum = driftKeptAcross(continuousScrollAccum, swipe, field, value)
+                // Saved at once: the position kept was drifted under the old strength, and a renderer born before the next
+                // save would read it under the new one.
+                keepScene()
+            }
+            parallaxStrengthGiven = true
+            field = value
+        }
+    private var parallaxStrengthGiven = false
+    private val hillsVariation: Float get() = sceneCustomization.hillsVariation // 0..1, the crest's amplitude ([EndlessHills.crestFraction])
     var scrollBackground: Boolean = false // whether sky/sun/moon/stars scroll with the parallax hills
 
     /**
@@ -87,7 +127,6 @@ class PaperRenderer(
 
     /** The Canvas's paper, built the first time a Canvas frame asks for it, and its placement. */
     private var paperPaint: Paint? = null
-    private val paperMatrix = android.graphics.Matrix()
     /**
      * The scene's settings, held as the scene draws them: with *Turn rain to snow* on, its rain read as snow
      * ([RainToSnow.scene], decision 140), and the forecast read again by the new switch ([liveWeatherOverride]).
@@ -153,9 +192,19 @@ class PaperRenderer(
 
     /** The paper mountain's three flat papers ([PaperMountain]), its colour set for each. */
     private val mountainFacePaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val cloudPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val mountainShape = SceneShape()
-    private val lakePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    /** This frame's cloud colour, opaque, set by [drawClouds]: the tint every cloud is blitted with ([drawPuffyCloud]). */
+    private var cloudColourNow = 0
+
+    /** This frame's lake colour, the theme's pair blended by the day, set by [drawLake]: the water's near edge. */
+    private var lakeColourNow = 0
+
+    /**
+     * This frame's water surface, set by [drawLake]: [lakeColourNow] carried [LAKE_MIRROR_SKY_SHARE] of the way to the
+     * sky's horizon colour, the band's far edge ([drawLakeBand]) and what the waterline and the waves are worked out from.
+     */
+    private var lakeSurfaceNow = 0
     private val ripplePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
 
     /**
@@ -198,28 +247,37 @@ class PaperRenderer(
     private var lightningBoltXFraction = 0.5f
     private var lightningBoltHeightFraction = LIGHTNING_BOLT_MIN_HEIGHT_FRACTION
 
-    /** The star field (decision 120), laid out again only when the screen, the theme's sky or the scene's day changes. */
+    /** The star field (decision 120), laid out again only when the screen, the theme's sky or its salt changes. */
     private val starField = StarField()
 
-    private var daySky: StarSky? = null
-    private var daySkyOf: StarSky? = null
-    private var daySkyDay = 0
+    private var saltedSky: StarSky? = null
+    private var saltedSkyOf: StarSky? = null
+    private var saltedSkyNumber = 0
 
-    /** The theme's sky on the scene's day ([StarSky.onDay]), made again only when either changes. */
-    private fun skyOfTheDay(): StarSky {
+    /** The theme's sky with the scene's salt ([StarSky.withSalt]), made again only when either changes. */
+    private fun skyOfTheScene(): StarSky {
         val sky = theme.starSky
-        val held = daySky
-        if (held != null && daySkyOf === sky && daySkyDay == sceneDay) return held
-        return sky.onDay(sceneDay).also { daySky = it; daySkyOf = sky; daySkyDay = sceneDay }
+        val held = saltedSky
+        val n = skyNumber
+        if (held != null && saltedSkyOf === sky && saltedSkyNumber == n) return held
+        return sky.withSalt(n).also { saltedSky = it; saltedSkyOf = sky; saltedSkyNumber = n }
     }
 
-    // Unshifted hill silhouettes, one per layer, rebuilt only when the theme, the screen size or [hillsVariation]
-    // changes (rebuildHillPathsIfNeeded); the parallax is a translate at draw time, so a swipe rebuilds nothing.
-    private val baseHillShapes = arrayOfNulls<SceneShape>(1) // sized to layerCount (declared further down)
-    private var cachedPathsThemeId: String? = null
-    private var cachedPathsWidth = -1
-    private var cachedPathsHeight = -1
-    private var cachedPathsVariation = -1f
+    /**
+     * Four hill stretches' skylines, kept by stretch number ([endlessHillPath]): built when a stretch first shows (its 128
+     * samples into a shape made once), kept while it is one of four; the parallax is a translate at draw time.
+     */
+    private val endlessHillShapes = Array(4) { SceneShape(160) }
+    private val endlessHillStretch = IntArray(4) { Int.MIN_VALUE }
+    private var endlessHillVariation = Float.NaN
+    private var endlessHillWidth = -1
+    private var endlessHillHeight = -1
+
+    /** The lake parasols' humps of the endless crest, kept by stretch ([EndlessHills.Humps]). */
+    private val endlessHumps = EndlessHills.Humps()
+
+    /** Seconds of scene since the position was last saved ([SceneState.save]). */
+    private var sinceStateSaved = 0.0
 
     /** Where the sky is covered: refilled by [drawClouds] each frame, read by [drawPrecipitation] ([CloudCoverage]). */
     private val cloudCoverage = CloudCoverage()
@@ -231,16 +289,16 @@ class PaperRenderer(
      */
     private var frameSnowColour = SpriteBlitter.UNTINTED
 
-    private var objectRenderer = SceneObjectRenderer(SceneObjectCatalog.layoutFor(theme.id, theme.accentColor), sceneCustomization, context, theme.id)
+    // The first theme's street is endless too: a wallpaper whose theme is this one (Sunset) never builds another.
+    private var objectRenderer = SceneObjectRenderer(SceneObjectCatalog.layoutFor(theme.id, theme.accentColor), sceneCustomization, context, theme.id, streetDrawnByStretches = true)
+        .also(::attachEndless)
     private var objectRendererThemeId = theme.id
-    private var objectRendererDay = 0
-    private var objectRendererMonth = 0
     private var objectRendererGeneration = CustomThemeRegistry.generation()
     private var objectRendererConfig = sceneCustomization
     // Written in place by drawHillLayers before every objectRenderer.draw, so a scrolling frame allocates none.
-    // tileWidth starts at 0, "no tiling period", which is also what an unsized surface gives (tileWidth is
-    // screenWidth * 2), so SceneObjectRenderer.draw's one `tileWidth <= 0f` guard covers both; a small positive
-    // placeholder would pass the guard and enumerate a tile copy per pixel.
+    // tileWidth starts at 0, "no tiling period", which is also what an unsized surface gives (tileWidth is screenWidth * 2):
+    // the endless street then lays out no stretch (EndlessStreet.prepare), and neither the people nor the parked cars are
+    // drawn (drawPeople, drawParkedCars); a small positive placeholder would pass those guards and walk both a copy a pixel.
     private val objectGroundGeometry = GroundGeometry(0f, 0f)
     private val fireworkEffect = FireworkEffect()
 
@@ -295,6 +353,9 @@ class PaperRenderer(
     /** How many pumpkins the Horseman has thrown are in the air now, for the tests that sweep him in flight. */
     internal fun horsemanPumpkinsFallingForTest(): Int = headlessHorsemanEffect.dropsFalling
 
+    /** For the instrumented tests: the scene's endless street ([EndlessStreet]), its stretches' builder and its counts. */
+    internal fun endlessStreetForTest(): EndlessStreet? = objectRenderer.endless
+
     /**
      * The night by day ([nightOverDayActive]): the phase every layer is drawn with while it is in force, made from the
      * frame's own -- full night (`dayBlend` 0, no sun), the moon on the sun's path ([SunPositionCalculator.DayPhase.celestialX],
@@ -348,45 +409,80 @@ class PaperRenderer(
         val currentGeneration = CustomThemeRegistry.generation()
         val existing = objectRenderer
         if (objectRendererThemeId == theme.id &&
-            objectRendererDay == sceneDay &&
-            objectRendererMonth == sceneMonth &&
             objectRendererGeneration == currentGeneration &&
             objectRendererConfig === sceneCustomization
         ) {
+            if (!endlessWarmed) objectRenderer.endless?.let { warmEndless(it) }
             return
         }
 
-        if (objectRendererThemeId != theme.id || objectRendererDay != sceneDay || objectRendererMonth != sceneMonth ||
-            objectRendererGeneration != currentGeneration
-        ) {
+        if (objectRendererThemeId != theme.id || objectRendererGeneration != currentGeneration) {
+            // The buildings of the street left are kept: the theme chosen again shows them ([SceneStreets]).
+            keepScene()
+            // The old street asks the builder for nothing more: the new one's first stretches come first.
+            existing.endless?.retire()
             objectRenderer = SceneObjectRenderer(
-                SceneObjectCatalog.layoutFor(theme.id, theme.accentColor, sceneDay, sceneMonth),
+                SceneObjectCatalog.layoutFor(theme.id, theme.accentColor),
                 sceneCustomization,
                 context,
                 theme.id,
-                day = sceneDay,
-            )
+                streetDrawnByStretches = true,
+            ).also(::attachEndless)
             objectRendererThemeId = theme.id
-            objectRendererDay = sceneDay
-            objectRendererMonth = sceneMonth
             objectRendererGeneration = currentGeneration
         } else {
             existing.customization = sceneCustomization
         }
         objectRendererConfig = sceneCustomization
+        if (!endlessWarmed) objectRenderer.endless?.let { warmEndless(it) }
     }
 
-    // The hill layers: how far each shifts with the scroll (farther is slower), how tall it is and where its
-    // top is, as fractions of the screen height. One layer, one silhouette with one scroll rate
-    // (`DESIGN_NOTES.md` §12, decision 5); buildBaseHillPath says how its top edge wobbles.
-    private val layerCount = 1
-    private val parallaxFactors = floatArrayOf(HILL_PARALLAX)
-    private val heightFractions = floatArrayOf(SceneSpace.HILL_LAYER_HEIGHT_FRACTION)
-    private val yOffsets = floatArrayOf(SceneSpace.HILL_LAYER_TOP_FRACTION) // top of each layer, as fraction of height
+    /**
+     * The endless street of the scene's renderer [r] (decision 143): the theme's stretches, from the scene's seed. A new theme
+     * makes a new one at the same position: the same point of the scene with the new theme's stretches, and the buildings they
+     * had when that theme was last drawn ([SceneStreets]).
+     */
+    private fun attachEndless(r: SceneObjectRenderer) {
+        r.endless = EndlessStreet(r, context, theme.id, theme.accentColor, sceneCustomization, SceneState.seed)
+        SceneStreets.recall(theme.id, r.endlessDice)
+        endlessWarmed = false
+    }
+
+    /** Whether the street's first frame's stretches were asked for ([warmEndless]). */
+    private var endlessWarmed = false
+
+    /**
+     * The stretches this frame shows, asked of the street's builder where the frame starts ([syncObjectRendererWithTheme]),
+     * once a street: built while the frame draws what is behind the street. Not when the street is made: the engine's
+     * first renderer is the default theme's, which the user's theme, when it is another, replaces where a frame starts.
+     * The ground worked out as the frame does (`objectGroundGeometry`); the hills' layer is the street's.
+     */
+    private fun warmEndless(e: EndlessStreet) {
+        endlessWarmed = true
+        val parallax = HILL_PARALLAX * parallaxStrength
+        val tileWidth = screenWidth * 2f
+        val wrapped = wrappedScrollShift(parallax.toDouble(), tileWidth)
+        val bias = tileBias(parallax.toDouble(), wrapped, tileWidth)
+        e.warm(wrapped, tileWidth, bias, screenWidth.toFloat())
+    }
+
+    /** The scene's position and buildings now, kept as the wallpaper is hidden (the service; decision 148). */
+    fun saveScenePosition() {
+        keepScene()
+    }
+
+    /**
+     * The engine is gone: its street asks the stretches' builder, shared by the process, for nothing more and leaves its list
+     * ([EndlessStreet.retire]), on the main thread once the render thread is told to stop. A frame in flight asks a builder that
+     * serves it no more; one that changes theme makes a street ([attachEndless]) this call misses, listed until collected.
+     */
+    fun retireStreet() {
+        objectRenderer.endless?.retire()
+    }
 
     /**
      * The Y line (a fraction of the screen height) below which the hill is solid paper at every x, wherever
-     * [buildBaseHillPath]'s crest puts its top edge: [SceneSpace.HILL_SOLID_TOP_DEPTH_FRACTION] of the layer's
+     * the endless crest ([EndlessHills]) puts its top edge: [SceneSpace.HILL_SOLID_TOP_DEPTH_FRACTION] of the layer's
      * band. [drawMountains] and [updateLakeBandY] anchor to it so the mountains and the lake meet the hills with
      * no gap.
      */
@@ -534,7 +630,6 @@ class PaperRenderer(
         const val WAVE_BODY_LUMA_GAP_NIGHT = 40f
         const val WAVE_FOAM_LUMA_GAP_NIGHT = 60f
 
-
         /**
          * How far under a sailboat's placement point its visible waterline sits, in boat units: `drawSailboat` hangs
          * the 17-unit hull 8 units below the point, so it meets the water 25 under it, where
@@ -558,8 +653,6 @@ class PaperRenderer(
         private val CLOUD_TIER_PARALLAX = floatArrayOf(0.035f, 0.05f, 0.065f, 0.08f)
         private val CLOUD_TIER_Y_OFFSET = floatArrayOf(-0.02f, 0f, 0.015f, 0.03f)
         private val CLOUD_TIER_SIZE_MULTIPLIER = floatArrayOf(0.85f, 0.95f, 1.05f, 1.15f)
-
-
 
         // ---- Background layer geometry ---------------------------------------------------
         //
@@ -683,9 +776,9 @@ class PaperRenderer(
         const val SANTA_GIFT_HALF_UNITS = 4.5f
 
         /**
-         * The dolphin's re-entry splash. The leap is `sin(DOLPHIN_LEAP_RATE * t + phase * 6.28)`, one cycle about
-         * every 7 s, drawn while positive, so the animal meets the water when the cycle passes 0.5;
-         * [SPLASH_WINDOW_CYCLES] of the cycle after that, about 0.42 s, reads as an impact. Nothing is stored: the
+         * The dolphin's splashes. The leap is `sin(DOLPHIN_LEAP_RATE * t + phase * 6.28)`, one cycle about every 7 s,
+         * drawn while positive: the animal leaves the water as the cycle passes 0 and meets it again at 0.5, and
+         * [SPLASH_WINDOW_CYCLES] of the cycle after each crossing, about 0.42 s, draws a splash. Nothing is stored: the
          * splash is timed off the same phase, so no frame can miss it, a frame drawn as the wallpaper resumes mid-leap
          * included.
          */
@@ -696,6 +789,17 @@ class PaperRenderer(
         const val SPLASH_ORIGIN_X_UNITS = -27f
         const val SPLASH_ORIGIN_Y_UNITS = -18f
 
+        /**
+         * How far the dolphin's splash has run at [cyclePosition], the leap's place in its 0..1 cycle: from 0 towards 1
+         * through the [SPLASH_WINDOW_CYCLES] after the body leaves the water (at 0) and after it meets it again (at
+         * 0.5); -1 outside both windows, where no splash is drawn.
+         */
+        internal fun splashProgressAt(cyclePosition: Float): Float = when {
+            cyclePosition < SPLASH_WINDOW_CYCLES -> cyclePosition / SPLASH_WINDOW_CYCLES
+            cyclePosition >= 0.5f && cyclePosition < 0.5f + SPLASH_WINDOW_CYCLES ->
+                (cyclePosition - 0.5f) / SPLASH_WINDOW_CYCLES
+            else -> -1f
+        }
 
         /** The four leaf colours; a constant rather than an array built every frame. */
         private val FALLING_LEAF_PALETTE = intArrayOf(
@@ -711,11 +815,27 @@ class PaperRenderer(
         /** How far the mountain's paper stands off its shadow, in pixels: 1.8 % of its height, never under 1.5. */
         fun mountainShadowOffset(height: Float): Float = maxOf(1.5f, height * 0.018f)
 
-        /** How much each hill layer is darkened towards black; one layer, not darkened. */
-        private val HILL_LAYER_DARKEN = floatArrayOf(0f)
-
         /** How far each hill tile reaches past its own edges, so two copies overlap at the seam. */
         const val HILL_TILE_SEAM_OVERLAP_PX = 1f
+
+        /** How many seconds of scene pass between two saves of the scene's position ([SceneState], decision 148). */
+        const val STATE_SAVE_SECONDS = 30.0
+
+        /** [wrappedScrollShift] of a layer moved by [unwrapped] pixels. */
+        internal fun wrappedShift(unwrapped: Double, tileWidth: Float): Float {
+            var shift = unwrapped % tileWidth
+            if (shift > 0.0) shift -= tileWidth
+            return shift.toFloat()
+        }
+
+        /** [tileBias] of a layer moved by [unwrapped] pixels, [shift] of them left by [wrappedShift]. */
+        internal fun tilesTakenOff(unwrapped: Double, shift: Float, tileWidth: Float): Int = Math.round((unwrapped - shift) / tileWidth).toInt()
+
+        /**
+         * The drift that keeps every layer where it is when *Parallax strength* goes from [old] to [new] ([parallaxStrength]):
+         * `(drift + swipe) * strength`, each layer's position its parallax aside, is the same before and after.
+         */
+        internal fun driftKeptAcross(drift: Double, swipe: Float, old: Float, new: Float): Double = (drift + swipe) * old / new - swipe
 
         /**
          * How fast each far layer slides with the scroll, slower the farther: the back mountains, the front
@@ -730,11 +850,10 @@ class PaperRenderer(
          * The candidate seed for one effect ([EffectId]) of [theme], which every candidate pool draws its noise from;
          * internal so the tests measure this one. The ordinals are small and consecutive, so each is multiplied by a
          * large odd constant before the `xor` to spread it over the whole word and keep effects uncorrelated.
-         * `String.hashCode` is fixed by the language: a theme is the same scene on every device and run of one day.
-         * [day] is the scene's ([SceneDay]): its salt, 0 on day 0, is `xor`ed in, so each new day draws another sky.
+         * `String.hashCode` is fixed by the language. [skyNumber]'s salt ([SceneSalt.skySalt], 0 for 0) is `xor`ed in.
          */
-        internal fun seedFor(theme: SceneTheme, effectOrdinal: Int, day: Int = 0): Int =
-            theme.id.hashCode() xor (effectOrdinal * -0x61c88647) xor SceneDay.skySalt(day)
+        internal fun seedFor(theme: SceneTheme, effectOrdinal: Int, skyNumber: Int = 0): Int =
+            theme.id.hashCode() xor (effectOrdinal * -0x61c88647) xor SceneSalt.skySalt(skyNumber)
 
         /** [x] folded into `[0, tileWidth)`: the position of the copy of a repeating thing that lies in the first tile. */
         internal fun foldIntoTile(x: Float, tileWidth: Float): Float {
@@ -757,7 +876,6 @@ class PaperRenderer(
          */
         internal fun shootingStarsDrawn(stars: StarsConfig): Boolean =
             stars.visible && stars.shooting && starCountFor(stars.density) > 0
-
 
         /**
          * How far a dolphin noses up and down along its arc; how far it rises is
@@ -801,7 +919,6 @@ class PaperRenderer(
          */
         const val SUN_GLOW_ORIGIN_UNITS = -198f
         val SUN_GLOW_SCALE = SpriteScale.CANVAS_PIXELS
-
 
         /**
          * First tile index of the star field that can reach the viewport, given [shiftXWrapped] in `(-tileWidth, 0]`.
@@ -891,13 +1008,18 @@ class PaperRenderer(
 
     // ---- The weather this frame is actually in, evaluated once at the top of the frame ---------
     //
-    // Read by the umbrellas and the waves, so the two cannot disagree. "Raining" is what `drawPrecipitation`
+    // Read by the umbrellas, the waves and the lightning, so they cannot disagree. "Raining" is what `drawPrecipitation`
     // paints rain on (it derives it for itself): **snow is not rain**, so no umbrella in the snow and no waves,
     // not even in a live thundersnow, where the lightning flashes over a calm lake ([LiveWeatherSceneRules.wavesOnLake]).
     private var rainingNow = false
     private var snowingNow = false
     private var rainIntensityNow = 0f
-    /** The storm gate the lightning already uses, so the two cannot disagree about a thunderstorm. */
+
+    /**
+     * The storm, one gate for the waves and the lightning. A forecast's thunderstorm flashes whatever the theme's own
+     * switch; the precedence is LiveWeatherSceneRules', shared with the clouds and the rain so the layers agree. No cloud,
+     * no storm.
+     */
     private var stormActiveNow = false
 
     /**
@@ -932,15 +1054,12 @@ class PaperRenderer(
             placedDensity = LiveWeatherSceneRules.cloudDensity(drawnCloudCover, clouds.visible, clouds.density),
             cloudsShowing = cloudCoverFade.anythingVisible(),
         )
-        if (live != null) {
-            rainingNow = live.precipitationType == PrecipitationType.RAIN && live.precipitationIntensity > 0f
-            snowingNow = live.precipitationType == PrecipitationType.SNOW && live.precipitationIntensity > 0f
-            rainIntensityNow = if (rainingNow) live.precipitationIntensity else 0f
-        } else {
-            rainingNow = precip.visible && precip.intensity > 0f && precip.type == PrecipitationType.RAIN
-            snowingNow = precip.visible && precip.intensity > 0f && precip.type == PrecipitationType.SNOW
-            rainIntensityNow = if (rainingNow) precip.intensity else 0f
-        }
+        // The rule [drawPrecipitation] draws by: nobody holds an umbrella up to a dry sky, nor walks bare under the rain.
+        val falls = PrecipitationLook.kind(precip, live)
+        val intensity = PrecipitationLook.intensity(precip, live)
+        rainingNow = falls == PrecipitationLook.RAIN && intensity > 0f
+        snowingNow = falls == PrecipitationLook.SNOW && intensity > 0f
+        rainIntensityNow = if (rainingNow) intensity else 0f
         if (cloudlessSkyNow) {
             rainingNow = false
             snowingNow = false
@@ -968,14 +1087,11 @@ class PaperRenderer(
     private fun gatherWaves(from: Int, top: Float, bandHeight: Float, dayBlend: Float, elapsedSeconds: SceneTime): Int {
         val storm = stormActiveNow && !snowingNow
         val strength = WaveCrests.strength(rainIntensityNow, storm)
-        val hillNeverCoveredAbsY = (yOffsets[0] + heightFractions[0] * 0.02f) * screenHeight
-        val laneMax = if (bandHeight > 1f) {
-            maxOf(((hillNeverCoveredAbsY - top) / bandHeight).coerceIn(0.06f, 0.9f), WAVE_SHORE_LANE)
-        } else 0.5f
+        val laneMax = if (bandHeight > 1f) WAVE_SHORE_LANE else 0.5f
         // The two papers, derived from the water they will lie on: the same mirror colour `drawLakeBand` paints,
         // carried to the lumas [WaveTint] places.
-        val surface = ColorUtils.blendARGB(lakePaint.color, skyHorizonColorNow, LAKE_MIRROR_SKY_SHARE)
-        val surfaceLuma = rec601Luma(surface)
+        val surface = lakeSurfaceNow
+        val surfaceLuma = PrecipitationContrast.rec601Luma(surface)
         val bodyGap = WaveTint.gapAt(dayBlend, WAVE_BODY_LUMA_GAP, WAVE_BODY_LUMA_GAP_NIGHT)
         val foamGap = WaveTint.gapAt(dayBlend, WAVE_FOAM_LUMA_GAP, WAVE_FOAM_LUMA_GAP_NIGHT)
         waveBodyTint = WaveTint.carryTo(surface, surfaceLuma, WaveTint.bodyLuma(surfaceLuma, bodyGap, foamGap))
@@ -999,11 +1115,10 @@ class PaperRenderer(
         canvas.restore()
     }
 
-    /** The canvas and clock of the frame being drawn, for the effect lambdas below; null between frames. */
+    /** The canvas of the frame being drawn, for the effect lambdas below; null between frames. */
     private var effectCanvas: SceneCanvas? = null
-    private var effectElapsed = SceneTime(0.0)
 
-    /** The frame's scene clock, for what is drawn before the effects and moves on it: the moon's laugh. */
+    /** The frame's scene clock, set where [draw] starts: read by the moon's laugh and by the effect lambdas below. */
     private var frameTime = SceneTime(0.0)
 
     /** Whether the Halloween moon shows its laughing face this frame, and how far it is shaking ([LaughingMoon]). */
@@ -1014,9 +1129,9 @@ class PaperRenderer(
      * Built once (see the comment where the effects are drawn): the group from its pieces at this screen's scale
      * ([SantaSleighDrawer]), sized with the people, and drawn at night as by day.
      */
-    private val drawSleigh = SantaSleighEffect.SleighBlit { x, y, dir, alpha, pathDegrees ->
+    private val drawSleigh = SantaSleighEffect.SleighBlit { x, y, dir, pathDegrees ->
         val canvas = effectCanvas
-        if (canvas != null) santaSleighDrawer.draw(canvas, x, y, dir, alpha, effectElapsed, sleighPxPerUnit, pathDegrees)
+        if (canvas != null) santaSleighDrawer.draw(canvas, x, y, dir, frameTime, sleighPxPerUnit, pathDegrees)
     }
 
     /**
@@ -1027,10 +1142,10 @@ class PaperRenderer(
     private val drawHorseman = HeadlessHorsemanEffect.RiderBlit { x, y, dir, alpha, armDegrees, handPumpkin ->
         val canvas = effectCanvas
         if (canvas != null) {
-            headlessHorsemanDrawer.draw(canvas, x, y, dir, alpha, effectElapsed, horsemanPxPerUnit, armDegrees, handPumpkin)
+            headlessHorsemanDrawer.draw(canvas, x, y, dir, alpha, frameTime, horsemanPxPerUnit, armDegrees, handPumpkin)
             val flight = headlessHorsemanEffect.flight
-            flight.seatX = headlessHorsemanDrawer.seatX(effectElapsed)
-            flight.seatY = headlessHorsemanDrawer.seatY(effectElapsed)
+            flight.seatX = headlessHorsemanDrawer.seatX(frameTime)
+            flight.seatY = headlessHorsemanDrawer.seatY(frameTime)
         }
     }
 
@@ -1078,14 +1193,19 @@ class PaperRenderer(
         // take ~167 s), frozen at 0. Never reset: each layer wraps its own shift by its own tile, and a reset of
         // the shared value would jump every layer whose parallax is not 1.0 by a different amount at once.
         continuousScrollAccum += deltaSeconds * scrollSpeed * 0.04
+        // Kept every 30 s of scene (decision 148): the drawing thread hands the value to the writer, nothing allocated.
+        sinceStateSaved += deltaSeconds
+        if (sinceStateSaved >= STATE_SAVE_SECONDS) {
+            sinceStateSaved = 0.0
+            keepScene()
+        }
 
         // The field is laid out again only on a new size or a new sky ([StarField.ensure]); the density only says how
         // many of its stars a frame draws, so moving the slider adds stars and moves none.
-        starField.ensure(screenWidth, screenHeight, skyOfTheDay(), sceneCustomization.stars.density)
+        starField.ensure(screenWidth, screenHeight, skyOfTheScene(), sceneCustomization.stars.density)
         syncObjectRendererWithTheme()
-        rebuildHillPathsIfNeeded()
         // The paper moves with the street, wrapped by its own tile so it never jumps ([PaperGrain]).
-        val paperShift = wrappedScrollShift(parallaxFactors[parallaxFactors.size - 1].toDouble() * parallaxStrength, PaperGrain.TILE_PIXELS.toFloat())
+        val paperShift = wrappedScrollShift(HILL_PARALLAX.toDouble() * parallaxStrength, PaperGrain.TILE_PIXELS.toFloat())
         val glTarget = canvas as? GlSceneTarget
         if (glTarget != null) {
             glTarget.paperGrain = paperGrain
@@ -1096,7 +1216,7 @@ class PaperRenderer(
         // in the scene, read as farther than the hill. The stars tile and the sun or the moon does not.
         if (scrollBackground) {
             val bgTileWidth = screenWidth.toFloat()
-            val bgParallax = parallaxFactors[0].toDouble() * parallaxStrength
+            val bgParallax = HILL_PARALLAX.toDouble() * parallaxStrength
             val bgShift = wrappedScrollShift(bgParallax, bgTileWidth)
             val celestialOffset = celestialParallaxOffset(
                 celestialX = dayPhase.celestialX,
@@ -1152,10 +1272,9 @@ class PaperRenderer(
         val fireworksEnabled = sceneCustomization.fireworksEnabled && dayPhase.dayBlend < 0.35f
         fireworkEffect.update(deltaSeconds, fireworksEnabled, screenWidth.toFloat(), screenHeight.toFloat())
         fireworkDrawer.draw(canvas, fireworkEffect)
-        // The sleigh and the Horseman draw through member lambdas reading [effectCanvas] and [effectElapsed]: a lambda
+        // The sleigh and the Horseman draw through member lambdas reading [effectCanvas] and [frameTime]: a lambda
         // that captures `canvas` is a new object every frame, and nothing may be allocated on the frame path.
         effectCanvas = canvas
-        effectElapsed = elapsedSeconds
 
         updateSleighGeometry()
         santaSleighEffect.update(deltaSeconds, sceneCustomization.santaEnabled, screenWidth.toFloat(), screenHeight.toFloat())
@@ -1176,21 +1295,16 @@ class PaperRenderer(
         // bottom, the falling leaves, the flash.
         groundedPrecipitation.endFrame()
         drawFallingLeaves(canvas, dayPhase, elapsedSeconds)
-        // A forecast's thunderstorm flashes whatever the theme's own switch; the precedence is
-        // LiveWeatherSceneRules', shared with the clouds and the rain so the layers agree. No cloud, no flash.
-        val stormActive = !cloudlessSkyNow && LiveWeatherSceneRules.stormActive(
-            liveIsThunderstorm = liveWeatherOverride?.isThunderstorm,
-            themePrecipitationVisible = sceneCustomization.precipitation.visible,
-            themePrecipitationIsRain = sceneCustomization.precipitation.type == PrecipitationType.RAIN,
-            themeThunderstorm = sceneCustomization.precipitation.thunderstorm,
-        )
-        updateLightning(deltaSeconds, stormActive)
+        // The frame's storm ([stormActiveNow]): no cloud, no flash.
+        updateLightning(deltaSeconds, stormActiveNow)
         drawLightningFlash(canvas)
         // On the Canvas the paper is one rectangle over the finished frame; on the GPU the shader lays it as it draws.
         if (paperGrain && glTarget == null) {
             val paint = paperPaint ?: PaperGrain.canvasPaint().also { paperPaint = it }
-            PaperGrain.placeCanvasPaint(paint, paperMatrix, paperShift)
-            canvas.drawRect(0f, 0f, screenWidth.toFloat(), screenHeight.toFloat(), paint)
+            canvas.save()
+            canvas.translate(paperShift, 0f)
+            canvas.drawRect(-paperShift, 0f, screenWidth - paperShift, screenHeight.toFloat(), paint)
+            canvas.restore()
         }
     }
 
@@ -1207,19 +1321,13 @@ class PaperRenderer(
             precipitationType = live.precipitationType,
             precipitationIntensity = live.precipitationIntensity,
             isThunderstorm = live.isThunderstorm,
-            // The drawn cover, so the sky darkens with the clouds as they ease; the reported one before
-            // [updateWeatherPredicates] has run.
-            cloudCoverFraction = if (drawnCloudCover.isNaN()) live.cloudCoverFraction else drawnCloudCover,
+            // The drawn cover, so the sky darkens with the clouds as they ease.
+            cloudCoverFraction = drawnCloudCover,
         )
     }
 
     private fun drawSky(canvas: SceneCanvas, dayPhase: SunPositionCalculator.DayPhase) {
         val sky = sceneCustomization.sky
-        // Night, twilight and day blended by dayBlend from the six user colours, with a twilight bump near the
-        // terminator: [SkyGradient]'s rule, which the gallery card paints with too, so the two show one sky.
-        val top = SkyGradient.top(sky, dayPhase.dayBlend)
-        val bottom = SkyGradient.bottom(sky, dayPhase.dayBlend, dayPhase.progress)
-
         // The horror sky replaces the six user colours without editing them, so turning it off gives them back.
         // It keeps the day/night blend, so the sun and the moon still mean something, within near-black
         // overhead and a hard orange at the horizon.
@@ -1237,6 +1345,11 @@ class PaperRenderer(
             return
         }
 
+        // Night, twilight and day blended by dayBlend from the six user colours, with a twilight bump near the
+        // terminator: [SkyGradient]'s rule, which the gallery card paints with too, so the two show one sky.
+        val top = SkyGradient.top(sky, dayPhase.dayBlend)
+        val bottom = SkyGradient.bottom(sky, dayPhase.dayBlend, dayPhase.progress)
+
         // The weather dims the finished day/night colours rather than replacing them, so 18:30 in heavy rain is
         // a dim sunset, not a night: bad weather is a blend over the day, not a different sky.
         val storm = stormStrength()
@@ -1244,9 +1357,7 @@ class PaperRenderer(
         skyTopColorNow = StormAtmosphere.dimSky(top, storm)
         skyHorizonColorNow = StormAtmosphere.dimSky(bottom, storm)
         canvas.drawVerticalGradientRect(
-            0f, 0f, screenWidth.toFloat(), screenHeight.toFloat(),
-            StormAtmosphere.dimSky(top, storm),
-            StormAtmosphere.dimSky(bottom, storm),
+            0f, 0f, screenWidth.toFloat(), screenHeight.toFloat(), skyTopColorNow, skyHorizonColorNow,
         )
     }
 
@@ -1270,8 +1381,8 @@ class PaperRenderer(
         val period = ShootingStars.period(seconds)
         val unit = screenWidth / 720f
         val heading = Math.toRadians(ShootingStars.headingDegrees(period, n).toDouble())
-        val dx = kotlin.math.cos(heading).toFloat() * (if (ShootingStars.leftward(period, n)) -1f else 1f) * unit
-        val dy = kotlin.math.sin(heading).toFloat() * unit
+        val dx = cos(heading).toFloat() * (if (ShootingStars.leftward(period, n)) -1f else 1f) * unit
+        val dy = sin(heading).toFloat() * unit
         val travel = ShootingStars.travelUnits(period, n) * progress
         val x0 = ShootingStars.startX(period, n, screenWidth.toFloat())
         val y0 = ShootingStars.startY(period, n, screenHeight.toFloat())
@@ -1301,16 +1412,25 @@ class PaperRenderer(
     ) {
         if (!sceneCustomization.stars.visible) return
         val moonShown = !dayPhase.isSunVisible && sceneCustomization.moon.visible
-        val margin = screenWidth * CELESTIAL_MARGIN_FRACTION
-        val moonX = margin + dayPhase.celestialX * (screenWidth - 2 * margin) + celestialOffset
-        val riseHeight = screenHeight * SunArc.rise(sceneCustomization.sky.sunCloudHeight, screenWidth, screenHeight)
-        val moonY = screenHeight * HORIZON_Y_FRACTION_OF_ARC - dayPhase.celestialY * riseHeight
         val moonRadius = if (moonShown) screenWidth * CELESTIAL_RADIUS_FRACTION * 2f * stillMoonFrame.alpha else 0f
         starField.draw(
             canvas, sprites, dayPhase.dayBlend, elapsedSeconds, originX,
             // The Halloween moon is always the carved full one (decision 74), so it is as bright as a full moon.
-            moonX, moonY, moonRadius, if (sceneCustomization.halloweenEnabled) 0.5f else dayPhase.moonPhase,
+            celestialX(dayPhase, celestialOffset), celestialY(dayPhase), moonRadius, if (sceneCustomization.halloweenEnabled) 0.5f else dayPhase.moonPhase,
         )
+    }
+
+    /** Where the sun or the moon stands across the screen, [offsetX] its parallax offset. */
+    private fun celestialX(dayPhase: SunPositionCalculator.DayPhase, offsetX: Float): Float {
+        val margin = screenWidth * CELESTIAL_MARGIN_FRACTION
+        return margin + dayPhase.celestialX * (screenWidth - 2 * margin) + offsetX
+    }
+
+    /** Where it stands up the screen, before the laughing moon's hop: the stars leave out its place at rest. */
+    private fun celestialY(dayPhase: SunPositionCalculator.DayPhase): Float {
+        // The slider spread over the arc this screen has room for (decision 106).
+        val riseHeight = screenHeight * SunArc.rise(sceneCustomization.sky.sunCloudHeight, screenWidth, screenHeight)
+        return screenHeight * HORIZON_Y_FRACTION_OF_ARC - dayPhase.celestialY * riseHeight
     }
 
     /**
@@ -1327,12 +1447,8 @@ class PaperRenderer(
         if (isSun && !sceneCustomization.sun.visible) return
         if (!isSun && !sceneCustomization.moon.visible) return
 
-        val margin = screenWidth * CELESTIAL_MARGIN_FRACTION
-        val cx = margin + dayPhase.celestialX * (screenWidth - 2 * margin) + offsetX
-        val horizonY = screenHeight * HORIZON_Y_FRACTION_OF_ARC
-        // The slider spread over the arc this screen has room for (decision 106).
-        val riseHeight = screenHeight * SunArc.rise(sceneCustomization.sky.sunCloudHeight, screenWidth, screenHeight)
-        var cy = horizonY - dayPhase.celestialY * riseHeight
+        val cx = celestialX(dayPhase, offsetX)
+        var cy = celestialY(dayPhase)
         // The Halloween moon laughing ([LaughingMoon]) hops a little, its glow with it; the lake's light reads its x,
         // which the laugh does not move.
         val laughing = !isSun && sceneCustomization.laughingMoonActive() && LaughingMoon.laughing(frameTime)
@@ -1482,7 +1598,7 @@ class PaperRenderer(
         // clock, invisibly for days and then by 17 px when the real moon crosses a threshold below
         // (`RenderPathReadsNoWallClockTest`).
         val angle = phase * 2f * kotlin.math.PI.toFloat()
-        val cosA = kotlin.math.cos(angle)
+        val cosA = cos(angle)
         val illuminated = (1f - cosA) / 2f
         if (illuminated <= 0.02f) return // new moon: dark disc only, nothing further to draw
 
@@ -1509,22 +1625,24 @@ class PaperRenderer(
         canvas.restore()
     }
 
-    private fun rebuildHillPathsIfNeeded() {
-        if (cachedPathsThemeId == theme.id && cachedPathsWidth == screenWidth &&
-            cachedPathsHeight == screenHeight && cachedPathsVariation == hillsVariation
-        ) {
-            return
+    /** Hill stretch [h]'s skyline ([EndlessHills.buildPath]), built when it is first drawn, kept while it is one of four. */
+    private fun endlessHillPath(h: Int, top: Float, height: Float): SceneShape {
+        if (endlessHillVariation != hillsVariation || endlessHillWidth != screenWidth || endlessHillHeight != screenHeight) {
+            for (i in 0 until 4) endlessHillStretch[i] = Int.MIN_VALUE
+            endlessHillVariation = hillsVariation
+            endlessHillWidth = screenWidth
+            endlessHillHeight = screenHeight
         }
-        for (layer in 0 until layerCount) {
-            val layerTop = screenHeight * yOffsets[layer]
-            val layerHeight = screenHeight * heightFractions[layer]
-            val path = baseHillShapes[layer] ?: SceneShape().also { baseHillShapes[layer] = it }
-            buildBaseHillPath(path, layer, layerTop, layerHeight)
+        val slot = Math.floorMod(h, 4)
+        val shape = endlessHillShapes[slot]
+        if (endlessHillStretch[slot] != h) {
+            EndlessHills.buildPath(
+                shape, SceneState.seed, h, screenWidth.toFloat(), top, height, hillPaperBottom(top, height), hillsVariation,
+                HILL_TILE_SEAM_OVERLAP_PX,
+            )
+            endlessHillStretch[slot] = h
         }
-        cachedPathsThemeId = theme.id
-        cachedPathsWidth = screenWidth
-        cachedPathsHeight = screenHeight
-        cachedPathsVariation = hillsVariation
+        return shape
     }
 
     /**
@@ -1565,12 +1683,6 @@ class PaperRenderer(
             canvas.restore()
         }
     }
-
-    /** [CloudBand]'s arithmetic, which three layers must agree on. */
-    private fun cloudBandTopFor(screenHeight: Int, sunCloudHeight: Float): Float =
-        CloudBand.topFor(screenWidth, screenHeight, sunCloudHeight)
-
-    private fun cloudBandHeightFor(screenHeight: Int): Float = CloudBand.heightFor(screenHeight)
 
     /**
      * Puffy clouds drifting across the cloud band, from their own candidate pool with their own parallax and density,
@@ -1614,11 +1726,10 @@ class PaperRenderer(
         }
         // Dimmed by the storm as the sky is, more heavily, so the clouds are the darkest thing above the horizon;
         // still the theme's pair blended by the day phase.
-        cloudPaint.color = StormAtmosphere.dimCloud(
+        cloudColourNow = StormAtmosphere.dimCloud(
             blendColor(clouds.colorNight, clouds.colorDay, dayPhase.dayBlend),
             stormStrength(),
-        )
-        cloudPaint.setAlphaWithoutAllocating(255)
+        ) or 0xFF000000.toInt()
 
         // Zero while the layer only finishes its fade: `isPresent` is false for every candidate there.
         val placementDensity = if (density.isNaN()) 0f else density
@@ -1627,8 +1738,8 @@ class PaperRenderer(
         val seed = seedFor(EffectId.CLOUDS)
         val tileWidth = screenWidth * 2f
 
-        val bandTop = cloudBandTopFor(screenHeight, sceneCustomization.sky.sunCloudHeight)
-        val bandHeight = cloudBandHeightFor(screenHeight)
+        val bandTop = CloudBand.topFor(screenWidth, screenHeight, sceneCustomization.sky.sunCloudHeight)
+        val bandHeight = CloudBand.heightFor(screenHeight)
         // The theme's own clouds, for the rain after a lapse: the candidates its density admits, where they are drawn.
         val underTheme = rainField == CloudCoverage.RAIN_UNDER_THEME_CLOUDS
         val themeFallbackIndex = if (underTheme) CandidateThreshold.fallbackIndexFor(themeDensity, CLOUD_POOL_SIZE, effectOffset) else -1
@@ -1648,7 +1759,7 @@ class PaperRenderer(
             val cloudAlpha = (opacity * 255f).toInt().coerceIn(0, 255)
 
             val tier = i % 4
-            val parallax = (CLOUD_TIER_PARALLAX[tier] * parallaxStrength).coerceAtMost(1f)
+            val parallax = CLOUD_TIER_PARALLAX[tier] * parallaxStrength
             val wrappedShift = wrappedScrollShift(parallax.toDouble(), tileWidth)
 
             val tileFractionX = (i + 0.5f) / CLOUD_POOL_SIZE +
@@ -1693,7 +1804,7 @@ class PaperRenderer(
         canvas.translate(cx, cy)
         canvas.scale(scale, scale)
         // [alpha] is how far through its fade the candidate is ([CloudCoverFade]): 255 in a settled sky.
-        sprites.drawTinted(canvas, R.drawable.cloud_body, CLOUD_BLIT_X, CLOUD_BLIT_Y, SpriteScale.SCENE_UNITS, cloudPaint.color, alpha)
+        sprites.drawTinted(canvas, R.drawable.cloud_body, CLOUD_BLIT_X, CLOUD_BLIT_Y, SpriteScale.SCENE_UNITS, cloudColourNow, alpha)
         canvas.restore()
     }
 
@@ -1765,7 +1876,7 @@ class PaperRenderer(
         // The gap is stated on the composited stroke and luma is linear, so the colour carries the gap over the alpha.
         // Not over the end fades: a drop is meant to be faint as it leaves the cloud and as it lands.
         val neededColourGap = PRECIPITATION_MIN_LUMA_GAP * 255f / baseAlpha
-        val dropLuma = rec601Luma(themeColour)
+        val dropLuma = PrecipitationContrast.rec601Luma(themeColour)
 
         val effectOffset = CandidateThreshold.offsetFor(EffectId.PRECIPITATION)
         val fallbackIndex = CandidateThreshold.fallbackIndexFor(intensity, PRECIPITATION_POOL_SIZE, effectOffset)
@@ -1779,8 +1890,8 @@ class PaperRenderer(
         // middle down to [PRECIPITATION_SKY_BOTTOM_FRACTION]: `skyAbove` is a lerp and luma is linear, so these two bound
         // the stretch.
         val precipHorizonY = screenHeight * PRECIPITATION_SKY_BOTTOM_FRACTION
-        val skyLumaAtFallStart = rec601Luma(skyAbove(fallStartY))
-        val skyLumaAtHorizon = rec601Luma(skyAbove(precipHorizonY))
+        val skyLumaAtFallStart = PrecipitationContrast.rec601Luma(skyAbove(fallStartY))
+        val skyLumaAtHorizon = PrecipitationContrast.rec601Luma(skyAbove(precipHorizonY))
         val skyLumaLow = kotlin.math.min(skyLumaAtFallStart, skyLumaAtHorizon)
         val skyLumaHigh = kotlin.math.max(skyLumaAtFallStart, skyLumaAtHorizon)
         // One colour for the whole fall, clear of the whole band ([PrecipitationContrast.standOffFromSky]: no
@@ -1812,8 +1923,8 @@ class PaperRenderer(
             canvas, precipPaint, sprites, cloudCoverage, isRain, intensity, effectOffset, fallbackIndex, seed,
             fallStartY, fallSpeed, metrePx, screenWidth.toFloat(), screenHeight.toFloat(), elapsedSeconds, fallRange,
             rainLengthMin, rainLengthMax, snowRadiusMin, snowRadiusMax, snowSway, snowColour, RAIN_ALPHA, SNOW_ALPHA,
-            objectGroundGeometry.shiftXWrapped, objectGroundGeometry.tileWidth, hillsVariation,
-            SceneSpace.hillCrestPhase(theme.id, 0), if (updateLakeBandY()) lakeBandTopY else Float.NaN,
+            objectGroundGeometry.shiftXWrapped, objectGroundGeometry.tileWidth, objectGroundGeometry.scrollTileBias, SceneState.seed,
+            hillsVariation, if (updateLakeBandY()) lakeBandTopY else Float.NaN,
         )
     }
 
@@ -1890,7 +2001,6 @@ class PaperRenderer(
         }
     }
 
-
     /**
      * Advances the lightning's timer and fade. The timer ticks and fires only while [enabled] (a storm, by
      * `LiveWeatherSceneRules.stormActive`) and [lightningStrikesEnabled]; otherwise a flash in flight fades out.
@@ -1917,8 +2027,7 @@ class PaperRenderer(
      */
     private fun drawLightningFlash(canvas: SceneCanvas) {
         if (lightningFlashAlpha <= 0f) return
-        lightningPaint.color = 0xFFFFFFFF.toInt()
-        lightningPaint.setAlphaWithoutAllocating((LIGHTNING_VEIL_MAX_ALPHA * lightningFlashAlpha).toInt().coerceIn(0, 255))
+        lightningPaint.setColourWithAlpha(0xFFFFFFFF.toInt(), (LIGHTNING_VEIL_MAX_ALPHA * lightningFlashAlpha).toInt().coerceIn(0, 255))
         canvas.drawRect(0f, 0f, screenWidth.toFloat(), screenHeight.toFloat(), lightningPaint)
 
         // The sprite hangs from its top edge: scaled to the rolled height over its 84 units, centred on the rolled
@@ -1992,48 +2101,36 @@ class PaperRenderer(
         val fallbackIndex = CandidateThreshold.fallbackIndexFor(config.density, MOUNTAIN_POOL_SIZE, effectOffset)
         val seed = seedFor(seedSalt)
         val tileWidth = screenWidth * 2f
-        val parallax = (parallaxFactor * parallaxStrength).coerceAtMost(1f)
+        val parallax = parallaxFactor * parallaxStrength
         val wrappedShift = wrappedScrollShift(parallax.toDouble(), tileWidth)
 
         val baseY = screenHeight * baseYFraction
         val peakHeight = screenHeight * peakHeightFraction
         val baseWidth = screenHeight * widthOfHeightFraction
 
-        // The layer's mountains across the tile, once a frame: where each stands, how wide and tall it is (on two noise
-        // channels, so the widths vary too), the seed of its houses; read by the cover rule and the drawing below.
-        for (i in 0 until MOUNTAIN_POOL_SIZE) {
-            val present = CandidateThreshold.isPresent(i, config.density, effectOffset, fallbackIndex)
-            mountainPresent[i] = present
-            if (!present) continue
-            val tileFractionX = (i + 0.5f) / MOUNTAIN_POOL_SIZE +
-                (CandidateNoise.value(seed, i, CandidateNoise.CH_X) - 0.5f) * (1f / MOUNTAIN_POOL_SIZE) * 0.5f
-            mountainTileX[i] = tileFractionX * tileWidth
-            mountainHeight[i] = peakHeight * CandidateNoise.range(seed, i, CandidateNoise.CH_HEIGHT, 0.75f, 1.25f)
-            mountainWidth[i] = baseWidth * CandidateNoise.range(seed, i, CandidateNoise.CH_WIDTH, 0.75f, 1.25f)
-            mountainSeed[i] = DistantHouses.seedFor(seed, i)
-        }
-        for (i in 0 until MOUNTAIN_POOL_SIZE) {
-            if (!mountainPresent[i]) continue
-            val baseX = mountainTileX[i] + wrappedShift
-            val width = mountainWidth[i]
-
-            // At the tile position and its two neighbours, so a shape near a seam is never cut off.
-            for (tileOffset in -1..1) {
-                val x = baseX + tileOffset * tileWidth
+        // Each copy of the layer's two screens a stretch of its own (decision 143): its mountains -- which stand, where, how
+        // wide and tall, their villages -- from the layer's seed salted by the stretch ([SceneSalt.stretchSalt]), numbered
+        // by the layer's own scroll. Worked out as they are drawn, nothing allocated.
+        val bias = tileBias(parallax.toDouble(), wrappedShift, tileWidth)
+        val layer = if (seedSalt == EffectId.MOUNTAINS_BACK) SceneSalt.LAYER_MOUNTAINS_BACK else SceneSalt.LAYER_MOUNTAINS_FRONT
+        for (tileOffset in -1..1) {
+            val copySeed = seed xor SceneSalt.stretchSalt(SceneState.seed, layer, tileOffset - bias)
+            val origin = wrappedShift + tileOffset * tileWidth
+            if (origin > screenWidth + baseWidth * 1.25f || origin + tileWidth < -baseWidth * 1.25f) continue
+            for (i in 0 until MOUNTAIN_POOL_SIZE) {
+                if (!CandidateThreshold.isPresent(i, config.density, effectOffset, fallbackIndex)) continue
+                val tileFractionX = (i + 0.5f) / MOUNTAIN_POOL_SIZE +
+                    (CandidateNoise.value(copySeed, i, CandidateNoise.CH_X) - 0.5f) * (1f / MOUNTAIN_POOL_SIZE) * 1.0f
+                val width = baseWidth * CandidateNoise.range(copySeed, i, CandidateNoise.CH_WIDTH, 0.75f, 1.25f)
+                val x = origin + tileFractionX * tileWidth
                 if (x < -width || x > screenWidth + width) continue
-                drawSoftMountain(canvas, x, baseY, width, mountainHeight[i])
+                val height = peakHeight * CandidateNoise.range(copySeed, i, CandidateNoise.CH_HEIGHT, 0.75f, 1.25f)
+                drawSoftMountain(canvas, x, baseY, width, height)
                 // Its village, before the next mountain is drawn over it ([DistantVillage], decision 52).
-                drawDistantVillage(canvas, x, baseY, width, mountainHeight[i], mountainSeed[i], dayPhase.dayBlend)
+                drawDistantVillage(canvas, x, baseY, width, height, DistantHouses.seedFor(copySeed, i), dayPhase.dayBlend)
             }
         }
     }
-
-    /** The layer being drawn's mountains across its tile ([drawMountainLayer]): filled once a frame, nothing allocated. */
-    private val mountainPresent = BooleanArray(MOUNTAIN_POOL_SIZE)
-    private val mountainTileX = FloatArray(MOUNTAIN_POOL_SIZE)
-    private val mountainWidth = FloatArray(MOUNTAIN_POOL_SIZE)
-    private val mountainHeight = FloatArray(MOUNTAIN_POOL_SIZE)
-    private val mountainSeed = IntArray(MOUNTAIN_POOL_SIZE)
 
     /** A round mountain of paper ([PaperMountain], decision 127), in the layer's colour. */
     private fun drawSoftMountain(canvas: SceneCanvas, cx: Float, baseY: Float, width: Float, height: Float) =
@@ -2056,10 +2153,9 @@ class PaperRenderer(
 
     private val distantVillage = DistantVillage()
 
-
     /**
      * The lake's top Y in pixels, valid only when [updateLakeBandY] last returned `true`: two fields, not a `Pair` of
-     * boxed floats, since it is worked out twice a frame.
+     * boxed floats, since it is worked out up to four times a frame.
      */
     private var lakeBandTopY = 0f
 
@@ -2067,8 +2163,9 @@ class PaperRenderer(
     private var lakeBandBottomY = 0f
 
     /**
-     * Recomputes [lakeBandTopY] and [lakeBandBottomY], returning whether there is water. Shared by [drawLake] and
-     * [drawMountains], whose base is the water's top edge when there is a lake; on `false` the fields are stale.
+     * Recomputes [lakeBandTopY] and [lakeBandBottomY], returning whether there is water; on `false` the fields are stale.
+     * Called by [drawMountains], whose base is the water's top edge when there is a lake, [drawLake], [drawLakeParasols]
+     * and [drawPrecipitation], whose drops land on the water.
      */
     private fun updateLakeBandY(): Boolean {
         val lake = sceneCustomization.lake
@@ -2076,7 +2173,7 @@ class PaperRenderer(
         if (!lake.drawsWater) return false
         // The band sits just above the hills, its bottom on their always-covered line ([hillGuaranteedTopFraction]),
         // so the hills drawn over it dip into its edge with no bare sky between. Its height grows with Lake Height
-        // up to 0.16 of the screen, so its top (0.464 at most) stays below the tallest back mountain's peak (0.4365).
+        // up to 0.16 of the screen; the mountains stand on its top, whatever its height.
         val bottom = screenHeight * hillGuaranteedTopFraction
         val bandHeight = screenHeight * LakeParasols.LAKE_BAND_MAX_HEIGHT_FRACTION * lake.height.coerceIn(0f, 1f)
         val top = bottom - bandHeight
@@ -2092,13 +2189,13 @@ class PaperRenderer(
     private fun drawLakeParasols(canvas: SceneCanvas, dayPhase: SunPositionCalculator.DayPhase, elapsedSeconds: SceneTime) {
         if (!sceneCustomization.parasols.visible || !updateLakeBandY()) return
         val tileWidth = screenWidth * 2f
-        val parallax = (parallaxFactors[0] * parallaxStrength).toDouble()
+        val parallax = (HILL_PARALLAX * parallaxStrength).toDouble()
         val shift = wrappedScrollShift(parallax, tileWidth)
-        // How many tiles the hills' scroll is past its wrap: a group keeps its number when the scroll wraps.
-        val tileBias = Math.round((-scrollProgress * screenWidth * parallax - shift) / tileWidth).toInt()
+        // How many copies the hills' scroll is past its wrap: the stretch of each copy, as the hills number them.
+        val bias = tileBias(parallax, shift, tileWidth)
         objectRenderer.drawLakeParasols(
             canvas, elapsedSeconds.seconds, screenWidth.toFloat(), screenHeight.toFloat(), lakeBandTopY, shift, tileWidth,
-            tileBias, SceneSpace.hillCrestPhase(theme.id, 0), dayPhase.dayBlend, rainingNow || snowingNow,
+            bias, SceneState.seed, endlessHumps, dayPhase.dayBlend, rainingNow || snowingNow,
         )
     }
 
@@ -2113,10 +2210,12 @@ class PaperRenderer(
         val bottom = lakeBandBottomY
         val lake = sceneCustomization.lake
         val bandHeight = bottom - top
-        lakePaint.color = blendColor(lake.colorNight, lake.colorDay, dayPhase.dayBlend)
+        lakeColourNow = blendColor(lake.colorNight, lake.colorDay, dayPhase.dayBlend)
+        // The mirror's surface, once a frame for the band's copies, the waterline and the waves.
+        lakeSurfaceNow = ColorUtils.blendARGB(lakeColourNow, skyHorizonColorNow, LAKE_MIRROR_SKY_SHARE)
         // The water scrolls at [LAKE_PARALLAX], between the front mountains on its far edge and the hills in front of
         // it: faster than the hills, its sparkles (the only part this shift moves) would read nearer than the land.
-        val lakeParallax = (LAKE_PARALLAX * parallaxStrength).coerceAtMost(1f)
+        val lakeParallax = LAKE_PARALLAX * parallaxStrength
         val lakeWrapped = wrappedScrollShift(lakeParallax.toDouble(), screenWidth.toFloat())
 
         // The glints' paint, set once for every copy of the band ([drawLakeSparkles] changes only its alpha, and puts it
@@ -2124,7 +2223,7 @@ class PaperRenderer(
         ripplePaint.style = Paint.Style.STROKE
         ripplePaint.strokeWidth = 1.5f
         ripplePaint.strokeCap = Paint.Cap.ROUND
-        ripplePaint.color = ColorUtils.blendARGB(lakePaint.color, 0xFFFFFFFF.toInt(), 0.5f)
+        ripplePaint.color = ColorUtils.blendARGB(lakeColourNow, 0xFFFFFFFF.toInt(), 0.5f)
         canvas.save()
         canvas.translate(lakeWrapped, 0f)
         // Copies a screen wide side by side so the translate never exposes a gap, only those that reach the screen:
@@ -2201,8 +2300,8 @@ class PaperRenderer(
     private fun drawLakeBand(canvas: SceneCanvas, xOffset: Float, top: Float, bottom: Float, bandHeight: Float, elapsedSeconds: SceneTime) {
         canvas.drawVerticalGradientRect(
             xOffset, top, xOffset + screenWidth, bottom,
-            ColorUtils.blendARGB(lakePaint.color, skyHorizonColorNow, LAKE_MIRROR_SKY_SHARE),
-            lakePaint.color,
+            lakeSurfaceNow,
+            lakeColourNow,
         )
         drawLakeSparkles(canvas, xOffset, top, bandHeight, elapsedSeconds)
     }
@@ -2213,9 +2312,9 @@ class PaperRenderer(
      * ([skyAbove] at the band's top). Water already that far clear draws no line.
      */
     private fun drawWaterline(canvas: SceneCanvas, top: Float) {
-        val surface = ColorUtils.blendARGB(lakePaint.color, skyHorizonColorNow, LAKE_MIRROR_SKY_SHARE)
-        val skyLuma = rec601Luma(skyAbove(top))
-        val surfaceLuma = rec601Luma(surface)
+        val surface = lakeSurfaceNow
+        val skyLuma = PrecipitationContrast.rec601Luma(skyAbove(top))
+        val surfaceLuma = PrecipitationContrast.rec601Luma(surface)
         val away = if (surfaceLuma >= skyLuma) 1f else 0f          // white or black, away from the sky
         val target = if (surfaceLuma >= skyLuma) skyLuma + WATERLINE_MIN_LUMA_GAP else skyLuma - WATERLINE_MIN_LUMA_GAP
         val anchorLuma = away * 255f
@@ -2233,17 +2332,6 @@ class PaperRenderer(
      */
     private fun skyAbove(y: Float): Int =
         ColorUtils.blendARGB(skyTopColorNow, skyHorizonColorNow, (y / screenHeight).coerceIn(0f, 1f))
-
-    /**
-     * Rec. 601 luma, the weighting [StormAtmosphere.dim] and this renderer's contrast work (rain,
-     * waterline, waves) use; SceneColour's night shading uses Rec. 709.
-     */
-    private fun rec601Luma(color: Int): Float {
-        val r = (color shr 16) and 0xFF
-        val g = (color shr 8) and 0xFF
-        val b = color and 0xFF
-        return (r * 299 + g * 587 + b * 114) / 1000f
-    }
 
     /**
      * The drifting glints on the surface: a fixed handful, stateless, in [ripplePaint] as [drawLake] set it for the band's
@@ -2306,7 +2394,7 @@ class PaperRenderer(
         val seed = seedFor(EffectId.LAKE_SPARKLES) xor 0x511
         ripplePaint.style = Paint.Style.FILL
         ripplePaint.color = ColorUtils.blendARGB(
-            ColorUtils.blendARGB(lakePaint.color, bodyColor, 0.7f), 0xFFFFFFFF.toInt(), 0.25f,
+            ColorUtils.blendARGB(lakeColourNow, bodyColor, 0.7f), 0xFFFFFFFF.toInt(), 0.25f,
         )
         for (k in 0 until LAKE_GLITTER_POOL_SIZE) {
             val lane = 0.035f + k * 0.055f + (CandidateNoise.value(seed, k, CandidateNoise.CH_Y) - 0.5f) * 0.024f
@@ -2350,7 +2438,7 @@ class PaperRenderer(
         // The hills paint over the lower water, so boats and dolphins are kept above the line the hill's top edge
         // never reaches (its crest is never above 0.13 - 0.09 = 0.04 of its band, whatever hillsVariation): exposed at
         // every column, as far as the band's height allows.
-        val hillNeverCoveredAbsY = (yOffsets[0] + heightFractions[0] * 0.02f) * screenHeight
+        val hillNeverCoveredAbsY = hillNeverCoveredY()
         // A near-zero band height would make the division NaN, which coerceIn does not reliably clamp.
         val safeLaneFractionMax = if (bandHeight > 1f) {
             ((hillNeverCoveredAbsY - bandTop) / bandHeight).coerceIn(0.06f, 0.9f)
@@ -2425,18 +2513,13 @@ class PaperRenderer(
 
             // **A splash at both crossings, derived from the leap's phase**: in a 0..1 cycle the body breaks the surface
             // at 0 and meets it again at 0.5, each opening a window of [SPLASH_WINDOW_CYCLES], too short to overlap. A
-            // frame inside a window draws the splash at its size there, one outside draws nothing: no state, so nothing
-            // is lost across a surface change, a pause or a dropped frame.
+            // frame inside a window draws the splash at its size there ([splashProgressAt]), one outside draws nothing:
+            // no state, so nothing is lost across a surface change, a pause or a dropped frame.
             val cyclePosition = elapsedSeconds.cycle(
                 DOLPHIN_LEAP_RATE / TWO_PI,
                 phase * 6.28f / TWO_PI,
             )
-            val splashProgress = when {
-                cyclePosition < SPLASH_WINDOW_CYCLES -> cyclePosition / SPLASH_WINDOW_CYCLES
-                cyclePosition >= 0.5f && cyclePosition < 0.5f + SPLASH_WINDOW_CYCLES ->
-                    (cyclePosition - 0.5f) / SPLASH_WINDOW_CYCLES
-                else -> -1f
-            }
+            val splashProgress = splashProgressAt(cyclePosition)
             if (arc <= 0f && splashProgress < 0f) return
 
             if (arc > 0f) {
@@ -2488,108 +2571,68 @@ class PaperRenderer(
             canvas.restore()
     }
 
+    /**
+     * The hill: one layer, one silhouette with one scroll rate ([HILL_PARALLAX], `DESIGN_NOTES.md` §12, decision 5), its top
+     * at [SceneSpace.HILL_LAYER_TOP_FRACTION] of the screen's height and [SceneSpace.HILL_LAYER_HEIGHT_FRACTION] of it tall;
+     * [EndlessHills] says how its top edge wobbles. Sets the street's ground for the frame ([objectGroundGeometry]).
+     */
     private fun drawHillLayers(canvas: SceneCanvas, dayPhase: SunPositionCalculator.DayPhase) {
-        for (layer in 0 until layerCount) {
-            // The user's pair, or the snow's under the winter palette ([GroundSnow.hillsDay], decision 117).
-            val color = blendColor(
-                hillLayerColor(GroundSnow.hillsNight(sceneCustomization), layer),
-                hillLayerColor(GroundSnow.hillsDay(sceneCustomization), layer),
-                dayPhase.dayBlend,
+        // The user's pair, or the snow's under the winter palette ([GroundSnow.hillsDay], decision 117).
+        val color = blendColor(
+            GroundSnow.hillsNight(sceneCustomization),
+            GroundSnow.hillsDay(sceneCustomization),
+            dayPhase.dayBlend,
+        )
+
+        val parallax = HILL_PARALLAX * parallaxStrength
+        val layerTop = screenHeight * SceneSpace.HILL_LAYER_TOP_FRACTION
+        val layerHeight = screenHeight * SceneSpace.HILL_LAYER_HEIGHT_FRACTION
+
+        val tileWidth = screenWidth * 2f
+        val wrappedShift = wrappedScrollShift(parallax.toDouble(), tileWidth)
+
+        // The objects wrap on exactly the hills' tile width and shift: two periods applied to one growing shift
+        // would drift apart once either wraps. objectGroundGeometry carries only the horizontal half of the ground,
+        // the part that varies per frame (the vertical half is SceneSpace's).
+        val scrollTileBias = tileBias(parallax.toDouble(), wrappedShift, tileWidth)
+        objectGroundGeometry.shiftXWrapped = wrappedShift
+        objectGroundGeometry.tileWidth = tileWidth
+        objectGroundGeometry.scrollTileBias = scrollTileBias
+        // The street's stretch under the middle of the screen, for the gallery's card (decision 149): an int, nothing allocated.
+        if (keepsScene) SceneState.shownStretch = SceneState.stretchAt(scrollProgress, parallax.toDouble())
+
+        // A subtle vertical gradient, lighter at the ridge and the configured colour from 35 % down the layer:
+        // paper catching the light, on flat vertex-coloured geometry. Worked out once, not per copy.
+        val hillHighlight = ColorUtils.blendARGB(color, 0xFFFFFFFF.toInt(), 0.12f)
+        val gradientBottom = layerTop + layerHeight * 0.35f
+
+        // The tile and its two neighbours: the path is one tile wide and the shift ranges over a
+        // whole tile, so one copy leaves bare sky at the right for most of the wrap.
+        for (tileOffset in -1..1) {
+            val offsetShift = wrappedShift + tileOffset * tileWidth
+            // The path spans [-0.5, 1.5] screen widths ([EndlessHills.buildPath]): skipped only when wholly off screen.
+            if (offsetShift + 1.5f * screenWidth < 0f || offsetShift - 0.5f * screenWidth > screenWidth) continue
+            // Each copy its own stretch of the endless crest, numbered as the street's copies are.
+            val path = endlessHillPath(tileOffset - scrollTileBias, layerTop, layerHeight)
+
+            // No shadow under the hills: the opaque fill would cover it, but for the slivers a GPU fan spills
+            // above the ridge where the wave dips ([SceneShape]).
+            canvas.save()
+            canvas.translate(offsetShift, 0f)
+            canvas.drawVerticalGradientShape(
+                path, layerTop, gradientBottom, hillHighlight, color, 255,
             )
-
-            val parallax = parallaxFactors[layer] * parallaxStrength
-            val layerTop = screenHeight * yOffsets[layer]
-            val layerHeight = screenHeight * heightFractions[layer]
-
-            val tileWidth = screenWidth * 2f
-            val wrappedShift = wrappedScrollShift(parallax.toDouble(), tileWidth)
-
-            // The objects wrap on exactly the hills' tile width and shift: two periods applied to one growing shift
-            // would drift apart once either wraps.
-            val objectTileWidth = tileWidth
-            val objectShiftWrapped = wrappedShift
-            // objectGroundGeometry carries only the horizontal half of the ground, the part that varies per frame (the
-            // vertical half is SceneSpace's). The copy bias is worked out in Double from the wrap's own unwrapped
-            // product, so the two never disagree by an ulp.
-            val unwrappedShift = -scrollProgress * screenWidth * parallax
-            val scrollTileBias = Math.round((unwrappedShift - wrappedShift) / tileWidth).toInt()
-            objectGroundGeometry.shiftXWrapped = objectShiftWrapped
-            objectGroundGeometry.tileWidth = objectTileWidth
-            objectGroundGeometry.scrollTileBias = scrollTileBias
-
-            val path = baseHillShapes[layer] ?: continue
-
-            // A subtle vertical gradient, lighter at the ridge and the configured colour from 35 % down the layer:
-            // paper catching the light, on flat vertex-coloured geometry. Worked out once per layer, not per copy.
-            val hillHighlight = ColorUtils.blendARGB(color, 0xFFFFFFFF.toInt(), 0.12f)
-            val gradientBottom = layerTop + layerHeight * 0.35f
-
-            // The tile and its two neighbours, as every layer: the path is one tile wide and the shift ranges over a
-            // whole tile, so one copy leaves bare sky at the right for most of the wrap.
-            for (tileOffset in -1..1) {
-                val offsetShift = wrappedShift + tileOffset * tileWidth
-                // The path spans [-0.5, 1.5] screen widths (buildBaseHillPath): skipped only when wholly off screen.
-                if (offsetShift + 1.5f * screenWidth < 0f || offsetShift - 0.5f * screenWidth > screenWidth) continue
-
-                // No shadow under the hills: the opaque fill would cover it, but for the slivers a GPU fan spills
-                // above the ridge where the wave dips ([SceneShape]).
-                canvas.save()
-                canvas.translate(offsetShift, 0f)
-                canvas.drawVerticalGradientShape(
-                    path, layerTop, gradientBottom, hillHighlight, color, 255,
-                )
-                canvas.restore()
-            }
+            canvas.restore()
         }
-    }
-
-    /** A layer's colour darkened by [HILL_LAYER_DARKEN]: with one layer, darkened by 0, the user's colour itself. */
-    private fun hillLayerColor(baseColor: Int, layer: Int): Int {
-        val darkenAmount = HILL_LAYER_DARKEN.getOrElse(layer) { 0f }
-        return ColorUtils.blendARGB(baseColor, 0xFF000000.toInt(), darkenAmount)
     }
 
     /**
-     * Builds one hill layer's skyline, two screens wide, at the shift-0 position: [SceneSpace.hillCrestFraction],
-     * three sines within `0.13 +/- 0.09 x hillsVariation` of the band and a phase from the theme, smooth and periodic
-     * by construction, sampled densely. Its range within `[0.04, 0.22]` at variation 1 is what
-     * [SceneSpace.HILL_SOLID_TOP_DEPTH_FRACTION] is derived from. Below the band the paper goes on to the screen's
-     * bottom edge, under the road and the near row ([hillPaperBottom]). The parallax is a translate at draw time, so
-     * this runs only when the theme, the size or [hillsVariation] change: the hills are the same every day.
+     * The line the hill's top edge never reaches, in pixels: 0.02 of its band below the band's top, where the crest is never
+     * above 0.04 of it ([gatherLakeDecorations]). The lake's boats and dolphins are kept above it.
      */
-    private fun buildBaseHillPath(path: SceneShape, layer: Int, top: Float, height: Float) {
-        path.reset()
-        val width = screenWidth * 2f
-        val startX = -screenWidth * 0.5f
+    private fun hillNeverCoveredY(): Float =
+        (SceneSpace.HILL_LAYER_TOP_FRACTION + SceneSpace.HILL_LAYER_HEIGHT_FRACTION * 0.02f) * screenHeight
 
-        // *Hills Variation* (0..1) scales the amplitude, flat at 0, never past the derived range at 1. The wave is
-        // [SceneSpace.hillCrestFraction], the one statement of the crest, which the towers are planted by too
-        // ([SceneSpace.towerDrawnDepth]); the phase gives each theme its own hill line, the same every day.
-        val phase = SceneSpace.hillCrestPhase(theme.id, layer)
-
-        // One pixel of overlap past each end of the tile: two copies meet at the tile edge, and on the `Canvas`
-        // backend their anti-aliased edges would each cover the seam's column by half, showing a faint line of what
-        // is behind the hills. The ridge is periodic, so the extra points carry the end samples' heights.
-        val seam = HILL_TILE_SEAM_OVERLAP_PX
-        val bottom = hillPaperBottom(top, height)
-        path.moveTo(startX - seam, bottom)
-        path.lineTo(startX - seam, top + height * SceneSpace.hillCrestFraction(0f, hillsVariation, phase))
-        // 128 samples for the five waves of the finest sine: cheap, since the path is cached.
-        val samples = 128
-        var lastY = top + height
-        for (i in 0..samples) {
-            val f = i / samples.toFloat()
-            val heightFrac = SceneSpace.hillCrestFraction(f, hillsVariation, phase)
-            val x = startX + f * width
-            val y = top + height * heightFrac
-            path.lineTo(x, y)
-            lastY = y
-        }
-        path.lineTo(startX + width + seam, lastY)
-        path.lineTo(startX + width + seam, bottom)
-        path.close()
-    }
-
-    /** Where a hill layer's paper ends: the screen's bottom edge, or its band's own if that is lower. */
+    /** Where the hill's paper ends: the screen's bottom edge, or its band's own if that is lower. */
     private fun hillPaperBottom(top: Float, height: Float): Float = maxOf(top + height, screenHeight.toFloat())
 }

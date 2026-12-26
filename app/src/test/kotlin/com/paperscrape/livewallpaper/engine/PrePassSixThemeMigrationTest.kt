@@ -9,17 +9,17 @@ import org.junit.Test
 /**
  * Themes saved before their generator was fixed, repaired once on the way in.
  *
- * Two defects, one migration, and the same story behind both: a generator was corrected and the
+ * Two defects, one migration, and the same cause behind both: a generator was corrected and the
  * themes already on disk were not.
  *
- * - **Duplicate storefronts**. Pass six made the catalogue emit
- *   exactly one restaurant and one bar per tile and added the dedup; a theme saved before it can
- *   still carry two of the same shop on one tile, and has been able to for four releases.
- * - **Duplicate special vehicles**. v4.20 capped the types where they are rolled,
- *   which does nothing for a theme rolled earlier -- and eight of the twelve *shipped* themes were
- *   in that state, so a user's saved copies of them are too.
+ * - **Duplicate storefronts**. The migration keeps one storefront per band of the size table --
+ *   restaurant, school, bar -- by the rule of `SceneObjectCatalog.singleShopPerVariant`; a theme
+ *   saved at a schema older than 4 can carry two of the same shop in one band.
+ * - **Duplicate special vehicles**. The types are capped where they are rolled, which does nothing
+ *   for a theme rolled by a release without the cap -- and eight of the twelve *shipped* themes
+ *   were rolled that way, so a user's saved copies of them can be too.
  *
- * ### Why these are migrations and the lane fix was not
+ * ### Why these are migrations and the lane fix is not
  *
  * `SceneObjectCatalog.canonicaliseTraffic` runs on **every** load, deliberately, because a stored
  * lane coordinate is a stale copy of a constant and can never be believed. These two are the
@@ -30,8 +30,8 @@ import org.junit.Test
  * ### And the one that must not happen
  *
  * `customThemeDataFromJsonString` turns *any* exception out of the migration into
- * `CustomThemeData.EMPTY` -- which is every theme the user has ever saved. The DataStore
- * corruption fixed in v3.1 is what that looks like from the outside. So the last tests here feed
+ * `CustomThemeData.EMPTY` -- which is every theme the user has ever saved, the DataStore corruption
+ * seen from the outside. So the last tests here feed
  * the migration payloads it has no business understanding and require it to leave them alone
  * rather than to throw.
  */
@@ -40,12 +40,13 @@ class PrePassSixThemeMigrationTest {
     // ------------------------------------------------------------------ storefronts
 
     /**
-     * Two of each storefront on one tile: the shape a pre-pass-six save can hold.
+     * Two of each storefront on one tile: the shape a save older than schema 4 (*pre-pass-six* in
+     * the names here) can hold.
      *
-     * **v5.6F: six shops and three survivors, not four and two.** The shop band is three bands
-     * now ([SceneSpace.RESTAURANT_MAX_DEPTH]), and the migration's own doc promises "the same rule
-     * and the same arithmetic as `SceneObjectCatalog.singleShopPerVariant`" -- so this asserts one
-     * per band rather than one per half, which is what makes that promise checkable.
+     * **Six shops and three survivors.** The shop band is three bands
+     * ([SceneSpace.RESTAURANT_MAX_DEPTH], [SceneSpace.SCHOOL_MAX_DEPTH]), and the migration applies
+     * the rule of `SceneObjectCatalog.singleShopPerVariant`, the depth-middle shop of each band
+     * staying a shop -- so this asserts one per band.
      */
     @Test
     fun `a pre-pass-six theme keeps one shop per variant and the surplus becomes towers`() {
@@ -92,10 +93,10 @@ class PrePassSixThemeMigrationTest {
     /**
      * A theme that was already correct is not touched.
      *
-     * **v5.7F: three shops, not two.** "One shop per variant" has meant three since v5.6F, and a
-     * two-shop street is no longer "already correct": the 4 -> 5 step gives it the school it is
-     * missing (`SavedThemeSchoolMigrationTest`). The fixture is the three-shop street, so this
-     * still asks what it always asked -- that the repair leaves a healthy theme alone.
+     * **Three shops.** "One shop per variant" means three, and a two-shop street is not "already
+     * correct": the 4 -> 5 step gives it the school it is missing (`SavedThemeSchoolMigrationTest`).
+     * The fixture is the three-shop street, so this asks that the repair leaves a healthy theme
+     * alone.
      */
     @Test
     fun `a theme with one shop per variant comes back unchanged`() {
@@ -175,7 +176,7 @@ class PrePassSixThemeMigrationTest {
      * Asserted on the migration itself rather than through
      * [customThemeDataFromJsonString], and the distinction is the point. The reader wraps
      * everything in one `catch` that returns `CustomThemeData.EMPTY`, so **anything** thrown from
-     * here is every saved theme the user has -- the v3.1 DataStore corruption seen from the
+     * here is every saved theme the user has -- the DataStore corruption seen from the
      * outside. This is the boundary that has to hold, so this is where it is tested: each case is
      * a shape the migration has no business understanding, and each must leave that entry as it
      * found it while still repairing the healthy theme beside it.
@@ -212,10 +213,9 @@ class PrePassSixThemeMigrationTest {
      * A damaged entry is survivable end to end: the read never throws, and the entry is either read
      * or kept.
      *
-     * The end-to-end half of the same property. Until v5.9A the reader's only answer to a damaged
-     * entry was `CustomThemeData.EMPTY`, and this test accepted it; now the entry that fails is
-     * carried and written back as it was, so the document it came from must come out of a
-     * read-and-write with that entry's text still in it.
+     * The end-to-end half of the same property: the entry that fails is carried and written back as
+     * it was, so the document it came from must come out of a read-and-write with that entry's text
+     * still in it.
      */
     @Test
     fun `a damaged entry is read or kept, and never costs the store`() {
@@ -234,16 +234,7 @@ class PrePassSixThemeMigrationTest {
         }
     }
 
-    /** And the whole document being nonsense still degrades to "nothing saved" rather than a crash. */
-    @Test
-    fun `an unparseable document is still just an empty store`() {
-        assertEquals(CustomThemeData.EMPTY, customThemeDataFromJsonString("{\"schemaVersion\": 3, "))
-        assertEquals(CustomThemeData.EMPTY, customThemeDataFromJsonString("not json at all"))
-    }
-
     // ------------------------------------------------------------------ fixtures
-
-    private fun load(entry: CustomThemeEntry) = load(prePassSix(entry))
 
     private fun load(raw: String) = customThemeDataFromJsonString(raw)
 

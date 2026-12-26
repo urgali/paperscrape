@@ -27,7 +27,7 @@ the decorations hang on no tower (`HalloweenDecorations.decorates`), so a tower'
 (`ChristmasDecorations.scaleFor`) does not enter. Every band is drawn [MIN_BAND] units or more: 2 px there and a
 twentieth more, but for the cobweb's threads, [WEB_THREAD] wide by the maintainer's exception (decision 128); the jack-o'-lantern's grin starts a
 band below its eyes: 0.2 units nearer, the paper between them would be 2.39 units, 1.94 px. The cobweb reaches 6.2 bands
-from its corner, four threads and three rings over that reach (decision 128): the paper between two rings is 1.9 units,
+from its corner, four threads and three rings over that reach (decision 128), every thread and ring [WEB_THREAD] wide:
 1.6 px at the farthest house and 2.3 px at the nearest.
 
 It writes, from one run (and, with ``--res``, the three PNGs rendered from the SVGs):
@@ -47,10 +47,8 @@ Usage, from ``tools/assets`` with the venv's interpreter:
 """
 from __future__ import annotations
 
-import io
 import math
 import sys
-from collections import deque
 from pathlib import Path
 
 import numpy as np
@@ -60,7 +58,8 @@ HERE = Path(__file__).resolve().parent
 ASSETS = HERE.parent
 sys.path.insert(0, str(ASSETS))
 from papercut import Sheet, content_box, cut, ellipse, polyline_band, render_body, svg_document  # noqa: E402
-from paperscrape_assets.raster import render_svg, same_output  # noqa: E402
+from paperscrape_assets.raster import same_output  # noqa: E402
+from two_px import crisp_image, thin_pieces  # noqa: E402
 
 REPO = ASSETS.parent.parent
 SVG_DIR = ASSETS / "sources" / "svg"
@@ -79,7 +78,7 @@ PX_PER_UNIT_AT_REFERENCE = 5.76 * 27.0 / 67.434
 FARTHEST_PERSPECTIVE = (0.704 + 0.28 * 0.086 - 0.655) / 0.191
 #: A piece unit there at the smallest size roll (0.92): 0.812 px.
 PX_PER_UNIT_FARTHEST = PX_PER_UNIT_AT_REFERENCE * FARTHEST_PERSPECTIVE * 0.92
-#: The narrowest band of the pieces, in units: 2 px at the farthest house and a twentieth more.
+#: The narrowest band of the pieces but the cobweb's threads (`WEB_THREAD`), in units: 2 px at the farthest house and a twentieth more.
 MIN_BAND = round(2.0 / PX_PER_UNIT_FARTHEST * 1.05, 2)
 
 PUMPKIN = "#EE8A2C"
@@ -241,11 +240,6 @@ internal object HalloweenDecorationTable {{
 
 
 # ------------------------------------------------------------------ the 2 px rule at the farthest house
-def crisp(svg: str) -> Image.Image:
-    """An SVG rendered without antialiasing: every pixel one paper's, so a band's width is its own."""
-    return Image.open(io.BytesIO(render_svg(svg.replace("<svg ", '<svg shape-rendering="crispEdges" ', 1)).png_bytes)).convert("RGBA")
-
-
 def tinted(image: Image.Image, colour: str) -> Image.Image:
     """[image] multiplied by [colour], channel by channel, as the renderer's tint draws a mask."""
     a = np.array(image).astype(np.int64)
@@ -257,46 +251,12 @@ def tinted(image: Image.Image, colour: str) -> Image.Image:
 def renders(out, t) -> dict[str, Image.Image]:
     """Each piece rendered without antialiasing: the cobweb tinted light and dark, as the walls choose; the jack-o'-lantern
     by day and at night, its light laid over it."""
-    images = {n: crisp(out[SVG_DIR / f"{n}.svg"].decode()) for n in NAMES}
+    images = {n: crisp_image(out[SVG_DIR / f"{n}.svg"].decode()) for n in NAMES}
     p, q = t["deco_jack_o_lantern"], t["deco_jack_o_lantern_light"]
     night = images["deco_jack_o_lantern"].copy()
     night.alpha_composite(images["deco_jack_o_lantern_light"], (int(round((q["x"] - p["x"]) * PX)), int(round((q["y"] - p["y"]) * PX))))
     return {"deco_cobweb light": tinted(images["deco_cobweb"], WEB_LIGHT), "deco_cobweb dark": tinted(images["deco_cobweb"], WEB_DARK),
             "deco_jack_o_lantern by day": images["deco_jack_o_lantern"], "deco_jack_o_lantern at night": night}
-
-
-def pieces(mask: np.ndarray) -> list[list[tuple[int, int]]]:
-    """The 4-connected pieces of [mask], each as its pixels (row, column)."""
-    seen = np.zeros_like(mask)
-    H, W = mask.shape
-    out = []
-    for y, x in zip(*(a.tolist() for a in np.nonzero(mask))):
-        if seen[y, x]:
-            continue
-        queue = deque([(y, x)])
-        seen[y, x] = True
-        pts = []
-        while queue:
-            a, b = queue.popleft()
-            pts.append((a, b))
-            for c, d in ((a + 1, b), (a - 1, b), (a, b + 1), (a, b - 1)):
-                if 0 <= c < H and 0 <= d < W and mask[c, d] and not seen[c, d]:
-                    seen[c, d] = True
-                    queue.append((c, d))
-        out.append(pts)
-    return out
-
-
-def squares(mask: np.ndarray, k: int) -> np.ndarray:
-    """True at the top-left corner of every k x k square lying wholly inside [mask]."""
-    H, W = mask.shape
-    corners = np.zeros((H, W), dtype=bool)
-    if H < k or W < k:
-        return corners
-    c = np.zeros((H + 1, W + 1), dtype=np.int64)
-    c[1:, 1:] = np.cumsum(np.cumsum(mask.astype(np.int64), 0), 1)
-    corners[:H - k + 1, :W - k + 1] = (c[k:, k:] - c[:-k, k:] - c[k:, :-k] + c[:-k, :-k]) == k * k
-    return corners
 
 
 def two_px_report(out, t) -> list[str]:
@@ -305,18 +265,11 @@ def two_px_report(out, t) -> list[str]:
     k = math.ceil(side)
     lines, bad = [], 0
     for label, image in renders(out, t).items():
-        a = np.array(image).astype(np.int64)
-        opaque = a[:, :, 3] == 255
-        keys = (a[:, :, 0] << 16) | (a[:, :, 1] << 8) | a[:, :, 2]
-        for key in np.unique(keys[opaque]):
-            mask = opaque & (keys == key)
-            ok = squares(mask, k)
-            for pts in pieces(mask):
-                if len(pts) >= 12 and not any(ok[p] for p in pts):
-                    bad += 1
-                    lines.append(f"{label}: #{int(key):06X} {len(pts)} px under 2 px")
+        for colour, n, _ in thin_pieces(image, k):
+            bad += 1
+            lines.append(f"{label}: {colour} {n} px under 2 px")
     lines.append(f"{bad} pieces under 2 px at the farthest house, {PX_PER_UNIT_FARTHEST:.3f} px a unit (a square of {k} px of the 3x "
-                 f"drawing, 2 px are {side:.2f}); the narrowest band {MIN_BAND} units, {MIN_BAND * PX_PER_UNIT_FARTHEST:.2f} px")
+                 f"drawing, 2 px are {side:.2f}); the narrowest band but the cobweb's threads {MIN_BAND} units, {MIN_BAND * PX_PER_UNIT_FARTHEST:.2f} px")
     return lines
 
 
@@ -340,7 +293,7 @@ def main(argv) -> int:
         print(f"wrote {p.relative_to(REPO)} ({len(data)} B)")
     for n, b in t.items():
         print(f"{n}: {b['w'] * PX} x {b['h'] * PX} px at ({b['x']}, {b['y']}) units, {b['w'] * PX * b['h'] * PX * 4} B decoded")
-    print(f"at the farthest house {PX_PER_UNIT_FARTHEST:.3f} px a unit; the narrowest band {MIN_BAND} units, "
+    print(f"at the farthest house {PX_PER_UNIT_FARTHEST:.3f} px a unit; the narrowest band but the cobweb's threads {MIN_BAND} units, "
           f"{MIN_BAND * PX_PER_UNIT_FARTHEST:.2f} px")
     return 0
 

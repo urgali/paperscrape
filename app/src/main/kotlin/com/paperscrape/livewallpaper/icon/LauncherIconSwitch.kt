@@ -26,9 +26,10 @@ import java.time.LocalDate
  * ### It writes only when the answer changed
  *
  * [apply] reads the current state first and returns without writing when it already agrees, so
- * the common case -- every wallpaper start, every date change that stays inside the same window,
- * every settings change -- costs [SeasonalIcon.entries] cheap reads and no writes at all. The
- * reads are a binder call each and were measured at 3 ms for a pair on the test device.
+ * the common case -- the settings screen opening, the wallpaper's first calendar, a date change
+ * that stays inside the same window, an engine coming on screen -- costs [SeasonalIcon.entries]
+ * cheap reads and no writes at all. The reads are a binder call each and were measured at 3 ms for
+ * a pair on the test device.
  *
  * `COMPONENT_ENABLED_STATE_DEFAULT` is the trap in that comparison: it is what the system answers
  * for a component nobody has ever set, and it means "as the manifest declared it", not "enabled".
@@ -38,11 +39,11 @@ import java.time.LocalDate
  */
 object LauncherIconSwitch {
 
-    fun componentFor(context: Context, icon: SeasonalIcon): ComponentName =
+    private fun componentFor(context: Context, icon: SeasonalIcon): ComponentName =
         ComponentName(context.packageName, icon.aliasClassName)
 
     /** The effective enabled state of [icon], with `DEFAULT` resolved through the manifest. */
-    fun isEnabled(context: Context, icon: SeasonalIcon): Boolean =
+    private fun isEnabled(context: Context, icon: SeasonalIcon): Boolean =
         when (context.packageManager.getComponentEnabledSetting(componentFor(context, icon))) {
             PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
             PackageManager.COMPONENT_ENABLED_STATE_DISABLED -> false
@@ -50,15 +51,14 @@ object LauncherIconSwitch {
         }
 
     /**
-     * Makes [target] the icon, and returns whether anything had to be written.
+     * Makes [target] the icon, writing only what is not so already.
      *
      * Failures are swallowed deliberately. Nothing else in this app depends on the icon being
      * right, so a ROM that refuses to let a package enable its own alias costs the user a wrong
      * icon; it must not cost them their wallpaper.
      */
-    fun apply(context: Context, target: SeasonalIcon): Boolean {
+    private fun apply(context: Context, target: SeasonalIcon) {
         val pm = context.packageManager
-        var wrote = false
         val _ = runCatching {
             if (!isEnabled(context, target)) {
                 pm.setComponentEnabledSetting(
@@ -66,7 +66,6 @@ object LauncherIconSwitch {
                     PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
                     PackageManager.DONT_KILL_APP,
                 )
-                wrote = true
             }
             // Only now the others, and only the ones actually on: see "enable before disable".
             for (other in SeasonalIcon.entries) {
@@ -76,25 +75,21 @@ object LauncherIconSwitch {
                     PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
                     PackageManager.DONT_KILL_APP,
                 )
-                wrote = true
             }
         }
-        return wrote
     }
 
     /**
-     * The whole job in one call: work out today's icon and put it on.
+     * The whole job in one call: work out the icon for [date] (today, from both callers) and put it on.
      *
-     * [date] and [calendar] are parameters so a test can ask for a day that is not today and a
-     * calendar that is not this device's, and for no other reason: every caller in the app passes
-     * the device's date; `SettingsActivity` passes the user's stored calendar, and
-     * [SeasonalIconController] the one the engine last reported -- and it applies nothing before
-     * the first report, so a moved window does not flip the icon to the factory answer and back
-     * at each service start.
+     * [calendar] is the user's, and has no default, so no caller falls back to the factory calendar:
+     * `SettingsActivity` passes the stored one, and [SeasonalIconController] the one the engine last
+     * reported -- and it applies nothing before the first report, so a moved window does not flip
+     * the icon to the factory answer and back at each service start.
      */
     fun applyForDate(
         context: Context,
         date: LocalDate = LocalDate.now(),
-        calendar: SeasonalCalendar = SeasonalCalendar.DEFAULT,
-    ): Boolean = apply(context, SeasonalIconRules.iconForDate(date, calendar))
+        calendar: SeasonalCalendar,
+    ) = apply(context, SeasonalIconRules.iconForDate(date, calendar))
 }

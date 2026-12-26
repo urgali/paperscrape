@@ -16,10 +16,10 @@ import org.junit.Test
  * believes the wrong icon is showing and never writes the right one.
  *
  * The other half is the one the test device cannot see at all. **This project's phone is Android
- * 10, and themed icons are Android 13+**, so the `<monochrome>` layer of these five new adaptive
+ * 10, and themed icons are Android 13+**, so the `<monochrome>` layer of these six adaptive
  * icons is not drawn anywhere in the instrumented suite, on any screen, in any golden. An alias
  * carries a whole `<adaptive-icon>`, so a forgotten `<monochrome>` is a perfectly working icon
- * here and a broken themed icon on every modern phone. That is what the last test in this file
+ * here and a broken themed icon on every modern phone. That is what the test of the three layers
  * is for, and it is the only thing standing between that mistake and a release.
  */
 class SeasonalIconManifestTest {
@@ -109,14 +109,18 @@ class SeasonalIconManifestTest {
 
     @Test
     fun `the seasonal drawings stay inside the safe zone`() {
-        // The number in each file's header is measured by the converter on that file's own
-        // pathData; this re-measures it here so a hand edit cannot move the drawing without
-        // moving the comment. 33 dp is the safe radius, 36 dp the tightest mask.
+        // Each foreground's header says how far its drawing reaches; this re-measures it on the
+        // file's own pathData, so a hand edit cannot move the drawing without moving the comment.
+        // The foreground is the one each alias's adaptive icon names, the neutral icon's included,
+        // and one that two icons share is measured for both. 33 dp is the safe radius, 36 dp the
+        // tightest mask.
         val centre = 54.0
         for (icon in SeasonalIcon.entries) {
-            if (icon == SeasonalIcon.DEFAULT) continue
             val res = Regex("""android:icon="@mipmap/([a-z_0-9]+)"""").find(aliasBlock(icon))!!.groupValues[1]
-            val fg = walkUp("src/main/res/drawable/${res}_foreground.xml").readText()
+            val adaptive = walkUp("src/main/res/mipmap-anydpi/$res.xml").readText()
+            val name = Regex("""<foreground android:drawable="@drawable/([a-z_0-9]+)" */>""").find(adaptive)?.groupValues?.get(1)
+            assertTrue("$res has no <foreground>", name != null)
+            val fg = walkUp("src/main/res/drawable/$name.xml").readText()
             var worst = 0.0
             for (m in Regex("""android:pathData="([^"]+)"""").findAll(fg)) {
                 var x = 0.0
@@ -130,9 +134,10 @@ class SeasonalIconManifestTest {
                     }
                 }
             }
-            assertTrue("${res}_foreground reaches %.2f dp, past the 33 dp safe radius".format(worst), worst <= 33.0)
-            val stated = Regex("""at\s+([0-9.]+) dp against a""").find(fg)?.groupValues?.get(1)?.toDouble()
-            assertEquals("${res}_foreground's header disagrees with its own pathData", worst, stated!!, 0.005)
+            assertTrue("$name reaches %.2f dp, past the 33 dp safe radius".format(worst), worst <= 33.0)
+            val stated = Regex("""at\s+([0-9.]+)\s+dp against a""").find(fg)?.groupValues?.get(1)?.toDouble()
+            assertTrue("$name's header says nowhere how far it reaches: no 'at N dp against a'", stated != null)
+            assertEquals("$name's header disagrees with its own pathData", worst, stated!!, 0.005)
         }
     }
 

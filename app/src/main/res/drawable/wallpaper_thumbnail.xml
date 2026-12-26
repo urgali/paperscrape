@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The wallpaper picker's thumbnail: direction B, "the screen", of the v5.8 thumbnail proposals, chosen on 2026-09-26.
-     The home screen's own framing in a square: half sky with the sun and a cloud, the hills, the row of buildings,
-     three cars and three walkers. The system picker shows it at 75 dp, centre-cropped: 150 px on the 320 dpi BV6600,
-     tallest building 61 px, thinnest piece 3.5 units = 2.05 px (2.03 px on the phone, v5.8F). Vector only, no PNG. -->
+<!-- The wallpaper picker's thumbnail, "the screen": the home screen's own framing in a square, half sky with the sun
+     and a cloud, the hills, the row of buildings, three trees, three cars and three walkers. The system picker shows it
+     at 75 dp, centre-cropped: 150 px on the 320 dpi BV6600, tallest building 61 px, thinnest piece 3.5 units = 2.05 px
+     (2.03 px measured on the BV6600). Vector only, no PNG. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="256dp" android:height="256dp"

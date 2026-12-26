@@ -13,9 +13,9 @@ import java.time.LocalDate
  * An app cannot change the icon it declares. What it can change is *which of its launcher
  * entries is enabled*, and Android draws whichever one is. So each icon is an
  * `<activity-alias>` in the manifest pointing at the one real launcher activity
- * (`ui.SettingsActivity`, which no longer carries a LAUNCHER filter of its own), and switching
+ * (`ui.SettingsActivity`, which carries no LAUNCHER filter of its own), and switching
  * icons means enabling one alias and disabling the one that was on. Measured on a BV6600
- * (Android 10) in the v5.4 feasibility round: the icon stays in its home-screen cell, keeps its
+ * (Android 10): the icon stays in its home-screen cell, keeps its
  * label, becomes the new one in ~1.2 s, and the launcher is not restarted.
  *
  * **[LauncherIconSwitch] must pass `DONT_KILL_APP`**, and that is the whole reason this is done
@@ -67,8 +67,8 @@ enum class SeasonalIcon(
      * It exists so that **no install ever shows a season that is not the season**. The manifest
      * has to enable exactly one alias, and a fresh install draws it in the app drawer from the
      * moment it is installed -- possibly for days, if the user installs the app and does not open
-     * it. Any of the five would be a coin flip that is wrong four times out of five; this one is
-     * simply the icon the app had before this feature existed.
+     * it. Any of the five would be a coin flip that is wrong four times out of five; this one
+     * belongs to no season, so it is never the wrong one.
      *
      * It is also the answer when the calendar cannot name a season at all, which a user can
      * arrange by dragging a season off a stretch of the year (see [SeasonalIconRules.iconForDate]).

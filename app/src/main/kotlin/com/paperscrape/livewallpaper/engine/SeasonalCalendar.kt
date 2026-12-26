@@ -6,9 +6,9 @@ import java.time.MonthDay
 /**
  * The user-adjustable shape of the automatic-theme calendar.
  *
- * [SeasonalThemeRules] used to hold its dates inside the lambdas that tested them, which made them
- * unreachable from anywhere else — there was nothing to read, nothing to write and nothing to show.
- * The dates live here now, as data; the rules read them.
+ * The dates live here, as data, so the Holiday calendar screen can show and change them and the
+ * settings can store them. [SeasonalThemeRules] reads them to answer which window a date is in,
+ * and holds no date of its own.
  *
  * ### What the user can and cannot move
  *
@@ -20,9 +20,9 @@ import java.time.MonthDay
  *
  * The factory calendar is [DEFAULT], in code. A persisted document carries **only the windows the
  * user actually moved**, so an install that has never opened the calendar screen has no key at all
- * and resolves every date exactly as a build without this feature would. That is what makes
+ * and resolves every date as the factory calendar does. That is what makes
  * `SeasonalCalendarIdentityTest` a meaningful check rather than a tautology: it compares the
- * factory calendar against the dates v5.0 shipped, day by day.
+ * factory calendar, day by day, against a table of dates written out by hand in the test.
  *
  * It also means a future release that moves a factory boundary moves it for everybody who has not
  * overridden that particular window, which is the behaviour a stored full snapshot would quietly
@@ -64,12 +64,12 @@ enum class CalendarTier { OCCASION, SEASON }
  * A window of the calendar, in precedence order.
  *
  * **Declaration order is the precedence order** — the first match wins, occasions before seasons.
- * That is the same order [SeasonalThemeRules] documented in prose before this enum existed, and
- * moving an entry here moves the behaviour, so do not reorder for tidiness.
+ * [SeasonalThemeRules] checks the windows in this order, so moving an entry here moves the
+ * behaviour: do not reorder for tidiness.
  *
- * There are eight of them. The shipped rules had nine entries because autumn was written twice,
- * split around Halloween; it is one continuous window now (see [factorySpan]) and Halloween passes
- * over it, which is what the tiers are for.
+ * There are eight of them. Autumn is one continuous window, September to November (see
+ * [factorySpan]), and Halloween passes over it, which is what the tiers are for: shortening
+ * Halloween leaves autumn under the days it gives up.
  */
 enum class CalendarWindow(
     /** Stable key for persistence. Never derived from [name] or [label], both of which may change. */
@@ -89,12 +89,12 @@ enum class CalendarWindow(
     NEW_YEAR("new_year", "New Year", "new_year", CalendarTier.OCCASION, CalendarSpan(12, 27, 1, 7)),
 
     // The seasons are a continuous ribbon: meteorological boundaries, each starting on the first of
-    // its month. v5.0 shipped them covering 296 days of the year and leaving 69 — the whole of
-    // October, the whole of December and 1–7 January — with no season underneath at all. It worked
-    // only because an occasion happened to cover every one of those days, so the moment a user
-    // shortened Halloween there would have been nothing beneath it. Winter ends on the 29th rather
-    // than the 28th because `MonthDay.of(2, 29)` exists and a leap day must not fall out of the
-    // ribbon; in a common year no date can equal it, so it costs nothing.
+    // its month, so every day of the year has a season under it whatever the occasions cover. An
+    // occasion passes over a season rather than standing in for one: a user who shortens Halloween
+    // or Christmas leaves autumn or winter under the days it gave up, never a gap.
+    //
+    // Winter ends on the 29th rather than the 28th because `MonthDay.of(2, 29)` exists and a leap
+    // day must not fall out of the ribbon; in a common year no date can equal it, so it costs nothing.
     WINTER("winter", "Winter", "winter", CalendarTier.SEASON, CalendarSpan(12, 1, 2, 29)),
     SPRING("spring", "Spring", "spring", CalendarTier.SEASON, CalendarSpan(3, 1, 5, 31)),
     SUMMER("summer", "Summer", "beach", CalendarTier.SEASON, CalendarSpan(6, 1, 8, 31)),
@@ -142,10 +142,10 @@ data class CalendarSpan(val start: MonthDay, val end: MonthDay) {
         /**
          * Every month-and-day that exists, 29 February included — 366 of them.
          *
-         * Coverage is decided by walking these rather than by comparing endpoints, because endpoint
-         * arithmetic on wrapping spans is exactly the kind of reasoning that produced the overlap
-         * v4.x shipped, where Christmas and New Year both claimed 30 and 31 December and ordering
-         * alone decided it.
+         * Coverage is decided by walking these rather than by comparing endpoints: endpoint
+         * arithmetic on wrapping spans is easy to get wrong at the year end, where it can let two
+         * windows both claim 30 and 31 December, with only their order deciding between them,
+         * without noticing.
          */
         val ALL_DAYS: List<MonthDay> = buildList {
             for (month in 1..12) {
@@ -161,7 +161,7 @@ data class CalendarSpan(val start: MonthDay, val end: MonthDay) {
  *
  * The factory window is Good Friday to Easter Monday: −2 to +1. The user adjusts the two lengths,
  * never a date — there is no date to adjust, and presenting one would be a lie about a window that
- * moves by up to a month between years.
+ * moves by up to five weeks between years.
  */
 data class EasterSpan(val daysBefore: Int, val daysAfter: Int) {
 
@@ -174,7 +174,7 @@ data class EasterSpan(val daysBefore: Int, val daysAfter: Int) {
     fun covers(daysFromSunday: Long): Boolean = daysFromSunday in -daysBefore.toLong()..daysAfter.toLong()
 
     companion object {
-        /** Good Friday through Easter Monday — the long weekend, and what v5.0 shipped. */
+        /** Good Friday through Easter Monday — the long weekend. */
         val FACTORY = EasterSpan(daysBefore = 2, daysAfter = 1)
 
         // Holy Week reaches back seven days; beyond that the window stops meaning Easter. The
@@ -186,15 +186,15 @@ data class EasterSpan(val daysBefore: Int, val daysAfter: Int) {
 }
 
 // --- JSON ---------------------------------------------------------------------------------
-// Hand-rolled with org.json, like CustomThemeData: the shape is small, and the app already
-// carries no serialization dependency.
+// Hand-rolled with org.json, like CustomThemeData: the shape is small, and the app carries no
+// serialization dependency.
 
 /**
  * Current schema version written by [SeasonalCalendar.toJsonString].
  *
- * Versioned from the first release that writes it, so that the question "what shape is this
- * document" never has to be answered by guessing from its contents — which is the position
- * `CustomThemeData` was left in by its first four versions.
+ * Every document carries it, so that the question "what shape is this document" can be answered
+ * from the document rather than by guessing from its contents. [seasonalCalendarFromJsonString]
+ * knows one shape and does not read it.
  */
 const val SEASONAL_CALENDAR_SCHEMA_VERSION = 1
 
@@ -204,8 +204,6 @@ private const val KEY_START = "start"
 private const val KEY_END = "end"
 private const val KEY_BEFORE = "before"
 private const val KEY_AFTER = "after"
-
-private fun MonthDay.toStorage(): String = "%02d-%02d".format(monthValue, dayOfMonth)
 
 private fun monthDayOrNull(raw: String?): MonthDay? {
     if (raw.isNullOrEmpty()) return null
@@ -223,8 +221,8 @@ fun SeasonalCalendar.toJsonString(): String = JSONObject().apply {
         windows.put(
             window.key,
             JSONObject()
-                .put(KEY_START, span.start.toStorage())
-                .put(KEY_END, span.end.toStorage()),
+                .put(KEY_START, monthDayText(span.start))
+                .put(KEY_END, monthDayText(span.end)),
         )
     }
     if (easter != EasterSpan.FACTORY) {
@@ -260,15 +258,10 @@ fun seasonalCalendarFromJsonString(raw: String?): SeasonalCalendar {
         if (window.isComputed) {
             val before = entry.optInt(KEY_BEFORE, EasterSpan.FACTORY.daysBefore)
             val after = entry.optInt(KEY_AFTER, EasterSpan.FACTORY.daysAfter)
-            easter = runCatching {
-                EasterSpan(
-                    before.coerceIn(0, EasterSpan.MAX_BEFORE),
-                    after.coerceIn(0, EasterSpan.MAX_AFTER),
-                )
-            }.getOrDefault(EasterSpan.FACTORY)
+            easter = EasterSpan(before.coerceIn(0, EasterSpan.MAX_BEFORE), after.coerceIn(0, EasterSpan.MAX_AFTER))
         } else {
-            // `optString(name, null)` is what the rest of this project reaches for and it costs a
-            // platform-type warning every time; the empty default says the same thing and does not.
+            // `optString(name, null)` costs a platform-type warning; the empty default reads as
+            // missing just the same (`monthDayOrNull` answers null for it) and does not.
             val start = monthDayOrNull(entry.optString(KEY_START, "")) ?: continue
             val end = monthDayOrNull(entry.optString(KEY_END, "")) ?: continue
             val span = CalendarSpan(start, end)

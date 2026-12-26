@@ -33,10 +33,15 @@ class UpdateCheckRateLimitTest {
     }
 
     @After
-    fun stop() {
+    fun tearDown() {
+        stopServer()
+        UpdateCheckLog.sink = savedSink
+    }
+
+    /** Stops the server of the moment, so a test can start another; the log's sink stays this test's. */
+    private fun stopServer() {
         server?.stop(0)
         server = null
-        UpdateCheckLog.sink = savedSink
     }
 
     /** A server that answers [status] with [headers], and [body], and counts the requests. */
@@ -89,8 +94,7 @@ class UpdateCheckRateLimitTest {
         for (status in listOf(429, 403)) {
             val result = check(serve(status, mapOf("Retry-After" to "60")))
             assertEquals("HTTP $status", UpdateCheckResult.Unreachable(UpdateCheckResult.Unreachable.Reason.RATE_LIMITED, now + 60_000), result)
-            stop()
-            UpdateCheckLog.sink = { log += it }
+            stopServer()
         }
     }
 
@@ -100,7 +104,7 @@ class UpdateCheckRateLimitTest {
             mapOf<String, String>(),
             mapOf("X-RateLimit-Remaining" to "12", "X-RateLimit-Reset" to "${now / 1000 + 900}"),
         ).map { headers ->
-            check(serve(403, headers)).also { stop(); UpdateCheckLog.sink = { log += it } }
+            check(serve(403, headers)).also { stopServer() }
         }
         for (r in reasons) assertEquals(UpdateCheckResult.Unreachable(UpdateCheckResult.Unreachable.Reason.SERVER_ERROR), r)
     }
@@ -120,12 +124,51 @@ class UpdateCheckRateLimitTest {
         // The button the user has just pressed asks anyway.
         check(refused, store, honourLimit = false, at = now + 300_000)
         assertEquals(2, requests.get())
-        stop()
-        UpdateCheckLog.sink = { log += it }
+        stopServer()
         // Past the moment GitHub gave, the check asks, and GitHub's answer clears the limit.
         val answered = serve(200, emptyMap(), "[]")
         assertEquals(UpdateCheckResult.UpToDate, check(answered, store, at = reset * 1000 + 1))
         assertEquals(0L, store.limitedUntil)
+    }
+
+    /**
+     * **A phone days behind waits an hour, not those days**: GitHub's reset is a moment of its own clock, three days ahead of
+     * this phone's; the limit is kept for the hour it can last at most. A moment stored farther off than that (the clock put
+     * back since) is not a limit: the check asks.
+     */
+    @Test
+    fun `a clock days behind waits at most the hour the limit lasts`() {
+        val store = Store()
+        val hour = 3_600_000L
+        val reset = now / 1000 + 3 * 86_400 + 900
+        val refused = serve(403, mapOf("X-RateLimit-Remaining" to "0", "X-RateLimit-Reset" to "$reset"))
+        assertEquals(UpdateCheckResult.Unreachable(UpdateCheckResult.Unreachable.Reason.RATE_LIMITED, now + hour), check(refused, store))
+        assertEquals(now + hour, store.limitedUntil)
+        check(refused, store)
+        assertEquals("the whole hour is the limit's", 1, requests.get())
+        check(refused, store, at = now + hour)
+        assertEquals("then it asks", 2, requests.get())
+        store.limitedUntil = now + 3 * 86_400_000L
+        check(refused, store)
+        assertEquals("a moment days away is a clock put back", 3, requests.get())
+        stopServer()
+    }
+
+    /** `Retry-After` is a length of time, whatever the phone's clock: it is waited whole, up to a day. */
+    @Test
+    fun `a Retry-After longer than an hour is waited whole, up to a day`() {
+        for ((hours, waited) in listOf(3L to 3L, 24L to 24L, 72L to 24L)) {
+            requests.set(0)
+            val store = Store()
+            val refused = serve(429, mapOf("Retry-After" to "${hours * 3600}"))
+            val until = now + waited * 3_600_000L
+            assertEquals(UpdateCheckResult.Unreachable(UpdateCheckResult.Unreachable.Reason.RATE_LIMITED, until), check(refused, store))
+            check(refused, store, at = until - 1)
+            assertEquals("$hours h: not asked before", 1, requests.get())
+            check(refused, store, at = until)
+            assertEquals("$hours h: then it asks", 2, requests.get())
+            stopServer()
+        }
     }
 
     @Test
@@ -148,9 +191,8 @@ class UpdateCheckRateLimitTest {
         val url = serve(200, mapOf("X-RateLimit-Remaining" to "57"), "[]")
         check(url)
         assertEquals(listOf("update check: up to date, HTTP 200, 57 requests left"), log)
-        stop()
+        stopServer()
         log.clear()
-        UpdateCheckLog.sink = { log += it }
         check(serve(403, mapOf("X-RateLimit-Remaining" to "0", "X-RateLimit-Reset" to "${now / 1000}")))
         assertEquals(1, log.size)
         assertTrue(log[0], log[0].startsWith("update check: turned away by GitHub's limit until ") && log[0].endsWith(", HTTP 403, 0 requests left"))

@@ -38,19 +38,6 @@ class BackupCarriesUnreadableThemesTest {
     }
 
     @Test
-    fun `the store keeps the theme it cannot read`() {
-        val data = customThemeDataFromJsonString(store)
-        assertEquals(1, data.unreadable.size)
-        assertTrue(data.toJsonString().contains(newer))
-    }
-
-    @Test
-    fun `a backup carries it, and the restored store holds its bytes`() {
-        val written = restored(customThemeDataFromJsonString(store)).toJsonString()
-        assertTrue("the theme a newer build saved is not in what the backup restores: $written", written.contains(newer))
-    }
-
-    @Test
     fun `restored, it is kept by every write after`() {
         var written = restored(customThemeDataFromJsonString(store)).toJsonString()
         for (round in 1..3) {

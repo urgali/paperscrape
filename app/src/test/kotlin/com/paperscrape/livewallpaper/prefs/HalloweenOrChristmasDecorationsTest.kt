@@ -10,7 +10,7 @@ import com.paperscrape.livewallpaper.engine.CustomThemeData
 import com.paperscrape.livewallpaper.engine.CustomThemeRegistry
 import com.paperscrape.livewallpaper.engine.DecorationExclusion
 import com.paperscrape.livewallpaper.engine.SceneCustomization
-import com.paperscrape.livewallpaper.engine.SceneObjectType
+import com.paperscrape.livewallpaper.engine.TestFiles
 import com.paperscrape.livewallpaper.engine.ThemeCatalog
 import com.paperscrape.livewallpaper.engine.customThemeEntryFromJson
 import com.paperscrape.livewallpaper.engine.defaultCustomizationFor
@@ -18,7 +18,6 @@ import com.paperscrape.livewallpaper.engine.sceneCustomizationFromJson
 import com.paperscrape.livewallpaper.engine.toJson
 import com.paperscrape.livewallpaper.engine.withChristmasLights
 import com.paperscrape.livewallpaper.ui.SettingsUiModel
-import com.paperscrape.livewallpaper.ui.snapshotEntry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -135,7 +134,7 @@ class HalloweenOrChristmasDecorationsTest {
     }
 
     /**
-     * **Each of the three moves only itself**: a store without the two newer keys reads them from the first's, the one
+     * **Each of the three moves only itself**: a store without the trees' two keys reads them from the first's, the one
      * *Christmas lights* has, so a writer of that key alone would move all three -- on a fresh install of Christmas, *Lights
      * on the buildings* turned off would take the trees' lights and the firs with it; on Autumn turned on it would light
      * them. Every switch, both ways, on a fresh store and on one holding only the single key -- its *Christmas lights* key
@@ -392,7 +391,7 @@ class HalloweenOrChristmasDecorationsTest {
         val noBuildings = empty(christmasTheme).copy(distantHouses = christmasTheme.distantHouses.copy(visible = false))
         val lights = SettingsUiModel.christmasBuildingDecoration(noBuildings.christmasBuildingLightsEnabled, noBuildings)
         assertFalse(lights.shownOn || lights.interactive)
-        assertEquals(SettingsUiModel.NEEDS_BUILDINGS_LINE, lights.needsLine)
+        assertEquals("Needs the houses, the buildings or the distant houses on in World & scene. Your choice is kept until then.", lights.needsLine)
         val lightsOnly = noBuildings.copy(christmasTreeLightsEnabled = false, christmasFirsEnabled = false)
         assertFalse("holds nothing", DecorationExclusion.christmasOn(lightsOnly))
         // A house on the mountains carries three bulbs: then the lights read as stored.
@@ -403,7 +402,6 @@ class HalloweenOrChristmasDecorationsTest {
         assertTrue(DecorationExclusion.buildingLightsHang(onTheMountains))
         assertTrue(SettingsUiModel.christmasBuildingDecoration(true, onTheMountains).shownOn)
         assertEquals("Needs the houses or the shops on in World & scene. Your choice is kept until then.", SettingsUiModel.NEEDS_HOUSES_LINE)
-        assertEquals("Needs the houses, the buildings or the distant houses on in World & scene. Your choice is kept until then.", SettingsUiModel.NEEDS_BUILDINGS_LINE)
 
         // On the store: Autumn with its houses, towers, shops and public buildings off and the buildings' lights stored on -- the Halloween
         // decorations are not held by them, and go on as soon as there is a house.
@@ -446,22 +444,11 @@ class HalloweenOrChristmasDecorationsTest {
         }
     }
 
-
     /** `ui/SeasonsScreen.kt`'s lines, trimmed, without comments: a line comment cut off, a KDoc or block comment line dropped. */
-    private fun seasonsScreenLines(): List<String> {
-        var dir: File? = File(".").absoluteFile
-        while (dir != null) {
-            for (prefix in listOf("", "app/")) {
-                val f = File(dir, "${prefix}src/main/kotlin/com/paperscrape/livewallpaper/ui/SeasonsScreen.kt")
-                if (f.isFile) {
-                    return f.readLines().map { it.trim() }
-                        .filterNot { it.startsWith("*") || it.startsWith("/*") || it.startsWith("//") }
-                        .map { it.substringBefore(" //").trim() }
-                        .filter { it.isNotEmpty() }
-                }
-            }
-            dir = dir.parentFile
-        }
-        throw AssertionError("SeasonsScreen.kt not found")
-    }
+    private fun seasonsScreenLines(): List<String> =
+        TestFiles.locate("src/main/kotlin/com/paperscrape/livewallpaper/ui/SeasonsScreen.kt").readLines()
+            .map { it.trim() }
+            .filterNot { it.startsWith("*") || it.startsWith("/*") || it.startsWith("//") }
+            .map { it.substringBefore(" //").trim() }
+            .filter { it.isNotEmpty() }
 }

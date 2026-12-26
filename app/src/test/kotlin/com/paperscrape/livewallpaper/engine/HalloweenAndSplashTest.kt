@@ -9,17 +9,17 @@ import org.junit.Test
 /**
  * The two Halloween flags, and the arithmetic the dolphin's splash is triggered from.
  *
- * **Why the flags need a test at all.** Winter and Christmas hung off one boolean for a whole
- * release, and nothing failed: each was internally consistent, and the only way to see the defect
- * was to want a snowy January without fairy lights and find it unreachable. Halloween and the
- * horror sky are the same shape of thing — a decoration layer and a palette — so the property
- * worth pinning is not that either works but that **all four combinations of the two exist, and
- * that neither reaches any of the existing seasonal flags**.
+ * **Why the flags need a test at all.** Two settings hung off one boolean each stay internally
+ * consistent, and the only way to see the coupling is to want one without the other and find it
+ * unreachable. Halloween and the horror sky are the same shape of thing — a decoration layer and a
+ * palette — so the property worth pinning is not that either works but that **all four
+ * combinations of the two exist, and that neither reaches any of the other seasonal flags**.
  *
  * **Why the splash needs one.** Its trigger is derived from the leap's own phase rather than
  * remembered between frames, which is the whole reason it survives a surface change and a resume
  * mid-leap. That derivation is a piece of arithmetic with an off-by-a-half in it, and an off-by-a-
- * half puts the splash at the top of the arc instead of at the water.
+ * half puts the splash at the top of the arc instead of at the water. The tests below call the
+ * renderer's own [PaperRenderer.splashProgressAt] on the leap's cycle read as `drawDolphin` reads it.
  */
 class HalloweenAndSplashTest {
 
@@ -137,17 +137,17 @@ class HalloweenAndSplashTest {
         assertFalse(restored.horrorSkyEnabled)
     }
 
-    // --- The horror sky's own colours ----------------------------------------------------------
+    // --- The carved face, and the horror sky's own colours ------------------------------------
 
     /**
      * The carved face is drawn **only** while the flag is on, and off the same switch that strips
      * the tree crowns.
      *
-     * v4.17 added `pumpkin_face` without adding a setting for it: `halloweenEnabled` already
-     * existed, was already per-theme and was already in the backups. That is only true while the
-     * blit stays inside that branch -- a face drawn unconditionally would be a pumpkin that is
-     * always a lantern and a flag that no longer says what it says. Read off the renderer rather
-     * than asserted about a constant, because the property is where the call sits.
+     * `pumpkin_face` has no setting of its own: `halloweenEnabled`, per theme and in the backups,
+     * is its setting. That holds only while the blit stays inside that branch -- a face drawn
+     * unconditionally would be a pumpkin that is always a lantern and a flag that no longer says
+     * what it says. Read off the renderer rather than asserted about a constant, because the
+     * property is where the call sits.
      */
     @Test
     fun `the carved face is drawn only under the halloween flag`() {
@@ -184,8 +184,8 @@ class HalloweenAndSplashTest {
     @Test
     fun `the horror sky is dark overhead and warm at the horizon at every hour`() {
         for (lift in listOf(0f, 0.25f, 0.5f, 0.75f, 1f)) {
-            val top = blend(PaperRenderer.HORROR_SKY_TOP_NIGHT, PaperRenderer.HORROR_SKY_TOP_DAY, lift)
-            val low = blend(PaperRenderer.HORROR_SKY_LOW_NIGHT, PaperRenderer.HORROR_SKY_LOW_DAY, lift)
+            val top = SkyGradient.horrorTop(lift)
+            val low = SkyGradient.horrorBottom(lift)
             assertTrue("the top of the horror sky must stay near black at lift=$lift", luminance(top) < 0.14f)
             assertTrue("the horizon must stay bright at lift=$lift", luminance(low) > 0.25f)
             assertTrue(
@@ -197,8 +197,8 @@ class HalloweenAndSplashTest {
 
     @Test
     fun `the horror sky still changes across a day`() {
-        val night = blend(PaperRenderer.HORROR_SKY_LOW_NIGHT, PaperRenderer.HORROR_SKY_LOW_DAY, 0f)
-        val day = blend(PaperRenderer.HORROR_SKY_LOW_NIGHT, PaperRenderer.HORROR_SKY_LOW_DAY, 1f)
+        val night = SkyGradient.horrorBottom(0f)
+        val day = SkyGradient.horrorBottom(1f)
         assertNotEquals(
             "a sky that never changed would stop the sun and the moon meaning anything",
             night, day,
@@ -207,32 +207,20 @@ class HalloweenAndSplashTest {
 
     // --- The splash trigger --------------------------------------------------------------------
 
-    /** The renderer's own expression, restated: the leap angle as a position in a 0..1 cycle. */
-    private fun cyclePosition(seconds: Float, phase: Float): Float {
-        val rate = PaperRenderer.DOLPHIN_LEAP_RATE / PaperRenderer.TWO_PI
-        val offset = phase * 6.28f / PaperRenderer.TWO_PI
-        return ((seconds * rate + offset) % 1.0).toFloat()
-    }
+    /** The leap's place in its 0..1 cycle at [seconds], read with the same [SceneTime.cycle] call as `drawDolphin`. */
+    private fun cyclePosition(seconds: Float, phase: Float): Float =
+        SceneTime(seconds.toDouble()).cycle(
+            PaperRenderer.DOLPHIN_LEAP_RATE / PaperRenderer.TWO_PI,
+            phase * 6.28f / PaperRenderer.TWO_PI,
+        )
 
+    /** The leap's height as `drawDolphin` reads it: above zero, the body is out of the water. */
     private fun arc(seconds: Float, phase: Float): Float =
-        kotlin.math.sin(seconds * PaperRenderer.DOLPHIN_LEAP_RATE + phase * 6.28f)
+        SceneTime(seconds.toDouble()).sinAt(PaperRenderer.DOLPHIN_LEAP_RATE, phase * 6.28f)
 
-    private fun splashProgress(seconds: Float, phase: Float): Float? {
-        val since = cyclePosition(seconds, phase) - 0.5f
-        if (since < 0f || since >= PaperRenderer.SPLASH_WINDOW_CYCLES) return null
-        return since / PaperRenderer.SPLASH_WINDOW_CYCLES
-    }
-
-    /** The renderer's own `when`, restated. */
-    private fun splashProgressBoth(seconds: Float, phase: Float): Float? {
-        val u = cyclePosition(seconds, phase)
-        val w = PaperRenderer.SPLASH_WINDOW_CYCLES
-        return when {
-            u < w -> u / w
-            u >= 0.5f && u < 0.5f + w -> (u - 0.5f) / w
-            else -> null
-        }
-    }
+    /** The renderer's splash at [seconds]: 0..1 inside a window, below zero (no splash drawn) outside both. */
+    private fun splash(seconds: Float, phase: Float): Float =
+        PaperRenderer.splashProgressAt(cyclePosition(seconds, phase))
 
     @Test
     fun `the splash fires on the way out as well as on the way back in`() {
@@ -248,7 +236,7 @@ class HalloweenAndSplashTest {
             if (above != previousAbove) {
                 assertTrue(
                     "a splash must be showing at every crossing of the surface",
-                    splashProgressBoth(t, phase) != null,
+                    splash(t, phase) >= 0f,
                 )
                 if (above) exits++ else entries++
             }
@@ -268,8 +256,8 @@ class HalloweenAndSplashTest {
         var lastProgress = -1f
         var t = 0f
         while (t < period) {
-            val progress = splashProgressBoth(t, phase)
-            if (progress != null) {
+            val progress = splash(t, phase)
+            if (progress >= 0f) {
                 if (!showing) windows++
                 showing = true
                 assertTrue("progress runs forwards inside one window", progress > lastProgress)
@@ -302,79 +290,13 @@ class HalloweenAndSplashTest {
             val u = cyclePosition(t, phase)
             val insideWindow = u < w || (u >= 0.5f && u < 0.5f + w)
             if (!insideWindow) {
-                assertEquals(
+                assertTrue(
                     "the splash must not follow the animal across the lake",
-                    null, splashProgressBoth(t, phase),
+                    PaperRenderer.splashProgressAt(u) < 0f,
                 )
             }
             t += 0.003f
         }
-    }
-
-    @Test
-    fun `the splash window opens exactly where the dolphin meets the water`() {
-        // The leap is drawn while `arc` is positive. The frame before the window opens must still
-        // be above water, and the frame the window opens on must be the first one below it.
-        val phase = 0.31f
-        val period = PaperRenderer.TWO_PI / PaperRenderer.DOLPHIN_LEAP_RATE
-        val step = period / 4000f
-        var previousAbove = false
-        var crossings = 0
-        var t = 0f
-        while (t < period * 2f) {
-            val above = arc(t, phase) > 0f
-            if (previousAbove && !above) {
-                crossings++
-                assertTrue(
-                    "the splash must be showing at the instant the animal goes back under",
-                    splashProgress(t, phase) != null,
-                )
-            }
-            previousAbove = above
-            t += step
-        }
-        assertEquals("two re-entries in two periods", 2, crossings)
-    }
-
-    @Test
-    fun `the splash is never drawn while the dolphin is still out of the water`() {
-        for (phase in listOf(0f, 0.17f, 0.5f, 0.83f, 1f)) {
-            var t = 0f
-            while (t < 40f) {
-                if (arc(t, phase) > 0f) {
-                    assertEquals(
-                        "a splash while the animal is airborne would read as a second object",
-                        null, splashProgress(t, phase),
-                    )
-                }
-                t += 0.01f
-            }
-        }
-    }
-
-    @Test
-    fun `the splash runs once per leap and fades out`() {
-        val phase = 0.62f
-        val period = PaperRenderer.TWO_PI / PaperRenderer.DOLPHIN_LEAP_RATE
-        var windows = 0
-        var showing = false
-        var lastProgress = -1f
-        var t = 0f
-        while (t < period) {
-            val progress = splashProgress(t, phase)
-            if (progress != null) {
-                if (!showing) windows++
-                showing = true
-                assertTrue("progress must run forwards inside one window", progress > lastProgress)
-                lastProgress = progress
-                assertTrue(progress in 0f..1f)
-            } else {
-                showing = false
-                lastProgress = -1f
-            }
-            t += 0.002f
-        }
-        assertEquals("exactly one splash per leap", 1, windows)
     }
 
     @Test
@@ -399,11 +321,4 @@ class HalloweenAndSplashTest {
     private fun green(c: Int) = (c ushr 8) and 0xFF
     private fun blue(c: Int) = c and 0xFF
     private fun luminance(c: Int) = (0.299f * red(c) + 0.587f * green(c) + 0.114f * blue(c)) / 255f
-    private fun blend(from: Int, to: Int, t: Float): Int {
-        fun mix(a: Int, b: Int) = (a + (b - a) * t).toInt().coerceIn(0, 255)
-        return (0xFF shl 24) or
-            (mix(red(from), red(to)) shl 16) or
-            (mix(green(from), green(to)) shl 8) or
-            mix(blue(from), blue(to))
-    }
 }

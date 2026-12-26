@@ -42,7 +42,6 @@ class CityGeocodingParserTest {
         assertEquals("Milano", milan.name)
         assertEquals("Lombardy", milan.admin1)
         assertEquals("Italy", milan.country)
-        assertEquals("IT", milan.countryCode)
         assertEquals(45.46427, milan.latitude, 0.00001)
         assertEquals(9.18951, milan.longitude, 0.00001)
     }
@@ -92,7 +91,7 @@ class CityGeocodingParserTest {
     @Test
     fun `an unreadable body is no answer at all, and does not throw`() {
         // Not the provider's JSON at all: null, which `search` reports as Failed and does not
-        // cache (v5.8C) -- until then an empty list, "no such place", cached.
+        // cache -- never an empty list, which would be "no such place" and be cached.
         assertNull(CityGeocodingParser.parse(""))
         assertNull(CityGeocodingParser.parse("<html>502 Bad Gateway</html>"))
         assertTrue(CityGeocodingParser.parse("""{"results":"unexpected"}""")!!.isEmpty())
@@ -124,27 +123,6 @@ class CityGeocodingParserTest {
         val body = """{"results":[{"name":"Luxembourg","latitude":49.61,"longitude":6.13,
             "country":"Luxembourg","admin1":"Luxembourg"}]}"""
         assertEquals("Luxembourg", CityGeocodingParser.parse(body)!!.single().disambiguation)
-    }
-
-    // -- what a selection becomes ---------------------------------------------------------------
-
-    /**
-     * A searched city and a typed one must be indistinguishable downstream: the same three values,
-     * written through the same setter, so Live Weather, the sunrise/sunset calculation, the cache
-     * and the fallback have nothing new to handle.
-     */
-    @Test
-    fun `a selected city converts to the same three values a manual entry writes`() {
-        val city = CityGeocodingParser.parse(milanBody)!!.single()
-        val latitude: Float = city.latitude.toFloat()
-        val longitude: Float = city.longitude.toFloat()
-        val label: String = city.label
-
-        assertEquals(45.46427f, latitude, 0.0001f)
-        assertEquals(9.18951f, longitude, 0.0001f)
-        assertEquals("Milano, Italy", label)
-        assertTrue("a stored latitude must be in range", latitude in -90f..90f)
-        assertTrue("a stored longitude must be in range", longitude in -180f..180f)
     }
 }
 

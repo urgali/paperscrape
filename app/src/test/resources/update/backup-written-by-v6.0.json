@@ -1,0 +1,4083 @@
+{
+  "settings": {
+    "paperGrain": false,
+    "syncWithRealTime": false,
+    "updateNotificationsEnabled": true,
+    "automaticUpdateCheckEnabled": true,
+    "themeId": "autumn",
+    "parallaxStrength": 1.600000023841858,
+    "scrollSpeed": 0.30000001192092896,
+    "liveWeatherApiKey": "",
+    "fixedHour": 7.5,
+    "scrollBackground": true,
+    "swipeScroll": true,
+    "customLocationLabel": "Roma",
+    "liveWeatherEnabled": false,
+    "customLocationLongitude": 12.496399879455566,
+    "weatherApiComApiKey": "",
+    "useCustomLocation": true,
+    "useLocationForSunTimes": false,
+    "customLocationLatitude": 41.902801513671875,
+    "weatherProviderId": "open_meteo",
+    "autoThemeByDate": false,
+    "openWeatherApiKey": "",
+    "deviceLocationKind": "network"
+  },
+  "createdAtMillis": 1766000000000,
+  "schemaVersion": 1,
+  "customThemeSchemaVersion": 5,
+  "kind": "paperscrape-app-backup",
+  "themeCustomizations": {
+    "halloween": {
+      "hillsColorDay": -9741764,
+      "hillsAutoMode": "manual",
+      "rainToSnowEnabled": false,
+      "placesVisible": true,
+      "snowmen": {
+        "colorDay2": -1379334,
+        "visible": false,
+        "colorDay1": -525572,
+        "density": 0.5,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -5327688,
+        "colorNight2": -6576208
+      },
+      "shopHoursEnabled": false,
+      "trees": {
+        "colorDay2": -12607893,
+        "visible": true,
+        "colorDay1": -7691684,
+        "density": 0.6499999761581421,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -12629462,
+        "colorNight2": -14398924
+      },
+      "towerCloseHour": 20,
+      "precipitation": {
+        "intensity": 0.5,
+        "visible": false,
+        "rainColorDay": -8408096,
+        "snowColorDay": -1,
+        "rainAutoMode": "manual",
+        "snowAutoMode": "manual",
+        "snowColorNight": -4668208,
+        "thunderstorm": false,
+        "type": "RAIN",
+        "rainColorNight": -12624776
+      },
+      "pumpkins": {
+        "colorDay2": -3053025,
+        "visible": true,
+        "colorDay1": -1540050,
+        "density": 0.699999988079071,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -6530529,
+        "colorNight2": -7715051
+      },
+      "santaEnabled": false,
+      "parasols": {
+        "colorDay2": -525572,
+        "visible": false,
+        "colorDay1": -36797,
+        "density": 0.6499999761581421,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -4894674,
+        "colorNight2": -5327688
+      },
+      "houses": {
+        "colorDay2": -1452345,
+        "visible": true,
+        "colorDay1": -792880,
+        "density": 0.6499999761581421,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -9740462,
+        "colorNight2": -10728891
+      },
+      "fireworksEnabled": false,
+      "businessCloseHour": 20,
+      "towerOpenHour": 9,
+      "gifts": {
+        "colorDay2": -11563073,
+        "visible": false,
+        "colorDay1": -4111301,
+        "density": 0.5,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -8770778,
+        "colorNight2": -13410691
+      },
+      "sky": {
+        "sunCloudHeight": 0.41999998688697815,
+        "colorDayLow": -1526664,
+        "colorNightLow": -14019536,
+        "autoModeLow": "manual",
+        "colorSunsetLow": -2065874,
+        "colorDayHigh": -9807226,
+        "autoModeHigh": "manual",
+        "colorSunriseLow": -2520502,
+        "colorNightHigh": -15594980
+      },
+      "halloweenEnabled": true,
+      "publicHoursEnabled": false,
+      "businessOpenHour": 9,
+      "horrorSkyEnabled": true,
+      "hillsColorNight": -14410710,
+      "christmasFirsEnabled": false,
+      "carsNightDensity": 1,
+      "bunnies": {
+        "colorDay2": -1518140,
+        "visible": false,
+        "colorDay1": -528410,
+        "density": 0.5,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -5265508,
+        "colorNight2": -6517897
+      },
+      "cars": {
+        "colorDay2": -9459492,
+        "visible": true,
+        "colorDay1": -874918,
+        "density": 1,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -4889315,
+        "colorNight2": -12751980
+      },
+      "rainbow": {
+        "visible": false,
+        "opacity": 0.800000011920929
+      },
+      "moon": {
+        "visible": true,
+        "color": -793920,
+        "realisticPhases": true
+      },
+      "peopleNightDensity": 1,
+      "hillsVariation": 1,
+      "halloweenDecorationsEnabled": true,
+      "headlessHorsemanEnabled": true,
+      "winterClothes": false,
+      "buildings": {
+        "colorDay2": -5739972,
+        "visible": true,
+        "colorDay1": -9545088,
+        "density": 0.6499999761581421,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -12766135,
+        "colorNight2": -11060438
+      },
+      "penguins": {
+        "colorDay2": -12960185,
+        "visible": false,
+        "colorDay1": -13749960,
+        "density": 0.5,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -15066080,
+        "colorNight2": -14473685
+      },
+      "shops": {
+        "colorDay2": -1452345,
+        "visible": true,
+        "colorDay1": -792880,
+        "density": 1,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -9740462,
+        "colorNight2": -10728891
+      },
+      "easterEggs": {
+        "colorDay2": -5842712,
+        "visible": false,
+        "colorDay1": -1530172,
+        "density": 0.5,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -6526334,
+        "colorNight2": -9792608
+      },
+      "mountainsFront": {
+        "visible": true,
+        "density": 0.5,
+        "autoMode": "manual",
+        "colorDay": -11751556,
+        "colorNight": -5651784
+      },
+      "lake": {
+        "visible": false,
+        "sailboatsDensity": 0.30000001192092896,
+        "dolphinsDensity": 0.30000001192092896,
+        "sailboatsVisible": true,
+        "autoMode": "manual",
+        "colorDay": -13653800,
+        "dolphinsVisible": true,
+        "colorNight": -14726564,
+        "height": 0.33000001311302185
+      },
+      "parkedCars": true,
+      "snowPiles": 0,
+      "stillMoonEnabled": true,
+      "shopsVisible": true,
+      "bloodRainEnabled": true,
+      "publicsVisible": true,
+      "publicCloseHour": 20,
+      "clouds": {
+        "visible": true,
+        "density": 0.4000000059604645,
+        "autoMode": "manual",
+        "colorDay": -1,
+        "colorNight": -11905688
+      },
+      "birds": {
+        "visible": true,
+        "density": 0.5,
+        "nightBirds": false,
+        "colors": [
+          {
+            "color": -1,
+            "weight": 0.4000000059604645
+          },
+          {
+            "color": -13749700,
+            "weight": 0.30000001192092896
+          },
+          {
+            "color": -1550769,
+            "weight": 0.15000000596046448
+          },
+          {
+            "color": -11563073,
+            "weight": 0.15000000596046448
+          }
+        ]
+      },
+      "laughingMoonEnabled": true,
+      "nightSkyByDayEnabled": false,
+      "sun": {
+        "visible": true,
+        "color": -15253
+      },
+      "businessHoursEnabled": false,
+      "palmsInsteadOfTrees": false,
+      "publics": {
+        "colorDay2": -4015920,
+        "visible": true,
+        "colorDay1": -5258543,
+        "density": 1,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -12168354,
+        "colorNight2": -11186848
+      },
+      "fallColorsEnabled": false,
+      "keepRoad": false,
+      "shopCloseHour": 20,
+      "leafPiles": 0,
+      "shopOpenHour": 9,
+      "mountainsBack": {
+        "visible": true,
+        "density": 0.5,
+        "autoMode": "manual",
+        "colorDay": -12677272,
+        "colorNight": -7362916
+      },
+      "christmasTreeLightsEnabled": false,
+      "publicOpenHour": 9,
+      "stars": {
+        "amount": 0.6200000047683716,
+        "visible": true,
+        "density": 1,
+        "shooting": true
+      },
+      "people": {
+        "colorDay2": 0,
+        "visible": true,
+        "colorDay1": 0,
+        "density": 1,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": 0,
+        "colorNight2": 0
+      },
+      "winterColorsEnabled": false,
+      "palmsEnabled": true,
+      "towerHoursEnabled": false,
+      "flowersEnabled": false,
+      "distantHouses": {
+        "visible": false,
+        "density": 0.5,
+        "coloursFromHouses": true,
+        "colours": {
+          "colorDay2": -4214362,
+          "visible": true,
+          "colorDay1": -3686995,
+          "density": 1,
+          "autoMode2": "manual",
+          "autoMode1": "manual",
+          "colorNight1": -10990013,
+          "colorNight2": -11846343
+        }
+      },
+      "scarecrows": {
+        "colorDay2": 0,
+        "visible": true,
+        "colorDay1": 0,
+        "density": 0.5,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": 0,
+        "colorNight2": 0
+      },
+      "christmasDecorationsEnabled": false
+    },
+    "autumn": {
+      "hillsColorDay": -3572931,
+      "hillsAutoMode": "manual",
+      "rainToSnowEnabled": false,
+      "placesVisible": true,
+      "snowmen": {
+        "colorDay2": -1379334,
+        "visible": false,
+        "colorDay1": -525572,
+        "density": 0.5,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -5327688,
+        "colorNight2": -6576208
+      },
+      "shopHoursEnabled": false,
+      "trees": {
+        "colorDay2": -12607893,
+        "visible": true,
+        "colorDay1": -7691684,
+        "density": 0.4000000059604645,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -12629462,
+        "colorNight2": -14398924
+      },
+      "towerCloseHour": 20,
+      "precipitation": {
+        "intensity": 0.5,
+        "visible": false,
+        "rainColorDay": -8408096,
+        "snowColorDay": -1,
+        "rainAutoMode": "manual",
+        "snowAutoMode": "manual",
+        "snowColorNight": -4668208,
+        "thunderstorm": false,
+        "type": "RAIN",
+        "rainColorNight": -12624776
+      },
+      "pumpkins": {
+        "colorDay2": -3053025,
+        "visible": true,
+        "colorDay1": -1540050,
+        "density": 0.3499999940395355,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -6530529,
+        "colorNight2": -7715051
+      },
+      "santaEnabled": false,
+      "parasols": {
+        "colorDay2": -525572,
+        "visible": false,
+        "colorDay1": -36797,
+        "density": 0.6499999761581421,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -4894674,
+        "colorNight2": -5327688
+      },
+      "houses": {
+        "colorDay2": -1452345,
+        "visible": true,
+        "colorDay1": -792880,
+        "density": 0.6499999761581421,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -9740462,
+        "colorNight2": -10728891
+      },
+      "fireworksEnabled": false,
+      "businessCloseHour": 20,
+      "towerOpenHour": 9,
+      "gifts": {
+        "colorDay2": -11563073,
+        "visible": false,
+        "colorDay1": -4111301,
+        "density": 0.5,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -8770778,
+        "colorNight2": -13410691
+      },
+      "sky": {
+        "sunCloudHeight": 0.41999998688697815,
+        "colorDayLow": -1645880,
+        "colorNightLow": -14474706,
+        "autoModeLow": "manual",
+        "colorSunsetLow": -1527460,
+        "colorDayHigh": -6307111,
+        "autoModeHigh": "manual",
+        "colorSunriseLow": -599640,
+        "colorNightHigh": -15394785
+      },
+      "halloweenEnabled": true,
+      "publicHoursEnabled": false,
+      "businessOpenHour": 9,
+      "horrorSkyEnabled": false,
+      "hillsColorNight": -12963290,
+      "christmasFirsEnabled": false,
+      "carsNightDensity": 1,
+      "bunnies": {
+        "colorDay2": -1518140,
+        "visible": false,
+        "colorDay1": -528410,
+        "density": 0.5,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -5265508,
+        "colorNight2": -6517897
+      },
+      "cars": {
+        "colorDay2": -9459492,
+        "visible": true,
+        "colorDay1": -874918,
+        "density": 1,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -4889315,
+        "colorNight2": -12751980
+      },
+      "rainbow": {
+        "visible": false,
+        "opacity": 0.800000011920929
+      },
+      "moon": {
+        "visible": true,
+        "color": -1448744,
+        "realisticPhases": true
+      },
+      "peopleNightDensity": 1,
+      "hillsVariation": 0.699999988079071,
+      "halloweenDecorationsEnabled": false,
+      "headlessHorsemanEnabled": false,
+      "winterClothes": true,
+      "buildings": {
+        "colorDay2": -2314118,
+        "visible": true,
+        "colorDay1": -6664646,
+        "density": 0.6499999761581421,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -11522263,
+        "colorNight2": -9544890
+      },
+      "penguins": {
+        "colorDay2": -12960185,
+        "visible": false,
+        "colorDay1": -13749960,
+        "density": 0.5,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -15066080,
+        "colorNight2": -14473685
+      },
+      "shops": {
+        "colorDay2": -1452345,
+        "visible": true,
+        "colorDay1": -792880,
+        "density": 1,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -9740462,
+        "colorNight2": -10728891
+      },
+      "easterEggs": {
+        "colorDay2": -5842712,
+        "visible": false,
+        "colorDay1": -1530172,
+        "density": 0.5,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -6526334,
+        "colorNight2": -9792608
+      },
+      "mountainsFront": {
+        "visible": true,
+        "density": 0.5,
+        "autoMode": "manual",
+        "colorDay": -11751556,
+        "colorNight": -5651784
+      },
+      "lake": {
+        "visible": false,
+        "sailboatsDensity": 0.30000001192092896,
+        "dolphinsDensity": 0.30000001192092896,
+        "sailboatsVisible": true,
+        "autoMode": "manual",
+        "colorDay": -13653800,
+        "dolphinsVisible": true,
+        "colorNight": -14726564,
+        "height": 0.33000001311302185
+      },
+      "parkedCars": true,
+      "snowPiles": 0,
+      "stillMoonEnabled": false,
+      "shopsVisible": false,
+      "bloodRainEnabled": false,
+      "publicsVisible": true,
+      "publicCloseHour": 20,
+      "clouds": {
+        "visible": true,
+        "density": 0.4000000059604645,
+        "autoMode": "manual",
+        "colorDay": -1,
+        "colorNight": -11905688
+      },
+      "birds": {
+        "visible": true,
+        "density": 0.5,
+        "nightBirds": false,
+        "colors": [
+          {
+            "color": -1,
+            "weight": 0.4000000059604645
+          },
+          {
+            "color": -13749700,
+            "weight": 0.30000001192092896
+          },
+          {
+            "color": -1550769,
+            "weight": 0.15000000596046448
+          },
+          {
+            "color": -11563073,
+            "weight": 0.15000000596046448
+          }
+        ]
+      },
+      "laughingMoonEnabled": true,
+      "nightSkyByDayEnabled": false,
+      "sun": {
+        "visible": true,
+        "color": -9056
+      },
+      "businessHoursEnabled": false,
+      "palmsInsteadOfTrees": false,
+      "publics": {
+        "colorDay2": -4015920,
+        "visible": true,
+        "colorDay1": -5258543,
+        "density": 1,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -12168354,
+        "colorNight2": -11186848
+      },
+      "fallColorsEnabled": true,
+      "keepRoad": false,
+      "shopCloseHour": 20,
+      "leafPiles": 0,
+      "shopOpenHour": 9,
+      "mountainsBack": {
+        "visible": true,
+        "density": 0.5,
+        "autoMode": "manual",
+        "colorDay": -12677272,
+        "colorNight": -7362916
+      },
+      "christmasTreeLightsEnabled": false,
+      "publicOpenHour": 9,
+      "stars": {
+        "amount": 0.6200000047683716,
+        "visible": true,
+        "density": 1,
+        "shooting": true
+      },
+      "people": {
+        "colorDay2": 0,
+        "visible": true,
+        "colorDay1": 0,
+        "density": 1,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": 0,
+        "colorNight2": 0
+      },
+      "winterColorsEnabled": false,
+      "palmsEnabled": true,
+      "towerHoursEnabled": false,
+      "flowersEnabled": false,
+      "distantHouses": {
+        "visible": false,
+        "density": 0.6000000238418579,
+        "coloursFromHouses": true,
+        "colours": {
+          "colorDay2": -4214362,
+          "visible": true,
+          "colorDay1": -3686995,
+          "density": 1,
+          "autoMode2": "manual",
+          "autoMode1": "manual",
+          "colorNight1": -10990013,
+          "colorNight2": -11846343
+        }
+      },
+      "scarecrows": {
+        "colorDay2": 0,
+        "visible": false,
+        "colorDay1": 0,
+        "density": 0.5,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": 0,
+        "colorNight2": 0
+      },
+      "christmasDecorationsEnabled": false
+    }
+  },
+  "customThemes": [
+    {
+      "layout": {
+        "cars": [
+          {
+            "speedFraction": 0.07500000298023224,
+            "color": -2068422,
+            "laneYFraction": 0.7820000052452087,
+            "startDelaySeconds": 0.30000001192092896,
+            "reverse": false,
+            "type": "PLAIN"
+          },
+          {
+            "speedFraction": 0.06485507637262344,
+            "color": -2068422,
+            "laneYFraction": 0.7540000081062317,
+            "startDelaySeconds": 0.30000001192092896,
+            "reverse": true,
+            "type": "POLICE"
+          },
+          {
+            "speedFraction": 0.07500000298023224,
+            "color": -2068422,
+            "laneYFraction": 0.7820000052452087,
+            "startDelaySeconds": 0.6200000047683716,
+            "reverse": false,
+            "type": "FIRE_TRUCK"
+          },
+          {
+            "speedFraction": 0.06485507637262344,
+            "color": -2068422,
+            "laneYFraction": 0.7540000081062317,
+            "startDelaySeconds": 0.6200000047683716,
+            "reverse": true,
+            "type": "PLAIN"
+          },
+          {
+            "speedFraction": 0.07500000298023224,
+            "color": -2068422,
+            "laneYFraction": 0.7820000052452087,
+            "startDelaySeconds": 0.9399999976158142,
+            "reverse": false,
+            "type": "PLAIN"
+          },
+          {
+            "speedFraction": 0.06485507637262344,
+            "color": -2068422,
+            "laneYFraction": 0.7540000081062317,
+            "startDelaySeconds": 0.9399999976158142,
+            "reverse": true,
+            "type": "PLAIN"
+          },
+          {
+            "speedFraction": 0.07500000298023224,
+            "color": -2068422,
+            "laneYFraction": 0.7820000052452087,
+            "startDelaySeconds": 1.2599999904632568,
+            "reverse": false,
+            "type": "PLAIN"
+          },
+          {
+            "speedFraction": 0.06485507637262344,
+            "color": -2068422,
+            "laneYFraction": 0.7540000081062317,
+            "startDelaySeconds": 1.2599999904632568,
+            "reverse": true,
+            "type": "TAXI"
+          },
+          {
+            "speedFraction": 0.07500000298023224,
+            "color": -2068422,
+            "laneYFraction": 0.7820000052452087,
+            "startDelaySeconds": 1.5799999237060547,
+            "reverse": false,
+            "type": "PLAIN"
+          },
+          {
+            "speedFraction": 0.06485507637262344,
+            "color": -2068422,
+            "laneYFraction": 0.7540000081062317,
+            "startDelaySeconds": 1.5799999237060547,
+            "reverse": true,
+            "type": "PLAIN"
+          }
+        ],
+        "densityScheme": 2,
+        "staticObjects": [
+          {
+            "tileFractionX": 0.05295628309249878,
+            "silhouette": 1,
+            "scale": 0.9826762676239014,
+            "depthFraction": 0,
+            "type": "SKYSCRAPER"
+          },
+          {
+            "tileFractionX": 0.16639375686645508,
+            "silhouette": 0,
+            "scale": 1.052922248840332,
+            "depthFraction": 0.08888889104127884,
+            "type": "SKYSCRAPER"
+          },
+          {
+            "tileFractionX": 0.23214343190193176,
+            "silhouette": 1,
+            "scale": 0.9792602062225342,
+            "depthFraction": 0.17777778208255768,
+            "type": "SKYSCRAPER"
+          },
+          {
+            "tileFractionX": 0.3701750338077545,
+            "silhouette": 0,
+            "scale": 0.9709591269493103,
+            "depthFraction": 0.2666666805744171,
+            "type": "SKYSCRAPER"
+          },
+          {
+            "tileFractionX": 0.7250000238418579,
+            "silhouette": 0,
+            "scale": 1.0737351179122925,
+            "depthFraction": 0.35555556416511536,
+            "type": "SKYSCRAPER"
+          },
+          {
+            "tileFractionX": 0.4050000011920929,
+            "silhouette": 0,
+            "scale": 1.0330543518066406,
+            "depthFraction": 0.444444477558136,
+            "type": "SKYSCRAPER"
+          },
+          {
+            "tileFractionX": 0.6404668688774109,
+            "silhouette": 0,
+            "scale": 0.9988217949867249,
+            "depthFraction": 0.15000000596046448,
+            "type": "SKYSCRAPER"
+          },
+          {
+            "tileFractionX": 0.004999999888241291,
+            "silhouette": 0,
+            "scale": 1.036285161972046,
+            "depthFraction": 0.6222222447395325,
+            "type": "SKYSCRAPER"
+          },
+          {
+            "tileFractionX": 0.16500000655651093,
+            "silhouette": 0,
+            "scale": 1.0462672710418701,
+            "depthFraction": 0.7111111283302307,
+            "type": "SKYSCRAPER"
+          },
+          {
+            "tileFractionX": 0.5649999976158142,
+            "silhouette": 1,
+            "scale": 0.9319038987159729,
+            "depthFraction": 0.800000011920929,
+            "type": "SKYSCRAPER"
+          },
+          {
+            "tileFractionX": 0.0375373400747776,
+            "silhouette": 7,
+            "scale": 1.0744597911834717,
+            "depthFraction": 0.2800000011920929,
+            "type": "HOUSE"
+          },
+          {
+            "tileFractionX": 0.12888804078102112,
+            "silhouette": 6,
+            "scale": 0.9405272603034973,
+            "depthFraction": 0.6200000047683716,
+            "type": "HOUSE"
+          },
+          {
+            "tileFractionX": 0.2839879095554352,
+            "silhouette": 8,
+            "scale": 0.9707786440849304,
+            "depthFraction": 0.32999998331069946,
+            "type": "HOUSE"
+          },
+          {
+            "tileFractionX": 0.33845192193984985,
+            "silhouette": 9,
+            "scale": 0.9957112669944763,
+            "depthFraction": 0.7024999856948853,
+            "type": "HOUSE"
+          },
+          {
+            "tileFractionX": 0.464175820350647,
+            "silhouette": 4,
+            "scale": 0.9573776125907898,
+            "depthFraction": 0.3799999952316284,
+            "type": "HOUSE"
+          },
+          {
+            "tileFractionX": 0.5206937193870544,
+            "silhouette": 3,
+            "scale": 1.0574512481689453,
+            "depthFraction": 0.7849999666213989,
+            "type": "HOUSE"
+          },
+          {
+            "tileFractionX": 0.6191186308860779,
+            "silhouette": 2,
+            "scale": 1.06210458278656,
+            "depthFraction": 0.4300000071525574,
+            "type": "HOUSE"
+          },
+          {
+            "tileFractionX": 0.7600656747817993,
+            "silhouette": 0,
+            "scale": 0.9958789944648743,
+            "depthFraction": 0.8675000071525574,
+            "type": "HOUSE"
+          },
+          {
+            "tileFractionX": 0.821475088596344,
+            "silhouette": 1,
+            "scale": 1.05925452709198,
+            "depthFraction": 0.47999998927116394,
+            "type": "HOUSE"
+          },
+          {
+            "tileFractionX": 0.9289723038673401,
+            "silhouette": 5,
+            "scale": 0.9437391757965088,
+            "depthFraction": 0.949999988079071,
+            "type": "HOUSE"
+          },
+          {
+            "tileFractionX": 0.08230344206094742,
+            "silhouette": -1,
+            "scale": 0.9250979423522949,
+            "depthFraction": 0.18000000715255737,
+            "type": "TREE"
+          },
+          {
+            "tileFractionX": 0.150909423828125,
+            "silhouette": -1,
+            "scale": 0.9527367353439331,
+            "depthFraction": 0.2711111307144165,
+            "type": "TREE"
+          },
+          {
+            "tileFractionX": 0.2193766087293625,
+            "silhouette": -1,
+            "scale": 1.0692228078842163,
+            "depthFraction": 0.36222222447395325,
+            "type": "TREE"
+          },
+          {
+            "tileFractionX": 0.3446502983570099,
+            "silhouette": -1,
+            "scale": 0.9364413022994995,
+            "depthFraction": 0.4533333480358124,
+            "type": "TREE"
+          },
+          {
+            "tileFractionX": 0.4721669852733612,
+            "silhouette": -1,
+            "scale": 0.9688863158226013,
+            "depthFraction": 0.5444444417953491,
+            "type": "TREE"
+          },
+          {
+            "tileFractionX": 0.5527933239936829,
+            "silhouette": -1,
+            "scale": 0.935742974281311,
+            "depthFraction": 0.635555624961853,
+            "type": "TREE"
+          },
+          {
+            "tileFractionX": 0.6170323491096497,
+            "silhouette": -1,
+            "scale": 1.0038455724716187,
+            "depthFraction": 0.7266666889190674,
+            "type": "TREE"
+          },
+          {
+            "tileFractionX": 0.844367265701294,
+            "silhouette": -1,
+            "scale": 1.0771377086639404,
+            "depthFraction": 0.8177778124809265,
+            "type": "TREE"
+          },
+          {
+            "tileFractionX": 0.8701608180999756,
+            "silhouette": -1,
+            "scale": 1.0697814226150513,
+            "depthFraction": 0.9088888764381409,
+            "type": "TREE"
+          },
+          {
+            "tileFractionX": 0.9313350319862366,
+            "silhouette": -1,
+            "scale": 1.0586767196655273,
+            "depthFraction": 1,
+            "type": "TREE"
+          },
+          {
+            "tileFractionX": 0.09253734350204468,
+            "silhouette": -1,
+            "scale": 0.9695014953613281,
+            "depthFraction": 0.2800000011920929,
+            "type": "PARASOL"
+          },
+          {
+            "tileFractionX": 0.07388804107904434,
+            "silhouette": -1,
+            "scale": 0.9962371587753296,
+            "depthFraction": 0.6200000047683716,
+            "type": "PARASOL"
+          },
+          {
+            "tileFractionX": 0.33898791670799255,
+            "silhouette": -1,
+            "scale": 1.0075002908706665,
+            "depthFraction": 0.32999998331069946,
+            "type": "PARASOL"
+          },
+          {
+            "tileFractionX": 0.2834519147872925,
+            "silhouette": -1,
+            "scale": 1.0781463384628296,
+            "depthFraction": 0.7024999856948853,
+            "type": "PARASOL"
+          },
+          {
+            "tileFractionX": 0.5191758275032043,
+            "silhouette": -1,
+            "scale": 1.0643818378448486,
+            "depthFraction": 0.3799999952316284,
+            "type": "PARASOL"
+          },
+          {
+            "tileFractionX": 0.46569371223449707,
+            "silhouette": -1,
+            "scale": 0.9366440176963806,
+            "depthFraction": 0.7849999666213989,
+            "type": "PARASOL"
+          },
+          {
+            "tileFractionX": 0.6741186380386353,
+            "silhouette": -1,
+            "scale": 1.0476001501083374,
+            "depthFraction": 0.4300000071525574,
+            "type": "PARASOL"
+          },
+          {
+            "tileFractionX": 0.7050656676292419,
+            "silhouette": -1,
+            "scale": 1.0308079719543457,
+            "depthFraction": 0.8675000071525574,
+            "type": "PARASOL"
+          },
+          {
+            "tileFractionX": 0.8764750957489014,
+            "silhouette": -1,
+            "scale": 0.9304337501525879,
+            "depthFraction": 0.47999998927116394,
+            "type": "PARASOL"
+          },
+          {
+            "tileFractionX": 0.8739722967147827,
+            "silhouette": -1,
+            "scale": 0.9492613077163696,
+            "depthFraction": 0.949999988079071,
+            "type": "PARASOL"
+          },
+          {
+            "tileFractionX": 0.05265086144208908,
+            "silhouette": -1,
+            "scale": 0.9808582067489624,
+            "depthFraction": 0.44999998807907104,
+            "type": "SNOWMAN"
+          },
+          {
+            "tileFractionX": 0.16921526193618774,
+            "silhouette": -1,
+            "scale": 0.9416213035583496,
+            "depthFraction": 0.5111110806465149,
+            "type": "SNOWMAN"
+          },
+          {
+            "tileFractionX": 0.2205745279788971,
+            "silhouette": -1,
+            "scale": 1.013756513595581,
+            "depthFraction": 0.5722222328186035,
+            "type": "SNOWMAN"
+          },
+          {
+            "tileFractionX": 0.35383889079093933,
+            "silhouette": -1,
+            "scale": 1.010676383972168,
+            "depthFraction": 0.6333333253860474,
+            "type": "SNOWMAN"
+          },
+          {
+            "tileFractionX": 0.4735353887081146,
+            "silhouette": -1,
+            "scale": 0.9321827292442322,
+            "depthFraction": 0.6944444179534912,
+            "type": "SNOWMAN"
+          },
+          {
+            "tileFractionX": 0.572248101234436,
+            "silhouette": -1,
+            "scale": 0.9447656869888306,
+            "depthFraction": 0.7555555701255798,
+            "type": "SNOWMAN"
+          },
+          {
+            "tileFractionX": 0.6657427549362183,
+            "silhouette": -1,
+            "scale": 1.0470147132873535,
+            "depthFraction": 0.8166666626930237,
+            "type": "SNOWMAN"
+          },
+          {
+            "tileFractionX": 0.7765700817108154,
+            "silhouette": -1,
+            "scale": 0.9328271746635437,
+            "depthFraction": 0.8777778148651123,
+            "type": "SNOWMAN"
+          },
+          {
+            "tileFractionX": 0.8173133730888367,
+            "silhouette": -1,
+            "scale": 0.9893689155578613,
+            "depthFraction": 0.9388889074325562,
+            "type": "SNOWMAN"
+          },
+          {
+            "tileFractionX": 0.9351567625999451,
+            "silhouette": -1,
+            "scale": 1.0629935264587402,
+            "depthFraction": 1,
+            "type": "SNOWMAN"
+          },
+          {
+            "tileFractionX": 0.04603628069162369,
+            "silhouette": -1,
+            "scale": 1.0431464910507202,
+            "depthFraction": 0.44999998807907104,
+            "type": "GIFT"
+          },
+          {
+            "tileFractionX": 0.12026047706604004,
+            "silhouette": -1,
+            "scale": 0.9753285646438599,
+            "depthFraction": 0.5111110806465149,
+            "type": "GIFT"
+          },
+          {
+            "tileFractionX": 0.24146895110607147,
+            "silhouette": -1,
+            "scale": 0.9209250211715698,
+            "depthFraction": 0.5722222328186035,
+            "type": "GIFT"
+          },
+          {
+            "tileFractionX": 0.37036922574043274,
+            "silhouette": -1,
+            "scale": 1.0643572807312012,
+            "depthFraction": 0.6333333253860474,
+            "type": "GIFT"
+          },
+          {
+            "tileFractionX": 0.41731566190719604,
+            "silhouette": -1,
+            "scale": 1.0527244806289673,
+            "depthFraction": 0.6944444179534912,
+            "type": "GIFT"
+          },
+          {
+            "tileFractionX": 0.5241022109985352,
+            "silhouette": -1,
+            "scale": 1.0761054754257202,
+            "depthFraction": 0.7555555701255798,
+            "type": "GIFT"
+          },
+          {
+            "tileFractionX": 0.6347638964653015,
+            "silhouette": -1,
+            "scale": 1.010841727256775,
+            "depthFraction": 0.8166666626930237,
+            "type": "GIFT"
+          },
+          {
+            "tileFractionX": 0.7473355531692505,
+            "silhouette": -1,
+            "scale": 0.9796003699302673,
+            "depthFraction": 0.8777778148651123,
+            "type": "GIFT"
+          },
+          {
+            "tileFractionX": 0.856150209903717,
+            "silhouette": -1,
+            "scale": 0.9586480259895325,
+            "depthFraction": 0.9388889074325562,
+            "type": "GIFT"
+          },
+          {
+            "tileFractionX": 0.9464815258979797,
+            "silhouette": -1,
+            "scale": 0.9405081868171692,
+            "depthFraction": 1,
+            "type": "GIFT"
+          },
+          {
+            "tileFractionX": 0.06008842960000038,
+            "silhouette": -1,
+            "scale": 1.0557498931884766,
+            "depthFraction": 0.44999998807907104,
+            "type": "PENGUIN"
+          },
+          {
+            "tileFractionX": 0.12462615221738815,
+            "silhouette": -1,
+            "scale": 1.0007281303405762,
+            "depthFraction": 0.5111110806465149,
+            "type": "PENGUIN"
+          },
+          {
+            "tileFractionX": 0.269785612821579,
+            "silhouette": -1,
+            "scale": 0.9936970472335815,
+            "depthFraction": 0.5722222328186035,
+            "type": "PENGUIN"
+          },
+          {
+            "tileFractionX": 0.3698563277721405,
+            "silhouette": -1,
+            "scale": 0.9245089292526245,
+            "depthFraction": 0.6333333253860474,
+            "type": "PENGUIN"
+          },
+          {
+            "tileFractionX": 0.4652864933013916,
+            "silhouette": -1,
+            "scale": 0.9296594858169556,
+            "depthFraction": 0.6944444179534912,
+            "type": "PENGUIN"
+          },
+          {
+            "tileFractionX": 0.555851399898529,
+            "silhouette": -1,
+            "scale": 0.9338914155960083,
+            "depthFraction": 0.7555555701255798,
+            "type": "PENGUIN"
+          },
+          {
+            "tileFractionX": 0.6788012981414795,
+            "silhouette": -1,
+            "scale": 0.9853671193122864,
+            "depthFraction": 0.8166666626930237,
+            "type": "PENGUIN"
+          },
+          {
+            "tileFractionX": 0.7421965003013611,
+            "silhouette": -1,
+            "scale": 1.0217002630233765,
+            "depthFraction": 0.8777778148651123,
+            "type": "PENGUIN"
+          },
+          {
+            "tileFractionX": 0.8191601634025574,
+            "silhouette": -1,
+            "scale": 1.0519222021102905,
+            "depthFraction": 0.9388889074325562,
+            "type": "PENGUIN"
+          },
+          {
+            "tileFractionX": 0.9639957547187805,
+            "silhouette": -1,
+            "scale": 1.0472602844238281,
+            "depthFraction": 1,
+            "type": "PENGUIN"
+          },
+          {
+            "tileFractionX": 0.08444131910800934,
+            "silhouette": -1,
+            "scale": 1.0255682468414307,
+            "depthFraction": 0.44999998807907104,
+            "type": "BUNNY"
+          },
+          {
+            "tileFractionX": 0.12706495821475983,
+            "silhouette": -1,
+            "scale": 1.035162329673767,
+            "depthFraction": 0.5111110806465149,
+            "type": "BUNNY"
+          },
+          {
+            "tileFractionX": 0.22849838435649872,
+            "silhouette": -1,
+            "scale": 1.0109634399414062,
+            "depthFraction": 0.5722222328186035,
+            "type": "BUNNY"
+          },
+          {
+            "tileFractionX": 0.36438366770744324,
+            "silhouette": -1,
+            "scale": 1.0189142227172852,
+            "depthFraction": 0.6333333253860474,
+            "type": "BUNNY"
+          },
+          {
+            "tileFractionX": 0.4476836621761322,
+            "silhouette": -1,
+            "scale": 0.9878578782081604,
+            "depthFraction": 0.6944444179534912,
+            "type": "BUNNY"
+          },
+          {
+            "tileFractionX": 0.537095308303833,
+            "silhouette": -1,
+            "scale": 0.9734852910041809,
+            "depthFraction": 0.7555555701255798,
+            "type": "BUNNY"
+          },
+          {
+            "tileFractionX": 0.6228051781654358,
+            "silhouette": -1,
+            "scale": 1.0155725479125977,
+            "depthFraction": 0.8166666626930237,
+            "type": "BUNNY"
+          },
+          {
+            "tileFractionX": 0.7446801066398621,
+            "silhouette": -1,
+            "scale": 0.938746452331543,
+            "depthFraction": 0.8777778148651123,
+            "type": "BUNNY"
+          },
+          {
+            "tileFractionX": 0.8471085429191589,
+            "silhouette": -1,
+            "scale": 0.997787356376648,
+            "depthFraction": 0.9388889074325562,
+            "type": "BUNNY"
+          },
+          {
+            "tileFractionX": 0.9306446313858032,
+            "silhouette": -1,
+            "scale": 1.0500646829605103,
+            "depthFraction": 1,
+            "type": "BUNNY"
+          },
+          {
+            "tileFractionX": 0.06262523680925369,
+            "silhouette": -1,
+            "scale": 0.9232706427574158,
+            "depthFraction": 0.44999998807907104,
+            "type": "EASTER_EGG"
+          },
+          {
+            "tileFractionX": 0.15240204334259033,
+            "silhouette": -1,
+            "scale": 0.9825471043586731,
+            "depthFraction": 0.5111110806465149,
+            "type": "EASTER_EGG"
+          },
+          {
+            "tileFractionX": 0.27273792028427124,
+            "silhouette": -1,
+            "scale": 1.0639864206314087,
+            "depthFraction": 0.5722222328186035,
+            "type": "EASTER_EGG"
+          },
+          {
+            "tileFractionX": 0.3242948651313782,
+            "silhouette": -1,
+            "scale": 1.0769243240356445,
+            "depthFraction": 0.6333333253860474,
+            "type": "EASTER_EGG"
+          },
+          {
+            "tileFractionX": 0.4845195710659027,
+            "silhouette": -1,
+            "scale": 0.9448203444480896,
+            "depthFraction": 0.6944444179534912,
+            "type": "EASTER_EGG"
+          },
+          {
+            "tileFractionX": 0.5481501221656799,
+            "silhouette": -1,
+            "scale": 1.0326520204544067,
+            "depthFraction": 0.7555555701255798,
+            "type": "EASTER_EGG"
+          },
+          {
+            "tileFractionX": 0.6562380790710449,
+            "silhouette": -1,
+            "scale": 0.9676997065544128,
+            "depthFraction": 0.8166666626930237,
+            "type": "EASTER_EGG"
+          },
+          {
+            "tileFractionX": 0.7588388919830322,
+            "silhouette": -1,
+            "scale": 0.9434359669685364,
+            "depthFraction": 0.8777778148651123,
+            "type": "EASTER_EGG"
+          },
+          {
+            "tileFractionX": 0.8424150347709656,
+            "silhouette": -1,
+            "scale": 1.0266802310943604,
+            "depthFraction": 0.9388889074325562,
+            "type": "EASTER_EGG"
+          },
+          {
+            "tileFractionX": 0.9646998643875122,
+            "silhouette": -1,
+            "scale": 1.0380672216415405,
+            "depthFraction": 1,
+            "type": "EASTER_EGG"
+          },
+          {
+            "tileFractionX": 0.0213528610765934,
+            "silhouette": -1,
+            "scale": 0.993086040019989,
+            "depthFraction": 0.44999998807907104,
+            "type": "PUMPKIN"
+          },
+          {
+            "tileFractionX": 0.15014250576496124,
+            "silhouette": -1,
+            "scale": 0.9770203828811646,
+            "depthFraction": 0.5111110806465149,
+            "type": "PUMPKIN"
+          },
+          {
+            "tileFractionX": 0.22707512974739075,
+            "silhouette": -1,
+            "scale": 0.9218775033950806,
+            "depthFraction": 0.5722222328186035,
+            "type": "PUMPKIN"
+          },
+          {
+            "tileFractionX": 0.33632200956344604,
+            "silhouette": -1,
+            "scale": 0.9713326692581177,
+            "depthFraction": 0.6333333253860474,
+            "type": "PUMPKIN"
+          },
+          {
+            "tileFractionX": 0.4668489694595337,
+            "silhouette": -1,
+            "scale": 0.9626964926719666,
+            "depthFraction": 0.6944444179534912,
+            "type": "PUMPKIN"
+          },
+          {
+            "tileFractionX": 0.5625483393669128,
+            "silhouette": -1,
+            "scale": 1.072108507156372,
+            "depthFraction": 0.7555555701255798,
+            "type": "PUMPKIN"
+          },
+          {
+            "tileFractionX": 0.6377114653587341,
+            "silhouette": -1,
+            "scale": 1.0373412370681763,
+            "depthFraction": 0.8166666626930237,
+            "type": "PUMPKIN"
+          },
+          {
+            "tileFractionX": 0.7634475231170654,
+            "silhouette": -1,
+            "scale": 1.0270105600357056,
+            "depthFraction": 0.8777778148651123,
+            "type": "PUMPKIN"
+          },
+          {
+            "tileFractionX": 0.8178549408912659,
+            "silhouette": -1,
+            "scale": 0.9223942756652832,
+            "depthFraction": 0.9388889074325562,
+            "type": "PUMPKIN"
+          },
+          {
+            "tileFractionX": 0.9280862808227539,
+            "silhouette": -1,
+            "scale": 1.0558875799179077,
+            "depthFraction": 1,
+            "type": "PUMPKIN"
+          }
+        ]
+      },
+      "customization": {
+        "hillsColorDay": -3572931,
+        "hillsAutoMode": "manual",
+        "rainToSnowEnabled": false,
+        "placesVisible": true,
+        "snowmen": {
+          "colorDay2": -1379334,
+          "visible": false,
+          "colorDay1": -525572,
+          "density": 0.5,
+          "autoMode2": "manual",
+          "autoMode1": "manual",
+          "colorNight1": -5327688,
+          "colorNight2": -6576208
+        },
+        "shopHoursEnabled": false,
+        "trees": {
+          "colorDay2": -12607893,
+          "visible": true,
+          "colorDay1": -7691684,
+          "density": 0.4000000059604645,
+          "autoMode2": "manual",
+          "autoMode1": "manual",
+          "colorNight1": -12629462,
+          "colorNight2": -14398924
+        },
+        "towerCloseHour": 20,
+        "precipitation": {
+          "intensity": 0.5,
+          "visible": false,
+          "rainColorDay": -8408096,
+          "snowColorDay": -1,
+          "rainAutoMode": "manual",
+          "snowAutoMode": "manual",
+          "snowColorNight": -4668208,
+          "thunderstorm": false,
+          "type": "RAIN",
+          "rainColorNight": -12624776
+        },
+        "pumpkins": {
+          "colorDay2": -3053025,
+          "visible": true,
+          "colorDay1": -1540050,
+          "density": 0.3499999940395355,
+          "autoMode2": "manual",
+          "autoMode1": "manual",
+          "colorNight1": -6530529,
+          "colorNight2": -7715051
+        },
+        "santaEnabled": false,
+        "parasols": {
+          "colorDay2": -525572,
+          "visible": false,
+          "colorDay1": -36797,
+          "density": 0.6499999761581421,
+          "autoMode2": "manual",
+          "autoMode1": "manual",
+          "colorNight1": -4894674,
+          "colorNight2": -5327688
+        },
+        "houses": {
+          "colorDay2": -1452345,
+          "visible": true,
+          "colorDay1": -792880,
+          "density": 0.6499999761581421,
+          "autoMode2": "manual",
+          "autoMode1": "manual",
+          "colorNight1": -9740462,
+          "colorNight2": -10728891
+        },
+        "fireworksEnabled": false,
+        "businessCloseHour": 20,
+        "towerOpenHour": 9,
+        "gifts": {
+          "colorDay2": -11563073,
+          "visible": false,
+          "colorDay1": -4111301,
+          "density": 0.5,
+          "autoMode2": "manual",
+          "autoMode1": "manual",
+          "colorNight1": -8770778,
+          "colorNight2": -13410691
+        },
+        "sky": {
+          "sunCloudHeight": 0.41999998688697815,
+          "colorDayLow": -1645880,
+          "colorNightLow": -14474706,
+          "autoModeLow": "manual",
+          "colorSunsetLow": -1527460,
+          "colorDayHigh": -6307111,
+          "autoModeHigh": "manual",
+          "colorSunriseLow": -599640,
+          "colorNightHigh": -15394785
+        },
+        "halloweenEnabled": true,
+        "publicHoursEnabled": false,
+        "businessOpenHour": 9,
+        "horrorSkyEnabled": false,
+        "hillsColorNight": -12963290,
+        "christmasFirsEnabled": false,
+        "carsNightDensity": 1,
+        "bunnies": {
+          "colorDay2": -1518140,
+          "visible": false,
+          "colorDay1": -528410,
+          "density": 0.5,
+          "autoMode2": "manual",
+          "autoMode1": "manual",
+          "colorNight1": -5265508,
+          "colorNight2": -6517897
+        },
+        "cars": {
+          "colorDay2": -9459492,
+          "visible": true,
+          "colorDay1": -874918,
+          "density": 1,
+          "autoMode2": "manual",
+          "autoMode1": "manual",
+          "colorNight1": -4889315,
+          "colorNight2": -12751980
+        },
+        "rainbow": {
+          "visible": false,
+          "opacity": 0.800000011920929
+        },
+        "moon": {
+          "visible": true,
+          "color": -1448744,
+          "realisticPhases": true
+        },
+        "peopleNightDensity": 1,
+        "hillsVariation": 0.699999988079071,
+        "halloweenDecorationsEnabled": false,
+        "headlessHorsemanEnabled": false,
+        "winterClothes": true,
+        "buildings": {
+          "colorDay2": -2314118,
+          "visible": true,
+          "colorDay1": -6664646,
+          "density": 0.6499999761581421,
+          "autoMode2": "manual",
+          "autoMode1": "manual",
+          "colorNight1": -11522263,
+          "colorNight2": -9544890
+        },
+        "penguins": {
+          "colorDay2": -12960185,
+          "visible": false,
+          "colorDay1": -13749960,
+          "density": 0.5,
+          "autoMode2": "manual",
+          "autoMode1": "manual",
+          "colorNight1": -15066080,
+          "colorNight2": -14473685
+        },
+        "shops": {
+          "colorDay2": -1452345,
+          "visible": true,
+          "colorDay1": -792880,
+          "density": 1,
+          "autoMode2": "manual",
+          "autoMode1": "manual",
+          "colorNight1": -9740462,
+          "colorNight2": -10728891
+        },
+        "easterEggs": {
+          "colorDay2": -5842712,
+          "visible": false,
+          "colorDay1": -1530172,
+          "density": 0.5,
+          "autoMode2": "manual",
+          "autoMode1": "manual",
+          "colorNight1": -6526334,
+          "colorNight2": -9792608
+        },
+        "mountainsFront": {
+          "visible": true,
+          "density": 0.5,
+          "autoMode": "manual",
+          "colorDay": -11751556,
+          "colorNight": -5651784
+        },
+        "lake": {
+          "visible": false,
+          "sailboatsDensity": 0.30000001192092896,
+          "dolphinsDensity": 0.30000001192092896,
+          "sailboatsVisible": true,
+          "autoMode": "manual",
+          "colorDay": -13653800,
+          "dolphinsVisible": true,
+          "colorNight": -14726564,
+          "height": 0.33000001311302185
+        },
+        "parkedCars": true,
+        "snowPiles": 0,
+        "stillMoonEnabled": false,
+        "shopsVisible": false,
+        "bloodRainEnabled": false,
+        "publicsVisible": true,
+        "publicCloseHour": 20,
+        "clouds": {
+          "visible": true,
+          "density": 0.4000000059604645,
+          "autoMode": "manual",
+          "colorDay": -1,
+          "colorNight": -11905688
+        },
+        "birds": {
+          "visible": true,
+          "density": 0.5,
+          "nightBirds": false,
+          "colors": [
+            {
+              "color": -1,
+              "weight": 0.4000000059604645
+            },
+            {
+              "color": -13749700,
+              "weight": 0.30000001192092896
+            },
+            {
+              "color": -1550769,
+              "weight": 0.15000000596046448
+            },
+            {
+              "color": -11563073,
+              "weight": 0.15000000596046448
+            }
+          ]
+        },
+        "laughingMoonEnabled": true,
+        "nightSkyByDayEnabled": false,
+        "sun": {
+          "visible": true,
+          "color": -9056
+        },
+        "businessHoursEnabled": false,
+        "palmsInsteadOfTrees": false,
+        "publics": {
+          "colorDay2": -4015920,
+          "visible": true,
+          "colorDay1": -5258543,
+          "density": 1,
+          "autoMode2": "manual",
+          "autoMode1": "manual",
+          "colorNight1": -12168354,
+          "colorNight2": -11186848
+        },
+        "fallColorsEnabled": true,
+        "keepRoad": false,
+        "shopCloseHour": 20,
+        "leafPiles": 0,
+        "shopOpenHour": 9,
+        "mountainsBack": {
+          "visible": true,
+          "density": 0.5,
+          "autoMode": "manual",
+          "colorDay": -12677272,
+          "colorNight": -7362916
+        },
+        "christmasTreeLightsEnabled": false,
+        "publicOpenHour": 9,
+        "stars": {
+          "amount": 0.6200000047683716,
+          "visible": true,
+          "density": 1,
+          "shooting": true
+        },
+        "people": {
+          "colorDay2": 0,
+          "visible": true,
+          "colorDay1": 0,
+          "density": 1,
+          "autoMode2": "manual",
+          "autoMode1": "manual",
+          "colorNight1": 0,
+          "colorNight2": 0
+        },
+        "winterColorsEnabled": false,
+        "palmsEnabled": true,
+        "towerHoursEnabled": false,
+        "flowersEnabled": false,
+        "distantHouses": {
+          "visible": false,
+          "density": 0.6000000238418579,
+          "coloursFromHouses": true,
+          "colours": {
+            "colorDay2": -4214362,
+            "visible": true,
+            "colorDay1": -3686995,
+            "density": 1,
+            "autoMode2": "manual",
+            "autoMode1": "manual",
+            "colorNight1": -10990013,
+            "colorNight2": -11846343
+          }
+        },
+        "scarecrows": {
+          "colorDay2": 0,
+          "visible": false,
+          "colorDay1": 0,
+          "density": 0.5,
+          "autoMode2": "manual",
+          "autoMode1": "manual",
+          "colorNight1": 0,
+          "colorNight2": 0
+        },
+        "christmasDecorationsEnabled": false
+      },
+      "name": "My Autumn",
+      "theme": {
+        "hillColorsNight": [
+          -12963290,
+          -13883872,
+          -14804458
+        ],
+        "skyDay": [
+          -6307111,
+          -1645880
+        ],
+        "starSkySeed": -646118129,
+        "displayName": "My Autumn",
+        "skyDusk": [
+          -4889315,
+          -1527460
+        ],
+        "accentColor": -2068422,
+        "hasSantaSleigh": false,
+        "starSkyColours": [
+          -1,
+          -264986,
+          -2233857,
+          -4158
+        ],
+        "hillColorsDay": [
+          -3572931,
+          -6137046,
+          -8764638
+        ],
+        "sunColor": -9056,
+        "skyNight": [
+          -15394785,
+          -14474706
+        ],
+        "moonColor": -1448744,
+        "hasFireworks": false,
+        "skyDawn": [
+          -1727398,
+          -599640
+        ],
+        "id": "custom:1",
+        "starColor": -2336
+      },
+      "id": "custom:1"
+    },
+    {
+      "layout": {
+        "cars": [
+          {
+            "speedFraction": 0.07500000298023224,
+            "color": -31406,
+            "laneYFraction": 0.7820000052452087,
+            "startDelaySeconds": 0.30000001192092896,
+            "reverse": false,
+            "type": "TAXI"
+          },
+          {
+            "speedFraction": 0.06485507637262344,
+            "color": -31406,
+            "laneYFraction": 0.7540000081062317,
+            "startDelaySeconds": 0.30000001192092896,
+            "reverse": true,
+            "type": "PLAIN"
+          },
+          {
+            "speedFraction": 0.07500000298023224,
+            "color": -31406,
+            "laneYFraction": 0.7820000052452087,
+            "startDelaySeconds": 0.6200000047683716,
+            "reverse": false,
+            "type": "PLAIN"
+          },
+          {
+            "speedFraction": 0.06485507637262344,
+            "color": -31406,
+            "laneYFraction": 0.7540000081062317,
+            "startDelaySeconds": 0.6200000047683716,
+            "reverse": true,
+            "type": "FIRE_TRUCK"
+          },
+          {
+            "speedFraction": 0.07500000298023224,
+            "color": -31406,
+            "laneYFraction": 0.7820000052452087,
+            "startDelaySeconds": 0.9399999976158142,
+            "reverse": false,
+            "type": "PLAIN"
+          },
+          {
+            "speedFraction": 0.06485507637262344,
+            "color": -31406,
+            "laneYFraction": 0.7540000081062317,
+            "startDelaySeconds": 0.9399999976158142,
+            "reverse": true,
+            "type": "PLAIN"
+          },
+          {
+            "speedFraction": 0.07500000298023224,
+            "color": -31406,
+            "laneYFraction": 0.7820000052452087,
+            "startDelaySeconds": 1.2599999904632568,
+            "reverse": false,
+            "type": "PLAIN"
+          },
+          {
+            "speedFraction": 0.06485507637262344,
+            "color": -31406,
+            "laneYFraction": 0.7540000081062317,
+            "startDelaySeconds": 1.2599999904632568,
+            "reverse": true,
+            "type": "POLICE"
+          },
+          {
+            "speedFraction": 0.07500000298023224,
+            "color": -31406,
+            "laneYFraction": 0.7820000052452087,
+            "startDelaySeconds": 1.5799999237060547,
+            "reverse": false,
+            "type": "PLAIN"
+          },
+          {
+            "speedFraction": 0.06485507637262344,
+            "color": -31406,
+            "laneYFraction": 0.7540000081062317,
+            "startDelaySeconds": 1.5799999237060547,
+            "reverse": true,
+            "type": "PLAIN"
+          }
+        ],
+        "densityScheme": 2,
+        "staticObjects": [
+          {
+            "tileFractionX": 0.0364326611161232,
+            "silhouette": 1,
+            "scale": 1.078029751777649,
+            "depthFraction": 0,
+            "type": "SKYSCRAPER"
+          },
+          {
+            "tileFractionX": 0.16369843482971191,
+            "silhouette": 1,
+            "scale": 1.0517523288726807,
+            "depthFraction": 0.08888889104127884,
+            "type": "SKYSCRAPER"
+          },
+          {
+            "tileFractionX": 0.2711968421936035,
+            "silhouette": 1,
+            "scale": 1.076062560081482,
+            "depthFraction": 0.17777778208255768,
+            "type": "SKYSCRAPER"
+          },
+          {
+            "tileFractionX": 0.36395376920700073,
+            "silhouette": 0,
+            "scale": 0.97672438621521,
+            "depthFraction": 0.2666666805744171,
+            "type": "SKYSCRAPER"
+          },
+          {
+            "tileFractionX": 0.8799999952316284,
+            "silhouette": 0,
+            "scale": 1.0738757848739624,
+            "depthFraction": 0.35555556416511536,
+            "type": "SKYSCRAPER"
+          },
+          {
+            "tileFractionX": 0.4749999940395355,
+            "silhouette": 0,
+            "scale": 0.9341614842414856,
+            "depthFraction": 0.444444477558136,
+            "type": "SKYSCRAPER"
+          },
+          {
+            "tileFractionX": 0.6796988844871521,
+            "silhouette": 0,
+            "scale": 1.025702953338623,
+            "depthFraction": 0.15000000596046448,
+            "type": "SKYSCRAPER"
+          },
+          {
+            "tileFractionX": 0.675000011920929,
+            "silhouette": 0,
+            "scale": 0.973712682723999,
+            "depthFraction": 0.6222222447395325,
+            "type": "SKYSCRAPER"
+          },
+          {
+            "tileFractionX": 0.07500000298023224,
+            "silhouette": 1,
+            "scale": 0.9691216349601746,
+            "depthFraction": 0.7111111283302307,
+            "type": "SKYSCRAPER"
+          },
+          {
+            "tileFractionX": 0.2750000059604645,
+            "silhouette": 0,
+            "scale": 1.030707597732544,
+            "depthFraction": 0.800000011920929,
+            "type": "SKYSCRAPER"
+          },
+          {
+            "tileFractionX": 0.025687217712402344,
+            "silhouette": 6,
+            "scale": 0.9865977168083191,
+            "depthFraction": 0.2800000011920929,
+            "type": "HOUSE"
+          },
+          {
+            "tileFractionX": 0.13058894872665405,
+            "silhouette": 5,
+            "scale": 1.0391473770141602,
+            "depthFraction": 0.6200000047683716,
+            "type": "HOUSE"
+          },
+          {
+            "tileFractionX": 0.2181929498910904,
+            "silhouette": 9,
+            "scale": 1.0619560480117798,
+            "depthFraction": 0.32999998331069946,
+            "type": "HOUSE"
+          },
+          {
+            "tileFractionX": 0.3344182074069977,
+            "silhouette": 3,
+            "scale": 1.0025875568389893,
+            "depthFraction": 0.7024999856948853,
+            "type": "HOUSE"
+          },
+          {
+            "tileFractionX": 0.4654253423213959,
+            "silhouette": 2,
+            "scale": 1.034688115119934,
+            "depthFraction": 0.3799999952316284,
+            "type": "HOUSE"
+          },
+          {
+            "tileFractionX": 0.5657214522361755,
+            "silhouette": 8,
+            "scale": 1.073563575744629,
+            "depthFraction": 0.7849999666213989,
+            "type": "HOUSE"
+          },
+          {
+            "tileFractionX": 0.6223679184913635,
+            "silhouette": 1,
+            "scale": 1.0027356147766113,
+            "depthFraction": 0.4300000071525574,
+            "type": "HOUSE"
+          },
+          {
+            "tileFractionX": 0.7568779587745667,
+            "silhouette": 4,
+            "scale": 0.9328737258911133,
+            "depthFraction": 0.8675000071525574,
+            "type": "HOUSE"
+          },
+          {
+            "tileFractionX": 0.8333448767662048,
+            "silhouette": 0,
+            "scale": 0.9942201375961304,
+            "depthFraction": 0.47999998927116394,
+            "type": "HOUSE"
+          },
+          {
+            "tileFractionX": 0.9809377789497375,
+            "silhouette": 7,
+            "scale": 1.0226209163665771,
+            "depthFraction": 0.949999988079071,
+            "type": "HOUSE"
+          },
+          {
+            "tileFractionX": 0.06607861816883087,
+            "silhouette": -1,
+            "scale": 0.9406077861785889,
+            "depthFraction": 0.18000000715255737,
+            "type": "TREE"
+          },
+          {
+            "tileFractionX": 0.16134336590766907,
+            "silhouette": -1,
+            "scale": 1.031937599182129,
+            "depthFraction": 0.2711111307144165,
+            "type": "TREE"
+          },
+          {
+            "tileFractionX": 0.22288337349891663,
+            "silhouette": -1,
+            "scale": 1.0060240030288696,
+            "depthFraction": 0.36222222447395325,
+            "type": "TREE"
+          },
+          {
+            "tileFractionX": 0.3437577188014984,
+            "silhouette": -1,
+            "scale": 1.023422122001648,
+            "depthFraction": 0.4533333480358124,
+            "type": "TREE"
+          },
+          {
+            "tileFractionX": 0.40488582849502563,
+            "silhouette": -1,
+            "scale": 0.9687358140945435,
+            "depthFraction": 0.5444444417953491,
+            "type": "TREE"
+          },
+          {
+            "tileFractionX": 0.5338788032531738,
+            "silhouette": -1,
+            "scale": 1.0318547487258911,
+            "depthFraction": 0.635555624961853,
+            "type": "TREE"
+          },
+          {
+            "tileFractionX": 0.6062862277030945,
+            "silhouette": -1,
+            "scale": 1.020902395248413,
+            "depthFraction": 0.7266666889190674,
+            "type": "TREE"
+          },
+          {
+            "tileFractionX": 0.782854437828064,
+            "silhouette": -1,
+            "scale": 1.0116147994995117,
+            "depthFraction": 0.8177778124809265,
+            "type": "TREE"
+          },
+          {
+            "tileFractionX": 0.973633348941803,
+            "silhouette": -1,
+            "scale": 1.0049818754196167,
+            "depthFraction": 0.9088888764381409,
+            "type": "TREE"
+          },
+          {
+            "tileFractionX": 0.9773902893066406,
+            "silhouette": -1,
+            "scale": 1.0576757192611694,
+            "depthFraction": 1,
+            "type": "TREE"
+          },
+          {
+            "tileFractionX": 0.08068721741437912,
+            "silhouette": -1,
+            "scale": 0.9423385858535767,
+            "depthFraction": 0.2800000011920929,
+            "type": "PARASOL"
+          },
+          {
+            "tileFractionX": 0.07558894902467728,
+            "silhouette": -1,
+            "scale": 1.0710316896438599,
+            "depthFraction": 0.6200000047683716,
+            "type": "PARASOL"
+          },
+          {
+            "tileFractionX": 0.2731929421424866,
+            "silhouette": -1,
+            "scale": 1.0213074684143066,
+            "depthFraction": 0.32999998331069946,
+            "type": "PARASOL"
+          },
+          {
+            "tileFractionX": 0.2794182002544403,
+            "silhouette": -1,
+            "scale": 1.0165281295776367,
+            "depthFraction": 0.7024999856948853,
+            "type": "PARASOL"
+          },
+          {
+            "tileFractionX": 0.5204253196716309,
+            "silhouette": -1,
+            "scale": 0.9936423301696777,
+            "depthFraction": 0.3799999952316284,
+            "type": "PARASOL"
+          },
+          {
+            "tileFractionX": 0.5107214450836182,
+            "silhouette": -1,
+            "scale": 0.938758909702301,
+            "depthFraction": 0.7849999666213989,
+            "type": "PARASOL"
+          },
+          {
+            "tileFractionX": 0.6773679256439209,
+            "silhouette": -1,
+            "scale": 1.0332216024398804,
+            "depthFraction": 0.4300000071525574,
+            "type": "PARASOL"
+          },
+          {
+            "tileFractionX": 0.7018779516220093,
+            "silhouette": -1,
+            "scale": 0.9565531015396118,
+            "depthFraction": 0.8675000071525574,
+            "type": "PARASOL"
+          },
+          {
+            "tileFractionX": 0.8883448839187622,
+            "silhouette": -1,
+            "scale": 0.9352044463157654,
+            "depthFraction": 0.47999998927116394,
+            "type": "PARASOL"
+          },
+          {
+            "tileFractionX": 0.9259377717971802,
+            "silhouette": -1,
+            "scale": 1.0270997285842896,
+            "depthFraction": 0.949999988079071,
+            "type": "PARASOL"
+          },
+          {
+            "tileFractionX": 0.03721224144101143,
+            "silhouette": -1,
+            "scale": 0.9261202216148376,
+            "depthFraction": 0.44999998807907104,
+            "type": "SNOWMAN"
+          },
+          {
+            "tileFractionX": 0.14024004340171814,
+            "silhouette": -1,
+            "scale": 1.0405488014221191,
+            "depthFraction": 0.5111110806465149,
+            "type": "SNOWMAN"
+          },
+          {
+            "tileFractionX": 0.2247626930475235,
+            "silhouette": -1,
+            "scale": 1.0189756155014038,
+            "depthFraction": 0.5722222328186035,
+            "type": "SNOWMAN"
+          },
+          {
+            "tileFractionX": 0.34980297088623047,
+            "silhouette": -1,
+            "scale": 0.9376171827316284,
+            "depthFraction": 0.6333333253860474,
+            "type": "SNOWMAN"
+          },
+          {
+            "tileFractionX": 0.43541842699050903,
+            "silhouette": -1,
+            "scale": 1.009805679321289,
+            "depthFraction": 0.6944444179534912,
+            "type": "SNOWMAN"
+          },
+          {
+            "tileFractionX": 0.5797886848449707,
+            "silhouette": -1,
+            "scale": 1.026495337486267,
+            "depthFraction": 0.7555555701255798,
+            "type": "SNOWMAN"
+          },
+          {
+            "tileFractionX": 0.6703506112098694,
+            "silhouette": -1,
+            "scale": 0.9778191447257996,
+            "depthFraction": 0.8166666626930237,
+            "type": "SNOWMAN"
+          },
+          {
+            "tileFractionX": 0.7359951138496399,
+            "silhouette": -1,
+            "scale": 1.0759180784225464,
+            "depthFraction": 0.8777778148651123,
+            "type": "SNOWMAN"
+          },
+          {
+            "tileFractionX": 0.8289071321487427,
+            "silhouette": -1,
+            "scale": 0.9247231483459473,
+            "depthFraction": 0.9388889074325562,
+            "type": "SNOWMAN"
+          },
+          {
+            "tileFractionX": 0.9258733987808228,
+            "silhouette": -1,
+            "scale": 1.0621097087860107,
+            "depthFraction": 1,
+            "type": "SNOWMAN"
+          },
+          {
+            "tileFractionX": 0.03528932109475136,
+            "silhouette": -1,
+            "scale": 0.9778552055358887,
+            "depthFraction": 0.44999998807907104,
+            "type": "GIFT"
+          },
+          {
+            "tileFractionX": 0.12192733585834503,
+            "silhouette": -1,
+            "scale": 0.9743390083312988,
+            "depthFraction": 0.5111110806465149,
+            "type": "GIFT"
+          },
+          {
+            "tileFractionX": 0.28066572546958923,
+            "silhouette": -1,
+            "scale": 0.9318094849586487,
+            "depthFraction": 0.5722222328186035,
+            "type": "GIFT"
+          },
+          {
+            "tileFractionX": 0.3646232783794403,
+            "silhouette": -1,
+            "scale": 1.0762797594070435,
+            "depthFraction": 0.6333333253860474,
+            "type": "GIFT"
+          },
+          {
+            "tileFractionX": 0.42376047372817993,
+            "silhouette": -1,
+            "scale": 1.0530036687850952,
+            "depthFraction": 0.6944444179534912,
+            "type": "GIFT"
+          },
+          {
+            "tileFractionX": 0.5581920146942139,
+            "silhouette": -1,
+            "scale": 1.0526468753814697,
+            "depthFraction": 0.7555555701255798,
+            "type": "GIFT"
+          },
+          {
+            "tileFractionX": 0.6728935837745667,
+            "silhouette": -1,
+            "scale": 1.013992428779602,
+            "depthFraction": 0.8166666626930237,
+            "type": "GIFT"
+          },
+          {
+            "tileFractionX": 0.7789015769958496,
+            "silhouette": -1,
+            "scale": 0.9391544461250305,
+            "depthFraction": 0.8777778148651123,
+            "type": "GIFT"
+          },
+          {
+            "tileFractionX": 0.8686665296554565,
+            "silhouette": -1,
+            "scale": 1.0561128854751587,
+            "depthFraction": 0.9388889074325562,
+            "type": "GIFT"
+          },
+          {
+            "tileFractionX": 0.9284855723381042,
+            "silhouette": -1,
+            "scale": 1.0195852518081665,
+            "depthFraction": 1,
+            "type": "GIFT"
+          },
+          {
+            "tileFractionX": 0.0446845218539238,
+            "silhouette": -1,
+            "scale": 0.971188485622406,
+            "depthFraction": 0.44999998807907104,
+            "type": "PENGUIN"
+          },
+          {
+            "tileFractionX": 0.13505463302135468,
+            "silhouette": -1,
+            "scale": 0.9389393329620361,
+            "depthFraction": 0.5111110806465149,
+            "type": "PENGUIN"
+          },
+          {
+            "tileFractionX": 0.23898422718048096,
+            "silhouette": -1,
+            "scale": 1.0792689323425293,
+            "depthFraction": 0.5722222328186035,
+            "type": "PENGUIN"
+          },
+          {
+            "tileFractionX": 0.3641798496246338,
+            "silhouette": -1,
+            "scale": 1.0164504051208496,
+            "depthFraction": 0.6333333253860474,
+            "type": "PENGUIN"
+          },
+          {
+            "tileFractionX": 0.462161123752594,
+            "silhouette": -1,
+            "scale": 1.0073190927505493,
+            "depthFraction": 0.6944444179534912,
+            "type": "PENGUIN"
+          },
+          {
+            "tileFractionX": 0.5305453538894653,
+            "silhouette": -1,
+            "scale": 1.0349572896957397,
+            "depthFraction": 0.7555555701255798,
+            "type": "PENGUIN"
+          },
+          {
+            "tileFractionX": 0.647990345954895,
+            "silhouette": -1,
+            "scale": 1.0785152912139893,
+            "depthFraction": 0.8166666626930237,
+            "type": "PENGUIN"
+          },
+          {
+            "tileFractionX": 0.7709155678749084,
+            "silhouette": -1,
+            "scale": 0.9770544767379761,
+            "depthFraction": 0.8777778148651123,
+            "type": "PENGUIN"
+          },
+          {
+            "tileFractionX": 0.8314182162284851,
+            "silhouette": -1,
+            "scale": 0.9821793437004089,
+            "depthFraction": 0.9388889074325562,
+            "type": "PENGUIN"
+          },
+          {
+            "tileFractionX": 0.9459963440895081,
+            "silhouette": -1,
+            "scale": 0.9266108274459839,
+            "depthFraction": 1,
+            "type": "PENGUIN"
+          },
+          {
+            "tileFractionX": 0.07337740063667297,
+            "silhouette": -1,
+            "scale": 1.0404331684112549,
+            "depthFraction": 0.44999998807907104,
+            "type": "BUNNY"
+          },
+          {
+            "tileFractionX": 0.13310255110263824,
+            "silhouette": -1,
+            "scale": 0.9545050859451294,
+            "depthFraction": 0.5111110806465149,
+            "type": "BUNNY"
+          },
+          {
+            "tileFractionX": 0.23214800655841827,
+            "silhouette": -1,
+            "scale": 1.0218466520309448,
+            "depthFraction": 0.5722222328186035,
+            "type": "BUNNY"
+          },
+          {
+            "tileFractionX": 0.34339356422424316,
+            "silhouette": -1,
+            "scale": 0.9495425224304199,
+            "depthFraction": 0.6333333253860474,
+            "type": "BUNNY"
+          },
+          {
+            "tileFractionX": 0.479831725358963,
+            "silhouette": -1,
+            "scale": 0.9878814220428467,
+            "depthFraction": 0.6944444179534912,
+            "type": "BUNNY"
+          },
+          {
+            "tileFractionX": 0.5449435114860535,
+            "silhouette": -1,
+            "scale": 0.9950215816497803,
+            "depthFraction": 0.7555555701255798,
+            "type": "BUNNY"
+          },
+          {
+            "tileFractionX": 0.6274300217628479,
+            "silhouette": -1,
+            "scale": 1.0088598728179932,
+            "depthFraction": 0.8166666626930237,
+            "type": "BUNNY"
+          },
+          {
+            "tileFractionX": 0.7766349911689758,
+            "silhouette": -1,
+            "scale": 1.061253309249878,
+            "depthFraction": 0.8777778148651123,
+            "type": "BUNNY"
+          },
+          {
+            "tileFractionX": 0.8778448104858398,
+            "silhouette": -1,
+            "scale": 1.0775985717773438,
+            "depthFraction": 0.9388889074325562,
+            "type": "BUNNY"
+          },
+          {
+            "tileFractionX": 0.9826140999794006,
+            "silhouette": -1,
+            "scale": 1.0687904357910156,
+            "depthFraction": 1,
+            "type": "BUNNY"
+          },
+          {
+            "tileFractionX": 0.021756455302238464,
+            "silhouette": -1,
+            "scale": 1.0479683876037598,
+            "depthFraction": 0.44999998807907104,
+            "type": "EASTER_EGG"
+          },
+          {
+            "tileFractionX": 0.18485254049301147,
+            "silhouette": -1,
+            "scale": 0.9909370541572571,
+            "depthFraction": 0.5111110806465149,
+            "type": "EASTER_EGG"
+          },
+          {
+            "tileFractionX": 0.24029511213302612,
+            "silhouette": -1,
+            "scale": 1.0109044313430786,
+            "depthFraction": 0.5722222328186035,
+            "type": "EASTER_EGG"
+          },
+          {
+            "tileFractionX": 0.3182583451271057,
+            "silhouette": -1,
+            "scale": 1.0277364253997803,
+            "depthFraction": 0.6333333253860474,
+            "type": "EASTER_EGG"
+          },
+          {
+            "tileFractionX": 0.4782976508140564,
+            "silhouette": -1,
+            "scale": 0.9512151479721069,
+            "depthFraction": 0.6944444179534912,
+            "type": "EASTER_EGG"
+          },
+          {
+            "tileFractionX": 0.541002631187439,
+            "silhouette": -1,
+            "scale": 0.9245510697364807,
+            "depthFraction": 0.7555555701255798,
+            "type": "EASTER_EGG"
+          },
+          {
+            "tileFractionX": 0.6382911801338196,
+            "silhouette": -1,
+            "scale": 0.9661051034927368,
+            "depthFraction": 0.8166666626930237,
+            "type": "EASTER_EGG"
+          },
+          {
+            "tileFractionX": 0.7424843311309814,
+            "silhouette": -1,
+            "scale": 1.0695784091949463,
+            "depthFraction": 0.8777778148651123,
+            "type": "EASTER_EGG"
+          },
+          {
+            "tileFractionX": 0.8213246464729309,
+            "silhouette": -1,
+            "scale": 1.0544278621673584,
+            "depthFraction": 0.9388889074325562,
+            "type": "EASTER_EGG"
+          },
+          {
+            "tileFractionX": 0.9687777161598206,
+            "silhouette": -1,
+            "scale": 0.9531038999557495,
+            "depthFraction": 1,
+            "type": "EASTER_EGG"
+          },
+          {
+            "tileFractionX": 0.06357620656490326,
+            "silhouette": -1,
+            "scale": 0.9587022662162781,
+            "depthFraction": 0.44999998807907104,
+            "type": "PUMPKIN"
+          },
+          {
+            "tileFractionX": 0.11721569299697876,
+            "silhouette": -1,
+            "scale": 0.9863477349281311,
+            "depthFraction": 0.5111110806465149,
+            "type": "PUMPKIN"
+          },
+          {
+            "tileFractionX": 0.22963234782218933,
+            "silhouette": -1,
+            "scale": 1.0739505290985107,
+            "depthFraction": 0.5722222328186035,
+            "type": "PUMPKIN"
+          },
+          {
+            "tileFractionX": 0.38497206568717957,
+            "silhouette": -1,
+            "scale": 0.9333330988883972,
+            "depthFraction": 0.6333333253860474,
+            "type": "PUMPKIN"
+          },
+          {
+            "tileFractionX": 0.4609682261943817,
+            "silhouette": -1,
+            "scale": 1.049568772315979,
+            "depthFraction": 0.6944444179534912,
+            "type": "PUMPKIN"
+          },
+          {
+            "tileFractionX": 0.5249124765396118,
+            "silhouette": -1,
+            "scale": 0.9641447067260742,
+            "depthFraction": 0.7555555701255798,
+            "type": "PUMPKIN"
+          },
+          {
+            "tileFractionX": 0.6196281313896179,
+            "silhouette": -1,
+            "scale": 0.9765430688858032,
+            "depthFraction": 0.8166666626930237,
+            "type": "PUMPKIN"
+          },
+          {
+            "tileFractionX": 0.7394329905509949,
+            "silhouette": -1,
+            "scale": 0.9885048866271973,
+            "depthFraction": 0.8777778148651123,
+            "type": "PUMPKIN"
+          },
+          {
+            "tileFractionX": 0.880983293056488,
+            "silhouette": -1,
+            "scale": 0.9897933006286621,
+            "depthFraction": 0.9388889074325562,
+            "type": "PUMPKIN"
+          },
+          {
+            "tileFractionX": 0.931053638458252,
+            "silhouette": -1,
+            "scale": 0.9609242081642151,
+            "depthFraction": 1,
+            "type": "PUMPKIN"
+          }
+        ]
+      },
+      "customization": {
+        "hillsColorDay": -874918,
+        "hillsAutoMode": "manual",
+        "rainToSnowEnabled": false,
+        "placesVisible": true,
+        "snowmen": {
+          "colorDay2": -1379334,
+          "visible": false,
+          "colorDay1": -525572,
+          "density": 0.5,
+          "autoMode2": "manual",
+          "autoMode1": "manual",
+          "colorNight1": -5327688,
+          "colorNight2": -6576208
+        },
+        "shopHoursEnabled": false,
+        "trees": {
+          "colorDay2": -12607893,
+          "visible": true,
+          "colorDay1": -7691684,
+          "density": 0.6499999761581421,
+          "autoMode2": "manual",
+          "autoMode1": "manual",
+          "colorNight1": -12629462,
+          "colorNight2": -14398924
+        },
+        "towerCloseHour": 20,
+        "precipitation": {
+          "intensity": 0.5,
+          "visible": false,
+          "rainColorDay": -8408096,
+          "snowColorDay": -1,
+          "rainAutoMode": "manual",
+          "snowAutoMode": "manual",
+          "snowColorNight": -4668208,
+          "thunderstorm": false,
+          "type": "RAIN",
+          "rainColorNight": -12624776
+        },
+        "pumpkins": {
+          "colorDay2": -3053025,
+          "visible": false,
+          "colorDay1": -1540050,
+          "density": 0.5,
+          "autoMode2": "manual",
+          "autoMode1": "manual",
+          "colorNight1": -6530529,
+          "colorNight2": -7715051
+        },
+        "santaEnabled": false,
+        "parasols": {
+          "colorDay2": -525572,
+          "visible": true,
+          "colorDay1": -36797,
+          "density": 0.6499999761581421,
+          "autoMode2": "manual",
+          "autoMode1": "manual",
+          "colorNight1": -4894674,
+          "colorNight2": -5327688
+        },
+        "houses": {
+          "colorDay2": -1452345,
+          "visible": true,
+          "colorDay1": -792880,
+          "density": 0.6499999761581421,
+          "autoMode2": "manual",
+          "autoMode1": "manual",
+          "colorNight1": -9740462,
+          "colorNight2": -10728891
+        },
+        "fireworksEnabled": false,
+        "businessCloseHour": 20,
+        "towerOpenHour": 9,
+        "gifts": {
+          "colorDay2": -11563073,
+          "visible": false,
+          "colorDay1": -4111301,
+          "density": 0.5,
+          "autoMode2": "manual",
+          "autoMode1": "manual",
+          "colorNight1": -8770778,
+          "colorNight2": -13410691
+        },
+        "sky": {
+          "sunCloudHeight": 0.41999998688697815,
+          "colorDayLow": -3280897,
+          "colorNightLow": -15000774,
+          "autoModeLow": "manual",
+          "colorSunsetLow": -13941,
+          "colorDayHigh": -9517313,
+          "autoModeHigh": "manual",
+          "colorSunriseLow": -10850,
+          "colorNightHigh": -16052690
+        },
+        "halloweenEnabled": false,
+        "publicHoursEnabled": false,
+        "businessOpenHour": 9,
+        "horrorSkyEnabled": false,
+        "hillsColorNight": -13751723,
+        "christmasFirsEnabled": false,
+        "carsNightDensity": 1,
+        "bunnies": {
+          "colorDay2": -1518140,
+          "visible": false,
+          "colorDay1": -528410,
+          "density": 0.5,
+          "autoMode2": "manual",
+          "autoMode1": "manual",
+          "colorNight1": -5265508,
+          "colorNight2": -6517897
+        },
+        "cars": {
+          "colorDay2": -9459492,
+          "visible": true,
+          "colorDay1": -874918,
+          "density": 1,
+          "autoMode2": "manual",
+          "autoMode1": "manual",
+          "colorNight1": -4889315,
+          "colorNight2": -12751980
+        },
+        "rainbow": {
+          "visible": false,
+          "opacity": 0.800000011920929
+        },
+        "moon": {
+          "visible": true,
+          "color": -1512203,
+          "realisticPhases": true
+        },
+        "peopleNightDensity": 1,
+        "hillsVariation": 1,
+        "halloweenDecorationsEnabled": false,
+        "headlessHorsemanEnabled": false,
+        "winterClothes": false,
+        "buildings": {
+          "colorDay2": -10720648,
+          "visible": true,
+          "colorDay1": -12235945,
+          "density": 0.6499999761581421,
+          "autoMode2": "manual",
+          "autoMode1": "manual",
+          "colorNight1": -14276047,
+          "colorNight2": -13617086
+        },
+        "penguins": {
+          "colorDay2": -12960185,
+          "visible": false,
+          "colorDay1": -13749960,
+          "density": 0.5,
+          "autoMode2": "manual",
+          "autoMode1": "manual",
+          "colorNight1": -15066080,
+          "colorNight2": -14473685
+        },
+        "shops": {
+          "colorDay2": -10720648,
+          "visible": true,
+          "colorDay1": -12235945,
+          "density": 1,
+          "autoMode2": "manual",
+          "autoMode1": "manual",
+          "colorNight1": -14276047,
+          "colorNight2": -13617086
+        },
+        "easterEggs": {
+          "colorDay2": -5842712,
+          "visible": false,
+          "colorDay1": -1530172,
+          "density": 0.5,
+          "autoMode2": "manual",
+          "autoMode1": "manual",
+          "colorNight1": -6526334,
+          "colorNight2": -9792608
+        },
+        "mountainsFront": {
+          "visible": true,
+          "density": 0.5,
+          "autoMode": "manual",
+          "colorDay": -11751556,
+          "colorNight": -5651784
+        },
+        "lake": {
+          "visible": false,
+          "sailboatsDensity": 0.30000001192092896,
+          "dolphinsDensity": 0.30000001192092896,
+          "sailboatsVisible": true,
+          "autoMode": "manual",
+          "colorDay": -13653800,
+          "dolphinsVisible": true,
+          "colorNight": -14726564,
+          "height": 0.33000001311302185
+        },
+        "parkedCars": true,
+        "snowPiles": 0,
+        "stillMoonEnabled": false,
+        "shopsVisible": true,
+        "bloodRainEnabled": false,
+        "publicsVisible": true,
+        "publicCloseHour": 20,
+        "clouds": {
+          "visible": true,
+          "density": 0.4000000059604645,
+          "autoMode": "manual",
+          "colorDay": -1,
+          "colorNight": -11905688
+        },
+        "birds": {
+          "visible": true,
+          "density": 0.5,
+          "nightBirds": false,
+          "colors": [
+            {
+              "color": -1,
+              "weight": 0.4000000059604645
+            },
+            {
+              "color": -13749700,
+              "weight": 0.30000001192092896
+            },
+            {
+              "color": -1550769,
+              "weight": 0.15000000596046448
+            },
+            {
+              "color": -11563073,
+              "weight": 0.15000000596046448
+            }
+          ]
+        },
+        "laughingMoonEnabled": false,
+        "nightSkyByDayEnabled": false,
+        "sun": {
+          "visible": true,
+          "color": -7248
+        },
+        "businessHoursEnabled": false,
+        "palmsInsteadOfTrees": false,
+        "publics": {
+          "colorDay2": -10720648,
+          "visible": true,
+          "colorDay1": -12235945,
+          "density": 1,
+          "autoMode2": "manual",
+          "autoMode1": "manual",
+          "colorNight1": -14276047,
+          "colorNight2": -13617086
+        },
+        "fallColorsEnabled": false,
+        "keepRoad": false,
+        "shopCloseHour": 20,
+        "leafPiles": 0,
+        "shopOpenHour": 9,
+        "mountainsBack": {
+          "visible": true,
+          "density": 0.5,
+          "autoMode": "manual",
+          "colorDay": -12677272,
+          "colorNight": -7362916
+        },
+        "christmasTreeLightsEnabled": false,
+        "publicOpenHour": 9,
+        "stars": {
+          "amount": 0.6200000047683716,
+          "visible": true,
+          "density": 1,
+          "shooting": true
+        },
+        "people": {
+          "colorDay2": 0,
+          "visible": true,
+          "colorDay1": 0,
+          "density": 1,
+          "autoMode2": "manual",
+          "autoMode1": "manual",
+          "colorNight1": 0,
+          "colorNight2": 0
+        },
+        "winterColorsEnabled": false,
+        "palmsEnabled": true,
+        "towerHoursEnabled": false,
+        "flowersEnabled": false,
+        "distantHouses": {
+          "visible": false,
+          "density": 0.5,
+          "coloursFromHouses": true,
+          "colours": {
+            "colorDay2": -4214362,
+            "visible": true,
+            "colorDay1": -3686995,
+            "density": 1,
+            "autoMode2": "manual",
+            "autoMode1": "manual",
+            "colorNight1": -10990013,
+            "colorNight2": -11846343
+          }
+        },
+        "scarecrows": {
+          "colorDay2": 0,
+          "visible": false,
+          "colorDay1": 0,
+          "density": 0.5,
+          "autoMode2": "manual",
+          "autoMode1": "manual",
+          "colorNight1": 0,
+          "colorNight2": 0
+        },
+        "christmasDecorationsEnabled": false
+      },
+      "name": "My Random",
+      "randomSourceId": "random:77",
+      "theme": {
+        "hillColorsNight": [
+          -13751723,
+          -14606780,
+          -15329997
+        ],
+        "skyDay": [
+          -9517313,
+          -3280897
+        ],
+        "starSkySeed": -1856529265,
+        "displayName": "My Random",
+        "skyDusk": [
+          -34215,
+          -13941
+        ],
+        "accentColor": -31406,
+        "hasSantaSleigh": false,
+        "starSkyColours": [
+          -1,
+          -3889,
+          -7504,
+          -264986
+        ],
+        "hillColorsDay": [
+          -874918,
+          -2522833,
+          -4889315
+        ],
+        "sunColor": -7248,
+        "skyNight": [
+          -16052690,
+          -15000774
+        ],
+        "moonColor": -1052673,
+        "hasFireworks": false,
+        "skyDawn": [
+          -24963,
+          -10850
+        ],
+        "id": "custom:2",
+        "starColor": -1
+      },
+      "id": "custom:2"
+    }
+  ],
+  "overrides": {"halloween": {
+    "layout": {
+      "cars": [
+        {
+          "speedFraction": 0.07500000298023224,
+          "color": -2065874,
+          "laneYFraction": 0.7820000052452087,
+          "startDelaySeconds": 0.30000001192092896,
+          "reverse": false,
+          "type": "PLAIN"
+        },
+        {
+          "speedFraction": 0.06485507637262344,
+          "color": -2065874,
+          "laneYFraction": 0.7540000081062317,
+          "startDelaySeconds": 0.30000001192092896,
+          "reverse": true,
+          "type": "PLAIN"
+        },
+        {
+          "speedFraction": 0.07500000298023224,
+          "color": -2065874,
+          "laneYFraction": 0.7820000052452087,
+          "startDelaySeconds": 0.6200000047683716,
+          "reverse": false,
+          "type": "PLAIN"
+        },
+        {
+          "speedFraction": 0.06485507637262344,
+          "color": -2065874,
+          "laneYFraction": 0.7540000081062317,
+          "startDelaySeconds": 0.6200000047683716,
+          "reverse": true,
+          "type": "POLICE"
+        },
+        {
+          "speedFraction": 0.07500000298023224,
+          "color": -2065874,
+          "laneYFraction": 0.7820000052452087,
+          "startDelaySeconds": 0.9399999976158142,
+          "reverse": false,
+          "type": "PLAIN"
+        },
+        {
+          "speedFraction": 0.06485507637262344,
+          "color": -2065874,
+          "laneYFraction": 0.7540000081062317,
+          "startDelaySeconds": 0.9399999976158142,
+          "reverse": true,
+          "type": "FIRE_TRUCK"
+        },
+        {
+          "speedFraction": 0.07500000298023224,
+          "color": -2065874,
+          "laneYFraction": 0.7820000052452087,
+          "startDelaySeconds": 1.2599999904632568,
+          "reverse": false,
+          "type": "PLAIN"
+        },
+        {
+          "speedFraction": 0.06485507637262344,
+          "color": -2065874,
+          "laneYFraction": 0.7540000081062317,
+          "startDelaySeconds": 1.2599999904632568,
+          "reverse": true,
+          "type": "PLAIN"
+        },
+        {
+          "speedFraction": 0.07500000298023224,
+          "color": -2065874,
+          "laneYFraction": 0.7820000052452087,
+          "startDelaySeconds": 1.5799999237060547,
+          "reverse": false,
+          "type": "PLAIN"
+        },
+        {
+          "speedFraction": 0.06485507637262344,
+          "color": -2065874,
+          "laneYFraction": 0.7540000081062317,
+          "startDelaySeconds": 1.5799999237060547,
+          "reverse": true,
+          "type": "TAXI"
+        }
+      ],
+      "densityScheme": 2,
+      "staticObjects": [
+        {
+          "tileFractionX": 0.024798955768346786,
+          "silhouette": 1,
+          "scale": 1.0469130277633667,
+          "depthFraction": 0,
+          "type": "SKYSCRAPER"
+        },
+        {
+          "tileFractionX": 0.18420018255710602,
+          "silhouette": 1,
+          "scale": 1.0156837701797485,
+          "depthFraction": 0.08888889104127884,
+          "type": "SKYSCRAPER"
+        },
+        {
+          "tileFractionX": 0.24081170558929443,
+          "silhouette": 1,
+          "scale": 0.9570894837379456,
+          "depthFraction": 0.17777778208255768,
+          "type": "SKYSCRAPER"
+        },
+        {
+          "tileFractionX": 0.37824422121047974,
+          "silhouette": 0,
+          "scale": 0.9345415830612183,
+          "depthFraction": 0.2666666805744171,
+          "type": "SKYSCRAPER"
+        },
+        {
+          "tileFractionX": 0.09000000357627869,
+          "silhouette": 0,
+          "scale": 1.0132728815078735,
+          "depthFraction": 0.35555556416511536,
+          "type": "SKYSCRAPER"
+        },
+        {
+          "tileFractionX": 0.675000011920929,
+          "silhouette": 0,
+          "scale": 0.9784104228019714,
+          "depthFraction": 0.444444477558136,
+          "type": "SKYSCRAPER"
+        },
+        {
+          "tileFractionX": 0.64028400182724,
+          "silhouette": 0,
+          "scale": 0.9654532670974731,
+          "depthFraction": 0.15000000596046448,
+          "type": "SKYSCRAPER"
+        },
+        {
+          "tileFractionX": 0.28999999165534973,
+          "silhouette": 0,
+          "scale": 1.0385318994522095,
+          "depthFraction": 0.6222222447395325,
+          "type": "SKYSCRAPER"
+        },
+        {
+          "tileFractionX": 0.49000000953674316,
+          "silhouette": 0,
+          "scale": 1.0125761032104492,
+          "depthFraction": 0.7111111283302307,
+          "type": "SKYSCRAPER"
+        },
+        {
+          "tileFractionX": 0.8849999904632568,
+          "silhouette": 1,
+          "scale": 0.9909345507621765,
+          "depthFraction": 0.800000011920929,
+          "type": "SKYSCRAPER"
+        },
+        {
+          "tileFractionX": 0.04857029393315315,
+          "silhouette": 8,
+          "scale": 0.9370368123054504,
+          "depthFraction": 0.2800000011920929,
+          "type": "HOUSE"
+        },
+        {
+          "tileFractionX": 0.18183693289756775,
+          "silhouette": 0,
+          "scale": 1.0103132724761963,
+          "depthFraction": 0.6200000047683716,
+          "type": "HOUSE"
+        },
+        {
+          "tileFractionX": 0.21702182292938232,
+          "silhouette": 4,
+          "scale": 0.9401357173919678,
+          "depthFraction": 0.32999998331069946,
+          "type": "HOUSE"
+        },
+        {
+          "tileFractionX": 0.3837170898914337,
+          "silhouette": 9,
+          "scale": 0.9989255666732788,
+          "depthFraction": 0.7024999856948853,
+          "type": "HOUSE"
+        },
+        {
+          "tileFractionX": 0.42771413922309875,
+          "silhouette": 3,
+          "scale": 0.9550659656524658,
+          "depthFraction": 0.3799999952316284,
+          "type": "HOUSE"
+        },
+        {
+          "tileFractionX": 0.5806651711463928,
+          "silhouette": 2,
+          "scale": 1.0189710855484009,
+          "depthFraction": 0.7849999666213989,
+          "type": "HOUSE"
+        },
+        {
+          "tileFractionX": 0.623639702796936,
+          "silhouette": 6,
+          "scale": 0.9356557130813599,
+          "depthFraction": 0.4300000071525574,
+          "type": "HOUSE"
+        },
+        {
+          "tileFractionX": 0.745093047618866,
+          "silhouette": 7,
+          "scale": 0.9621040225028992,
+          "depthFraction": 0.8675000071525574,
+          "type": "HOUSE"
+        },
+        {
+          "tileFractionX": 0.8663516044616699,
+          "silhouette": 5,
+          "scale": 0.9471761584281921,
+          "depthFraction": 0.47999998927116394,
+          "type": "HOUSE"
+        },
+        {
+          "tileFractionX": 0.9683138728141785,
+          "silhouette": 1,
+          "scale": 0.9731128811836243,
+          "depthFraction": 0.949999988079071,
+          "type": "HOUSE"
+        },
+        {
+          "tileFractionX": 0.05194484815001488,
+          "silhouette": -1,
+          "scale": 0.9678817987442017,
+          "depthFraction": 0.18000000715255737,
+          "type": "TREE"
+        },
+        {
+          "tileFractionX": 0.15759210288524628,
+          "silhouette": -1,
+          "scale": 1.0263645648956299,
+          "depthFraction": 0.2711111307144165,
+          "type": "TREE"
+        },
+        {
+          "tileFractionX": 0.24423253536224365,
+          "silhouette": -1,
+          "scale": 0.9362872838973999,
+          "depthFraction": 0.36222222447395325,
+          "type": "TREE"
+        },
+        {
+          "tileFractionX": 0.3328348696231842,
+          "silhouette": -1,
+          "scale": 1.0629767179489136,
+          "depthFraction": 0.4533333480358124,
+          "type": "TREE"
+        },
+        {
+          "tileFractionX": 0.4642445743083954,
+          "silhouette": -1,
+          "scale": 0.9287777543067932,
+          "depthFraction": 0.5444444417953491,
+          "type": "TREE"
+        },
+        {
+          "tileFractionX": 0.5180945992469788,
+          "silhouette": -1,
+          "scale": 0.9882297515869141,
+          "depthFraction": 0.635555624961853,
+          "type": "TREE"
+        },
+        {
+          "tileFractionX": 0.5891563296318054,
+          "silhouette": -1,
+          "scale": 0.97482830286026,
+          "depthFraction": 0.7266666889190674,
+          "type": "TREE"
+        },
+        {
+          "tileFractionX": 0.7514715194702148,
+          "silhouette": -1,
+          "scale": 0.9583502411842346,
+          "depthFraction": 0.8177778124809265,
+          "type": "TREE"
+        },
+        {
+          "tileFractionX": 0.8041814565658569,
+          "silhouette": -1,
+          "scale": 0.9835992455482483,
+          "depthFraction": 0.9088888764381409,
+          "type": "TREE"
+        },
+        {
+          "tileFractionX": 0.9647078514099121,
+          "silhouette": -1,
+          "scale": 1.0428762435913086,
+          "depthFraction": 1,
+          "type": "TREE"
+        },
+        {
+          "tileFractionX": 0.10357029736042023,
+          "silhouette": -1,
+          "scale": 0.9765833616256714,
+          "depthFraction": 0.2800000011920929,
+          "type": "PARASOL"
+        },
+        {
+          "tileFractionX": 0.12683692574501038,
+          "silhouette": -1,
+          "scale": 1.030303716659546,
+          "depthFraction": 0.6200000047683716,
+          "type": "PARASOL"
+        },
+        {
+          "tileFractionX": 0.2720218300819397,
+          "silhouette": -1,
+          "scale": 1.0122733116149902,
+          "depthFraction": 0.32999998331069946,
+          "type": "PARASOL"
+        },
+        {
+          "tileFractionX": 0.32871708273887634,
+          "silhouette": -1,
+          "scale": 1.0461983680725098,
+          "depthFraction": 0.7024999856948853,
+          "type": "PARASOL"
+        },
+        {
+          "tileFractionX": 0.48271414637565613,
+          "silhouette": -1,
+          "scale": 1.0171703100204468,
+          "depthFraction": 0.3799999952316284,
+          "type": "PARASOL"
+        },
+        {
+          "tileFractionX": 0.5256651639938354,
+          "silhouette": -1,
+          "scale": 1.026248812675476,
+          "depthFraction": 0.7849999666213989,
+          "type": "PARASOL"
+        },
+        {
+          "tileFractionX": 0.6786397099494934,
+          "silhouette": -1,
+          "scale": 1.0292906761169434,
+          "depthFraction": 0.4300000071525574,
+          "type": "PARASOL"
+        },
+        {
+          "tileFractionX": 0.6900930404663086,
+          "silhouette": -1,
+          "scale": 0.9497137069702148,
+          "depthFraction": 0.8675000071525574,
+          "type": "PARASOL"
+        },
+        {
+          "tileFractionX": 0.9213516116142273,
+          "silhouette": -1,
+          "scale": 0.9581459760665894,
+          "depthFraction": 0.47999998927116394,
+          "type": "PARASOL"
+        },
+        {
+          "tileFractionX": 0.9133138656616211,
+          "silhouette": -1,
+          "scale": 1.023956537246704,
+          "depthFraction": 0.949999988079071,
+          "type": "PARASOL"
+        },
+        {
+          "tileFractionX": 0.06478993594646454,
+          "silhouette": -1,
+          "scale": 0.9770058989524841,
+          "depthFraction": 0.44999998807907104,
+          "type": "SNOWMAN"
+        },
+        {
+          "tileFractionX": 0.15433353185653687,
+          "silhouette": -1,
+          "scale": 1.017366886138916,
+          "depthFraction": 0.5111110806465149,
+          "type": "SNOWMAN"
+        },
+        {
+          "tileFractionX": 0.25594770908355713,
+          "silhouette": -1,
+          "scale": 0.9555176496505737,
+          "depthFraction": 0.5722222328186035,
+          "type": "SNOWMAN"
+        },
+        {
+          "tileFractionX": 0.3417428433895111,
+          "silhouette": -1,
+          "scale": 1.0111958980560303,
+          "depthFraction": 0.6333333253860474,
+          "type": "SNOWMAN"
+        },
+        {
+          "tileFractionX": 0.42707324028015137,
+          "silhouette": -1,
+          "scale": 0.9432810544967651,
+          "depthFraction": 0.6944444179534912,
+          "type": "SNOWMAN"
+        },
+        {
+          "tileFractionX": 0.5215878486633301,
+          "silhouette": -1,
+          "scale": 0.9749230146408081,
+          "depthFraction": 0.7555555701255798,
+          "type": "SNOWMAN"
+        },
+        {
+          "tileFractionX": 0.6454017162322998,
+          "silhouette": -1,
+          "scale": 0.9925338625907898,
+          "depthFraction": 0.8166666626930237,
+          "type": "SNOWMAN"
+        },
+        {
+          "tileFractionX": 0.7216207385063171,
+          "silhouette": -1,
+          "scale": 0.9960775375366211,
+          "depthFraction": 0.8777778148651123,
+          "type": "SNOWMAN"
+        },
+        {
+          "tileFractionX": 0.8629907965660095,
+          "silhouette": -1,
+          "scale": 0.9688188433647156,
+          "depthFraction": 0.9388889074325562,
+          "type": "SNOWMAN"
+        },
+        {
+          "tileFractionX": 0.947293221950531,
+          "silhouette": -1,
+          "scale": 1.0756683349609375,
+          "depthFraction": 1,
+          "type": "SNOWMAN"
+        },
+        {
+          "tileFractionX": 0.04047201946377754,
+          "silhouette": -1,
+          "scale": 1.0071313381195068,
+          "depthFraction": 0.44999998807907104,
+          "type": "GIFT"
+        },
+        {
+          "tileFractionX": 0.152090921998024,
+          "silhouette": -1,
+          "scale": 1.0123088359832764,
+          "depthFraction": 0.5111110806465149,
+          "type": "GIFT"
+        },
+        {
+          "tileFractionX": 0.2709853947162628,
+          "silhouette": -1,
+          "scale": 0.9379401206970215,
+          "depthFraction": 0.5722222328186035,
+          "type": "GIFT"
+        },
+        {
+          "tileFractionX": 0.35376957058906555,
+          "silhouette": -1,
+          "scale": 0.9467948079109192,
+          "depthFraction": 0.6333333253860474,
+          "type": "GIFT"
+        },
+        {
+          "tileFractionX": 0.44447046518325806,
+          "silhouette": -1,
+          "scale": 1.0450917482376099,
+          "depthFraction": 0.6944444179534912,
+          "type": "GIFT"
+        },
+        {
+          "tileFractionX": 0.5421212911605835,
+          "silhouette": -1,
+          "scale": 1.0149850845336914,
+          "depthFraction": 0.7555555701255798,
+          "type": "GIFT"
+        },
+        {
+          "tileFractionX": 0.6267234086990356,
+          "silhouette": -1,
+          "scale": 0.9222686886787415,
+          "depthFraction": 0.8166666626930237,
+          "type": "GIFT"
+        },
+        {
+          "tileFractionX": 0.7262464761734009,
+          "silhouette": -1,
+          "scale": 1.0746874809265137,
+          "depthFraction": 0.8777778148651123,
+          "type": "GIFT"
+        },
+        {
+          "tileFractionX": 0.8339528441429138,
+          "silhouette": -1,
+          "scale": 1.0634160041809082,
+          "depthFraction": 0.9388889074325562,
+          "type": "GIFT"
+        },
+        {
+          "tileFractionX": 0.9150539040565491,
+          "silhouette": -1,
+          "scale": 0.9284887313842773,
+          "depthFraction": 1,
+          "type": "GIFT"
+        },
+        {
+          "tileFractionX": 0.062384240329265594,
+          "silhouette": -1,
+          "scale": 1.0396018028259277,
+          "depthFraction": 0.44999998807907104,
+          "type": "PENGUIN"
+        },
+        {
+          "tileFractionX": 0.1660815328359604,
+          "silhouette": -1,
+          "scale": 0.9712376594543457,
+          "depthFraction": 0.5111110806465149,
+          "type": "PENGUIN"
+        },
+        {
+          "tileFractionX": 0.2374371886253357,
+          "silhouette": -1,
+          "scale": 1.0477237701416016,
+          "depthFraction": 0.5722222328186035,
+          "type": "PENGUIN"
+        },
+        {
+          "tileFractionX": 0.3606225848197937,
+          "silhouette": -1,
+          "scale": 0.9751698970794678,
+          "depthFraction": 0.6333333253860474,
+          "type": "PENGUIN"
+        },
+        {
+          "tileFractionX": 0.43865421414375305,
+          "silhouette": -1,
+          "scale": 0.9927388429641724,
+          "depthFraction": 0.6944444179534912,
+          "type": "PENGUIN"
+        },
+        {
+          "tileFractionX": 0.5343490242958069,
+          "silhouette": -1,
+          "scale": 0.9460611343383789,
+          "depthFraction": 0.7555555701255798,
+          "type": "PENGUIN"
+        },
+        {
+          "tileFractionX": 0.6152324676513672,
+          "silhouette": -1,
+          "scale": 1.016363263130188,
+          "depthFraction": 0.8166666626930237,
+          "type": "PENGUIN"
+        },
+        {
+          "tileFractionX": 0.7639845609664917,
+          "silhouette": -1,
+          "scale": 0.9927117228507996,
+          "depthFraction": 0.8777778148651123,
+          "type": "PENGUIN"
+        },
+        {
+          "tileFractionX": 0.823641300201416,
+          "silhouette": -1,
+          "scale": 0.9793088436126709,
+          "depthFraction": 0.9388889074325562,
+          "type": "PENGUIN"
+        },
+        {
+          "tileFractionX": 0.9627652764320374,
+          "silhouette": -1,
+          "scale": 0.9581828713417053,
+          "depthFraction": 1,
+          "type": "PENGUIN"
+        },
+        {
+          "tileFractionX": 0.033001769334077835,
+          "silhouette": -1,
+          "scale": 0.9420235753059387,
+          "depthFraction": 0.44999998807907104,
+          "type": "BUNNY"
+        },
+        {
+          "tileFractionX": 0.18136292695999146,
+          "silhouette": -1,
+          "scale": 0.9514034986495972,
+          "depthFraction": 0.5111110806465149,
+          "type": "BUNNY"
+        },
+        {
+          "tileFractionX": 0.25020289421081543,
+          "silhouette": -1,
+          "scale": 0.9577636122703552,
+          "depthFraction": 0.5722222328186035,
+          "type": "BUNNY"
+        },
+        {
+          "tileFractionX": 0.33065134286880493,
+          "silhouette": -1,
+          "scale": 1.0181176662445068,
+          "depthFraction": 0.6333333253860474,
+          "type": "BUNNY"
+        },
+        {
+          "tileFractionX": 0.45261940360069275,
+          "silhouette": -1,
+          "scale": 1.0475659370422363,
+          "depthFraction": 0.6944444179534912,
+          "type": "BUNNY"
+        },
+        {
+          "tileFractionX": 0.5563644766807556,
+          "silhouette": -1,
+          "scale": 1.0034469366073608,
+          "depthFraction": 0.7555555701255798,
+          "type": "BUNNY"
+        },
+        {
+          "tileFractionX": 0.6751964092254639,
+          "silhouette": -1,
+          "scale": 1.021416425704956,
+          "depthFraction": 0.8166666626930237,
+          "type": "BUNNY"
+        },
+        {
+          "tileFractionX": 0.7619871497154236,
+          "silhouette": -1,
+          "scale": 1.0307481288909912,
+          "depthFraction": 0.8777778148651123,
+          "type": "BUNNY"
+        },
+        {
+          "tileFractionX": 0.8320997357368469,
+          "silhouette": -1,
+          "scale": 0.9659503698348999,
+          "depthFraction": 0.9388889074325562,
+          "type": "BUNNY"
+        },
+        {
+          "tileFractionX": 0.9425086379051208,
+          "silhouette": -1,
+          "scale": 0.9526593685150146,
+          "depthFraction": 1,
+          "type": "BUNNY"
+        },
+        {
+          "tileFractionX": 0.07430855929851532,
+          "silhouette": -1,
+          "scale": 1.0519171953201294,
+          "depthFraction": 0.44999998807907104,
+          "type": "EASTER_EGG"
+        },
+        {
+          "tileFractionX": 0.1792057752609253,
+          "silhouette": -1,
+          "scale": 1.0758376121520996,
+          "depthFraction": 0.5111110806465149,
+          "type": "EASTER_EGG"
+        },
+        {
+          "tileFractionX": 0.27891358733177185,
+          "silhouette": -1,
+          "scale": 0.9358111023902893,
+          "depthFraction": 0.5722222328186035,
+          "type": "EASTER_EGG"
+        },
+        {
+          "tileFractionX": 0.3601785898208618,
+          "silhouette": -1,
+          "scale": 1.0750181674957275,
+          "depthFraction": 0.6333333253860474,
+          "type": "EASTER_EGG"
+        },
+        {
+          "tileFractionX": 0.4702215790748596,
+          "silhouette": -1,
+          "scale": 0.9457650184631348,
+          "depthFraction": 0.6944444179534912,
+          "type": "EASTER_EGG"
+        },
+        {
+          "tileFractionX": 0.5773764848709106,
+          "silhouette": -1,
+          "scale": 0.9639995694160461,
+          "depthFraction": 0.7555555701255798,
+          "type": "EASTER_EGG"
+        },
+        {
+          "tileFractionX": 0.6587250828742981,
+          "silhouette": -1,
+          "scale": 1.0512083768844604,
+          "depthFraction": 0.8166666626930237,
+          "type": "EASTER_EGG"
+        },
+        {
+          "tileFractionX": 0.7557442784309387,
+          "silhouette": -1,
+          "scale": 0.9499481916427612,
+          "depthFraction": 0.8777778148651123,
+          "type": "EASTER_EGG"
+        },
+        {
+          "tileFractionX": 0.8566557765007019,
+          "silhouette": -1,
+          "scale": 1.0713720321655273,
+          "depthFraction": 0.9388889074325562,
+          "type": "EASTER_EGG"
+        },
+        {
+          "tileFractionX": 0.9802682995796204,
+          "silhouette": -1,
+          "scale": 0.9348558187484741,
+          "depthFraction": 1,
+          "type": "EASTER_EGG"
+        },
+        {
+          "tileFractionX": 0.06326404213905334,
+          "silhouette": -1,
+          "scale": 0.960167646408081,
+          "depthFraction": 0.44999998807907104,
+          "type": "PUMPKIN"
+        },
+        {
+          "tileFractionX": 0.14675848186016083,
+          "silhouette": -1,
+          "scale": 0.9887746572494507,
+          "depthFraction": 0.5111110806465149,
+          "type": "PUMPKIN"
+        },
+        {
+          "tileFractionX": 0.22686457633972168,
+          "silhouette": -1,
+          "scale": 0.9248294234275818,
+          "depthFraction": 0.5722222328186035,
+          "type": "PUMPKIN"
+        },
+        {
+          "tileFractionX": 0.32190999388694763,
+          "silhouette": -1,
+          "scale": 0.9390960335731506,
+          "depthFraction": 0.6333333253860474,
+          "type": "PUMPKIN"
+        },
+        {
+          "tileFractionX": 0.46481218934059143,
+          "silhouette": -1,
+          "scale": 0.9840170741081238,
+          "depthFraction": 0.6944444179534912,
+          "type": "PUMPKIN"
+        },
+        {
+          "tileFractionX": 0.5497433543205261,
+          "silhouette": -1,
+          "scale": 1.027083396911621,
+          "depthFraction": 0.7555555701255798,
+          "type": "PUMPKIN"
+        },
+        {
+          "tileFractionX": 0.6362141370773315,
+          "silhouette": -1,
+          "scale": 0.9491786956787109,
+          "depthFraction": 0.8166666626930237,
+          "type": "PUMPKIN"
+        },
+        {
+          "tileFractionX": 0.7672392725944519,
+          "silhouette": -1,
+          "scale": 0.9891068339347839,
+          "depthFraction": 0.8777778148651123,
+          "type": "PUMPKIN"
+        },
+        {
+          "tileFractionX": 0.853242039680481,
+          "silhouette": -1,
+          "scale": 1.0442817211151123,
+          "depthFraction": 0.9388889074325562,
+          "type": "PUMPKIN"
+        },
+        {
+          "tileFractionX": 0.9326517581939697,
+          "silhouette": -1,
+          "scale": 0.9309116005897522,
+          "depthFraction": 1,
+          "type": "PUMPKIN"
+        }
+      ]
+    },
+    "customization": {
+      "hillsColorDay": -9741764,
+      "hillsAutoMode": "manual",
+      "rainToSnowEnabled": false,
+      "placesVisible": true,
+      "snowmen": {
+        "colorDay2": -1379334,
+        "visible": false,
+        "colorDay1": -525572,
+        "density": 0.5,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -5327688,
+        "colorNight2": -6576208
+      },
+      "shopHoursEnabled": false,
+      "trees": {
+        "colorDay2": -12607893,
+        "visible": true,
+        "colorDay1": -7691684,
+        "density": 0.6499999761581421,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -12629462,
+        "colorNight2": -14398924
+      },
+      "towerCloseHour": 20,
+      "precipitation": {
+        "intensity": 0.5,
+        "visible": false,
+        "rainColorDay": -8408096,
+        "snowColorDay": -1,
+        "rainAutoMode": "manual",
+        "snowAutoMode": "manual",
+        "snowColorNight": -4668208,
+        "thunderstorm": false,
+        "type": "RAIN",
+        "rainColorNight": -12624776
+      },
+      "pumpkins": {
+        "colorDay2": -3053025,
+        "visible": true,
+        "colorDay1": -1540050,
+        "density": 0.699999988079071,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -6530529,
+        "colorNight2": -7715051
+      },
+      "santaEnabled": false,
+      "parasols": {
+        "colorDay2": -525572,
+        "visible": false,
+        "colorDay1": -36797,
+        "density": 0.6499999761581421,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -4894674,
+        "colorNight2": -5327688
+      },
+      "houses": {
+        "colorDay2": -1452345,
+        "visible": true,
+        "colorDay1": -792880,
+        "density": 0.6499999761581421,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -9740462,
+        "colorNight2": -10728891
+      },
+      "fireworksEnabled": false,
+      "businessCloseHour": 20,
+      "towerOpenHour": 9,
+      "gifts": {
+        "colorDay2": -11563073,
+        "visible": false,
+        "colorDay1": -4111301,
+        "density": 0.5,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -8770778,
+        "colorNight2": -13410691
+      },
+      "sky": {
+        "sunCloudHeight": 0.41999998688697815,
+        "colorDayLow": -1526664,
+        "colorNightLow": -14019536,
+        "autoModeLow": "manual",
+        "colorSunsetLow": -2065874,
+        "colorDayHigh": -9807226,
+        "autoModeHigh": "manual",
+        "colorSunriseLow": -2520502,
+        "colorNightHigh": -15594980
+      },
+      "halloweenEnabled": true,
+      "publicHoursEnabled": false,
+      "businessOpenHour": 9,
+      "horrorSkyEnabled": true,
+      "hillsColorNight": -14410710,
+      "christmasFirsEnabled": false,
+      "carsNightDensity": 1,
+      "bunnies": {
+        "colorDay2": -1518140,
+        "visible": false,
+        "colorDay1": -528410,
+        "density": 0.5,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -5265508,
+        "colorNight2": -6517897
+      },
+      "cars": {
+        "colorDay2": -9459492,
+        "visible": true,
+        "colorDay1": -874918,
+        "density": 1,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -4889315,
+        "colorNight2": -12751980
+      },
+      "rainbow": {
+        "visible": false,
+        "opacity": 0.800000011920929
+      },
+      "moon": {
+        "visible": true,
+        "color": -793920,
+        "realisticPhases": true
+      },
+      "peopleNightDensity": 1,
+      "hillsVariation": 1,
+      "halloweenDecorationsEnabled": true,
+      "headlessHorsemanEnabled": true,
+      "winterClothes": false,
+      "buildings": {
+        "colorDay2": -5739972,
+        "visible": true,
+        "colorDay1": -9545088,
+        "density": 0.6499999761581421,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -12766135,
+        "colorNight2": -11060438
+      },
+      "penguins": {
+        "colorDay2": -12960185,
+        "visible": false,
+        "colorDay1": -13749960,
+        "density": 0.5,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -15066080,
+        "colorNight2": -14473685
+      },
+      "shops": {
+        "colorDay2": -1452345,
+        "visible": true,
+        "colorDay1": -792880,
+        "density": 1,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -9740462,
+        "colorNight2": -10728891
+      },
+      "easterEggs": {
+        "colorDay2": -5842712,
+        "visible": false,
+        "colorDay1": -1530172,
+        "density": 0.5,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -6526334,
+        "colorNight2": -9792608
+      },
+      "mountainsFront": {
+        "visible": true,
+        "density": 0.5,
+        "autoMode": "manual",
+        "colorDay": -11751556,
+        "colorNight": -5651784
+      },
+      "lake": {
+        "visible": false,
+        "sailboatsDensity": 0.30000001192092896,
+        "dolphinsDensity": 0.30000001192092896,
+        "sailboatsVisible": true,
+        "autoMode": "manual",
+        "colorDay": -13653800,
+        "dolphinsVisible": true,
+        "colorNight": -14726564,
+        "height": 0.33000001311302185
+      },
+      "parkedCars": true,
+      "snowPiles": 0,
+      "stillMoonEnabled": true,
+      "shopsVisible": true,
+      "bloodRainEnabled": true,
+      "publicsVisible": true,
+      "publicCloseHour": 20,
+      "clouds": {
+        "visible": true,
+        "density": 0.4000000059604645,
+        "autoMode": "manual",
+        "colorDay": -1,
+        "colorNight": -11905688
+      },
+      "birds": {
+        "visible": true,
+        "density": 0.5,
+        "nightBirds": false,
+        "colors": [
+          {
+            "color": -1,
+            "weight": 0.4000000059604645
+          },
+          {
+            "color": -13749700,
+            "weight": 0.30000001192092896
+          },
+          {
+            "color": -1550769,
+            "weight": 0.15000000596046448
+          },
+          {
+            "color": -11563073,
+            "weight": 0.15000000596046448
+          }
+        ]
+      },
+      "laughingMoonEnabled": true,
+      "nightSkyByDayEnabled": false,
+      "sun": {
+        "visible": true,
+        "color": -15253
+      },
+      "businessHoursEnabled": false,
+      "palmsInsteadOfTrees": false,
+      "publics": {
+        "colorDay2": -4015920,
+        "visible": true,
+        "colorDay1": -5258543,
+        "density": 1,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": -12168354,
+        "colorNight2": -11186848
+      },
+      "fallColorsEnabled": false,
+      "keepRoad": false,
+      "shopCloseHour": 20,
+      "leafPiles": 0,
+      "shopOpenHour": 9,
+      "mountainsBack": {
+        "visible": true,
+        "density": 0.5,
+        "autoMode": "manual",
+        "colorDay": -12677272,
+        "colorNight": -7362916
+      },
+      "christmasTreeLightsEnabled": false,
+      "publicOpenHour": 9,
+      "stars": {
+        "amount": 0.6200000047683716,
+        "visible": true,
+        "density": 1,
+        "shooting": true
+      },
+      "people": {
+        "colorDay2": 0,
+        "visible": true,
+        "colorDay1": 0,
+        "density": 1,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": 0,
+        "colorNight2": 0
+      },
+      "winterColorsEnabled": false,
+      "palmsEnabled": true,
+      "towerHoursEnabled": false,
+      "flowersEnabled": false,
+      "distantHouses": {
+        "visible": false,
+        "density": 0.5,
+        "coloursFromHouses": true,
+        "colours": {
+          "colorDay2": -4214362,
+          "visible": true,
+          "colorDay1": -3686995,
+          "density": 1,
+          "autoMode2": "manual",
+          "autoMode1": "manual",
+          "colorNight1": -10990013,
+          "colorNight2": -11846343
+        }
+      },
+      "scarecrows": {
+        "colorDay2": 0,
+        "visible": true,
+        "colorDay1": 0,
+        "density": 0.5,
+        "autoMode2": "manual",
+        "autoMode1": "manual",
+        "colorNight1": 0,
+        "colorNight2": 0
+      },
+      "christmasDecorationsEnabled": false
+    },
+    "name": "Halloween",
+    "theme": {
+      "hillColorsNight": [
+        -14410710,
+        -15068128,
+        -15593961
+      ],
+      "skyDay": [
+        -9807226,
+        -1526664
+      ],
+      "starSkySeed": 1409962424,
+      "displayName": "Halloween",
+      "skyDusk": [
+        -12968388,
+        -2065874
+      ],
+      "accentColor": -2065874,
+      "hasSantaSleigh": false,
+      "starSkyColours": [
+        -2858,
+        -8054,
+        -14224,
+        -1
+      ],
+      "hillColorsDay": [
+        -9741764,
+        -11648464,
+        -13291996
+      ],
+      "sunColor": -15253,
+      "skyNight": [
+        -15594980,
+        -14019536
+      ],
+      "moonColor": -793920,
+      "hasFireworks": false,
+      "skyDawn": [
+        -9753030,
+        -2520502
+      ],
+      "id": "halloween",
+      "starColor": -989486
+    },
+    "id": "halloween"
+  }},
+  "appVersionName": "6.0"
+}

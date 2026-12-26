@@ -5,12 +5,11 @@ import java.io.File
 /**
  * Whether a source file can read a clock: what a "does not depend on the clock" test has to look at.
  *
- * Three tests used to prove it by calling the rule, sleeping 5 ms, calling it again and comparing.
- * A rule that read the clock through anything coarser than 5 ms -- the second, the minute, the
- * day, which is how a scene rule would read it -- gives the same answer twice and passes. The
- * clock is an input the rule cannot have if its file never names one, and that the file's text can
- * show; so the three tests now read it (comments stripped, so a KDoc explaining why the rule is
- * clock-free does not count against it).
+ * Calling the rule, sleeping 5 ms and calling it again proves nothing: a rule that reads the clock
+ * through anything coarser than 5 ms -- the second, the minute, the day, which is how a scene rule
+ * would read it -- gives the same answer twice. The clock is an input the rule cannot have if its
+ * file never names one, and the file's text can show that; so the tests read the file (comments
+ * stripped, so a KDoc explaining why the rule is clock-free does not count against it).
  */
 internal object ClockFreeSource {
 

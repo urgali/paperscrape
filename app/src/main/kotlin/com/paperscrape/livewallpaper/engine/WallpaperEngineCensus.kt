@@ -8,9 +8,10 @@ import kotlinx.coroutines.flow.asStateFlow
  * Whether this process is drawing the phone's wallpaper right now: at least one
  * [PaperWallpaperService] engine alive that is not a picker's preview.
  *
- * It exists for one sentence of the settings screen. The button under the preview read "Set as
- * wallpaper" whatever the phone showed, so someone who had just set PaperScrape from the system
- * picker was invited to do it again (assessment v5.7, row 13). It now says so when it already is.
+ * It tells the settings screens whether PaperScrape is the wallpaper: the button under the preview
+ * says "Set as wallpaper" only while it is not, so someone who has just set it from the system
+ * picker is told so instead of being invited again, and Live Weather is held off with "PaperScrape
+ * is not your wallpaper" while it is not (`LiveWeatherBlocker.NOT_THE_WALLPAPER`).
  *
  * **Counted from the engines, not asked of `WallpaperManager.getWallpaperInfo()`.** That call
  * answers the wrong thing in a state a user can reach: after an Android "Force stop", setting
@@ -24,7 +25,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * settings screen can count them. The preview engine the picker runs is left out: it draws a
  * preview, not the wallpaper. Measured on the BV6600 in all three states.
  *
- * **It also counts the engines drawing with `Canvas`** (v5.10B), previews included: those read
+ * **It also counts the engines drawing with `Canvas`**, previews included: those read
  * [SpriteCache] on every frame, so it is the one thing that stops the settings screen giving the
  * cache back when it closes (`SettingsActivity.onStop`). A GL engine uploads each sprite and lets
  * the bitmap go; a `Canvas` one would have to decode its whole scene again at once.

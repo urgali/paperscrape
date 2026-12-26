@@ -16,7 +16,7 @@ class LampsAndCardHousesTest {
     fun `a lamp is paper by day and the lamp it always was at night`() {
         assertEquals(SceneObjectRenderer.LAMP_UNLIT, SceneObjectRenderer.lampBulbColour(0f))
         assertEquals(0, SceneObjectRenderer.lampGlowAlpha(0f))
-        // Fully lit: the bulb and the glow every lamp had at night until v5.11.
+        // Fully lit: the warm bulb and its glow, at full night.
         assertEquals(0xFFFFD97A.toInt(), SceneObjectRenderer.lampBulbColour(1f))
         assertEquals(150, SceneObjectRenderer.lampGlowAlpha(1f))
         // On the way, monotone: it lights as the glass does.
@@ -29,15 +29,15 @@ class LampsAndCardHousesTest {
     }
 
     /**
-     * The bar's lantern is glass since v5.11 (I-408): it was yellow in the fixed layer, lit at noon. Its
-     * light is now in the bar's glass mask, which takes the window's colour -- cool by day, warm at
-     * night, dark while the bar is closed -- and none of it is left yellow in the fixed layer.
+     * The bar's lantern is glass: its light is in the bar's glass mask, which takes the window's colour
+     * -- cool by day, warm at night, dark while the bar is closed -- and none of it is yellow in the
+     * fixed layer, where it would stay lit at noon.
      */
     @Test
     fun `the bar's lantern is in its glass, not in its fixed layer`() {
         // The chamfered bar carries no yellow but the lantern and its door's handle (its plaque's
-        // emblem is red), so the solid yellow left in its fixed layer is the handle alone: a dot of
-        // 0.9 units, a handful of sprite pixels, where the lantern was 4.4 x 5 units of them.
+        // emblem is red), so the solid yellow in its fixed layer is the handle alone: a dot of
+        // 0.9 units, a handful of sprite pixels, where a lantern drawn there would be 4.4 x 5 units of them.
         val image = ImageIO.read(File(drawableDir(), "bar_chamfer_fx.png"))
         var yellow = 0
         for (y in 0 until image.height) for (x in 0 until image.width) {
@@ -77,8 +77,8 @@ class LampsAndCardHousesTest {
             assertTrue("two to six houses", v.houses in DistantVillage.FEWEST..DistantVillage.MOST)
         }
         assertEquals("one seed a mountain", peaks.size, peaks.map { it.village!!.seed }.toSet().size)
-        // The night is the card's: 1 - dayBlend at the card's moment, which is night at the card's midnight and, on the
-        // themes whose subject is the night (the horror sky, the fireworks, Halloween's night by day), at every hour.
+        // The night is the card's: 1 - dayBlend at the card's moment, which is night when the card is forced to midnight and,
+        // under Halloween's night by day, at every hour (a moment forced either way overrules the horror sky and the fireworks).
         for (t in ThemeCatalog.ALL) for (forceNight in listOf(false, true)) {
             val c = defaultCustomizationFor(t.id).copy(distantHouses = DistantHousesConfig(visible = true, density = 1f))
             val cardNight = forceNight || c.nightOverDayActive()

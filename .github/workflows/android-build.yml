@@ -10,15 +10,17 @@ on:
     branches: [ "main" ]
   workflow_dispatch:
 
-# Least-privilege default: neither job needs more than this unless explicitly overridden below.
+# Least-privilege default: no job needs more than this unless explicitly overridden below.
 permissions:
   contents: read
 
 jobs:
-  # Runs on every push and PR (including from forks). Never touches GitHub Releases and never
-  # sees release-signing secrets, so a compromised dependency or a malicious PR pulled in here
-  # has nothing to exfiltrate beyond what `contents: read` already exposes.
-  build:
+  # The checks: three jobs side by side (decision 151), each on its own runner, so a push waits for the longest of them, not
+  # for their sum. They run on every push to main or of a `v*` tag, on every PR to main (including from forks) and when
+  # started by hand, never touch GitHub Releases and never see release-signing secrets, so a compromised dependency or a
+  # malicious PR pulled in here has nothing to exfiltrate beyond what `contents: read` already exposes. `release` needs all
+  # three: a tag publishes nothing unless lint, every unit test and the debug build passed.
+  lint:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -31,17 +33,25 @@ jobs:
           persist-credentials: false
 
       - name: Set up JDK 17
-        uses: actions/setup-java@0f481fcb613427c0f801b606911222b5b6f3083a # v5.5.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '17'
+          # setup-java annotates compiler errors and uncaught exceptions only when asked
+          problem-matcher: true
 
       - name: Set up Gradle
-        # Pinned to the last MIT-licensed v5.x release. gradle/actions v6 bundles a proprietary
-        # caching component with its own commercial Terms of Use (see
-        # https://blog.gradle.org/github-actions-for-gradle-v6) -- staying on v5 avoids opting
-        # this repository into that without a deliberate decision to do so.
-        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+        # The open-source cache (decision 168): `cache-provider: basic` is MIT-licensed and keeps Gradle's state in GitHub
+        # Actions' own cache. The action's default cache is a commercial component under Gradle's Terms of Use, and with the
+        # basic one it is not loaded. It keeps ~/.gradle/caches (the dependencies, the compiled build scripts and Gradle's
+        # local build cache) and ~/.gradle/wrapper, under a key made from the build files, restored only when the key matches
+        # exactly. Only a run on the default branch writes an entry, at the end of the job, and only when none exists for its
+        # key (an entry is never overwritten); the others (tags, pull requests) only read. With `org.gradle.caching=true`
+        # (gradle.properties) a task whose inputs match an entry of that local build cache is taken from it; the test job
+        # leaves that local build cache out (`--no-build-cache`), so its unit tests always run.
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic
 
       - name: Install the Android platform the build compiles against
         # `compileSdk` is 37.2 (decision 134: the Compose 1.13 line wants 37.1 or later). The runner's image lists android-37.2
@@ -68,15 +78,68 @@ jobs:
       - name: Lint
         run: ./gradlew lint
 
+  test:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Nothing after the checkout talks to git, so the job token is not left in .git/config
+          # where the build's plugins and dependencies could read it.
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          # setup-java annotates compiler errors and uncaught exceptions only when asked
+          problem-matcher: true
+
+      - name: Set up Gradle
+        # The open-source cache, as in the lint job (decision 168).
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic
+
+      - name: Install the Android platform the build compiles against
+        # `compileSdk` is 37.2 (decision 134: the Compose 1.13 line wants 37.1 or later). The runner's image lists android-37.2
+        # today, but an image changes: the platform is installed here, and the job stops with a plain message, before Gradle
+        # runs, if it is still missing. sdkmanager reads no answer (stdin closed): a licence it would ask for is a missing
+        # platform, not a hang.
+        run: |
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          PLATFORM="platforms;android-37.2"
+          SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(command -v sdkmanager || true)"; fi
+          if [ -n "$SDKMANAGER" ]; then
+            "$SDKMANAGER" --sdk_root="$SDK" --install "$PLATFORM" < /dev/null > /dev/null || echo "sdkmanager did not install $PLATFORM"
+          fi
+          if [ ! -f "$SDK/platforms/android-37.2/android.jar" ]; then
+            echo "::error::The Android platform 37.2 is not in $SDK, and the app compiles against it (compileSdk 37.2). Install $PLATFORM on the runner, then run the job again."
+            exit 1
+          fi
+          echo "Android platform 37.2: $SDK/platforms/android-37.2"
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
       - name: Unit tests
-        run: ./gradlew test
+        # Every unit test, in four processes side by side on this runner (`maxParallelForks` in app/build.gradle.kts, set where
+        # GITHUB_ACTIONS is): a test class runs whole in one of them. A run that finds no test fails (`failOnNoDiscoveredTests`).
+        # `--no-build-cache`: no test result is taken from the cache. The cache restored above (decision 168) brings back
+        # Gradle's local build cache too, and with `org.gradle.caching=true` a test task whose inputs match an entry of it would
+        # be taken from it instead of running; here every test runs, every time. The libraries still come from the cache.
+        run: ./gradlew test --no-build-cache
 
       # Without this, a failing test in CI shows only "there were failing tests" plus a path to
       # an HTML report on a runner that no longer exists. Uploading on failure keeps the actual
       # assertion output reachable. `if: failure()` so green runs don't pay the upload cost.
       - name: Upload unit test report
         if: failure()
-        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: unit-test-report
           path: |
@@ -85,23 +148,71 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  debug-apk:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Nothing after the checkout talks to git, so the job token is not left in .git/config
+          # where the build's plugins and dependencies could read it.
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          # setup-java annotates compiler errors and uncaught exceptions only when asked
+          problem-matcher: true
+
+      - name: Set up Gradle
+        # The open-source cache, as in the lint job (decision 168).
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic
+
+      - name: Install the Android platform the build compiles against
+        # `compileSdk` is 37.2 (decision 134: the Compose 1.13 line wants 37.1 or later). The runner's image lists android-37.2
+        # today, but an image changes: the platform is installed here, and the job stops with a plain message, before Gradle
+        # runs, if it is still missing. sdkmanager reads no answer (stdin closed): a licence it would ask for is a missing
+        # platform, not a hang.
+        run: |
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          PLATFORM="platforms;android-37.2"
+          SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(command -v sdkmanager || true)"; fi
+          if [ -n "$SDKMANAGER" ]; then
+            "$SDKMANAGER" --sdk_root="$SDK" --install "$PLATFORM" < /dev/null > /dev/null || echo "sdkmanager did not install $PLATFORM"
+          fi
+          if [ ! -f "$SDK/platforms/android-37.2/android.jar" ]; then
+            echo "::error::The Android platform 37.2 is not in $SDK, and the app compiles against it (compileSdk 37.2). Install $PLATFORM on the runner, then run the job again."
+            exit 1
+          fi
+          echo "Android platform 37.2: $SDK/platforms/android-37.2"
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
       - name: Build debug APK
         run: ./gradlew assembleDebug
 
       - name: Upload debug APK artifact
         # Dev/test builds only -- never published to Releases. See the `release` job for the
         # real, signed artifact users actually install.
-        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: paperscrape-debug-apk
           path: app/build/outputs/apk/debug/*.apk
 
-  # Only runs after `build` succeeds, and only for a pushed tag (never PRs, never forks -- the `if`
-  # below guards on the event and the ref). This is the only place release-signing secrets are
+  # Only runs after the three checks succeed, and only for a pushed tag (never PRs, never forks -- the
+  # `if` below guards on the event and the ref). This is the only place release-signing secrets are
   # ever exposed. Merging to main publishes nothing -- shipping is a deliberate act (push a tag)
   # rather than a side effect of merging.
   release:
-    needs: build
+    needs: [lint, test, debug-apk]
     if: success() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     permissions:
@@ -121,13 +232,18 @@ jobs:
           persist-credentials: false
 
       - name: Set up JDK 17
-        uses: actions/setup-java@0f481fcb613427c0f801b606911222b5b6f3083a # v5.5.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '17'
+          # setup-java annotates compiler errors and uncaught exceptions only when asked
+          problem-matcher: true
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+        # The open-source cache, as in the lint job (decision 168).
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic
 
       - name: Install the Android platform the build compiles against
         # `compileSdk` is 37.2 (decision 134: the Compose 1.13 line wants 37.1 or later). The runner's image lists android-37.2

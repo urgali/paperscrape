@@ -12,8 +12,7 @@ package com.paperscrape.livewallpaper.engine
  * evaluated once at the top of the frame, which reads the live forecast when there is one and the
  * theme's own precipitation when there is not, and it arrives here through
  * `SceneObjectRenderer.rainingNow`. **Snow is not rain** there, so nothing is carried through snow.
- * `drawPrecipitation` derives the same condition from the same inputs on its own, so the two paths
- * agree -- but they are kept in step by hand, not by construction. Light rain, heavy rain and a
+ * `drawPrecipitation` asks the same rule ([PrecipitationLook]), so the two agree. Light rain, heavy rain and a
  * thunderstorm are all rain in `updateWeatherPredicates`.
  *
  * ### Why "everybody"

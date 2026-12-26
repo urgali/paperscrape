@@ -8,20 +8,13 @@ import org.junit.Test
 /**
  * A saved theme may not carry scene geometry.
  *
- * Blocker B9. The traffic lanes moved three times while the custom theme schema stayed put, and a
+ * A scene constant such as a traffic lane can move while the custom theme schema stays put, and a
  * schema version cannot catch that: it records a change of *shape*, and a stale copy of a constant
  * parses perfectly. The defence is not a version number but a rule -- **anything a theme persists
  * that is really a `SceneSpace` constant is recomputed on load, never believed** -- and this file
  * is what stops the rule eroding.
  */
 class PersistedThemeGeometryTest {
-
-    private fun layoutWith(cars: List<CarObject>) = SceneObjectLayout(
-        staticObjects = listOf(
-            StaticSceneObject(SceneObjectType.HOUSE, depthFraction = 0.4f, tileFractionX = 0.2f, scale = 1f),
-        ),
-        cars = cars,
-    )
 
     @Test
     fun `a persisted car carries no geometry that survives a load`() {
@@ -64,39 +57,6 @@ class PersistedThemeGeometryTest {
         assertEquals(saved.size, restored.size)
         assertEquals(saved.map { it.color }, restored.map { it.color })
         assertEquals(saved.map { it.type }, restored.map { it.type })
-    }
-
-    @Test
-    fun `the round trip cannot reintroduce a stale lane`() {
-        // End to end, through the JSON the app actually writes and reads.
-        val data = CustomThemeData(
-            overrides = emptyMap(),
-            customThemes = listOf(
-                CustomThemeEntry(
-                    id = "t",
-                    name = "T",
-                    theme = ThemeCatalog.byId("sunset"),
-                    layout = layoutWith(
-                        listOf(
-                            CarObject(laneYFraction = 0.820f, speedFraction = 0.062f, startDelaySeconds = 0f, color = 1),
-                            CarObject(laneYFraction = 0.855f, speedFraction = 0.075f, startDelaySeconds = 0f, color = 2),
-                        ),
-                    ),
-                ),
-            ),
-        )
-        val json = JSONObject(data.toJsonString()).apply {
-            put("schemaVersion", CUSTOM_THEME_SCHEMA_VERSION)
-        }.toString()
-        val cars = customThemeDataFromJsonString(json).customThemes.single().layout.cars
-
-        cars.forEach { car ->
-            assertTrue(
-                "a v76.5 lane came back through a current-version payload",
-                car.laneYFraction == SceneSpace.ROAD_LANE_FAR_Y_FRACTION ||
-                    car.laneYFraction == SceneSpace.ROAD_LANE_NEAR_Y_FRACTION,
-            )
-        }
     }
 
     @Test

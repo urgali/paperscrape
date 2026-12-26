@@ -25,13 +25,14 @@ package com.paperscrape.livewallpaper.engine
  * the closing, when the people walk out) and it neither rains nor snows. The renderer keeps when that last changed ([Flips]); a
  * customer who was out when it stopped gets up and walks back in from where they were; after it starts again the chairs are
  * taken only by rounds that begin [RESUME_SECONDS] or more after it, the time a customer at the window takes to walk back to
- * the door first. A jump of the hour is a cut: nobody walks ([Flips.cut]).
+ * the door first. A jump of the hour is a cut: nobody walks ([Flips.update] with `cut`).
  *
  * ### The shop window
  *
  * A table whose two chairs are both empty has one customer standing inside at the ground-floor window nearest it: the one
  * who walked in last from it, walking from the door to the window, and back to the door before the table's next customer
- * comes out ([customer]). In the rain and in the snow the chairs stay empty, so a customer stands at each table's window. The window follows
+ * comes out ([customer]). In the rain and in the snow the chairs stay empty, so a customer stands at each table's window; whoever
+ * was walking to the door when it began turns back, and the one at the glass is the same when it ends. The window follows
  * the bar's own hours ([Flips] of the bar's people): at the closing minute the customers walk to the door; shut, the glass is
  * dark and nobody stands there (decision 68).
  *
@@ -40,46 +41,45 @@ package com.paperscrape.livewallpaper.engine
 internal object BarTerrace {
 
     /**
-     * When a state last changed, in scene seconds: [since] the last change, [before] the one before it, [earlier] the one
-     * before that; -infinity where nothing changed since the engine started or since a cut. Three are enough: a customer's
-     * walk back in lasts a few seconds and a round minutes.
+     * When a state last changed, in scene seconds: the last [CHANGES] changes, -infinity where there was none since the engine
+     * started or since a cut. So many because whoever went in last before the rain is still at the window when it has rained,
+     * stopped and rained again before anybody came out ([Reading.customer]).
      */
     class Flips {
         @JvmField var on = false
-        @JvmField var since = Double.NEGATIVE_INFINITY
-        @JvmField var before = Double.NEGATIVE_INFINITY
-        @JvmField var earlier = Double.NEGATIVE_INFINITY
+        private val changes = DoubleArray(CHANGES) { Double.NEGATIVE_INFINITY }
         private var started = false
+
+        /** When it last changed. */
+        val since: Double get() = changes[0]
 
         /** The state at [t]: a change is written at [t]; the first frame and a [cut] write none. */
         fun update(state: Boolean, t: Double, cut: Boolean) {
             if (!started || cut) {
                 started = true
                 on = state
-                since = Double.NEGATIVE_INFINITY
-                before = Double.NEGATIVE_INFINITY
-                earlier = Double.NEGATIVE_INFINITY
+                changes.fill(Double.NEGATIVE_INFINITY)
                 return
             }
             if (state == on) return
             on = state
-            earlier = before
-            before = since
-            since = t
+            for (i in CHANGES - 1 downTo 1) changes[i] = changes[i - 1]
+            changes[0] = t
         }
 
-        /** When it last came into use: [since] if in use now, else [before]. */
-        val lastOn: Double get() = if (on) since else before
-
         /**
-         * The two latest stretches of use, `[start, end)`: the latest ([latestStart], [latestEnd], +infinity while in use
-         * now) and the one before ([priorStart], [priorEnd]). An empty stretch has its end at or before its start.
+         * The stretches of use, `[startOf(i), endOf(i))`, the latest first ([i] from 0 until [STRETCHES]): the latest ends at
+         * +infinity while in use now. An empty one ends at or before its start.
          */
-        val latestStart: Double get() = if (on) since else before
-        val latestEnd: Double get() = if (on) Double.POSITIVE_INFINITY else since
-        val priorStart: Double get() = if (on) earlier else Double.NEGATIVE_INFINITY
-        val priorEnd: Double get() = if (on) before else earlier
+        fun startOf(i: Int): Double = at(if (on) 2 * i else 2 * i + 1)
+        fun endOf(i: Int): Double = if (on && i == 0) Double.POSITIVE_INFINITY else at(if (on) 2 * i - 1 else 2 * i)
+
+        private fun at(change: Int): Double = if (change < CHANGES) changes[change] else Double.NEGATIVE_INFINITY
     }
+
+    /** How many changes [Flips] remembers, and the stretches of use they bound. */
+    private const val CHANGES = 16
+    const val STRETCHES = CHANGES / 2
 
     /** A person's drawing units (80 to 1.75 m) in the bar's units (0.0854 m). */
     const val SPRITE_TO_PIECE = 0.021875f / 0.085417f
@@ -172,6 +172,13 @@ internal object BarTerrace {
         return start >= useStart + RESUME_SECONDS && start < useEnd
     }
 
+    /** When chair [c], empty at [t], is next taken in the stretch of use beginning at [useStart], were it to go on. */
+    private fun nextStart(seed: Int, c: Int, t: Double, useStart: Double): Double {
+        var next = roundAt(seed, c, t) + 1
+        while (!taken(seed, c, next, useStart, Double.POSITIVE_INFINITY)) next++
+        return startOf(seed, c, next)
+    }
+
     /**
      * One renderer's reading of the bar's chairs and window ([chair], [customer]): its answers and its scratch. Each renderer
      * keeps its own, since two engines (the wallpaper and a preview) draw on two threads at once.
@@ -191,7 +198,7 @@ internal object BarTerrace {
 
         /**
          * When the chair was last left empty (its customer back inside, or -infinity: empty for longer than is known) and when it
-         * is next taken (+infinity while the terrace is out of use), with [vacatedBy] the customer who left it last. Set by
+         * is next taken, were the terrace to stay in use (+infinity while it is out of use), with [vacatedBy] the customer who left it last. Set by
          * [chair] when it returns [NOBODY].
          */
         @JvmField var freeSince = Double.NEGATIVE_INFINITY
@@ -230,7 +237,7 @@ internal object BarTerrace {
          * takes (0 when nobody was out), its start at [atX], and the round in [backRound].
          */
         private fun walkBack(seed: Int, c: Int, cx: Float, door: Float, sit: Double, useStart: Double, useEnd: Double): Double {
-            if (useEnd <= useStart || useEnd == Double.POSITIVE_INFINITY || useEnd == Double.NEGATIVE_INFINITY) return 0.0
+            if (useEnd <= useStart || useEnd == Double.POSITIVE_INFINITY) return 0.0
             val r0 = roundAt(seed, c, useEnd)
             val u0 = useEnd - startOf(seed, c, r0)
             if (u0 >= sit || !taken(seed, c, r0, useStart, useEnd)) return 0.0
@@ -273,33 +280,22 @@ internal object BarTerrace {
             freeUntil = Double.POSITIVE_INFINITY
             vacatedBy = 0
             // The stretch of use [t] falls in, or the latest one ended by [t] (whose walks back may still be going on).
-            var useStart: Double
-            var useEnd: Double
-            var inUse: Boolean
-            when {
-                t >= flips.latestStart && t < flips.latestEnd -> { useStart = flips.latestStart; useEnd = flips.latestEnd; inUse = true }
-                t >= flips.latestEnd -> { useStart = flips.latestStart; useEnd = flips.latestEnd; inUse = false }
-                t >= flips.priorStart && t < flips.priorEnd -> { useStart = flips.priorStart; useEnd = flips.priorEnd; inUse = true }
-                else -> { useStart = flips.priorStart; useEnd = flips.priorEnd; inUse = false }
-            }
-            if (useEnd <= useStart || t < useStart) {
-                state = NOBODY
-                return state
+            var i = 0
+            while (i < STRETCHES && (t < flips.startOf(i) || flips.endOf(i) <= flips.startOf(i))) i++
+            state = NOBODY
+            if (i == STRETCHES) return state
+            val useStart = flips.startOf(i)
+            val inUse = t < flips.endOf(i)
+            // The walk back in from the latest stretch ended, if it is still going on.
+            var ended = if (inUse) i + 1 else i
+            if (ended < STRETCHES) {
+                val back = walkBack(seed, c, cx, door, sit, flips.startOf(ended), flips.endOf(ended))
+                if (t < flips.endOf(ended) + back) return walking(seed, c, t, flips.endOf(ended), back, door)
             }
             if (inUse) {
-                // The walk back in from the stretch before, if it is still going on.
-                if (useStart == flips.latestStart && flips.priorEnd > flips.priorStart) {
-                    val back = walkBack(seed, c, cx, door, sit, flips.priorStart, flips.priorEnd)
-                    if (back > 0.0) {
-                        if (t < flips.priorEnd + back) return walking(seed, c, t, flips.priorEnd, back, door)
-                        freeSince = flips.priorEnd + back
-                        vacatedBy = (backRound and 0x7FFFFFFF).toInt()
-                    }
-                }
                 val r = roundAt(seed, c, t)
-                val start = startOf(seed, c, r)
-                val u = t - start
-                if (u < sit && taken(seed, c, r, useStart, useEnd)) {
+                val u = t - startOf(seed, c, r)
+                if (u < sit && taken(seed, c, r, useStart, flips.endOf(i))) {
                     placeAt(u, sit, cx, door, chairFacing(c))
                     x = atX
                     facing = atFacing
@@ -308,34 +304,18 @@ internal object BarTerrace {
                     state = if (atWalking) WALKING else SITTING
                     return state
                 }
-                val wentIn = lastWentIn(seed, c, sit, useStart, useEnd, t)
-                if (wentIn > freeSince) {
-                    freeSince = wentIn
-                    vacatedBy = (lastRound and 0x7FFFFFFF).toInt()
-                }
-                var next = r + 1
-                while (!taken(seed, c, next, useStart, Double.POSITIVE_INFINITY)) next++
-                val nextStart = startOf(seed, c, next)
-                freeUntil = if (nextStart < useEnd) nextStart else Double.POSITIVE_INFINITY
-            } else {
-                val back = walkBack(seed, c, cx, door, sit, useStart, useEnd)
-                if (back > 0.0) {
-                    if (t < useEnd + back) return walking(seed, c, t, useEnd, back, door)
-                    freeSince = useEnd + back
-                    vacatedBy = (backRound and 0x7FFFFFFF).toInt()
-                } else {
-                    val wentIn = lastWentIn(seed, c, sit, useStart, useEnd, t)
-                    freeSince = wentIn
-                    vacatedBy = (lastRound and 0x7FFFFFFF).toInt()
-                }
-                // Between the two stretches, the next is the latest one.
-                if (useEnd <= flips.latestStart && useStart != flips.latestStart) {
-                    var next = roundAt(seed, c, flips.latestStart)
-                    while (!taken(seed, c, next, flips.latestStart, Double.POSITIVE_INFINITY)) next++
-                    freeUntil = startOf(seed, c, next)
-                }
+                freeUntil = nextStart(seed, c, t, useStart)
+                freeSince = lastWentIn(seed, c, sit, useStart, flips.endOf(i), t)
+                vacatedBy = (lastRound and 0x7FFFFFFF).toInt()
             }
-            state = NOBODY
+            // Nobody has come in this stretch: the last to go in did in one before, at its end or by then.
+            while (freeSince == Double.NEGATIVE_INFINITY && ended < STRETCHES) {
+                val back = walkBack(seed, c, cx, door, sit, flips.startOf(ended), flips.endOf(ended))
+                freeSince = if (back > 0.0) flips.endOf(ended) + back else lastWentIn(seed, c, sit, flips.startOf(ended), flips.endOf(ended), t)
+                vacatedBy = ((if (back > 0.0) backRound else lastRound) and 0x7FFFFFFF).toInt()
+                ended++
+            }
+            if (freeSince == Double.NEGATIVE_INFINITY) vacatedBy = 0
             return state
         }
 
@@ -381,17 +361,31 @@ internal object BarTerrace {
             var start = Double.NEGATIVE_INFINITY
             var end = Double.POSITIVE_INFINITY
             var last = 0
+            // Asked now while open; while shut, just before the closing, where the customer then was.
+            val asked = if (hours.on) t else hours.since - CLOSING_EPSILON
             for (c in 2 * k..2 * k + 1) {
-                // Asked now while open; while shut, just before the closing, where the customer then was.
-                val at = if (hours.on) t else hours.since - CLOSING_EPSILON
-                if (chair(at, seed, c, door, doorW, terrace) != NOBODY) return false
+                if (chair(asked, seed, c, door, doorW, terrace) != NOBODY) return false
                 if (freeSince > start) { start = freeSince; last = vacatedBy }
                 if (freeUntil < end) end = freeUntil
             }
-            val walk = kotlin.math.abs(spot - door) / PACE + TURN_SECONDS
+            val walk = walkSeconds(spot, door)
             // The bar opened after the table went free: its customer walks in at the opening.
-            if (hours.lastOn > start) start = hours.lastOn
-            if (end - start < 2 * walk) return false
+            if (hours.startOf(0) > start) start = hours.startOf(0)
+            // Whoever was on the way to the door for the table's next customer when the terrace went out of use turns back from
+            // where they were: as if they had begun to walk in that much before. And one who came to the glass while nobody was
+            // to come out stays, if only to turn halfway, when the terrace is in use again.
+            var changed = false
+            for (i in STRETCHES - 1 downTo 0) {
+                val from = terrace.startOf(i)
+                val to = terrace.endOf(i)
+                if (from > start && from <= asked) changed = true
+                if (to <= start || to > asked || to <= from) continue
+                val out = minOf(nextStart(seed, 2 * k, to, from), nextStart(seed, 2 * k + 1, to, from))
+                start = to - if (changed || out - start >= 2 * walk) minOf(to - start, out - to, walk) else 0.0
+                changed = true
+            }
+            // Too short a while to come to the glass and go back: nobody does.
+            if (!changed && end - start < 2 * walk) return false
             look = 1000 + k * 97 + Math.floorMod(last, 50)
             if (!hours.on) {
                 // Shut, or in the minute before the closing: the one at the window walks to the door from where they were.
@@ -414,7 +408,7 @@ internal object BarTerrace {
             val sinceIn = t - start
             val untilOut = end - t
             return when {
-                sinceIn < walk -> {
+                sinceIn < walk && sinceIn <= untilOut -> {
                     windowFacing = if (spot >= door) 1 else -1
                     standing = false
                     door + (spot - door) * (sinceIn / walk).toFloat()

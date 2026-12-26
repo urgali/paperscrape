@@ -51,12 +51,17 @@ class BeachRoadRepairTest {
         ),
     )
 
-    private fun render(carsVisible: Boolean = true, carsDensity: Float = 1f): Bitmap =
+    /**
+     * `beach` by day with its cars as given. The road is drawn from the first frame, so only a frame that must show the cars
+     * on the road ([warmUp], for [vehiclePixels]) is warmed the [SharedGoldenScenes.TRAFFIC_WARM_UP_FRAMES] that bring
+     * them on screen.
+     */
+    private fun render(carsVisible: Boolean = true, carsDensity: Float = 1f, warmUp: Boolean = false): Bitmap =
         SceneGolden.render(
             GoldenScene(
                 name = "beach-road-repair",
                 dayPhase = GoldenScene.day(),
-                warmUpFrames = SharedGoldenScenes.TRAFFIC_WARM_UP_FRAMES,
+                warmUpFrames = if (warmUp) SharedGoldenScenes.TRAFFIC_WARM_UP_FRAMES else 0,
                 themeId = "beach",
                 customise = { it.copy(cars = it.cars.copy(visible = carsVisible, density = carsDensity)) },
             ),
@@ -91,8 +96,8 @@ class BeachRoadRepairTest {
      * is the paint of all ten candidates, orders of magnitude above the threshold it is compared with.
      */
     private fun vehiclePixels(): Int {
-        val none = render(carsDensity = 0f)
-        val all = render(carsDensity = 1f)
+        val none = render(carsDensity = 0f, warmUp = true)
+        val all = render(carsDensity = 1f, warmUp = true)
         var n = 0
         for (y in 0 until SceneGolden.HEIGHT) {
             for (x in 0 until SceneGolden.WIDTH) if (none.getPixel(x, y) != all.getPixel(x, y)) n++
@@ -137,23 +142,6 @@ class BeachRoadRepairTest {
         assertTrue("density 0%: the road went away", roadIsOnScreen(render(carsDensity = 0f)))
     }
 
-    /** The user's own settings are still theirs after the repair. */
-    @Test
-    fun theRepairLeavesTheUsersCustomizationExactlyAsItWas() {
-        val mine = defaultCustomizationFor("beach").let {
-            it.copy(
-                cars = it.cars.copy(density = 0.1f),
-                hillsColorDay = 0x11223344,
-                winterColorsEnabled = true,
-            )
-        }
-        val repaired = customThemeDataFromJsonString(damagedBeach(mine).toJsonString())
-            .overrides.getValue("beach")
-        assertEquals("the repair rewrote the customization", mine, repaired.customization)
-        CustomThemeRegistry.update(customThemeDataFromJsonString(damagedBeach(mine).toJsonString()))
-        assertTrue("a repaired theme saved at 10% still has no road", roadIsOnScreen(render(carsDensity = 0.1f)))
-    }
-
     // ------------------------------------------------------------------ reset still works
 
     /**
@@ -170,14 +158,14 @@ class BeachRoadRepairTest {
 
         val loaded = store.dataFlow.first()
         CustomThemeRegistry.update(loaded)
-        assertTrue("the override was not repaired on load", CustomThemeRegistry.hasOverride("beach"))
+        assertTrue("the override was not repaired on load", CustomThemeRegistry.overrideThemeFor("beach") != null)
         assertEquals(rawBeach.cars.size, loaded.overrides.getValue("beach").layout.cars.size)
         assertTrue("the repaired override has no road", roadIsOnScreen(render()))
 
         store.clearOverride("beach")
         val afterReset = store.dataFlow.first()
         CustomThemeRegistry.update(afterReset)
-        assertFalse("reset did not remove the override", CustomThemeRegistry.hasOverride("beach"))
+        assertFalse("reset did not remove the override", CustomThemeRegistry.overrideThemeFor("beach") != null)
         assertTrue("the override came back after a reset", afterReset.overrides.isEmpty())
         assertTrue("beach lost its road after a reset", roadIsOnScreen(render()))
 

@@ -7,7 +7,7 @@ import org.junit.Test
 
 /**
  * The downloaded APK of an update that is already installed is deleted at the next start, and one
- * that may still be waiting for the installer is kept (v5.10B, [ApkDownloader.pruneInstalled]).
+ * that may still be waiting for the installer is kept ([ApkDownloader.pruneInstalled]).
  */
 class ApkCachePruneTest {
 

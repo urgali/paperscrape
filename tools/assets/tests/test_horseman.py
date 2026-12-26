@@ -11,7 +11,8 @@ bobs at their ends and the cape's swing at both of its, all read from the drawer
 with his arm at every degree of the throw read from the flight's constants (every degree from where it lets go to where it
 winds back), is under 2 px everywhere at the BV6600's size: each holds a square of 2 px somewhere -- the pumpkin's papers,
 turned with the arm, a disc 2 px across --, on the SVGs rendered without antialiasing (the sleigh's rule: antialiasing turns every edge into a band a pixel wide);
-that the reins are 2.5 px or more there; that the points the renderer hangs things on lie on the paper they belong to -- the
+that the reins are 2.5 px or more there; that the order the generator's `--two-px` report composes in (`build_horseman.ORDER`)
+is the drawer's; that the points the renderer hangs things on lie on the paper they belong to -- the
 bit on the horse's head, the rein hand on its glove, the seat on the saddle, the cape's pivot on the coat, the arm's pivot on
 its sleeve, the pumpkin's middle on the pumpkin --; that the carved face of the pumpkin he holds and
 throws holds 2 px in each cut and in the paper between two of them (the moon's rule: the paper is one piece with the
@@ -23,12 +24,10 @@ Run from `tools/assets/`: python3 -m unittest discover -s tests
 """
 from __future__ import annotations
 
-import io
 import math
 import re
 import sys
 import unittest
-from collections import deque
 from pathlib import Path
 
 import numpy as np
@@ -37,8 +36,11 @@ from PIL import Image, ImageDraw
 TOOL_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(TOOL_ROOT))
 sys.path.insert(0, str(TOOL_ROOT / "horseman"))
+sys.path.insert(0, str(TOOL_ROOT / "tests"))
 
 import build_horseman  # noqa: E402
+from _two_px import (colour_mask, crisp_image, erode_disc, largest_square, narrowest_piece, pieces, squares,  # noqa: E402
+                     table_array, table_value)
 from paperscrape_assets.raster import render_svg, same_output  # noqa: E402
 
 PX = 3
@@ -114,99 +116,8 @@ def moments() -> list[tuple[int, float]]:
     return out
 
 
-def crisp(svg: str) -> str:
-    return svg.replace("<svg ", '<svg shape-rendering="crispEdges" ', 1)
-
-
 def render(svg: str) -> Image.Image:
-    return Image.open(io.BytesIO(render_svg(svg).png_bytes)).convert("RGBA")
-
-
-def pieces(m):
-    seen = np.zeros_like(m)
-    H, W = m.shape
-    out = []
-    for y, x in zip(*(a.tolist() for a in np.nonzero(m))):
-        if seen[y, x]:
-            continue
-        q = deque([(y, x)])
-        seen[y, x] = True
-        pts = []
-        while q:
-            a, b = q.popleft()
-            pts.append((a, b))
-            for c, d in ((a + 1, b), (a - 1, b), (a, b + 1), (a, b - 1)):
-                if 0 <= c < H and 0 <= d < W and m[c, d] and not seen[c, d]:
-                    seen[c, d] = True
-                    q.append((c, d))
-        out.append(pts)
-    return out
-
-
-def discs(m, side):
-    """True at the middle of every disc [side] px across lying wholly inside [m]: a turned band's measure."""
-    r = side / 2
-    reach = int(math.floor(r))
-    H, W = m.shape
-    padded = np.pad(m, reach)
-    out = np.ones_like(m)
-    for dy in range(-reach, reach + 1):
-        for dx in range(-reach, reach + 1):
-            if dx * dx + dy * dy <= r * r:
-                out &= padded[reach + dy:reach + dy + H, reach + dx:reach + dx + W]
-    return out
-
-
-def squares(m, k):
-    """True at the top-left corner of every k x k square lying wholly inside [m]."""
-    H, W = m.shape
-    out = np.zeros((H, W), dtype=bool)
-    if H < k or W < k:
-        return out
-    c = np.zeros((H + 1, W + 1), dtype=np.int64)
-    c[1:, 1:] = np.cumsum(np.cumsum(m.astype(np.int64), 0), 1)
-    out[:H - k + 1, :W - k + 1] = (c[k:, k:] - c[:-k, k:] - c[k:, :-k] + c[:-k, :-k]) == k * k
-    return out
-
-
-def largest_square(m, pts):
-    """The side of the largest upright square the piece [pts] of [m] holds, in px."""
-    lo, hi = 0, 64
-    while lo < hi:
-        k = (lo + hi + 1) // 2
-        ok = squares(m, k)
-        if any(ok[p] for p in pts):
-            lo = k
-        else:
-            hi = k - 1
-    return lo
-
-
-def narrowest_piece(image, smallest=12):
-    """The smallest of the largest squares the pieces of one colour of [image] hold (pieces under [smallest] px left out)."""
-    a = np.array(image).astype(np.int64)
-    opaque = a[:, :, 3] == 255
-    keys = (a[:, :, 0] << 16) | (a[:, :, 1] << 8) | a[:, :, 2]
-    out = 1 << 30
-    for key in np.unique(keys[opaque]):
-        m = opaque & (keys == key)
-        for pts in pieces(m):
-            if len(pts) >= smallest:
-                out = min(out, largest_square(m, pts))
-    return out
-
-
-def colour_mask(a, colour):
-    rgb = np.array([int(colour[i:i + 2], 16) for i in (1, 3, 5)])
-    return (np.abs(a[:, :, :3].astype(int) - rgb).sum(axis=2) == 0) & (a[:, :, 3] == 255)
-
-
-def table_value(text, name):
-    return float(re.search(rf"const val {name} = (-?[0-9.]+)f", text).group(1))
-
-
-def table_array(text, name):
-    return [float(v) for v in re.search(rf"val {name} = floatArrayOf\(([^)]*)\)", text).group(1).replace("f", "").split(",")]
+    return Image.fromarray(render_svg(svg).pixels)
 
 
 class HorsemanTest(unittest.TestCase):
@@ -225,7 +136,7 @@ class HorsemanTest(unittest.TestCase):
         cls.px_per_unit = cls.t["RIDER_TO_PEDESTRIAN"] * pedestrian_px_bv6600() / (cls.t["RIDER_BOTTOM"] - cls.t["RIDER_TOP"])
         cls.svg = {n: cls.out[build_horseman.SVG_DIR / f"{n}.svg"].decode() for n in build_horseman.NAMES}
         # The SVGs rendered without antialiasing: every pixel one paper's, so a piece's width is its own.
-        cls.crisp = {n: render(crisp(s)) for n, s in cls.svg.items()}
+        cls.crisp = {n: crisp_image(s) for n, s in cls.svg.items()}
         # The pumpkin's colours, which no other piece of the group wears: the papers that turn with the arm.
         a = np.array(cls.crisp["horseman_rider_pumpkin"]).astype(np.int64)
         opaque = a[:, :, 3] == 255
@@ -240,7 +151,11 @@ class HorsemanTest(unittest.TestCase):
 
     def turned_cape(self, degrees):
         """The cape rendered crisp turned by [degrees] about its pivot, clockwise on the screen as the canvas turns it:
-        the image and its top-left in units from the pivot."""
+        the image and its top-left in units from the pivot. Rendered once an angle: the swing depends on the stride's
+        phase alone, so the arm's every degree at one moment turns the cape by the same angle."""
+        key = ("horseman_cape", degrees)
+        if key in self._turned:
+            return self._turned[key]
         svg = self.svg["horseman_cape"]
         x, y, w, h = (float(v) for v in re.search(r'viewBox="([-0-9.]+) ([-0-9.]+) ([-0-9.]+) ([-0-9.]+)"', svg).groups())
         r = math.radians(degrees)
@@ -250,7 +165,8 @@ class HorsemanTest(unittest.TestCase):
         inner = svg[svg.index(">") + 1:svg.rindex("</svg>")]
         doc = (f'<svg xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" width="{(x1 - x0) * PX}" height="{(y1 - y0) * PX}" '
                f'viewBox="{x0} {y0} {x1 - x0} {y1 - y0}"><g transform="rotate({degrees:.6f})">{inner}</g></svg>')
-        return render(doc), (x0, y0)
+        self._turned[key] = (render(doc), (x0, y0))
+        return self._turned[key]
 
     def in_pivot_frame(self, name: str, degrees: float) -> tuple[Image.Image, tuple[int, int]]:
         """The arm's or the pumpkin's SVG, as the drawer blits it in the arm's frame -- the arm from its pivot at ARM_X/Y,
@@ -350,7 +266,7 @@ class HorsemanTest(unittest.TestCase):
                 for key in np.unique(keys[opaque]):
                     m = opaque & (keys == key)
                     turned = angle != 0.0 and int(key) in self.pumpkin_keys
-                    ok = discs(m, side) if turned else squares(m, k)
+                    ok = erode_disc(m, side) if turned else squares(m, k)
                     for pts in pieces(m):
                         if len(pts) < 12:
                             continue
@@ -375,7 +291,7 @@ class HorsemanTest(unittest.TestCase):
             keys = (a[:, :, 0] << 16) | (a[:, :, 1] << 8) | a[:, :, 2]
             for key in np.unique(keys[opaque]):
                 m = opaque & (keys == key)
-                ok = discs(m, side)
+                ok = erode_disc(m, side)
                 for pts in pieces(m):
                     if len(pts) < 12:
                         continue
@@ -385,8 +301,12 @@ class HorsemanTest(unittest.TestCase):
     def test_the_group_is_composed_in_the_renderers_order_with_its_reins(self):
         """The composition above is the renderer's: the cape behind everything, the legs behind the horse, the reins over
         the horse and under the rider, his arm over his body and the pumpkin over his hand; and the reins are in it -- a
-        cord cuts the papers it crosses, so a composition without it passes pieces under 2 px that the phone shows."""
+        cord cuts the papers it crosses, so a composition without it passes pieces under 2 px that the phone shows. The
+        generator's copy of that order, `build_horseman.ORDER`, which its `--two-px` report composes in, is the drawer's
+        too."""
         self.assertEqual(["cape", "legs", "horse", "reins", "body", "arm", "pumpkin"], drawing_order())
+        self.assertEqual(list(build_horseman.ORDER), drawing_order(),
+                         "build_horseman.ORDER, which --two-px composes with, is not HeadlessHorsemanDrawer.draw's order")
         bare = np.array(self.composed(0, 0.0, only=("cape", "legs", "horse", "body", "arm", "pumpkin")))
         whole = np.array(self.composed(0, 0.0))
         self.assertEqual(0, int(colour_mask(bare, build_horseman.REIN_COLOUR).sum()))
@@ -466,7 +386,7 @@ class HorsemanTest(unittest.TestCase):
                     self.assertGreaterEqual(nearest - 1, side, f"{nearest - 1:.1f} px of the pumpkin between two cuts")
 
     def test_the_extent_holds_every_piece(self):
-        """LEFT, RIGHT, TOP and BOTTOM, which the drawer centres the group on and keeps off the screen with, hold every
+        """LEFT and RIGHT, which the drawer centres the group on and keeps off the screen with, and TOP and BOTTOM hold every
         piece's sprite in every pose at rest."""
         t = self.t
         for pose in range(4):
@@ -520,14 +440,6 @@ class HorsemanTest(unittest.TestCase):
         self.assertLess(abs(glove_x - t["PUMPKIN_X"]), 2.0, "the pumpkin above the glove")
         bottom = t["PUMPKIN_Y"] + t["PUMPKIN_BLIT_Y"] + (int(np.nonzero(paper.any(axis=1))[0].max()) + 1) / PX
         self.assertLess(abs(bottom - glove_top), 3.0, f"its bottom {bottom:.1f} on the glove's top {glove_top:.1f}")
-
-    def test_every_sprite_is_on_the_grid(self):
-        # The PNGs as shipped, read off the disk: the generator writes them on the grid by construction, a hand-edited or
-        # re-exported one need not be.
-        for name in build_horseman.NAMES:
-            image = Image.open(build_horseman.RES / f"{name}.png")
-            with self.subTest(sprite=name):
-                self.assertEqual((0, 0), (image.width % PX, image.height % PX))
 
 
 if __name__ == "__main__":

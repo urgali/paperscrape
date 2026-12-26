@@ -5,13 +5,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * [SpriteEntryIndex] gives the answer the linear scan it replaced gave, whatever the table holds.
+ * [SpriteEntryIndex] gives the answer a linear scan gives, whatever the table holds.
  *
- * The reference below is that scan, written as `GlTextureCache.find` had it until v5.10B, over the
- * same parallel arrays a cache fills: entries appended in registration order, each key once. The
- * keys are the shapes the app uses -- resource ids with the high bits every `R.drawable` id shares,
- * the white pixel's negative sentinel, detail levels 0-6 -- and the tables grow past several
- * resizes and are cleared and refilled, as a trim and a lost context do.
+ * The reference below is a linear scan over the same parallel arrays a cache fills: entries
+ * appended in registration order, each key once. The keys are the shapes the app uses -- resource
+ * ids with the high bits every `R.drawable` id shares, the white pixel's negative sentinel, detail
+ * levels 0-6 -- and the tables grow past several resizes and are cleared and refilled, as a trim
+ * and a lost context do.
  */
 class SpriteEntryIndexTest {
 

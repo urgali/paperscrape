@@ -50,15 +50,15 @@ PREFIXES: dict[str, str] = {
     # because each is the wobble seed of every card in its group
     # (`core.Group.add`): renaming one redraws it. They never reach a shipped file name; this map
     # is where they become English.
-    # Piece names (a piece is a stackable unit; its cards are the groups above). `k1_roof_turret_b`
-    # is a piece whose two cards are the gable and the little tower, so it needs a name of its own
-    # and longest-prefix matching keeps the three apart.
     # The shop, the two stations and the hospital (`civic.py`): English group names, each its own
     # production name.
     "shop": "shop",
     "fire_station": "fire_station",
     "police_station": "police_station",
     "hospital": "hospital",
+    # Piece names (a piece is a stackable unit; its cards are the groups above). `k1_roof_turret_b`
+    # is a piece whose two cards are the gable and the little tower, so it needs a name of its own
+    # and longest-prefix matching keeps the three apart.
     "k1_roof_turret_b": "house_large_roof_turret",
     "k2_t_gradini": "tower_body",
 }

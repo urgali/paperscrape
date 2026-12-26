@@ -136,9 +136,9 @@ class WeatherLoopVisibilityTest {
             Regex("""val forShowing = showingRefresh\.asks\(SystemClock\.elapsedRealtime\(\), showings, WEATHER_REFRESH_INTERVAL_MS\)""")
                 .findAll(source).count(),
         )
-        assertTrue(source.contains("if (liveWeatherRuns && inputsUnchanged && fix != null && (movedSinceLastFetch || timerExpired || forShowing)) {"))
+        assertTrue(source.contains("if (liveWeatherRuns && inputsUnchanged && fix != null && (movedSinceLastFetch || timerExpired || (forShowing && result == null))) {"))
         assertTrue(source.contains("weatherTransientFailures = showingRefresh.answered("))
-        assertTrue(source.contains("weatherAttemptDue = forShowing ||"))
+        assertTrue(source.contains("weatherAttemptDue = forShowing || attemptDue,"))
         assertTrue(source.contains("showingRefresh.forget()"))
         assertTrue(source.contains("quickRetryInMillis = showingRefresh.quickRetryInMillis(SystemClock.elapsedRealtime()),"))
     }

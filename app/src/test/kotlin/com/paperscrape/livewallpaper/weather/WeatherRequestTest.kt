@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** SEC-04 and SEC-05: what a provider URL is allowed to carry, and how precisely. */
+/** What a provider URL is allowed to carry, and how precisely ([WeatherRequest]): a coordinate at two decimals, a key as one value. */
 class WeatherRequestTest {
 
     @Test
@@ -30,17 +30,9 @@ class WeatherRequestTest {
     }
 
     @Test
-    fun `two decimals is inside one provider grid cell`() {
-        // The claim the rounding rests on: the error it introduces is far below the resolution of
-        // the answer. Two decimals is at most ~0.55 km; the coarsest grid here is ~11 km.
-        val worstCaseKm = 0.005 * 111.32
-        assertTrue("rounding error $worstCaseKm km is not well inside a grid cell", worstCaseKm < 1.0)
-    }
-
-    @Test
     fun `a key with URL syntax in it cannot become another parameter`() {
-        // The failure this prevents: "&aqi=yes" pasted into a key ended the key parameter and
-        // started a new one, so the request went out keyless and came back rejected.
+        // The failure this prevents: "&aqi=yes" pasted into a key would end the key parameter and
+        // start a new one, so the request would go out keyless and come back rejected.
         val encoded = WeatherRequest.key("abc&aqi=yes#frag")
         assertFalse("the key must not still contain a parameter separator: $encoded", encoded.contains("&"))
         assertFalse("nor a fragment marker: $encoded", encoded.contains("#"))

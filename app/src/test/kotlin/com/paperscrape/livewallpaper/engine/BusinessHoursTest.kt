@@ -88,7 +88,7 @@ class BusinessHoursTest {
     }
 
     /**
-     * Four spans: 09-20, 07-23, the school's 08-14 and a bar's 18-02 across midnight --
+     * Seven spans: 09-20, 07-23, the school's 08-14 and a bar's 18-02 across midnight --
      * the first minute open, the last minute empty, the closing minute shut.
      */
     @Test

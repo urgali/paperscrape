@@ -39,11 +39,10 @@ internal data class Pedestrian(
      *
      * Dealt as a stratified rank rather than as an independent roll: the four members of a
      * stratum carry all three tones between them. An independent roll reaches every tone too and
-     * is heavily biased in the small, which is what produced a boy-less `beach` before the ranks
-     * came in.
+     * is heavily biased in the small.
      *
      * **This is rotated by the walker's crossing** (`PeopleColours.toneIndex`), so the
-     * deal moves instead of being held for the life of the theme. A rotation per walker is a
+     * deal moves instead of being held for as long as the scene is on. A rotation per walker is a
      * bijection over the tones for that walker, so no tone is ever favoured, but on its own it
      * does not keep the spread across figures; the renderer therefore deals every rotated tone
      * through `PeopleColours.keepingSpread`, which does -- the walkers of a stratum are first seen in
@@ -59,13 +58,6 @@ internal data class Pedestrian(
     /** Walk-cycle offset, so members of one group are not in lockstep. */
     val phase: Float,
     /**
-     * Draw-order key: the ground line the feet stand on, larger meaning nearer the viewer.
-     *
-     * Derived from the figure's own baseline rather than from its index in any list: an order taken
-     * from an index draws a farther figure over a nearer one wherever the two overlap.
-     */
-    val depth: Float,
-    /**
      * The tone this walker is **first seen** in (`PeopleColours.firstSightTone`), before any
      * crossing has rotated it: its place, among the walkers of its stratum, in the order the groups
      * arrive as the People density rises, rotated by the stratum's seeded offset.
@@ -75,13 +67,21 @@ internal data class Pedestrian(
      * prefix of `r, r+1, r+2, r` carries two tones among two or three walkers and all three among
      * four -- the spread `PeopleColours.keepingSpread` then keeps. [skinIndex] ranks the stratum
      * in a seeded order instead, which a thinner street can cut into a pair of one tone (`autumn`
-     * at 50 %). And it is a function of the theme and the walker only, never of who else is
+     * at 50 %). And it is a function of the seed and the walker only, never of who else is
      * present, so raising the density recolours nobody already on the street (`PeopleOcclusionTest`).
      * A first-sight tone that read who is present would recolour walkers on the device as the density
      * rose, once `keepingSpread` dealt it.
      */
     val arrivalSkinIndex: Int,
 ) {
+    /**
+     * Draw-order key: the ground line the feet stand on, larger meaning nearer the viewer.
+     *
+     * Derived from the figure's own baseline rather than from its index in any list: an order taken
+     * from an index draws a farther figure over a nearer one wherever the two overlap.
+     */
+    val depth: Float get() = rowYFraction
+
     /**
      * Index into the four shipped sprite sets, `[man, woman, boy, girl]`.
      *
@@ -122,9 +122,8 @@ internal data class Pedestrian(
  * | 3 | girl  | far  | left      |
  *
  * One direction would always be *man + boy* and the other always *woman + girl*, on every device
- * and in every theme -- not an unlucky seed but arithmetic. Because each sprite carries its own
- * baked palette, skin tone would follow the direction too: the same table seen through the
- * artwork.
+ * and in every theme -- not an unlucky seed but arithmetic. A skin tone read off the same index
+ * would follow the direction too: the same table seen through the artwork.
  *
  * ### What it does instead
  *
@@ -143,9 +142,10 @@ internal data class Pedestrian(
  *
  * ### Determinism
  *
- * Pure. The only inputs are the arguments, and `seed` comes from the theme id's hash exactly as
- * every other effect's does, so the same seed gives the same street on every device and every run
- * while different seeds give different streets. Nothing here reads the clock or any global state.
+ * Pure. The only inputs are the arguments; the renderer passes the street's seed (the theme id's
+ * hash, with the near pavement's salt for the near crowd), so the same seed gives the same people
+ * on every device and every run while different seeds give different people. Nothing here reads
+ * the clock or any global state.
  */
 internal object PedestrianPopulation {
 
@@ -153,8 +153,8 @@ internal object PedestrianPopulation {
      * How many group slots the density thresholds are drawn from.
      *
      * Deliberately four: the density slider maps onto five outcomes, an empty street up to four
-     * slots, the same steps it has always had, so the setting behaves the way an existing user's
-     * muscle memory expects. A surviving slot is a group of one to three, not one person.
+     * slots, and another count would move what every stored density shows. A surviving slot is a
+     * group of one to three, not one person.
      */
     const val GROUP_COUNT = 4
 
@@ -166,18 +166,16 @@ internal object PedestrianPopulation {
      *
      * Three, drawn at the blit rather than shipped as artwork: each person is fixed art plus one
      * weight mask per colourable region, and the skin region is tinted with one of the three
-     * `PeopleColours.SKIN` tones (`tools/generate_skin_variants.py`'s `TONES`), so clothes, hair,
-     * eyes, outlines, proportions, poses and animation are identical across the tone axis by
-     * construction.
+     * `PeopleColours.SKIN` tones, so clothes, hair, eyes, outlines, proportions, poses and
+     * animation are identical across the tone axis by construction.
      *
      * All three are shipped PaperScrape paint -- the woman's, the man's and the boy's own skin
      * colours -- so the palette is the artwork's own and the variants cannot drift out of style.
      *
-     * A fourth, deeper tone was generated and dropped after review. At the depth needed to read
-     * as a distinct tone it converged on the woman's brown hair and on the shared outline, and a
-     * face whose skin matches its own hair stops reading as a face; lightening it far enough to
-     * separate put it on top of the boy's brown. A fourth tone needs an art pass on hair and
-     * outlines, not another recolour.
+     * No fourth, deeper tone: at the depth needed to read as a distinct tone it converges on the
+     * woman's brown hair and on the shared outline, and a face whose skin matches its own hair
+     * stops reading as a face; lightening it far enough to separate puts it on top of the boy's
+     * brown. A fourth tone needs an art pass on hair and outlines, not another recolour.
      *
      * The constant is the number of tones the shipped artwork really carries, not a target.
      *
@@ -253,8 +251,11 @@ internal object PedestrianPopulation {
      * overlapping figures would tie on depth and their order would fall back to the tie-break --
      * correct, but flat. This spread lets members genuinely stand in front of one another, which
      * is what makes a group read as a group rather than as a row of cut-outs.
+     *
+     * Visible to the module because `PedestrianRoadEdgeTest`, `PeopleTrafficDepthTest` and `NearRowTest`
+     * bound the deepest ground line a member can reach from this value, not from a copy of it.
      */
-    private const val MEMBER_ROW_SPREAD = 0.012f
+    const val MEMBER_ROW_SPREAD = 0.012f
 
     /**
      * The street's population, **sorted far-to-near**.
@@ -281,8 +282,8 @@ internal object PedestrianPopulation {
             .toInt().coerceIn(0, MAX_GROUP_SIZE - 1)
         val people = ArrayList<Pedestrian>(GROUP_COUNT * MAX_GROUP_SIZE)
         // Sizes are dealt from {1, 2, 3} across the four slots rather than rolled per slot, so a
-        // full street always shows a lone walker, a pair and a trio instead of, as `autumn` and
-        // `christmas` did, four groups that happen to be only ones and threes. All four up front:
+        // full street always shows a lone walker, a pair and a trio, never four groups that happen
+        // to be only ones and threes. All four up front:
         // the arrival tone of a walker reads the sizes of the groups that are not present too.
         val sizes = IntArray(GROUP_COUNT) { g -> 1 + (sizeRotation + rankAmongGroups(seed, CH_GROUP_SIZE, g)) % MAX_GROUP_SIZE }
         for (g in 0 until GROUP_COUNT) {
@@ -291,8 +292,7 @@ internal object PedestrianPopulation {
             // Direction is its own rank, read from its own channel. It deliberately decides nothing
             // about who is in the group -- only which way it walks and so which side its members
             // trail on: that is the whole of `direction != composition`.
-            // Two groups walk each way, which is what `tundra` -- ten people, all rightward --
-            // could not manage when each group flipped its own coin.
+            // Two groups walk each way, where a coin per group could send the whole street one way.
             val direction = if (rankAmongGroups(seed, CH_DIRECTION, g) < HALF_OF_POOL) 1f else -1f
             val groupRow =
                 if (rankAmongGroups(seed, CH_ROW, g) < HALF_OF_POOL) nearRowYFraction else farRowYFraction
@@ -309,8 +309,7 @@ internal object PedestrianPopulation {
                 // sex, and a thinner one never repeats a kind among its leaders. Age and sex are
                 // read back off that deal, which makes them *exactly* independent -- each is 50/50
                 // and their joint is 25% by construction -- where two separate half-and-half
-                // deals left the pairing to chance and produced a boy-less `beach`, `autumn` and
-                // `easter`.
+                // deals would leave the pairing to chance, and a street could have no boy.
                 val kind = rankAmongMembers(seed, CH_KIND, g, m)
                 val age = if (kind < ADULT_KINDS) PersonAge.ADULT else PersonAge.CHILD
                 val sex = if (kind % 2 == 0) PersonSex.MALE else PersonSex.FEMALE
@@ -348,9 +347,6 @@ internal object PedestrianPopulation {
                     rowYFraction = row,
                     startFraction = start,
                     phase = CandidateNoise.range(seed, addr, CH_MEMBER_PHASE, 0f, 1f),
-                    // The feet's ground line, and nothing else. Not the index, not the group, not
-                    // the order of creation.
-                    depth = row,
                     arrivalSkinIndex = arrivalSkin,
                 )
             }
@@ -412,9 +408,9 @@ internal object PedestrianPopulation {
     /**
      * The place of group [g]'s member [m] among the four groups' *m*-th members, on [channel].
      *
-     * The stratum is deliberate. A group's size is not known when its members' attributes are
-     * chosen -- and must not be, or size would bias composition -- so the pool an attribute is
-     * dealt across has to be one that exists whatever the sizes turn out to be. The four leaders
+     * The stratum is deliberate. A member's attributes do not read its group's size -- and must
+     * not, or size would bias composition -- so the pool an attribute is dealt across has to be
+     * one that exists whatever the sizes turn out to be. The four leaders
      * always exist, so dealing across them guarantees the balance where it is always visible;
      * strata 1 and 2 are dealt across the same four slots, and only the groups that reach them
      * show their share.

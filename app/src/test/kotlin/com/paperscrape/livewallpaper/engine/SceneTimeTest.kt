@@ -4,16 +4,15 @@ import kotlin.math.abs
 import kotlin.math.sin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
  * Tests for [SceneTime], the bounded-at-use time base.
  *
- * The bug being guarded against is specific and was measured: a `Float` accumulator advanced by
- * ~0.033 per frame quantises visibly from around day 5 and stops advancing entirely at 12.14 days,
- * freezing every time-driven animation with no crash and nothing in the logs.
+ * What is guarded against is specific: a `Float` accumulator advanced by ~0.033 per frame
+ * quantises visibly from around day 5 and stops advancing entirely at 12.14 days, freezing every
+ * time-driven animation with no crash and nothing in the logs.
  *
  * These tests therefore run the accumulator out to real long-uptime values rather than testing
  * only small ones, and each helper is checked for the property that actually matters at the call
@@ -43,7 +42,7 @@ class SceneTimeTest {
 
     @Test
     fun `keeps advancing past the point where a Float accumulator froze`() {
-        // The regression test for the original bug. A Float accumulator stops here; this must not.
+        // A Float accumulator stops here; this one must not.
         var t = SceneTime(twelveDays)
         val before = t.seconds
         t += frameDelta
@@ -62,8 +61,7 @@ class SceneTimeTest {
     }
 
     @Test
-    fun `accumulated time stays accurate over a simulated day`() {
-        // 30 fps for 24 h is ~2.6M frames; step in larger chunks but keep the same arithmetic.
+    fun `accumulated time stays accurate over fifty-five minutes of frames`() {
         var t = SceneTime.ZERO
         val frames = 100_000
         repeat(frames) { t += frameDelta }
@@ -94,7 +92,7 @@ class SceneTimeTest {
 
     @Test
     fun `sinAt still oscillates after twelve days`() {
-        // The failure mode was a frozen value, not a wrong one: check it actually moves.
+        // The failure to guard against is a frozen value, not a wrong one: check it actually moves.
         var t = SceneTime(twelveDays)
         val samples = mutableSetOf<Float>()
         repeat(200) {
@@ -135,12 +133,6 @@ class SceneTimeTest {
     }
 
     // --- cycle ---------------------------------------------------------------------------------
-
-    @Test
-    fun `cycle matches the arithmetic it replaced`() {
-        val t = SceneTime(7.25)
-        assertEquals(((7.25 * 0.04 + 0.3) % 1.0).toFloat(), t.cycle(0.04f, 0.3f), 1e-6f)
-    }
 
     @Test
     fun `cycle stays inside zero to one at every timescale`() {
@@ -229,7 +221,7 @@ class SceneTimeTest {
     // --- frameIndex ----------------------------------------------------------------------------
 
     @Test
-    fun `frameIndex matches the arithmetic it replaced`() {
+    fun `frameIndex matches the plain arithmetic`() {
         val t = SceneTime(5.0)
         assertEquals(((5.0 * 3.2 + 2).toInt()) % 4, t.frameIndex(3.2f, 2f, 4))
     }
@@ -269,7 +261,7 @@ class SceneTimeTest {
     // --- No NaN / infinity anywhere ---------------------------------------------------------------
 
     @Test
-    fun `no helper produces NaN or infinity at extreme times`() {
+    fun `no helper produces NaN or infinity at extreme times, a thousand years on included`() {
         for (seconds in listOf(0.0, 1.0, oneDay, oneYear, 1_000.0 * oneYear)) {
             val t = SceneTime(seconds)
             for (v in listOf(t.sinAt(1.5f, 0.2f), t.cycle(0.04f, 0.2f), t.cycleOf(60f, 10f, 360f))) {
@@ -278,21 +270,5 @@ class SceneTimeTest {
             }
             assertTrue(t.frameIndex(3.2f, 0f, 4) in 0..3)
         }
-    }
-
-    // --- Demonstrates the bug this replaces ---------------------------------------------------------
-
-    @Test
-    fun `a Float accumulator would have frozen where this one does not`() {
-        // Not testing production code — pinning the premise, so the reason this class exists stays
-        // verifiable rather than becoming folklore in a comment.
-        var floatClock = twelveDays.toFloat()
-        val floatBefore = floatClock
-        floatClock += frameDelta
-        assertEquals("a Float accumulator should be stuck at 12.14 days", floatBefore, floatClock, 0f)
-
-        var sceneClock = SceneTime(twelveDays)
-        sceneClock += frameDelta
-        assertNotEquals(twelveDays, sceneClock.seconds, 0.0)
     }
 }

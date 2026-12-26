@@ -3,6 +3,7 @@ package com.paperscrape.livewallpaper.engine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import com.paperscrape.livewallpaper.R
 import org.junit.Test
 import java.io.File
@@ -44,6 +45,52 @@ class BuildingDiceTest {
         dice.beginFrame()
         assertEquals(5, dice.valueFor(1, BuildingDice.POP_CROWN, 0, 5, 1, 42, 100f, true))
         assertEquals(3, dice.rolls)
+    }
+
+    /**
+     * Decision 145: on the endless street a copy scrolled off and back shows what it showed. Its four stretches share one dice
+     * that keeps a slot's value while its copy is the same ([BuildingDice.keepOnReturn]); a stretch's slots are its own while it
+     * is among the four (`EndlessStreet.RING`), and a finger moves the street back at most `HILL_PARALLAX` x 2 (the
+     * strongest parallax) of a screen, a fraction of a stretch.
+     */
+    @Test
+    fun `on the endless street a copy that comes back shows what it showed`() {
+        val dice = BuildingDice(8)
+        dice.keepOnReturn = true
+        dice.beginFrame()
+        val first = dice.valueFor(0, BuildingDice.POP_HOUSE_SMALL, 3, 0, 9, 42, 0f, true)
+        for (frame in 0 until 50) {
+            dice.beginFrame()
+            dice.valueFor(1, BuildingDice.POP_HOUSE_SMALL, 4, 0, 9, 42, 0f, true)
+            dice.endFrame()
+        }
+        dice.beginFrame()
+        assertEquals("came back other than it went", first, dice.valueFor(0, BuildingDice.POP_HOUSE_SMALL, 3, 0, 9, 42, 0f, true))
+        // Another copy in the slot (a stretch four on) is another stretch: a roll.
+        val rolls = dice.rolls
+        dice.beginFrame()
+        dice.valueFor(0, BuildingDice.POP_HOUSE_SMALL, 7, 0, 9, 42, 0f, true)
+        assertEquals(rolls + 1, dice.rolls)
+        val endless = sourceOf("EndlessStreet.kt")
+        assertEquals("the endless street's dice keeps", 1, endless.count { it.trim() == "owner.endlessDice.keepOnReturn = true" })
+        assertEquals("a stretch's slots by its number among four", 1,
+            endless.count { it.trim() == "r.endlessDiceBase = Math.floorMod(c, RING) * SceneObjectRenderer.ENDLESS_DICE_HALF * 2" })
+        // The hills' shift for the whole swipe at the strongest parallax, in stretches of two screens.
+        assertTrue("a finger's reach is under a stretch", PaperRenderer.HILL_PARALLAX * 2f / 2f < 1f)
+    }
+
+    /** The lines of the engine's source file [name], found from the module's folder or the repository's. */
+    private fun sourceOf(name: String): List<String> {
+        val path = "src/main/kotlin/com/paperscrape/livewallpaper/engine/$name"
+        var dir: File? = File(".").absoluteFile
+        while (dir != null) {
+            for (prefix in listOf("", "app/")) {
+                val file = File(dir, prefix + path)
+                if (file.isFile) return file.readLines()
+            }
+            dir = dir.parentFile
+        }
+        error("could not locate $path")
     }
 
     @Test
@@ -192,12 +239,11 @@ class BuildingDiceTest {
         }
         dice.endFrame()
         assertEquals("nothing rolled", 0, dice.rolls)
-        val lines = java.io.File("src/main/kotlin/com/paperscrape/livewallpaper/engine/SceneObjectRenderer.kt").readLines()
-            .map { it.substringBefore("//").trim() }
+        val lines = sourceOf("SceneObjectRenderer.kt").map { it.substringBefore("//").trim() }
         val set = lines.filter { it.startsWith("diceSlot = ") }
         assertEquals(listOf(
-            "diceSlot = if (runtimeIndex < DICE_SLOTS / 2) runtimeIndex else -1",
-            "diceSlot = if (index < DICE_SLOTS / 2) DICE_SLOTS / 2 + index else -1",
+            "diceSlot = if (r.diceNumber < DICE_SLOTS / 2) r.diceNumber else -1",
+            "diceSlot = if (r.diceNumber in 0 until DICE_SLOTS / 2) DICE_SLOTS / 2 + r.diceNumber else -1",
         ), set)
     }
 
@@ -323,8 +369,8 @@ class BuildingDiceTest {
         var drawingHalf = 0f
     }
 
-    private fun slotsOf(themeId: String, screenH: Float, day: Int = 0): List<Slot> {
-        val layout = SceneObjectCatalog.layoutFor(themeId, ThemeCatalog.byId(themeId).accentColor, day)
+    private fun slotsOf(themeId: String, screenH: Float): List<Slot> {
+        val layout = SceneObjectCatalog.layoutFor(themeId, ThemeCatalog.byId(themeId).accentColor)
         val c = defaultCustomizationFor(themeId)
         val places = StorefrontStreet.places(layout)
         val small = SilhouetteDeal.HOUSES.count { it.variant == SceneSpace.SceneVariant.HOUSE_SMALL }
@@ -363,7 +409,7 @@ class BuildingDiceTest {
     }
 
     /**
-     * **Half an hour of the twelve themes**, a minute of each of the thirty days' streets, on the BV6600's screen, 30 frames a second, the scroll going on a screen in 20
+     * **Half an hour of the twelve themes**, each on its street as a save holds it (salt 0), on the BV6600's screen, 30 frames a second, the scroll going on a screen in 20
      * seconds and coming back every so often (as a finger does): every copy drawn asks the dice as the draw loop does. While
      * a copy is drawn it keeps its value, but for a roll again at the end of a frame while its paper is off the screen; the
      * seven buildings of the places never twice among the copies drawn; the houses of a size never twice on the screen on a
@@ -393,16 +439,13 @@ class BuildingDiceTest {
         var againAtEnd = 0
         val perTheme = StringBuilder()
         var drawnTwins = 0
-        // The thirty days' streets, a minute each (`PAPERSCRAPE_DICE_DAYS=1`: day 0's street for the whole half hour).
-        val days = System.getenv("PAPERSCRAPE_DICE_DAYS")?.toInt() ?: SceneDay.STREETS
-        val perDay = frames / days
+        // The street a save holds (salt 0) for the whole half hour.
         for (theme in ThemeCatalog.ALL) {
-            var slots = slotsOf(theme.id, screenH, 0)
-            var dice = BuildingDice(SceneObjectRenderer.DICE_SLOTS)
+            val slots = slotsOf(theme.id, screenH)
+            val dice = BuildingDice(SceneObjectRenderer.DICE_SLOTS)
             val popsSeen = HashMap<Int, Slot>()
-            val dayTwins = IntArray(days)
-            // The renderer's seed: the theme's, salted by the day's street (`SceneObjectRenderer.themeSeed`).
-            var seed = theme.id.hashCode()
+            // The renderer's seed: the theme's, its street's salt 0 (`SceneObjectRenderer.themeSeed`).
+            val seed = theme.id.hashCode()
             val geom = GroundGeometry(0f, tileW, 0)
             val held = HashMap<Long, Int>()
             val seen = HashMap<Int, HashSet<Int>>()
@@ -428,22 +471,9 @@ class BuildingDiceTest {
             var screenBefore = HashMap<Int, HashMap<Long, Int>>()
             var unwrapped = 0.0
             for (frame in 0 until frames) {
-                // A new day: its street, and a dice of its own, as a new day's engine draws it.
-                if (frame % perDay == 0) {
-                    val day = frame / perDay
-                    if (day > 0) {
-                        rolls += dice.rolls
-                        dice = BuildingDice(SceneObjectRenderer.DICE_SLOTS)
-                        slots = slotsOf(theme.id, screenH, day)
-                        seed = theme.id.hashCode() xor SceneDay.streetSalt(day)
-                    }
-                    assertTrue("${theme.id} day $day: a place and houses", slots.any { it.pop == BuildingDice.POP_BUILDINGS } && slots.any { it.pop == BuildingDice.POP_HOUSE_SMALL || it.pop == BuildingDice.POP_HOUSE_LARGE })
+                if (frame == 0) {
+                    assertTrue("${theme.id}: a place and houses", slots.any { it.pop == BuildingDice.POP_BUILDINGS } && slots.any { it.pop == BuildingDice.POP_HOUSE_SMALL || it.pop == BuildingDice.POP_HOUSE_LARGE })
                     for (s in slots) popsSeen.putIfAbsent(s.pop, s)
-                    held.clear()
-                    screenBefore = HashMap()
-                    lockedBefore = HashSet()
-                    lockShown.clear()
-                    drawnPrev = HashSet()
                 }
                 // Forward a screen in 20 s; for 4 s of every 30 back at twice that.
                 val t = frame % (30 * 30)
@@ -469,7 +499,8 @@ class BuildingDiceTest {
                         val shows = cx + s.drawingHalf >= 0f && cx - s.drawingHalf <= screenW
                         val v = dice.valueFor(s.slot, s.pop, copy, s.base, s.size, seed, cx, inside, s.allowed, shows)
                         val key = s.slot.toLong() shl 32 or (copy.toLong() and 0xFFFFFFFFL)
-                        held[key]?.let { assertEquals("${theme.id} frame $frame: slot ${s.slot} copy $copy changed while drawn", it, v) }
+                        // The messages here are built only on a failure: a half hour of twelve streets is millions of draws.
+                        held[key]?.let { if (it != v) fail("${theme.id} frame $frame: slot ${s.slot} copy $copy changed while drawn: expected $it, drew $v") }
                         frameDraws += Draw(s, key, v, inside, cx)
                     }
                 }
@@ -565,12 +596,12 @@ class BuildingDiceTest {
                     if (twins > 0) drawnTwins++
                     // The seven buildings: never more places drawn than seven, so never two alike, on the screen or off it.
                     if (pop == BuildingDice.POP_BUILDINGS) {
-                        assertTrue("${theme.id} frame $frame: $values", values.size <= size)
-                        assertEquals("${theme.id} frame $frame: two of the seven alike $values", 0, twins)
+                        if (values.size > size) fail("${theme.id} frame $frame: $values")
+                        if (twins != 0) fail("${theme.id} frame $frame: two of the seven alike $values")
                     }
                 }
                 if (crowdedFrame) crowded++
-                if (twinFrame) { twinsOnScreen++; dayTwins[frame / perDay]++; if (crowdedFrame) crowdedTwinsOnScreen++ }
+                if (twinFrame) { twinsOnScreen++; if (crowdedFrame) crowdedTwinsOnScreen++ }
             }
             assertEquals("${theme.id}: all seven buildings came by", Storefront.ALL.indices.toSet(), seen[BuildingDice.POP_BUILDINGS])
             for (s in popsSeen.values.filter { it.pop != BuildingDice.POP_BUILDINGS }) {
@@ -582,10 +613,9 @@ class BuildingDiceTest {
             // pair it could avoid (never a shape already on the screen while one is free, decision 60).
             assertEquals("${theme.id}: pairs made with a shape free on the screen, the first at $firstAvoidable", 0, pairsAvoidable)
             rolls += dice.rolls
-            perTheme.append("DICE_DAYS ${theme.id}: ${dayTwins.joinToString(" ")} (frames with two alike on the screen, day by day, of $perDay)\n")
             perTheme.append("DICE ${theme.id}: frames with more houses of a size on the screen than shapes $themeCrowded, with two alike on it $themeTwins of $frames, pairs coming on it $pairsMade (of them with the twin come on it after the newcomer could no longer change $pairsLocked); by population (most on screen / shapes / frames over): ${mostBy.keys.sorted().joinToString { "$it: ${mostBy[it]}/${sizeBy[it]}/${crowdedBy[it] ?: 0}" }}\n")
         }
-        println("DICE half an hour x 12 themes, $days days' streets: $rolls rolls, $againAtEnd rolled again at a frame's end, $framesAll frames, $drawnTwins with two alike drawn (the margin included); frames with more houses of a size drawn than its shapes: $crowded; " +
+        println("DICE half an hour x 12 themes on their streets: $rolls rolls, $againAtEnd rolled again at a frame's end, $framesAll frames, $drawnTwins with two alike drawn (the margin included); frames with more houses of a size drawn than its shapes: $crowded; " +
             "frames with two alike on the screen itself: $twinsOnScreen (of them crowded $crowdedTwinsOnScreen); crown pairs alike on screen (two shapes, allowed): $crownTwins")
         println(perTheme)
     }
@@ -593,14 +623,10 @@ class BuildingDiceTest {
     /** The renderer hands the dice what the simulation above hands it: read off its source, whole lines. */
     @Test
     fun `the renderer rolls every copy it draws, in the slots and populations above`() {
-        val lines = File("src/main/kotlin/com/paperscrape/livewallpaper/engine/SceneObjectRenderer.kt").takeIf { it.exists() }
-            ?.readLines()?.map { it.trim() }
-            ?: File("app/src/main/kotlin/com/paperscrape/livewallpaper/engine/SceneObjectRenderer.kt").readLines().map { it.trim() }
+        val lines = sourceOf("SceneObjectRenderer.kt").map { it.trim() }
+        // The two `diceSlot = ` lines are `a slot past the dice's own takes the first face allowed, ...`'s, whole.
         for (line in listOf(
-            "private val dice = BuildingDice(DICE_SLOTS)",
             "dice.beginFrame()",
-            "diceSlot = if (runtimeIndex < DICE_SLOTS / 2) runtimeIndex else -1",
-            "diceSlot = if (index < DICE_SLOTS / 2) DICE_SLOTS / 2 + index else -1",
             "val shop = Storefront.ALL[dice.valueFor(diceSlot, BuildingDice.POP_BUILDINGS, copy, 0, Storefront.ALL.size, themeSeed, x, diceInside(x, effectiveScale, r), drawingShows = diceShows(x, effectiveScale, r))]",
             "val storefront = Storefront.ALL[dice.valueFor(diceSlot, BuildingDice.POP_BUILDINGS, copy, 0, Storefront.ALL.size, themeSeed, x, diceInside(x, effectiveScale, r), drawingShows = diceShows(x, effectiveScale, r))]",
             "r.spec.type == SceneObjectType.SKYSCRAPER -> BuildingDice.POP_CROWN",
@@ -608,15 +634,25 @@ class BuildingDiceTest {
             "else -> BuildingDice.POP_HOUSE_LARGE",
             "alternatives[dice.valueFor(diceSlot, pop, copy, r.alternativesBase, alternatives.size, themeSeed, x, diceInside(x, effectiveScale, r), r.allowedShapes, diceShows(x, effectiveScale, r)) - r.alternativesBase]",
             "r.allowedShapes = houseShapeMasks[spec] ?: BuildingDice.ALL_FACES",
-            "private val houseShapeMasks: Map<StaticSceneObject, Int> = SceneObjectCatalog.houseShapeMasks(layout.staticObjects)",
+            "private val houseShapeMasks: Map<StaticSceneObject, Int> = if (streetDrawnByStretches) emptyMap() else SceneObjectCatalog.houseShapeMasks(layout.staticObjects)",
             ".also(::giveAlternatives)",
             "dice.endFrame()",
             "diceScreenWidth = screenWidth",
-            "private val themeSeed = themeId.hashCode() xor SceneDay.streetSalt(day)",
+            "private val themeSeed = themeId.hashCode() xor SceneSalt.streetSalt(stretchSalt)",
             "val half = r.diceHalfUnits * scale",
             "val half = (r.diceHalfUnits + DICE_INK_MARGIN_UNITS) * scale",
+            // The endless scene: the stretches share one dice, each its own slots, rolled once a frame by the scene's renderer.
+            "private val dice = diceOverride ?: BuildingDice(DICE_SLOTS)",
+            "this.diceSlot = endlessSlot(r, near = false)",
+            "this.diceSlot = endlessSlot(r, near = true)",
+            "if (r.diceNumber in 0 until ENDLESS_DICE_HALF) endlessDiceBase + (if (near) ENDLESS_DICE_HALF else 0) + r.diceNumber else -1",
+            "r.diceNumber = numbers[i]",
+            "endlessDice.beginFrame()",
+            "endlessDice.endFrame()",
+            "drawStaticObject(canvas, r = r, x, groundY, scale, dayBlend, elapsed, copy)",
         )) assertTrue("missing: $line", line in lines)
         assertEquals("one beginFrame, in the draw", 1, lines.count { it == "dice.beginFrame()" })
+        assertEquals("one beginFrame of the endless scene", 1, lines.count { it == "endlessDice.beginFrame()" })
         assertEquals("the street's and the near row's lists both", 2, lines.count { it.endsWith(".also(::giveAlternatives)") })
         // A frame starts only where the street is drawn: a hidden wallpaper draws nothing, so its slots stay on screen.
         val draw = lines.joinToString("\n").substringAfter("fun draw(canvas: SceneCanvas, geom: GroundGeometry").substringBefore("private fun drawNearRow(")

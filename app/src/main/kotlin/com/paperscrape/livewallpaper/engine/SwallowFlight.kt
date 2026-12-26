@@ -15,7 +15,7 @@ import kotlin.math.floor
  * - the colour from *Bird Colors* ([BirdsConfig.pickColor], the same pick), the alpha of *Night Birds*.
  *
  * And **a new route at every crossing** -- a bird's crossings are numbered, and each draws its height and its
- * way (left or right) from the birds' seed, which the day's salt changes (`SceneDay.skySalt`), and that number; each crossing
+ * way (left or right) from the birds' seed, which the scene's sky salt changes (`SceneSalt.skySalt`), and that number; each crossing
  * starts and ends wholly beyond the screen's edges ([MARGIN_PX]), so nothing appears or vanishes on screen. One drawing a
  * pose, facing right, the canvas mirrored for a bird flying left. [place] allocates nothing.
  */

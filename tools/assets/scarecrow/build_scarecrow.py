@@ -45,20 +45,18 @@ Usage, from ``tools/assets`` with the venv's interpreter:
 """
 from __future__ import annotations
 
-import io
 import math
 import sys
-from collections import deque
 from pathlib import Path
 
-import numpy as np
 from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 ASSETS = HERE.parent
 sys.path.insert(0, str(ASSETS))
-from papercut import Sheet, content_box, cut, darker, ellipse, mirror_x, render_body, svg_document  # noqa: E402
-from paperscrape_assets.raster import render_svg, same_output  # noqa: E402
+from papercut import Sheet, content_box, cut, ellipse, mirror_x, render_body, svg_document  # noqa: E402
+from paperscrape_assets.raster import same_output  # noqa: E402
+from two_px import crisp_image, thin_pieces  # noqa: E402
 
 REPO = ASSETS.parent.parent
 SVG_DIR = ASSETS / "sources" / "svg"
@@ -89,7 +87,6 @@ def px_per_unit_farthest(units_tall: float) -> float:
 
 
 STRAW = "#E9C25A"
-STRAW_DARK = "#C99A36"
 POLE = "#7A5532"
 #: A carved cut by day: the pumpkins' own (`pumpkin_face`).
 CUT = "#2B1A10"
@@ -105,13 +102,10 @@ SHOE = "#3A2A20"
 PUMPKIN = "#E8862A"
 
 
-def hbar(x0, x1, y0, y1, notched_right, seed):
-    """A tuft of straw as a bar from x0 to x1 between y0 and y1, its free end cut in two points."""
+def hbar(x0, x1, y0, y1, seed):
+    """A tuft of straw as a bar from x0 to x1 between y0 and y1, its free end, the right-hand one, cut in two points."""
     h = y1 - y0
-    if notched_right:
-        pts = [(x0, y0), (x1, y0 - 0.6), (x1 + 2.2, y0 + h * 0.2), (x1, y0 + h * 0.5), (x1 + 2.4, y1 - h * 0.15), (x1, y1 + 0.6), (x0, y1)]
-    else:
-        pts = [(x1, y0), (x0, y0 - 0.6), (x0 - 2.2, y0 + h * 0.2), (x0, y0 + h * 0.5), (x0 - 2.4, y1 - h * 0.15), (x0, y1 + 0.6), (x1, y1)]
+    pts = [(x0, y0), (x1, y0 - 0.6), (x1 + 2.2, y0 + h * 0.2), (x1, y0 + h * 0.5), (x1 + 2.4, y1 - h * 0.15), (x1, y1 + 0.6), (x0, y1)]
     return cut(pts, seed, 0.08)
 
 
@@ -188,7 +182,7 @@ def scarecrow():
         arm = [(sx * M * 1.5, arm_y0), (sx * reach, arm_y0 + 0.4), (sx * reach, arm_y1 + 0.4), (sx * M * 1.5, arm_y1)]
         s.add(cut(arm, f"arm{i}", 0.15), COAT)
         if sx > 0:
-            cuff = hbar(reach - 0.6, reach + M * 1.15, arm_y0 + 0.4, arm_y1 + 0.2, True, f"cuff{i}")
+            cuff = hbar(reach - 0.6, reach + M * 1.15, arm_y0 + 0.4, arm_y1 + 0.2, f"cuff{i}")
             s.add(mirror_x(cuff), STRAW)
             s.add(cuff, STRAW)
     # The coat, its hem of straw under it, and its two patches.
@@ -200,6 +194,8 @@ def scarecrow():
     p = M * 1.15
     s.add(cut([(M * 0.35, hem - 0.6 - p), (M * 0.35 + p, hem - 0.4 - p), (M * 0.35 + p, hem - 0.6), (M * 0.35, hem - 0.8)], "patch1", 0.1), PATCH)
     s.add(cut([(-cw + 0.6, arm_y1), (-cw + 0.6 + p, arm_y1 - 0.2), (-cw + 0.4 + p, arm_y1 + p), (-cw + 0.4, arm_y1 + p + 0.2)], "patch2", 0.1), PATCH2)
+    # The head's middle, 1.81 M above the shoulders: a number of the pose, not the head's radius ([pumpkin_head]'s eye is
+    # 1.25 M, not 1.08); the head's bottom lies 0.64 M below the shoulders, laid over the top of the coat.
     head_cy = shoulders - (M * 1.08 + M * 1.04 + M * 1.1) / 2 - M * 0.75 + M * 0.55
     top = pumpkin_head(s, light, 0.0, head_cy)
     tip = hat(s, 0.0, top)
@@ -272,52 +268,13 @@ internal object ScarecrowTable {{
 
 
 # ------------------------------------------------------------------ the 2 px rule at the farthest place
-def crisp(svg: str) -> Image.Image:
-    """An SVG rendered without antialiasing: every pixel one paper's, so a band's width is its own."""
-    return Image.open(io.BytesIO(render_svg(svg.replace("<svg ", '<svg shape-rendering="crispEdges" ', 1)).png_bytes)).convert("RGBA")
-
-
 def day_and_night(out, t) -> tuple[Image.Image, Image.Image]:
     """The scarecrow rendered without antialiasing, by day, and at night with its light laid over it where it blits."""
-    day = crisp(out[SVG_DIR / "scarecrow.svg"].decode())
+    day = crisp_image(out[SVG_DIR / "scarecrow.svg"].decode())
     night = day.copy()
-    night.alpha_composite(crisp(out[SVG_DIR / "scarecrow_light.svg"].decode()),
+    night.alpha_composite(crisp_image(out[SVG_DIR / "scarecrow_light.svg"].decode()),
                           (int(round((t["light_x"] - t["x"]) * PX)), int(round((t["light_y"] - t["y"]) * PX))))
     return day, night
-
-
-def pieces(mask: np.ndarray) -> list[list[tuple[int, int]]]:
-    """The 4-connected pieces of [mask], each as its pixels (row, column)."""
-    seen = np.zeros_like(mask)
-    H, W = mask.shape
-    out = []
-    for y, x in zip(*(a.tolist() for a in np.nonzero(mask))):
-        if seen[y, x]:
-            continue
-        queue = deque([(y, x)])
-        seen[y, x] = True
-        pts = []
-        while queue:
-            a, b = queue.popleft()
-            pts.append((a, b))
-            for c, d in ((a + 1, b), (a - 1, b), (a, b + 1), (a, b - 1)):
-                if 0 <= c < H and 0 <= d < W and mask[c, d] and not seen[c, d]:
-                    seen[c, d] = True
-                    queue.append((c, d))
-        out.append(pts)
-    return out
-
-
-def squares(mask: np.ndarray, k: int) -> np.ndarray:
-    """True at the top-left corner of every k x k square lying wholly inside [mask]."""
-    H, W = mask.shape
-    corners = np.zeros((H, W), dtype=bool)
-    if H < k or W < k:
-        return corners
-    c = np.zeros((H + 1, W + 1), dtype=np.int64)
-    c[1:, 1:] = np.cumsum(np.cumsum(mask.astype(np.int64), 0), 1)
-    corners[:H - k + 1, :W - k + 1] = (c[k:, k:] - c[:-k, k:] - c[k:, :-k] + c[:-k, :-k]) == k * k
-    return corners
 
 
 def two_px_report(out, t) -> list[str]:
@@ -328,17 +285,9 @@ def two_px_report(out, t) -> list[str]:
     k = math.ceil(side)
     lines, bad = [], 0
     for label, image in zip(("day", "night"), day_and_night(out, t)):
-        a = np.array(image).astype(np.int64)
-        opaque = a[:, :, 3] == 255
-        keys = (a[:, :, 0] << 16) | (a[:, :, 1] << 8) | a[:, :, 2]
-        for key in np.unique(keys[opaque]):
-            mask = opaque & (keys == key)
-            ok = squares(mask, k)
-            for pts in pieces(mask):
-                if len(pts) >= 12 and not any(ok[p] for p in pts):
-                    bad += 1
-                    ys, xs = [p[0] for p in pts], [p[1] for p in pts]
-                    lines.append(f"{label}: #{int(key):06X} {len(pts)} px at x {min(xs)}..{max(xs)} y {min(ys)}..{max(ys)} of the 3x drawing")
+        for colour, n, (x0, x1, y0, y1) in thin_pieces(image, k):
+            bad += 1
+            lines.append(f"{label}: {colour} {n} px at x {x0}..{x1} y {y0}..{y1} of the 3x drawing")
     lines.append(f"{bad} pieces under 2 px at the farthest place, {ppu:.3f} px a unit ({FARTHEST_PX_TALL:.1f} px tall; a square of {k} px "
                  f"of the 3x drawing, 2 px are {side:.2f}); the narrowest band {M_UNITS} units, {M_UNITS * ppu:.2f} px")
     return lines

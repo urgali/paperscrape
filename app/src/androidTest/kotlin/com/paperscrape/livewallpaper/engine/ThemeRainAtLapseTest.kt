@@ -9,7 +9,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import kotlin.math.abs
 
 /**
  * **When the forecast lapses, the theme's rain is the theme's from that frame**, whatever the forecast's clouds still do.
@@ -104,8 +103,7 @@ class ThemeRainAtLapseTest {
         var count = 0
         var clouds = 0
         override fun drawLine(startX: Float, startY: Float, stopX: Float, stopY: Float, paint: Paint) {
-            val fall = stopY - startY
-            if (fall > 0f && abs((stopX - startX) + 0.25f * fall) <= 0.01f) count++
+            if (isRainDrop(startX, startY, stopX, stopY)) count++
         }
         override fun save() = Unit
         override fun restore() = Unit

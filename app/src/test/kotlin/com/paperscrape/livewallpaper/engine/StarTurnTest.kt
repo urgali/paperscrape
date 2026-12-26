@@ -14,22 +14,9 @@ class StarTurnTest {
 
     private fun matrix(t: SceneTransform) = listOf(t.a, t.b, t.c, t.d, t.tx, t.ty).map { it.toRawBits() }
 
-    @Test
-    fun `a turn by its kept cosine and sine is the turn by its degrees, to the bit`() {
-        for (step in -720..720) {
-            val degrees = step * 0.73f
-            val byDegrees = SceneTransform().apply { translate(13.5f, 401.25f); scale(0.4f, 0.4f); rotate(17f); rotate(degrees) }
-            val byKept = SceneTransform().apply {
-                translate(13.5f, 401.25f); scale(0.4f, 0.4f); rotate(17f)
-                rotateBy(SceneTransform.cosOf(degrees), SceneTransform.sinOf(degrees))
-            }
-            assertEquals("$degrees degrees", matrix(byDegrees), matrix(byKept))
-        }
-    }
-
     /**
-     * And against the turn written out as the canvas has always worked it out -- the degrees to radians in a float, then a
-     * float cosine and sine, then the four products -- so a change shared by `rotate` and `rotateBy` is seen too.
+     * Against the turn written out as the canvas works it out -- the degrees to radians in a float, then a float cosine
+     * and sine, then the four products -- so a change shared by `rotate` and `rotateBy` is seen too.
      */
     @Test
     fun `a turn by its kept cosine and sine is the turn written out`() {
@@ -41,9 +28,11 @@ class StarTurnTest {
             val rad = degrees * degToRad
             val cs = kotlin.math.cos(rad)
             val sn = kotlin.math.sin(rad)
+            val byDegrees = SceneTransform().apply { translate(13.5f, 401.25f); scale(0.4f, 0.4f); rotate(degrees) }
             t.rotateBy(SceneTransform.cosOf(degrees), SceneTransform.sinOf(degrees))
             assertEquals("$degrees degrees", listOf(a * cs + c * sn, b * cs + d * sn, c * cs - a * sn, d * cs - b * sn).map { it.toRawBits() },
                 listOf(t.a, t.b, t.c, t.d).map { it.toRawBits() })
+            assertEquals("$degrees degrees, by rotate", matrix(byDegrees), matrix(t))
         }
     }
 
@@ -83,13 +72,7 @@ class StarTurnTest {
     fun `the star drawings are their reach both ways, ten units to the radius`() {
         assertEquals("ten drawing units to the radius", 1f, StarField.SPRITE_PER_RADIUS * 10f, 1e-6f)
         for (png in listOf("star_paper_cross", "star_paper_five")) {
-            var dir: java.io.File? = java.io.File(".").absoluteFile
-            var file: java.io.File? = null
-            while (dir != null && file == null) {
-                file = listOf("", "app/").map { java.io.File(dir, "${it}src/main/res/drawable-nodpi/$png.png") }.firstOrNull { it.exists() }
-                dir = dir.parentFile
-            }
-            val image = javax.imageio.ImageIO.read(file!!)
+            val image = javax.imageio.ImageIO.read(moduleFile("src/main/res/drawable-nodpi/$png.png"))
             assertEquals("$png is its reach both ways", (2 * StarField.SPRITE_REACH * SpriteBlitter.SPRITE_PIXELS_PER_UNIT).toInt(), image.width)
             assertEquals("$png is square", image.width, image.height)
             // The paper itself: centred on the drawing, and its farthest point ten units from the centre, so that scaled by
@@ -120,16 +103,11 @@ class StarTurnTest {
      */
     @Test
     fun `the canvas turns each star by the degrees its kept turn is made of`() {
-        var dir: java.io.File? = java.io.File(".").absoluteFile
-        var file: java.io.File? = null
-        while (dir != null && file == null) {
-            file = listOf("", "app/").map { java.io.File(dir, "${it}src/main/kotlin/com/paperscrape/livewallpaper/engine/StarField.kt") }.firstOrNull { it.exists() }
-            dir = dir.parentFile
-        }
-        val lines = file!!.readLines().map { it.substringBefore("//").trim() }
+        val lines = moduleFile("src/main/kotlin/com/paperscrape/livewallpaper/engine/StarField.kt").readLines()
+            .map { it.substringBefore("//").trim() }
         val turnOf = lines.single { it.startsWith("internal fun turnOf(i: Int): Float = ") }
         val turn = Regex("""^internal fun turnOf\(i: Int\): Float = if \(kind\[i\] == CROSS\) (.+) else (.+)$""").matchEntire(turnOf)
-        requireNotNull(turn) { "turnOf is no longer one kind test: $turnOf" }
+        requireNotNull(turn) { "turnOf is not one kind test: $turnOf" }
         val (crossDegrees, fiveDegrees) = turn.destructured
         val start = lines.indexOfFirst { it == "fun draw(" }
         val body = lines.drop(start)
@@ -146,4 +124,7 @@ class StarTurnTest {
             )
         }
     }
+
+    /** [suffix] under the module root ([TestFiles.locate]): the paper stars' PNGs and `StarField.kt`. */
+    private fun moduleFile(suffix: String): java.io.File = TestFiles.locate(suffix)
 }

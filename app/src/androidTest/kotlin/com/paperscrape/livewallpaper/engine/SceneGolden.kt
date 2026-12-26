@@ -483,7 +483,7 @@ object SceneGolden {
 
     /** With `-e dumpFrames true`, every rendered frame is written out for attribution. */
     private fun dumpIfAsked(name: String, bitmap: Bitmap) {
-        val args = androidx.test.platform.app.InstrumentationRegistry.getArguments()
+        val args = InstrumentationRegistry.getArguments()
         if (args.getString("dumpFrames") != "true") return
         write(bitmap, File(outputDir(), "$name-frame.png"))
     }
@@ -497,27 +497,23 @@ object SceneGolden {
     }
 
     private fun write(bitmap: Bitmap, file: File) {
-        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        emitToLogcat(bitmap, file.name)
+        val png = java.io.ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        file.writeBytes(png)
+        emitToLogcat(png, file.name)
     }
 
     /**
      * Also emits a regenerated frame to logcat, base64 in chunks.
      *
-     * **Because the file on the device is not retrievable.** The frames are written to the app's
-     * external files directory, which since Android 11 the `shell` user cannot read — and AGP
-     * uninstalls the app after `connectedAndroidTest` anyway, taking the directory with it. A
-     * diagnostics step exists only to be read: a regenerated golden that nobody can fetch is
-     * evidence that cannot be retrieved, which is not evidence.
+     * **For when the file on the device cannot be fetched.** The frames are written to the app's external files directory:
+     * the `shell` user reads it on the reference device (Android 10) and not from Android 11 on, and AGP uninstalls the app
+     * after `connectedAndroidTest`, taking the directory with it.
      *
      * Runs for every frame [write] writes: under `-e updateGoldens true` or `-e dumpFrames true`, and for
      * a golden that is missing, fails or does not reproduce. A run whose goldens all pass, with neither
      * argument, pays nothing.
      */
-    private fun emitToLogcat(bitmap: Bitmap, name: String) {
-        val bytes = java.io.ByteArrayOutputStream()
-            .also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            .toByteArray()
+    private fun emitToLogcat(bytes: ByteArray, name: String) {
         val encoded = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
         val chunk = 3000
         val chunks = (encoded.length + chunk - 1) / chunk

@@ -2,7 +2,6 @@ package com.paperscrape.livewallpaper.engine
 
 import android.content.Context
 import android.graphics.Paint
-import androidx.core.graphics.ColorUtils
 import com.paperscrape.livewallpaper.R
 import kotlin.math.sin
 
@@ -29,8 +28,8 @@ private class StaticRuntime(val spec: StaticSceneObject) {
     val idleSeed = SceneObjectRenderer.idleSeedOf(spec)
 
     /**
-     * The depth this object is drawn at: its own, except a tower brought forward off the hill's crest
-     * ([SceneSpace.towerDrawnDepth]). Where it stands and how large it is follow it; everything
+     * The depth this object is drawn at: its own, except a tower brought forward off the hill's crest or to the farthest a
+     * tower is drawn ([EndlessHills.towerDrawnDepth]). Where it stands and how large it is follow it; everything
      * that identifies the object -- its colour, its deal, its height, whether it stands at all -- reads
      * [spec]'s own depth. Set when the list is built, and again when *Hills variation* moves the crest.
      */
@@ -38,9 +37,10 @@ private class StaticRuntime(val spec: StaticSceneObject) {
 
     /**
      * A building's roster: who stands at its windows and, in a house, which are lit at night,
-     * at each moment -- worked out once when the list is built, read every frame ([WindowRoster]).
-     * Null for everything that is not a building with windows; a tower's people do not move from window
-     * to window, so its roster is its first state for ever.
+     * at each moment -- its people move to windows nobody stands at, in a tower as in a house ([WindowRoster.plan]) --,
+     * worked out once when the list is built, read every frame ([WindowRoster]).
+     * Held by one of the seven buildings ([storefront]) and by each of a house's or a tower's [alternatives]; null for
+     * every other runtime, the house or the tower the alternatives belong to included, which is never drawn itself.
      */
     var roster: WindowRoster.Plan? = null
 
@@ -49,7 +49,9 @@ private class StaticRuntime(val spec: StaticSceneObject) {
 
     /**
      * Who of a building among the houses or of a tower is in at its hours, who is walking out or in, and
-     * how lit its glass is ([WindowWalk.Doorway], [WindowWalk.Doorway.glassAt]); null for a house, which keeps no hours.
+     * how lit its glass is ([WindowWalk.Doorway], [WindowWalk.Doorway.glassAt]): held by one of the seven buildings and by
+     * each of a tower's [alternatives]; null for a house, which keeps no hours, and for the tower the alternatives belong
+     * to, which is never drawn itself.
      */
     var doorway: WindowWalk.Doorway? = null
 
@@ -82,8 +84,16 @@ private class StaticRuntime(val spec: StaticSceneObject) {
     var allowedShapes = BuildingDice.ALL_FACES
 
     /**
+     * For a house, a tower or a place, its number among those of its row as the layout has them, whatever the switches and the
+     * amounts keep and in whatever order they are drawn: its slot in the dice ([BuildingDice]), so a setting that takes the
+     * trees out or moves the crest leaves every building the drawing it has (decision 60). -1 for anything else.
+     */
+    var diceNumber = -1
+
+    /**
      * How far, in units of its drawing, the widest shape the dice can give this house, tower or place reaches either side
-     * of its foot (`SceneObjectCatalog.halfWidthUnits`, which the streets' plan measures too). 0 for anything else.
+     * of its foot ([SceneObjectCatalog.inkHalfWidthUnits]: a house's or a tower's family's widest, which the streets'
+     * plan measures too; a place's the widest of the seven at its metre). 0 for anything else.
      */
     val diceHalfUnits: Float = SceneObjectCatalog.inkHalfWidthUnits(spec)
 
@@ -117,8 +127,9 @@ private class CarRuntime(val spec: CarObject, val layoutIndex: Int, val selectio
     var targetActive = true
 
     /**
-     * Which of the three bodies this car wears, resolved **once** from the immutable spec, so it can
-     * depend on nothing per frame and a rebuilt list gives each car the same body.
+     * The body of this slot's own vehicle ([CarShell.forCar]), resolved **once** from the immutable spec, so a rebuilt
+     * list gives the slot the same one: drawn only while the slot holds no [card]; holding one, it wears the card's
+     * ([VehicleDeck.shellOf], decision 123).
      */
     val shell: CarShell = CarShell.forCar(spec)
 
@@ -129,14 +140,15 @@ private class CarRuntime(val spec: CarObject, val layoutIndex: Int, val selectio
     var card = -1
 }
 
-class SceneObjectRenderer(
+class SceneObjectRenderer internal constructor(
     private val layout: SceneObjectLayout,
     customization: SceneCustomization = SceneCustomization.DEFAULT,
     private val context: Context,
     /**
-     * The theme this scene belongs to, seeding the people system and the car selection through
-     * `theme.id.hashCode()`, whose value the Java language specifies, so a theme produces the same
-     * street on every device and every run. The default is for tests; [PaperRenderer] passes the id.
+     * The theme this scene belongs to: `theme.id.hashCode()`, whose value the Java language specifies, seeds with the
+     * stretch's salt the street and its people ([themeSeed]), so a theme and a stretch give the same ones on every device
+     * and every run; the vehicles on the road are the deck's ([deckSeed]). The default is for tests; [PaperRenderer]
+     * passes the id.
      */
     private val themeId: String = "",
     /**
@@ -146,20 +158,45 @@ class SceneObjectRenderer(
      */
     private val deckSeed: Int = VehicleDeck.newSeed(),
     /**
-     * The scene's day ([SceneDay]): its street salt is `xor`ed into the theme's seed ([themeSeed]), so who stands in the
-     * places among the houses and below the road, who walks the pavement and in what, and who is at the windows are
-     * the day's, and so is each building's identity ([StorefrontStreet.ofDay]). 0, street 0, unless the renderer
-     * is handed another. The hills' crest the towers are planted
-     * by is the same every day ([SceneSpace.hillCrestPhase]).
+     * The salt of the stretch this renderer draws ([EndlessStreet]): its street salt ([SceneSalt.streetSalt]) is
+     * `xor`ed into the theme's seed ([themeSeed]), so who stands in the places among the houses and below the road and
+     * who is at the windows are the stretch's, and so is each building's identity ([StorefrontStreet.ofStretch]). 0, the
+     * theme's own seed, for the scene's renderer, whose road people and cars are the same day after day (decision 146).
      */
-    private val day: Int = 0,
+    private val stretchSalt: Int = 0,
+    /** The dice a stretch's renderer shares with the scene's ([EndlessStreet]); null, a dice of its own. */
+    private val diceOverride: BuildingDice? = null,
+    /**
+     * The row below the road planned with the street ([EndlessNearRow], decision 147); null, the street's own objects a
+     * third of a stretch on ([SceneObjectCatalog.nearRowOf]); neither, where the stretches draw the street
+     * ([streetDrawnByStretches]): an empty plan.
+     */
+    private val nearPlanOverride: SceneObjectCatalog.NearRowPlan? = null,
+    /** The stretch this renderer draws ([EndlessStreet]), [Int.MIN_VALUE] for none, and the scene's seed ([SceneState]). */
+    private val endlessCopy: Int = Int.MIN_VALUE,
+    private val endlessSeed: Int = 0,
+    /**
+     * Whether the theme plants palms of its own, for a stretch's renderer ([EndlessStreet]): the theme's street decides which
+     * half of the Palms switch every stretch reads, as the settings do; null, this renderer's own [layout] decides.
+     */
+    private val themePlantsPalms: Boolean? = null,
+    /**
+     * Whether the stretches of the endless street draw this renderer's street ([EndlessStreet], decision 143): true for the
+     * scene's renderer, which [PaperRenderer] gives an endless street and whose [draw] draws each stretch with that
+     * stretch's renderer. This one then builds no street of its own -- no places, no masks of the houses' shapes, no
+     * buildings or rosters, no row below the road: its lists stay empty, and a settings change builds none -- and keeps what
+     * the stretches read of it (its dice, [layoutPlantsPalms]) and what it draws itself, the road, the people and the cars.
+     * False, the default, for a renderer that builds its own street and draws it, a stretch's or a test's drawn alone; a
+     * test that gives it an endless street as well (`StretchHours.endless`) leaves that street built and not drawn.
+     */
+    private val streetDrawnByStretches: Boolean = false,
 ) {
 
     /**
-     * The seed of the street and of its people: the theme's id's hash ([themeId]) with the day's salt
-     * ([SceneDay.streetSalt]) -- the id's hash alone on day 0.
+     * The seed of the street and of its people: the theme's id's hash ([themeId]) with the stretch's salt
+     * ([SceneSalt.streetSalt]) -- the id's hash alone for salt 0.
      */
-    private val themeSeed = themeId.hashCode() xor SceneDay.streetSalt(day)
+    private val themeSeed = themeId.hashCode() xor SceneSalt.streetSalt(stretchSalt)
 
     /**
      * The bar's upper windows' deal, its roster's ([giveRoster], [BarTerrace.upperFloors]); scratch. Made before
@@ -169,28 +206,32 @@ class SceneObjectRenderer(
 
     /**
      * The places among the houses in their order across the tile ([StorefrontStreet.places]), each
-     * place's rank; declared above [staticRuntimes], which is built at construction.
+     * place's rank; none where the stretches draw the street ([streetDrawnByStretches]). Declared above
+     * [staticRuntimes], which is built at construction.
      */
-    private val places: List<StaticSceneObject> = StorefrontStreet.places(layout)
+    private val places: List<StaticSceneObject> = if (streetDrawnByStretches) emptyList() else StorefrontStreet.places(layout)
 
     /**
      * The shapes the dice may give each house of the street in front of a place (decision 141), worked out once from the
-     * layout ([SceneObjectCatalog.houseShapeMasks]); a house not in it may take any of its size. Declared above
-     * [staticRuntimes], which is built at construction.
+     * layout ([SceneObjectCatalog.houseShapeMasks]); a house not in it may take any of its size. None where the stretches
+     * draw the street ([streetDrawnByStretches]). Declared above [staticRuntimes], which is built at construction.
      */
-    private val houseShapeMasks: Map<StaticSceneObject, Int> = SceneObjectCatalog.houseShapeMasks(layout.staticObjects)
+    private val houseShapeMasks: Map<StaticSceneObject, Int> = if (streetDrawnByStretches) emptyMap() else SceneObjectCatalog.houseShapeMasks(layout.staticObjects)
 
     /**
      * The seven buildings among the houses, one runtime each in [Storefront.ALL]'s order, its spec the
      * building's identity ([StorefrontStreet.identities]); kept for the life of this renderer, list
      * rebuilds included, so whoever walks out at the hours goes on walking. A place draws the one the
-     * dice gives it ([drawStaticObject]). Null on a layout with no place among the houses.
+     * dice gives it ([drawStaticObject]). Null on a layout with no place among the houses, and where the
+     * stretches draw the street ([streetDrawnByStretches]).
      */
     // The id is passed for a built-in street's own layout only: a saved theme keeps the identities it stores,
     // unless its places are the built-in street's ([StorefrontStreet.builtInStreetOf]).
-    private val storefronts: Array<StaticRuntime>? = StorefrontStreet.identities(
+    private val placeIdentities: Array<StaticSceneObject>? = if (streetDrawnByStretches) null else StorefrontStreet.identities(
         layout, themeId.takeIf { CustomThemeRegistry.overrideLayoutFor(it) == null },
-    )?.let { StorefrontStreet.ofDay(it, day) }?.let { identities ->
+    )?.let { StorefrontStreet.ofStretch(it, stretchSalt) }
+
+    private val storefronts: Array<StaticRuntime>? = placeIdentities?.let { identities ->
         val deal = NeighbourhoodComposer.Deal()
         Array(Storefront.ALL.size) { k ->
             val storefront = Storefront.ALL[k]
@@ -201,21 +242,22 @@ class SceneObjectRenderer(
         }
     }
 
-
     /**
-     * The near row below the road ([SceneObjectCatalog.nearRowOf], `DESIGN_NOTES.md` §12, decision 96), planned once:
-     * the layout does not change under a renderer. Declared above [staticRuntimes], built with it.
+     * The near row below the road (decision 96): [nearPlanOverride], or the street's own objects a third of a stretch on
+     * ([SceneObjectCatalog.nearRowOf]), planned once: the layout does not change under a renderer. An empty plan where the
+     * stretches draw the street ([streetDrawnByStretches]). Declared above [staticRuntimes], built with it.
      */
-    private val nearPlan: SceneObjectCatalog.NearRowPlan = SceneObjectCatalog.nearRowOf(layout)
+    private val nearPlan: SceneObjectCatalog.NearRowPlan =
+        if (streetDrawnByStretches) SceneObjectCatalog.NearRowPlan(emptyList(), emptyList(), emptyList())
+        else nearPlanOverride ?: SceneObjectCatalog.nearRowOf(layout)
 
     /**
      * The near row's seven buildings, one runtime each at its [Storefront.ordinal]: of their own, apart from the street's
      * seven, so a building below the road has its own colour coin, people and doorway, and is never the twin of one behind
-     * it. Its identity is the street's building's, half a tile along. Null on a street with no place among the houses.
+     * it. Its identity is the street's building's, half a tile along. Null where the near row has no place: on a street with
+     * no place among the houses, and where the stretches draw the street (its plan empty, [nearPlan]).
      */
-    private val nearShops: Array<StaticRuntime>? = if (nearPlan.shops.isEmpty()) null else StorefrontStreet.identities(
-        layout, themeId.takeIf { CustomThemeRegistry.overrideLayoutFor(it) == null },
-    )?.let { StorefrontStreet.ofDay(it, day) }?.let { identities ->
+    private val nearShops: Array<StaticRuntime>? = if (nearPlan.shops.isEmpty()) null else placeIdentities?.let { identities ->
         val deal = NeighbourhoodComposer.Deal()
         Array(Storefront.ALL.size) { k ->
             val storefront = Storefront.ALL[k]
@@ -229,10 +271,11 @@ class SceneObjectRenderer(
 
     /**
      * The dice for the houses' shapes, the seven buildings in the places and the towers' crowns ([BuildingDice]), and the
-     * slot the draw loop is drawing ([diceSlot]): a street's object its index, a near row's [DICE_SLOTS] / 2 on; -1 past
-     * either half (a layout of more objects than the dice holds), where the dice gives the first face allowed.
+     * slot the draw loop is drawing ([diceSlot]): the object's own number ([StaticRuntime.diceNumber]) in [draw], a near row's
+     * from [DICE_SLOTS] / 2 on; in a stretch's renderer from [endlessDiceBase], [ENDLESS_DICE_HALF] for each row; -1 past
+     * either half (a layout of more buildings than the dice holds), where the dice gives the first face allowed.
      */
-    private val dice = BuildingDice(DICE_SLOTS)
+    private val dice = diceOverride ?: BuildingDice(DICE_SLOTS)
     private var diceSlot = 0
 
     /** The frame's screen width, for [diceInside]. */
@@ -260,8 +303,8 @@ class SceneObjectRenderer(
 
     /**
      * Gives each house and tower of [runtimes] its alternatives ([StaticRuntime.alternatives]), one per silhouette of its
-     * family (the houses' size kept, decision 8), each with its own roster and, for a tower, its own doorway. A place has
-     * none: the dice chooses its building.
+     * family (the houses' size kept, decision 8), each with its own roster and, for a tower, its own doorway; the runtime
+     * they belong to, never drawn itself, holds none. A place has none: the dice chooses its building.
      */
     private fun giveAlternatives(runtimes: List<StaticRuntime>) {
         val deal = NeighbourhoodComposer.Deal()
@@ -284,7 +327,6 @@ class SceneObjectRenderer(
             r.allowedShapes = houseShapeMasks[spec] ?: BuildingDice.ALL_FACES
             r.alternatives = Array(size) { k ->
                 StaticRuntime(spec.copy(silhouette = base + k)).also { alt ->
-                    alt.drawDepth = r.drawDepth
                     giveRoster(alt, family, null, deal)
                 }
             }
@@ -297,8 +339,10 @@ class SceneObjectRenderer(
      * switch, the car list (restarting the cars) for the Cars visibility. *Hills variation* re-sorts
      * ([plantedAndSorted]); car density is applied per car by [update]; anything else rebuilds
      * nothing. A rebuilt static object resumes where it was: what it holds derives from its spec, the
-     * theme's seed and the crest, but its doorway, handed on ([rebuildStaticRuntimes]). New opening
-     * hours are a cut for the doorways ([advanceDoorways]).
+     * theme's seed and the crest, but its alternatives' doorways, handed on
+     * ([rebuildStaticRuntimes]). New opening hours are a cut for the doorways ([advanceDoorways]). Where the stretches
+     * draw the street ([streetDrawnByStretches]) there is no static list here: the stretches' renderers take the change
+     * ([EndlessStreet.onCustomization]).
      */
     var customization: SceneCustomization = customization
         set(value) {
@@ -316,20 +360,22 @@ class SceneObjectRenderer(
             // Cars: only visibility rebuilds. Density is [update]'s, per car and off screen: a rebuild
             // would reset every car to its start delay and empty the road for a slider drag.
             if (previous.cars.visible != value.cars.visible) rebuildCarRuntimes()
+            endless?.onCustomization(value)
         }
 
     /**
-     * Whether this layout plants palms of its own, which decides which half of the Palms switch the
-     * scene reads ([SceneCustomization.palmSpeciesApplied]). A property of the layout, so read once;
+     * Whether the theme's street plants palms of its own, which decides which half of the Palms switch the scene reads
+     * ([SceneCustomization.palmSpeciesApplied]): the theme's, given to a stretch's renderer, or this layout's. Read once;
      * declared above [staticRuntimes] because that list is built from it at construction.
      */
-    private val layoutPlantsPalms: Boolean = layout.hasPalmSlots()
+    internal val layoutPlantsPalms: Boolean = themePlantsPalms ?: layout.hasPalmSlots()
 
     /**
      * Back-to-front by drawn depth ([StaticRuntime.drawDepth]), so nearer objects overlap farther
      * ones; sorted when the list is built or the crest moves ([plantedAndSorted]), never per frame.
+     * Empty where the stretches draw the street ([streetDrawnByStretches]).
      */
-    private var staticRuntimes: List<StaticRuntime> = buildStaticRuntimes()
+    private var staticRuntimes: List<StaticRuntime> = if (streetDrawnByStretches) emptyList() else buildStaticRuntimes()
     /** The fleet's deck of the current car list, made with it ([buildCarRuntimes]); declared before the list. */
     private var deck = VehicleDeck(deckSeed, 0)
 
@@ -340,15 +386,17 @@ class SceneObjectRenderer(
      * ([SceneSpace.nearRowFeetYFraction] grows with the depth: a deeper object is drawn lower, larger and later): the
      * objects the switches and amounts keep of the street they repeat ([SceneObjectCatalog.NearRowEntry.source]), and its
      * places, where the dice rolls the seven buildings, while the street's stand (*Show Shops* or *Show Public buildings*).
-     * Built with [staticRuntimes], from the same inputs.
+     * Built with [staticRuntimes], from the same inputs; empty where the stretches draw the street ([streetDrawnByStretches]).
      */
-    private var nearRuntimes: List<StaticRuntime> = buildNearRuntimes()
+    private var nearRuntimes: List<StaticRuntime> = if (streetDrawnByStretches) emptyList() else buildNearRuntimes()
 
     private fun buildNearRuntimes(): List<StaticRuntime> {
-        val objects = nearPlan.objects
-            .filter { it.source.type != SceneObjectType.PARASOL && customization.keepCandidate(it.source, layout.densityScheme) }
-            .map { entry ->
+        val numbers = diceNumbers(nearPlan.objects.map { it.source })
+        val objects = nearPlan.objects.withIndex()
+            .filter { (_, it) -> it.source.type != SceneObjectType.PARASOL && customization.keepCandidate(it.source, layout.densityScheme) }
+            .map { (i, entry) ->
                 StaticRuntime(customization.palmSpeciesApplied(entry.spec, layoutPlantsPalms)).also { r ->
+                    r.diceNumber = numbers[i]
                     r.scarecrowAside = customization.scarecrowStandsAside(entry.source, layout.densityScheme)
                 }
             }
@@ -357,46 +405,32 @@ class SceneObjectRenderer(
         } else {
             nearPlan.shops.indices
                 .filter { k -> customization.keepCandidate(nearPlan.shopSources[k], layout.densityScheme) }
-                .map { k -> StaticRuntime(nearPlan.shops[k]).also { it.place = k; it.nearShop = true } }
+                .map { k -> StaticRuntime(nearPlan.shops[k]).also { it.place = k; it.nearShop = true; it.diceNumber = numbers.count { n -> n >= 0 } + k } }
         }
-        return (objects + shops).sortedBy { it.spec.depthFraction }.also(::giveRosters).also(::giveAlternatives)
+        return (objects + shops).sortedBy { it.spec.depthFraction }
+            .also(::giveAlternatives)
     }
 
-    private fun buildStaticRuntimes(): List<StaticRuntime> = layout.staticObjects
-        // The street's parasols stay in the layout, where the plan measures them, and are drawn nowhere: the parasols
-        // stand on the lake's shore ([drawLakeParasols], decision 137).
-        .filter { spec -> spec.type != SceneObjectType.PARASOL && customization.keepCandidate(spec, layout.densityScheme) }
-        // The palms switch is resolved here and nowhere downstream (`DESIGN_NOTES.md` decisions 37 and
-        // 39): from here on the slot *is* a tree or a palm, to the drawing, the size, the occlusion box
-        // and the leaf recorder alike, so flipping it rebuilds this list (`staticStructurallyEquals`).
-        .map { spec ->
-            StaticRuntime(customization.palmSpeciesApplied(spec, layoutPlantsPalms)).also { r ->
-                // A place among the houses keeps its rank across the tile: the street deals its building.
-                r.place = places.indexOfFirst { it === spec }
-                // A scarecrow in a place whose snowman stands too steps aside: both are seen.
-                r.scarecrowAside = customization.scarecrowStandsAside(spec, layout.densityScheme)
+    private fun buildStaticRuntimes(): List<StaticRuntime> {
+        val numbers = diceNumbers(layout.staticObjects)
+        return layout.staticObjects.withIndex()
+            // The street's parasols stay in the layout and are drawn nowhere: the parasols stand on the lake's shore
+            // ([drawLakeParasols], decision 137).
+            .filter { (_, spec) -> spec.type != SceneObjectType.PARASOL && customization.keepCandidate(spec, layout.densityScheme) }
+            // The palms switch is resolved here and nowhere downstream (`DESIGN_NOTES.md` decisions 37 and
+            // 39): from here on the slot *is* a tree or a palm, to the drawing, the size, the occlusion box
+            // and the leaf recorder alike, so flipping it rebuilds this list (`staticStructurallyEquals`).
+            .map { (i, spec) ->
+                StaticRuntime(customization.palmSpeciesApplied(spec, layoutPlantsPalms)).also { r ->
+                    // A place among the houses keeps its rank across the tile: the street deals its building.
+                    r.place = places.indexOfFirst { it === spec }
+                    r.diceNumber = numbers[i]
+                    // A scarecrow in a place whose snowman stands too steps aside: both are seen.
+                    r.scarecrowAside = customization.scarecrowStandsAside(spec, layout.densityScheme)
+                }
             }
-        }
-        .let(::plantedAndSorted)
-        .also(::giveRosters)
-        .also(::giveAlternatives)
-
-    /**
-     * Every house and tower its roster and window layout, and every tower its doorway, once, as the
-     * list is built: state, not a per-frame computation, kept until its inputs change. Roster and layout
-     * are a function of the spec and the theme's seed, so a rebuilt list gives each building the same
-     * ones; the doorway remembers, and [rebuildStaticRuntimes] hands it on. A place among the houses
-     * has none: its buildings' are in [storefronts].
-     */
-    private fun giveRosters(runtimes: List<StaticRuntime>) {
-        val deal = NeighbourhoodComposer.Deal()
-        for (r in runtimes) {
-            val spec = r.spec
-            if (r.place >= 0) continue
-            if (spec.type != SceneObjectType.HOUSE && spec.type != SceneObjectType.SKYSCRAPER) continue
-            val family = NeighbourhoodTable.FAMILIES[variantFor(spec)] ?: continue
-            giveRoster(r, family, null, deal)
-        }
+            .let(::plantedAndSorted)
+            .also(::giveAlternatives)
     }
 
     /**
@@ -425,14 +459,17 @@ class SceneObjectRenderer(
     }
 
     /**
-     * [runtimes] with every tower's drawn depth set from the crest ([SceneSpace.towerDrawnDepth]), back
-     * to front by it. `sortedBy` is stable, so objects at one depth keep the layout's order.
+     * [runtimes] with every tower's drawn depth set from its stretch's crest ([EndlessHills.towerDrawnDepth]), back to front by
+     * it: a stretch's renderer by its own stretch, a renderer drawn alone by the scene's stretch 0. `sortedBy` is stable, so
+     * objects at one depth keep the layout's order.
      */
     private fun plantedAndSorted(runtimes: List<StaticRuntime>): List<StaticRuntime> {
-        val phase = SceneSpace.hillCrestPhase(themeId)
+        val endlessOwn = endlessCopy != Int.MIN_VALUE
+        val seed = if (endlessOwn) endlessSeed else SceneState.seed
+        val copy = if (endlessOwn) endlessCopy else 0
         for (r in runtimes) {
             r.drawDepth = if (r.spec.type == SceneObjectType.SKYSCRAPER) {
-                SceneSpace.towerDrawnDepth(r.spec.depthFraction, r.spec.tileFractionX, customization.hillsVariation, phase)
+                EndlessHills.towerDrawnDepth(seed, copy, r.spec.depthFraction, r.spec.tileFractionX, customization.hillsVariation, r.spec.scale)
             } else {
                 r.spec.depthFraction
             }
@@ -469,15 +506,22 @@ class SceneObjectRenderer(
     }
 
     private fun rebuildStaticRuntimes() {
+        // The stretches' renderers build their own lists again ([EndlessStreet.onCustomization]); this one holds none.
+        if (streetDrawnByStretches) return
         val previous = staticRuntimes
         staticRuntimes = buildStaticRuntimes()
         nearRuntimes = buildNearRuntimes()
-        // Whoever was walking out or in at the hours goes on walking: a building's doorway is handed to
-        // the runtime of the same building in the new list (the specs are the layout's own objects).
+        // Whoever was walking out or in at the hours goes on walking: each alternative's doorway is handed to
+        // the alternative of the same silhouette of the same building in the new list (the specs are the layout's
+        // own objects; decision 154).
         for (r in staticRuntimes) {
-            val doorway = r.doorway ?: continue
-            val before = previous.firstOrNull { it.spec === r.spec }?.doorway ?: continue
-            doorway.copyFrom(before)
+            val before = previous.firstOrNull { it.spec === r.spec } ?: continue
+            val alternatives = r.alternatives ?: continue
+            val beforeAlternatives = before.alternatives ?: continue
+            for (k in 0 until minOf(alternatives.size, beforeAlternatives.size)) {
+                val d = alternatives[k].doorway ?: continue
+                d.copyFrom(beforeAlternatives[k].doorway ?: continue)
+            }
         }
     }
 
@@ -485,7 +529,6 @@ class SceneObjectRenderer(
     private fun rebuildCarRuntimes() {
         carRuntimes = buildCarRuntimes()
     }
-
 
     /**
      * The lane pair the road is painted around, from the theme's **whole** car list, never from the
@@ -497,13 +540,18 @@ class SceneObjectRenderer(
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
 
     /**
-     * The tables before the bar ([BarTerrace]): when the terrace was last in use or out of it (the bar's people in and no
-     * rain), and when the bar's people were last in or out (its shop window). Moved on once a frame in [advanceDoorways].
+     * The tables before the bar ([BarTerrace]): when the terrace was last in use or out of it (the bar's people in, and
+     * neither rain nor snow), which its chairs and its shop window read. Moved on once a frame in [advanceDoorways].
      */
     private val terraceFlips = BarTerrace.Flips()
 
     /** The bar's chairs and window as read for this renderer's frame ([BarTerrace.Reading]): its own. */
     private val barReading = BarTerrace.Reading()
+
+    /**
+     * When the bar's people were last in or out, at its hours: its shop window reads it ([BarTerrace.Reading.customer]).
+     * Moved on once a frame in [advanceDoorways].
+     */
     private val barHoursFlips = BarTerrace.Flips()
 
     /** The seed of the bar being drawn, its copy's ([barSeedOf]): set before the bar is drawn, read by its shop window. */
@@ -531,7 +579,7 @@ class SceneObjectRenderer(
 
     /**
      * This frame's snow colour ([GroundSnow.snowAt]), which every snow lying in the scene is multiplied by
-     * ([drawSnowSprite]): set once a frame where [draw] starts, a field like [frameHour], so nothing is worked out per
+     * ([drawSnowSprite]): set once a frame by [beginFrame], a field like [frameHour], so nothing is worked out per
      * sprite. [SpriteBlitter.UNTINTED] with the winter palette off, when no snow is drawn.
      */
     private var frameSnowColour = SpriteBlitter.UNTINTED
@@ -574,7 +622,7 @@ class SceneObjectRenderer(
         /** Half the width of a scarecrow's ground shadow, in its units: about its pole and its boots. */
         const val SCARECROW_SHADOW_HALF_UNITS = 14f
 
-        /** The Christmas lights' four colours, the trees', the strings' and the distant houses' (`PaperRenderer`). */
+        /** The Christmas lights' four colours: the trees', the strings', the distant houses' ([DistantVillage]) and the cards'. */
         internal val CHRISTMAS_LIGHT_COLOURS = intArrayOf(
             0xFFE8564F.toInt(), 0xFFFFD54F.toInt(), 0xFF4F8FBF.toInt(), 0xFF6FCF6F.toInt(),
         )
@@ -624,7 +672,6 @@ class SceneObjectRenderer(
         internal const val SHUTTER_UNDER_DAY = 0xFF74767D.toInt()
         internal const val SHUTTER_UNDER_NIGHT = 0xFF383941.toInt()
 
-
         /**
          * The penguin's belly (see `penguinBellyColor`), here so the gallery card paints the same white.
          */
@@ -633,6 +680,10 @@ class SceneObjectRenderer(
         /** The road's asphalt by day and by night; [roadColor] blends the two on the day ramp. */
         const val ROAD_COLOR_DAY = 0xFF5B5650.toInt()
         const val ROAD_COLOR_NIGHT = 0xFF29271F.toInt()
+
+        /** The road's two edges and its dashed centre line ([drawRoad]): one colour each, the same by day and by night. */
+        private const val ROAD_EDGE_COLOR = 0xFF3D3A33.toInt()
+        private const val ROAD_LINE_COLOR = 0xFFF3E6D0.toInt()
 
         /** The road at [dayBlend]: what [drawRoad] paints, and what the gallery card paints. */
         fun roadColor(dayBlend: Float): Int =
@@ -733,8 +784,8 @@ class SceneObjectRenderer(
 
         /**
          * An autumn crown's colour at [dayBlend]: its [tone] by day, [FALL_CROWN_NIGHT_DARKEN] of the way to black at full
-         * night, on the day blend, as the leaves falling from it darken -- a crown kept at its noon tone stood lit among
-         * the darkened houses and hills (decision 115). Opaque. The gallery card's crowns take the same.
+         * night, on the day blend, as the leaves falling from it darken -- a crown kept at its noon tone would stand
+         * lit among the darkened houses and hills (decision 115). Opaque. The gallery card's crowns take the same.
          */
         internal fun fallCrownColour(tone: Int, dayBlend: Float): Int =
             SceneColour.blendArgb(
@@ -771,8 +822,9 @@ class SceneObjectRenderer(
          */
         fun variantFor(spec: StaticSceneObject): SceneSpace.SceneVariant = when (spec.type) {
             // The family follows the dealt silhouette ([SilhouetteDeal.HOUSES] deals both families as
-            // one set; a position hash alone clumps). The hash remains for a spec with no dealt
-            // silhouette: an older custom theme, a random-theme layout, the flat preview.
+            // one set; a position hash alone clumps). A spec with no dealt silhouette takes the hash: a
+            // house of the near row ([SceneObjectCatalog.nearRowOf]), an older custom theme, a
+            // random-theme layout, the flat preview.
             SceneObjectType.HOUSE ->
                 SilhouetteDeal.houseVariantOrNull(spec.silhouette)
                     ?: if (kotlin.math.abs((spec.tileFractionX * 7561f).toInt()) % 2 == 1) {
@@ -819,7 +871,7 @@ class SceneObjectRenderer(
 
         /**
          * The same at [drawDepth] (a tower off the crest is as large as it is drawn,
-         * [SceneSpace.towerDrawnDepth]). **A place among the houses is never smaller than
+         * [EndlessHills.towerDrawnDepth]). **A place among the houses is never smaller than
          * [placeScaleFloor]**: its buildings' details are 2.4 units or more at the built-in streets'
          * farthest place, where the floor never binds (`StorefrontDetailTest`); a random theme's places
          * (`RandomSceneGenerator`) can stand farther and smaller.
@@ -837,7 +889,7 @@ class SceneObjectRenderer(
         /**
          * The scale a near-row object is drawn at: the size table's size at [SceneSpace.REFERENCE_Y_FRACTION] times the
          * size of the line its feet stand on ([SceneSpace.nearRowSizeAt] at [SceneSpace.nearRowFeetYFraction] of its own
-         * depth in the street), so what stands farther back is drawn higher and smaller (`DESIGN_NOTES.md` §12, decisions 96
+         * depth in the street), so what stands farther back is drawn higher and smaller (decisions 96
          * and 119). **A place among the houses is never smaller than [placeScaleFloor]**, as in the street; at 0.30, the
          * shallowest depth a place stands at, the floor is under all three of its rows' sizes (`NearRowTest`), so it binds
          * only for a size roll no street is generated with.
@@ -959,7 +1011,7 @@ class SceneObjectRenderer(
         }
 
         /**
-         * A 22-unit occupant box, read today only by `UnitFrameTest` and `SpriteDrawScaleTest`;
+         * A 22-unit occupant box, read only by `UnitFrameTest` and `SpriteDrawScaleTest`;
          * the renderer sizes each bust from its window's own declared width ([drawWindowOccupant]).
          */
         const val OCCUPANT_BOX_UNITS = 22f
@@ -1013,7 +1065,7 @@ class SceneObjectRenderer(
         // height is right and has no room to grow (`PIXELS_PER_METRE_AT_REFERENCE`): the glass is
         // sized for the people instead ([CAR_GLASS_TOP_Y_UNITS]).
 
-        /** Half of `firetruck_body`'s 100-unit canvas: the widest vehicle the road carries. */
+        /** Half of `firetruck_body`'s 100-unit canvas; on the road the bus is wider ([vehicleEdgeMarginPx]). */
         const val FIRE_TRUCK_HALF_WIDTH_UNITS = 50f
 
         /**
@@ -1024,10 +1076,8 @@ class SceneObjectRenderer(
          */
         const val VEHICLE_GROUND_Y_UNITS = 37f
 
-        /**
-         * The per-body numbers (origins, roofs, wheels, glass, lamps, shadows) are [CarShell]'s; here
-         * is what the three bodies share: the cabin's vertical layout, the seats, the wheels, the liveries.
-         */
+        // The per-body numbers (origins, roofs, wheels, glass, lamps, shadows) are [CarShell]'s; here
+        // is what the bodies share: the cabin's vertical layout, the seats, the wheels, the liveries.
 
         /** The fire engine's ground shadow; each car body carries its own, see [CarShell]. */
         const val FIRE_TRUCK_SHADOW_HALF_LENGTH_UNITS = 44f
@@ -1127,7 +1177,9 @@ class SceneObjectRenderer(
 
         /**
          * `taxi_sign` is 42x18 px: 14 x 6 local units, standing centred on the roof of [CarShell.COMPACT],
-         * the taxi's body. The roof accessories are why the liveried types keep one body ([CarShell.forCar]).
+         * the taxi's body. The roof accessories are why the liveried types keep one body: a taxi card wears the
+         * compact and a police card the saloon ([VehicleDeck.shellOf], decision 123), and so does a slot's own
+         * taxi or police car while it holds no card ([CarShell.forCar]).
          */
         const val TAXI_SIGN_WIDTH_UNITS = 14f
         val TAXI_SIGN_X_UNITS = CarShell.COMPACT.roofCentreXUnits - TAXI_SIGN_WIDTH_UNITS / 2f
@@ -1182,8 +1234,8 @@ class SceneObjectRenderer(
         val POLICE_LAMP_BLUE_RIGHT_X = POLICE_LIGHTBAR_X_UNITS + 19.2f
 
         /**
-         * The floor under [vehicleEdgeMarginPx]: at the reference viewport the derived margin is
-         * smaller than this, so this is the margin used there.
+         * The floor under [vehicleEdgeMarginPx]: the margin on a screen under about 1690 px tall, where
+         * the derived one is smaller.
          */
         const val LEGACY_EDGE_MARGIN_PX = 120f
 
@@ -1191,7 +1243,8 @@ class SceneObjectRenderer(
          * How far off each edge a vehicle starts and finishes, in canvas pixels: the widest vehicle at
          * the nearest lane plus a tenth for its shadow and stroke, so it scales with the viewport (a
          * fixed margin would pop a vehicle at the edge of a tall screen). [LEGACY_EDGE_MARGIN_PX] is the
-         * floor; the derived value, about 114 px at 2400, takes over from about 2520 px of height.
+         * floor; the derived value, the bus's, about 166 px at 2340 and 170 at 2400, is above it from
+         * about 1690 px of height.
          */
         internal fun vehicleEdgeMarginPx(screenHeight: Float): Float {
             // The widest vehicle, the fire engine or the bus (decision 123), so none appears or vanishes on screen.
@@ -1281,8 +1334,9 @@ class SceneObjectRenderer(
          * 33.00** of the shared 38x42-unit canvas, the children as 28.67 to 29.00, the size table's 0.9;
          * the scales divide by the adult head, so a child comes out 10% shorter. Measured by the
          * pedestrians' rule ([PERSON_HEAD_SPRITE_UNITS]), the two being compared (`OccupantHeadFitTest`).
-         * There is no clip in [SceneCanvas]: a bust anchored on the sill fits the pane by its authored
-         * geometry alone.
+         * [SceneCanvas] keeps no clip state ([SceneCanvas.drawSpriteClipped] cuts one blit to a box): the
+         * seated bust is drawn whole, anchored on the sill it fits the pane by its authored geometry, and the
+         * door band [drawCar] draws again over it hides what is below the belt.
          */
         const val HEAD_CAR_HEAD_UNITS = 32.5f
 
@@ -1294,7 +1348,7 @@ class SceneObjectRenderer(
 
         /**
          * One scale per vehicle family, each the same rule: the table head, seat-fitted, in the
-         * vehicle's own units, over the artwork's head. Not a share of the pane: the pane was
+         * vehicle's own units, over the artwork's head. Not a share of the pane: the pane is
          * sized to fit the head (see [CAR_GLASS_TOP_Y_UNITS]), not the head to fit the pane.
          */
         val CAR_OCCUPANT_SCALE: Float
@@ -1316,11 +1370,9 @@ class SceneObjectRenderer(
         const val CAR_PASSENGER_X_UNITS = 3f + (13.75f - 3f) * VehicleShapeTable.SEATED_SHARE
         const val CAR_PASSENGER_Y_UNITS = CAR_SILL_Y_UNITS
 
-        /**
-         * No seat back is drawn: "Cut-out" cuts a car's glass as *two* holes with a 3.5-unit pillar of
-         * body paper between them (x 0.5 to 4), where a seat back would stand, so the mark between the
-         * seats is the artwork's and the shoulders close over its lower half.
-         */
+        // No seat back is drawn: "Cut-out" cuts a car's glass as *two* holes with a 3.5-unit pillar of
+        // body paper between them (x 0.5 to 4), where a seat back would stand, so the mark between the
+        // seats is the artwork's and the shoulders close over its lower half.
 
         /**
          * The fire engine's cab glass, painted into `firetruck_body`: 19 units from -13 to the sill
@@ -1355,8 +1407,10 @@ class SceneObjectRenderer(
         const val CHRISTMAS_LIGHT_RADIUS_UNITS = 2.6f
 
         /**
-         * Where a tree's lights sit, in a unit disc ([drawChristmasLights]); internal so the gallery card's
-         * leafy tree hangs its own at the same points (`ThemePreviewScenes`, *Lights on the trees*).
+         * Where a tree's six lights sit, in a **unit disc** (all within 0.81), as parallel `FloatArray`s so nothing is
+         * boxed: scaled by a crown's measured half extents ([drawChristmasLights]), they fall inside it by construction.
+         * Internal so the gallery card's leafy tree hangs its own at the same points (`ThemePreviewScenes`, *Lights on
+         * the trees*).
          */
         internal val CHRISTMAS_LIGHT_X = floatArrayOf(-0.80f, -0.34f, 0.06f, 0.40f, 0.78f, -0.06f)
         internal val CHRISTMAS_LIGHT_Y = floatArrayOf(0.10f, -0.52f, 0.46f, -0.52f, 0.14f, -0.08f)
@@ -1378,8 +1432,26 @@ class SceneObjectRenderer(
         /** Added to a near-row runtime's index for its leaves' identity ([leafCopyId]), apart from the street's. */
         internal const val NEAR_LEAF_RUNTIME_OFFSET = 10_000
 
-        /** The dice's slots: the street's objects from 0, the near row's from half of them ([BuildingDice]). */
+        /**
+         * The number of each house, tower and place of a row's [objects] ([StaticRuntime.diceNumber]), in the row's order, -1 for
+         * anything else: of the whole row, before any switch or amount takes one out.
+         */
+        internal fun diceNumbers(objects: List<StaticSceneObject>): IntArray {
+            var next = 0
+            return IntArray(objects.size) { i ->
+                val s = objects[i]
+                if (s.type == SceneObjectType.HOUSE || s.type == SceneObjectType.SKYSCRAPER || StorefrontStreet.isPlace(s)) next++ else -1
+            }
+        }
+
+        /** The dice's slots: the street's buildings from 0, the near row's from half of them ([BuildingDice]). */
         const val DICE_SLOTS = 1024
+
+        /** How many pieces a stretch's deal has room for before it is drawn ([endlessWarm]). */
+        internal const val ENDLESS_WARM_PIECES = 64
+
+        /** The dice slots of one stretch's street (and as many of its row below the road) in the shared dice ([EndlessStreet]). */
+        internal const val ENDLESS_DICE_HALF = 128
 
         /** What can stand on a house's or a building's paper past its walls, in units: snow, lights, a chimney's first smoke. */
         const val DICE_INK_MARGIN_UNITS = 12f
@@ -1522,10 +1594,6 @@ class SceneObjectRenderer(
      */
     private val penguinBellyColor = PENGUIN_BELLY_COLOR
 
-    // Road (drawn under any cars the theme has); its asphalt is [ROAD_COLOR_DAY]/[ROAD_COLOR_NIGHT]
-    private val roadEdgeColor = 0xFF3D3A33.toInt()
-    private val roadLineColor = 0xFFF3E6D0.toInt()
-
     /**
      * Advances the traffic and keeps its membership in step with the hour: the day and night
      * densities crossfade on the scene's own [dayBlend] (`CarSelection.densityAt`), so at dusk the
@@ -1566,7 +1634,6 @@ class SceneObjectRenderer(
             }
         }
     }
-
 
     /**
      * A soft translucent ground-shadow ellipse beneath an object's base, drawn in the object's own
@@ -1950,32 +2017,27 @@ class SceneObjectRenderer(
     }
 
     /**
+     * The rain and the snow drawn with the street, back to front ([GroundedPrecipitation], decision 138): set by
+     * `PaperRenderer` each frame; its drops that land behind a thing are drawn before it. Null where nobody set it.
+     */
+    internal var precipitation: GroundedPrecipitation? = null
+
+    /**
      * Draws the ground flowers and piles, every static object, the road, the people and the cars
-     * (the pavement is behind the carriageway: see the call to [drawPeople]). Every copy of an object
-     * that lands on screen is drawn, or the wrap seam shows a gap: scale and cull extent once per
-     * object, the copies from [firstVisibleTileOffset] to [tileOffsetLimit], each decided by
+     * (the pavement is behind the carriageway: see the call to [drawPeople]), then the near row below
+     * the road and its pavement; with [endless] set, [drawEndless] draws the frame instead. Every copy
+     * of an object that lands on screen is drawn, or the wrap seam shows a gap: scale and cull extent
+     * once per object, the copies from [firstVisibleTileOffset] to [tileOffsetLimit], each decided by
      * [isHorizontallyVisible].
      *
      * [hour24] is `DayPhase.hour24`, the hour that moved the sun this frame, never a clock of this
      * class's own: the opening hours' [frameHour] and the people's colour clock ([clockSeconds]).
      * Noon by default, for the tests that draw a frame directly.
      */
-    /**
-     * The rain and the snow drawn with the street, back to front ([GroundedPrecipitation], decision 138): set by
-     * `PaperRenderer` each frame; its drops that land behind a thing are drawn before it. Null where nobody set it.
-     */
-    internal var precipitation: GroundedPrecipitation? = null
-
     fun draw(canvas: SceneCanvas, geom: GroundGeometry, dayBlend: Float, elapsedSeconds: SceneTime, screenWidth: Float, screenHeight: Float, hour24: Float = 12f) {
-        // The people's colours are dealt per crossing off this clock, not `elapsedSeconds`, which
-        // restarts with the process and would deal the same hand every time ([PeopleColours]).
-        clockSeconds = PeopleColours.clockSeconds(hour24)
-        frameHour = hour24
-        frameSnowColour = if (customization.winterColorsEnabled) GroundSnow.snowAt(customization, dayBlend) else SpriteBlitter.UNTINTED
-        advanceDoorways(elapsedSeconds)
+        endless?.let { drawEndless(it, canvas, geom, dayBlend, elapsedSeconds, screenWidth, screenHeight, hour24); return }
+        beginFrame(hour24, dayBlend, elapsedSeconds, screenWidth)
         dice.beginFrame()
-        diceScreenWidth = screenWidth
-        leafSourceCount = 0
         val precip = precipitation
         drawGroundFlowers(canvas, geom, screenWidth, screenHeight)
         drawGroundPiles(canvas, geom, screenWidth, screenHeight)
@@ -1990,10 +2052,10 @@ class SceneObjectRenderer(
             val effectiveScale = effectiveScaleFor(r.spec, r.drawDepth, screenHeight)
             val halfWidth = MAX_OBJECT_HALF_WIDTH_UNITS * effectiveScale
             val x = anchorX(r.spec, geom)
-            // Each copy drawn is numbered ([copyOf]): a place draws the building the street deals that copy, and a
-            // tree sheds that copy's leaves.
+            // Each copy drawn is numbered ([copyOf]): a place draws the building the dice gives that copy,
+            // a house or a tower the shape it gives that copy ([BuildingDice]), and a tree sheds that copy's leaves.
 
-            diceSlot = if (runtimeIndex < DICE_SLOTS / 2) runtimeIndex else -1
+            diceSlot = if (r.diceNumber < DICE_SLOTS / 2) r.diceNumber else -1
             if (geom.tileWidth <= 0f) {
                 // No tiling period before the surface is sized (tileWidth 0): draw the object once
                 // if visible. A correctness guard: the enumeration below divides by tileWidth.
@@ -2033,16 +2095,11 @@ class SceneObjectRenderer(
         for (carIndex in carRuntimes.indices) {
             val c = carRuntimes[carIndex]
             if (!c.active) continue
-            // The span CarSelection.offScreen reads: outside it a car is not drawn, so may change.
-            if (c.progress < CarSelection.ON_SCREEN_MIN_PROGRESS ||
-                c.progress > CarSelection.ON_SCREEN_MAX_PROGRESS
-            ) {
-                continue
-            }
+            if (CarSelection.offScreen(c.progress)) continue
             drawCar(canvas, c, screenWidth, screenHeight, dayBlend)
         }
 
-        // **Below the road, in front of the cars: the near row** (`DESIGN_NOTES.md` §12, decision 96) -- its meadow's
+        // **Below the road, in front of the cars: the near row** (decision 96) -- its meadow's
         // flowers and piles, its houses, trees, decorations and shops, then the people of its pavement in front of them; the
         // drops that land on the road and the pavement before them.
         precip?.drawUpTo(screenHeight * SceneSpace.NEAR_MEADOW_TOP_Y_FRACTION)
@@ -2051,6 +2108,260 @@ class SceneObjectRenderer(
         drawNearRow(canvas, geom, dayBlend, elapsedSeconds, screenWidth, screenHeight)
         drawPeople(canvas, geom, screenWidth, screenHeight, elapsedSeconds, dayBlend, nearPavement)
         dice.endFrame()
+    }
+
+    /**
+     * A renderer at the top of its frame -- the scene's ([draw], [drawEndless]) and each stretch's on the screen
+     * ([drawEndless]): the clock, the snow, its buildings' doorways and its bar's tables ([advanceDoorways]) and the
+     * screen's width for the dice; its leaves emptied. The dice itself is begun by the renderer that rolls it. A stretch
+     * kept off the screen moves its doorways and tables alone ([endlessKeepHours]).
+     */
+    private fun beginFrame(hour24: Float, dayBlend: Float, elapsedSeconds: SceneTime, screenWidth: Float) {
+        // The people's colours are dealt per crossing off this clock, not `elapsedSeconds`, which
+        // restarts with the process and would deal the same hand every time ([PeopleColours]).
+        clockSeconds = PeopleColours.clockSeconds(hour24)
+        frameHour = hour24
+        frameSnowColour = if (customization.winterColorsEnabled) GroundSnow.snowAt(customization, dayBlend) else SpriteBlitter.UNTINTED
+        advanceDoorways(elapsedSeconds)
+        diceScreenWidth = screenWidth
+        leafSourceCount = 0
+    }
+
+    /**
+     * A stretch's renderer kept in the ring off the screen ([EndlessStreet.keptOffScreen]), at the top of the frame: the
+     * frame's hour, and its doorways and its bar's tables moved on to it ([advanceDoorways]), so scrolled back it shows them
+     * where the clock says (decision 154). Nothing else: its clock, the snow's colour, the dice's width and its leaves wait
+     * for its next [beginFrame], which also sets the hour again before it draws.
+     */
+    private fun endlessKeepHours(hour24: Float, elapsedSeconds: SceneTime) {
+        frameHour = hour24
+        advanceDoorways(elapsedSeconds)
+    }
+
+    // ---- The endless street ([EndlessStreet], decision 143) -------------------------------------------------------------
+
+    /**
+     * Set by `PaperRenderer`: the stretches' renderers this one draws the street of. Null for a renderer drawn alone (a test's,
+     * a stretch's own), which draws its layout on every copy.
+     */
+    internal var endless: EndlessStreet? = null
+
+    /** The first dice slot of this stretch's renderer in the scene's shared dice ([EndlessStreet]). */
+    internal var endlessDiceBase = 0
+
+    /**
+     * A stretch's renderer made ready on the builder's thread: its reused deal ([neighbourhoodDeal]) given room for
+     * [ENDLESS_WARM_PIECES] pieces, so the first buildings it deals on the drawing thread allocate nothing (a new
+     * renderer's deal grows as it first meets a building of more pieces).
+     */
+    internal fun endlessWarm() {
+        val d = neighbourhoodDeal
+        if (d.slots.size < ENDLESS_WARM_PIECES) d.slots = d.slots.copyOf(ENDLESS_WARM_PIECES)
+        for (i in d.slots.indices) if (d.slots[i] == null) d.slots[i] = NeighbourhoodComposer.Placed()
+    }
+
+    /** The stretch this renderer draws ([endlessCopy]), for [EndlessStreet]. */
+    internal val endlessStretch: Int get() = endlessCopy
+
+    /** The salt of this stretch's meadow scatter. */
+    internal var endlessGroundSalt = 0
+
+    internal val endlessStaticCount: Int get() = staticRuntimes.size
+    internal fun endlessStaticDepth(i: Int): Float = staticRuntimes[i].drawDepth
+    internal val endlessNearCount: Int get() = nearRuntimes.size
+    internal fun endlessNearDepth(i: Int): Float = nearRuntimes[i].spec.depthFraction
+
+    /** The dice this renderer rolls with, which the stretches share. */
+    internal val endlessDice: BuildingDice get() = dice
+
+    /** Where copy [copy] of an object at [tileFractionX] stands across the screen. */
+    private fun endlessX(tileFractionX: Float, geom: GroundGeometry, copy: Int): Float =
+        anchorXOf(tileFractionX, geom) + (copy - copyOf(tileFractionX, geom, 0)) * geom.tileWidth
+
+    /** The dice's slot for the building [r] of this stretch, in the street's half or in the near row's; -1 for none. */
+    private fun endlessSlot(r: StaticRuntime, near: Boolean): Int =
+        if (r.diceNumber in 0 until ENDLESS_DICE_HALF) endlessDiceBase + (if (near) ENDLESS_DICE_HALF else 0) + r.diceNumber else -1
+
+    /** Tells the dice where this stretch's buildings are about to be drawn, copy [copy] ([BuildingDice.expect]). */
+    private fun endlessExpect(geom: GroundGeometry, copy: Int, screenWidth: Float, screenHeight: Float) {
+        for (near in booleanArrayOf(false, true)) for (r in if (near) nearRuntimes else staticRuntimes) {
+            val slot = endlessSlot(r, near)
+            val scale = if (near) nearScaleFor(r.spec, screenHeight) else effectiveScaleFor(r.spec, r.drawDepth, screenHeight)
+            val x = endlessX(r.spec.tileFractionX, geom, copy)
+            if (slot < 0 || !isHorizontallyVisible(x, MAX_OBJECT_HALF_WIDTH_UNITS * scale, screenWidth)) continue
+            dice.expect(slot, copy, x, diceInside(x, scale, r), diceShows(x, scale, r))
+        }
+    }
+
+    /** The street's object [i], copy [copy] only (this renderer's stretch), if it can be on the screen. */
+    internal fun endlessDrawStatic(i: Int, canvas: SceneCanvas, geom: GroundGeometry, copy: Int, dayBlend: Float, elapsed: SceneTime, screenWidth: Float, screenHeight: Float) {
+        if (geom.tileWidth <= 0f) return
+        val r = staticRuntimes[i]
+        val groundY = screenHeight * SceneSpace.groundYFraction(r.drawDepth)
+        val scale = effectiveScaleFor(r.spec, r.drawDepth, screenHeight)
+        val x = endlessX(r.spec.tileFractionX, geom, copy)
+        if (!isHorizontallyVisible(x, MAX_OBJECT_HALF_WIDTH_UNITS * scale, screenWidth)) return
+        this.diceSlot = endlessSlot(r, near = false)
+        drawStaticObject(canvas, r = r, x, groundY, scale, dayBlend, elapsed, copy)
+        recordLeafSource(r, leafCopyId(i, copy), x = x, groundY = groundY, scale = scale)
+    }
+
+    /** The near row's object [i], copy [copy] only. */
+    internal fun endlessDrawNear(i: Int, canvas: SceneCanvas, geom: GroundGeometry, copy: Int, dayBlend: Float, elapsed: SceneTime, screenWidth: Float, screenHeight: Float) {
+        if (geom.tileWidth <= 0f) return
+        val r = nearRuntimes[i]
+        val groundY = screenHeight * SceneSpace.nearRowFeetYFraction(r.spec.depthFraction)
+        val scale = nearScaleFor(r.spec, screenHeight)
+        val x = endlessX(r.spec.tileFractionX, geom, copy)
+        if (!isHorizontallyVisible(x, MAX_OBJECT_HALF_WIDTH_UNITS * scale, screenWidth)) return
+        this.diceSlot = endlessSlot(r, near = true)
+        drawStaticObject(canvas, r = r, x, groundY, scale, dayBlend, elapsed, copy)
+        recordLeafSource(r, leafCopyId(NEAR_LEAF_RUNTIME_OFFSET + i, copy), x = x, groundY = groundY, scale = scale)
+    }
+
+    /**
+     * The meadow's flowers and piles of copy [copy] only, laid over its two screens as [drawGroundFlowers] lays them over
+     * the tile, each thing's place from its index and this stretch's salt ([endlessGroundSalt]).
+     */
+    internal fun endlessDrawGround(canvas: SceneCanvas, geom: GroundGeometry, copy: Int, screenWidth: Float, screenHeight: Float, near: Boolean) {
+        if (geom.tileWidth <= 0f) return
+        val x0 = geom.shiftXWrapped + (copy + geom.scrollTileBias) * geom.tileWidth
+        if (x0 > screenWidth + geom.tileWidth * 0.1f || x0 + geom.tileWidth * 1.1f < 0f) return
+        val nearSalt = if (near) NEAR_SCATTER_SALT else 0
+        val sceneScale = SceneSpace.sceneScale(screenHeight)
+        if (customization.flowersEnabled) {
+            val dry = groundFlowerSprite(customization) == R.drawable.ground_flowers_dry
+            val clumps = scatterCountOnTile(FLOWER_CLUMP_COUNT, geom.tileWidth, screenWidth)
+            val slice = scatterSlice(screenWidth, FLOWER_CLUMP_COUNT)
+            for (i in 0 until clumps) {
+                val k = i + nearSalt + endlessGroundSalt
+                val h = (k * 2654435761L.toInt()) xor (k shl 7)
+                val x = x0 + (i + ((h ushr 3) and 0xFF) / 255f) * slice
+                if (x <= -slice || x >= screenWidth + slice) continue
+                val jitterDepth = ((h ushr 13) and 0xFF) / 255f
+                val groundY = scatterGroundY(jitterDepth, near, screenHeight)
+                val scale = SceneSpace.scaleForHeight(FLOWER_METRES_TALL, FLOWER_SPRITE_UNITS_TALL) * scatterSize(jitterDepth, near) * sceneScale
+                canvas.save()
+                canvas.translate(x, groundY)
+                canvas.scale(scale, scale)
+                if (dry) drawSprite(canvas, R.drawable.ground_flowers_dry, -18f, -12f) else drawSprite(canvas, R.drawable.ground_flowers_bloom, -18f, -12f)
+                canvas.restore()
+            }
+        }
+        if (customization.winterColorsEnabled) endlessPiles(canvas, geom, x0, screenWidth, screenHeight, customization.snowPiles, R.drawable.snow_pile, PILE_SALT_SNOW + nearSalt + endlessGroundSalt, near, true)
+        if (customization.fallColorsEnabled) endlessPiles(canvas, geom, x0, screenWidth, screenHeight, customization.leafPiles, R.drawable.leaf_pile, PILE_SALT_LEAF + nearSalt + endlessGroundSalt, near, false)
+    }
+
+    private fun endlessPiles(canvas: SceneCanvas, geom: GroundGeometry, x0: Float, screenWidth: Float, screenHeight: Float, density: Float, drawable: Int, salt: Int, near: Boolean, snow: Boolean) {
+        val count = pileCount(density)
+        if (count <= 0) return
+        val sceneScale = SceneSpace.sceneScale(screenHeight)
+        val piles = scatterCountOnTile(count, geom.tileWidth, screenWidth)
+        val slice = scatterSlice(screenWidth, count)
+        for (i in 0 until piles) {
+            val h = ((i + salt) * 2654435761L.toInt()) xor ((i + salt) shl 7)
+            val x = x0 + (i + ((h ushr 3) and 0xFF) / 255f) * slice
+            if (x <= -slice || x >= screenWidth + slice) continue
+            val jitterDepth = ((h ushr 13) and 0xFF) / 255f
+            val groundY = scatterGroundY(jitterDepth, near, screenHeight)
+            val scale = SceneSpace.scaleForHeight(PILE_METRES_TALL, PILE_SPRITE_UNITS_TALL) * scatterSize(jitterDepth, near) * sceneScale
+            canvas.save()
+            canvas.translate(x, groundY)
+            canvas.scale(scale, scale)
+            if (snow) drawSnowSprite(canvas, drawable, -18f, -7f) else drawSprite(canvas, drawable, -18f, -7f)
+            canvas.restore()
+        }
+    }
+
+    /** The leaves the stretch's renderer [from] recorded this frame, added to this one's (whose the falling leaves read). */
+    internal fun endlessTakeLeaves(from: SceneObjectRenderer) {
+        for (k in 0 until from.leafSourceCount) {
+            if (leafSourceCount >= MAX_LEAF_SOURCES) return
+            leafSourceX[leafSourceCount] = from.leafSourceX[k]
+            leafSourceY[leafSourceCount] = from.leafSourceY[k]
+            leafSourceHalfWidth[leafSourceCount] = from.leafSourceHalfWidth[k]
+            leafSourceGroundY[leafSourceCount] = from.leafSourceGroundY[k]
+            leafSourceId[leafSourceCount] = from.leafSourceId[k]
+            leafSourceLeafCount[leafSourceCount] = from.leafSourceLeafCount[k]
+            leafSourceCount++
+        }
+    }
+
+    /**
+     * [draw] with the endless street: the meadow, the street and the near row from each stretch's renderer -- every
+     * stretch on the screen at once, back to front together, so a near tree of one stretch covers a far house of the next
+     * -- and the road, the people and the cars this one's, as in [draw]. Every stretch's renderer in the ring, on the screen
+     * or kept off it, takes this one's rain and snow, which empty its bar's tables (decisions 136 and 153), and moves its
+     * doorways and tables on with the frame (decision 154).
+     */
+    private fun drawEndless(e: EndlessStreet, canvas: SceneCanvas, geom: GroundGeometry, dayBlend: Float, elapsedSeconds: SceneTime, screenWidth: Float, screenHeight: Float, hour24: Float) {
+        beginFrame(hour24, dayBlend, elapsedSeconds, screenWidth)
+        endlessDice.beginFrame()
+        val precip = precipitation
+        val n = e.prepare(geom, screenWidth)
+        for (j in 0 until n) {
+            val c = e.child(j)
+            c.rainingNow = rainingNow
+            c.snowingNow = snowingNow
+            c.beginFrame(hour24, dayBlend, elapsedSeconds, screenWidth)
+        }
+        for (s in 0 until EndlessStreet.RING) {
+            val c = e.keptOffScreen(s) ?: continue
+            c.rainingNow = rainingNow
+            c.snowingNow = snowingNow
+            c.endlessKeepHours(hour24, elapsedSeconds)
+        }
+        // The first frame of a street given its buildings back ([SceneStreets]), and no other.
+        if (endlessDice.takenUndrawn && geom.tileWidth > 0f) for (j in 0 until n) e.child(j).endlessExpect(geom, e.copy(j), screenWidth, screenHeight)
+        for (j in 0 until n) e.child(j).endlessDrawGround(canvas, geom, e.copy(j), screenWidth, screenHeight, near = false)
+        val cursor = e.cursor
+        for (j in 0 until n) cursor[j] = 0
+        while (true) {
+            var best = -1
+            var bestDepth = Float.MAX_VALUE
+            for (j in 0 until n) {
+                val c = e.child(j)
+                if (cursor[j] < c.endlessStaticCount) {
+                    val d = c.endlessStaticDepth(cursor[j])
+                    if (d < bestDepth) { bestDepth = d; best = j }
+                }
+            }
+            if (best < 0) break
+            precip?.drawUpTo(screenHeight * SceneSpace.groundYFraction(bestDepth))
+            e.child(best).endlessDrawStatic(cursor[best], canvas, geom, e.copy(best), dayBlend, elapsedSeconds, screenWidth, screenHeight)
+            cursor[best]++
+        }
+        precip?.drawUpTo(screenHeight * SceneSpace.roadTopYFraction())
+        drawRoad(canvas, dayBlend, screenWidth, screenHeight, geom.shiftXWrapped, geom.tileWidth)
+        drawPeople(canvas, geom, screenWidth, screenHeight, elapsedSeconds, dayBlend, streetPavement)
+        drawParkedCars(canvas, geom, screenWidth, screenHeight, dayBlend)
+        for (carIndex in carRuntimes.indices) {
+            val c = carRuntimes[carIndex]
+            if (!c.active) continue
+            if (CarSelection.offScreen(c.progress)) continue
+            drawCar(canvas, c, screenWidth, screenHeight, dayBlend)
+        }
+        precip?.drawUpTo(screenHeight * SceneSpace.NEAR_MEADOW_TOP_Y_FRACTION)
+        for (j in 0 until n) e.child(j).endlessDrawGround(canvas, geom, e.copy(j), screenWidth, screenHeight, near = true)
+        for (j in 0 until n) cursor[j] = 0
+        while (true) {
+            var best = -1
+            var bestDepth = Float.MAX_VALUE
+            for (j in 0 until n) {
+                val c = e.child(j)
+                if (cursor[j] < c.endlessNearCount) {
+                    val d = c.endlessNearDepth(cursor[j])
+                    if (d < bestDepth) { bestDepth = d; best = j }
+                }
+            }
+            if (best < 0) break
+            precip?.drawUpTo(screenHeight * SceneSpace.nearRowFeetYFraction(bestDepth))
+            e.child(best).endlessDrawNear(cursor[best], canvas, geom, e.copy(best), dayBlend, elapsedSeconds, screenWidth, screenHeight)
+            cursor[best]++
+        }
+        drawPeople(canvas, geom, screenWidth, screenHeight, elapsedSeconds, dayBlend, nearPavement)
+        for (j in 0 until n) endlessTakeLeaves(e.child(j))
+        endlessDice.endFrame()
     }
 
     /**
@@ -2081,7 +2392,7 @@ class SceneObjectRenderer(
                 val copyX = x + tileIndex * geom.tileWidth
                 if (!isHorizontallyVisible(copyX, halfWidth, screenWidth)) continue
                 val copy = copyOf(r.spec.tileFractionX, geom, tileIndex)
-                diceSlot = if (index < DICE_SLOTS / 2) DICE_SLOTS / 2 + index else -1
+                diceSlot = if (r.diceNumber in 0 until DICE_SLOTS / 2) DICE_SLOTS / 2 + r.diceNumber else -1
                 drawStaticObject(canvas, r, copyX, groundY, scale, dayBlend, elapsedSeconds, copy)
                 recordLeafSource(r, leafCopyId(NEAR_LEAF_RUNTIME_OFFSET + index, copy), x = copyX, groundY = groundY, scale = scale)
             }
@@ -2089,8 +2400,10 @@ class SceneObjectRenderer(
     }
 
     /**
-     * Every building that keeps hours, its doorway moved on to this frame ([WindowWalk.Doorway]),
-     * seen or not, so a building scrolled into view is where its clock says. Nothing allocated.
+     * Every building that keeps hours, its doorway moved on to this frame ([WindowWalk.Doorway]), and
+     * the bar's tables, seen or not, so a building scrolled into view is where its clock says: in a
+     * stretch's renderer while the stretch is on the screen or kept in the ring off it ([drawEndless],
+     * decision 154). Nothing allocated.
      */
     private fun advanceDoorways(elapsed: SceneTime) {
         // A cut (the hour jumped, or the opening hours changed): the doorways settle at once.
@@ -2103,7 +2416,8 @@ class SceneObjectRenderer(
         terraceFlips.update(barIn && !rainingNow && !snowingNow, elapsed.seconds, settle)
         for (index in staticRuntimes.indices) {
             val r = staticRuntimes[index]
-            // A tower's alternatives keep their own hours too: the one the dice shows next is where its clock says.
+            // A tower drawn as one of its alternatives: each alternative keeps its own hours, the one drawn and the others,
+            // so the one the dice shows next is where its clock says.
             val alternatives = r.alternatives
             if (alternatives != null) for (a in alternatives) {
                 val d = a.doorway ?: continue
@@ -2113,16 +2427,6 @@ class SceneObjectRenderer(
                 d.advance(ro, la, elapsed, present = customization.peopleFor(v, ro.people, frameHour),
                     open = customization.opennessFor(v, frameHour) >= 1f, settle = settle)
             }
-            val doorway = r.doorway ?: continue
-            val roster = r.roster ?: continue
-            val layout = r.windowLayout ?: continue
-            val variant = variantFor(r.spec)
-            doorway.advance(
-                roster, layout, elapsed,
-                present = customization.peopleFor(variant, roster.people, frameHour),
-                open = customization.opennessFor(variant, frameHour) >= 1f,
-                settle = settle,
-            )
         }
         // The near row's seven buildings, whether a place shows them or not.
         val near = nearShops
@@ -2164,7 +2468,33 @@ class SceneObjectRenderer(
     /** Set when the opening hours change: the next frame is a cut for the doorways ([advanceDoorways]). */
     private var doorwaysSettle = false
 
-    private val personKinds = arrayOf("man", "woman", "boy", "girl")
+    /** For the instrumented tests: the flips the bar's tables and its shop window read ([advanceDoorways]). No frame reads it. */
+    internal val terraceForTest: BarTerrace.Flips get() = terraceFlips
+
+    /**
+     * For the instrumented tests: every doorway [advanceDoorways] moves on, in its order -- each runtime's alternatives',
+     * the near row's seven buildings', the seven buildings among the houses'. No frame calls it.
+     */
+    internal fun doorwaysForTest(): List<WindowWalk.Doorway> {
+        val runtimes = ArrayList<StaticRuntime>()
+        for (r in staticRuntimes) {
+            val alternatives = r.alternatives
+            if (alternatives != null) runtimes += alternatives
+        }
+        nearShops?.let { runtimes += it }
+        storefronts?.let { runtimes += it }
+        return runtimes.mapNotNull { it.doorway }
+    }
+
+    /**
+     * For the instrumented tests: how many runtimes of the street and the near row are drawn as one of their alternatives,
+     * and how many of those hold a roster of their own: none, as only the alternatives are given one ([giveAlternatives]).
+     * No frame calls it.
+     */
+    internal fun alternativesForTest(): Pair<Int, Int> {
+        val all = staticRuntimes + nearRuntimes
+        return all.count { it.alternatives != null } to all.count { it.alternatives != null && it.roster != null }
+    }
 
     /**
      * The season column the outdoor artwork reads: winter clothing while *Winter clothes* says so (decision 130), the
@@ -2175,7 +2505,7 @@ class SceneObjectRenderer(
 
     /**
      * One pavement's walkers and what is held for each of them between frames: the pavement behind the road
-     * ([streetPavement]) and the near pavement below it ([nearPavement], `DESIGN_NOTES.md` §12, decision 96), each a crowd of
+     * ([streetPavement]) and the near pavement below it ([nearPavement], decision 96), each a crowd of
      * its own. [seedSalt] makes the near crowd another crowd; [shift] is how far below the street's pavement rows its rows
      * walk; [size] is its people's size as a share of the size at the reference line, NaN for the projection of their row.
      */
@@ -2373,10 +2703,16 @@ class SceneObjectRenderer(
         )
 
     // ---- The umbrella in the hand --------------------------------------------------------------
-    /** Set once per frame by [PaperRenderer]: exactly the predicate `drawPrecipitation` rains on. */
+    /**
+     * Set once a frame by [PaperRenderer] on the scene's renderer, which hands it to its stretches' ([drawEndless]): exactly
+     * the predicate `drawPrecipitation` rains on. Who has an umbrella up, and the bar's tables empty (decision 136).
+     */
     var rainingNow = false
 
-    /** Set once per frame by [PaperRenderer]: snow falling, which empties the bar's tables as the rain does (decision 136). */
+    /**
+     * Set once a frame as [rainingNow] is: snow falling, which empties the bar's tables as the rain does (decisions 136 and
+     * 153).
+     */
     var snowingNow = false
 
     private val umbrellaHandlePaint = Paint().apply { color = 0xFF5B4A3E.toInt(); style = Paint.Style.FILL }
@@ -2446,8 +2782,7 @@ class SceneObjectRenderer(
         fillPaint.color = roadColor(dayBlend)
         canvas.drawRect(0f, top, screenWidth, bottom, fillPaint)
 
-        strokePaint.style = Paint.Style.STROKE
-        strokePaint.color = roadEdgeColor
+        strokePaint.color = ROAD_EDGE_COLOR
         strokePaint.strokeWidth = SceneSpace.ROAD_EDGE_STROKE_PX * sceneScale
         canvas.drawLine(0f, top, screenWidth, top, strokePaint)
         canvas.drawLine(0f, bottom, screenWidth, bottom, strokePaint)
@@ -2455,7 +2790,7 @@ class SceneObjectRenderer(
         // The dashed centre line, halfway between the layout's lanes, offset by the nearest row's
         // shift. A near car painting over it is right: it stands between the viewer and the road.
         val midY = (minLaneY + maxLaneY) / 2f
-        strokePaint.color = roadLineColor
+        strokePaint.color = ROAD_LINE_COLOR
         strokePaint.strokeWidth = SceneSpace.ROAD_CENTRE_LINE_STROKE_PX * sceneScale
         val dashLen = SceneSpace.ROAD_DASH_LENGTH_PX * sceneScale
         val gapLen = SceneSpace.ROAD_DASH_GAP_PX * sceneScale
@@ -2581,7 +2916,7 @@ class SceneObjectRenderer(
         canvas.drawLine((left + right) / 2f, sillY + sag, right, sillY, strokePaint)
         ChristmasDecorations.forEachStringBulb(x, sillY, width) { bulb, bx, by ->
             val blink = sillBlink.at(r, r.idleSeed, elapsed, bulb)
-            drawBulb(canvas, bx, by, CHRISTMAS_LIGHT_BULB_RADIUS_UNITS, christmasLightColors[bulb % christmasLightColors.size], (255 * blink).toInt().coerceIn(70, 255))
+            drawBulb(canvas, bx, by, CHRISTMAS_LIGHT_BULB_RADIUS_UNITS, CHRISTMAS_LIGHT_COLOURS[bulb % CHRISTMAS_LIGHT_COLOURS.size], (255 * blink).toInt().coerceIn(70, 255))
         }
     }
 
@@ -2605,7 +2940,7 @@ class SceneObjectRenderer(
         ChristmasDecorations.forEachRoofBulb(deal, kind) { i, x, y, radius ->
             val phase = r.idleSeed * 3.1f + i * 1.7f
             val blink = 0.55f + 0.45f * elapsed.sinAt(1.6f, phase)
-            drawBulb(canvas, x, y, radius, christmasLightColors[i % christmasLightColors.size], (255 * blink).toInt().coerceIn(70, 255))
+            drawBulb(canvas, x, y, radius, CHRISTMAS_LIGHT_COLOURS[i % CHRISTMAS_LIGHT_COLOURS.size], (255 * blink).toInt().coerceIn(70, 255))
         }
         ChristmasDecorations.star(deal, kind) { cx, cy, outer, inner -> drawStar(canvas, cx, cy, outer, inner) }
         ChristmasDecorations.forEachWreath(deal, kind) { cx, cy, k -> drawWreath(canvas, cx, cy, k) }
@@ -2651,7 +2986,7 @@ class SceneObjectRenderer(
     }
 
     /**
-     * The wall colour of [spec] at [dayBlend]: one of the six among the houses in its group's colours,
+     * The wall colour of [spec] at [dayBlend]: one of the seven buildings among the houses in its group's colours,
      * any other in the pair of what it is drawn as.
      */
     private fun wallAt(spec: StaticSceneObject, variant: SceneSpace.SceneVariant, storefront: Storefront?, dayBlend: Float): Int =
@@ -2765,8 +3100,10 @@ class SceneObjectRenderer(
     private val scratchY = FloatArray(32)
 
     /**
-     * A building of the neighbourhood: the pieces [NeighbourhoodTable] deals for this instance (the
-     * silhouette the street dealt, [SilhouetteDeal]), stacked, tinted from the category's colour, with
+     * A building of the neighbourhood: the pieces [NeighbourhoodTable] deals for this instance (its spec's
+     * silhouette: a house's or a tower's the alternative the dice gives this copy, [drawStaticObject]; one of
+     * the seven's its identity's where it stood in its own row, else dealt from its position ([dealStorefront])),
+     * stacked, tinted from the category's colour, with
      * the behaviours hung on the coordinates the pieces declare. One function for every family, so its
      * rules are stated once: snow is a layer, a business's glass keeps hours and a house's never does,
      * a bust stands at a window. Parts come in the order the generator gives them (`Piece.ordered`).
@@ -2780,7 +3117,7 @@ class SceneObjectRenderer(
         storefront: Storefront? = null,
     ) {
         // The place's row of the size table, and what stands in it: its own family, or the building
-        // the street deals a place among the houses ([r] that building's runtime).
+        // the dice gives a place among the houses ([r] that building's runtime).
         val placeFamily = NeighbourhoodTable.FAMILIES[variant] ?: return
         val family = storefront?.family ?: placeFamily
         val spec = r.spec
@@ -2804,11 +3141,11 @@ class SceneObjectRenderer(
         val glassColor = if (family.kind == WindowBuildingKind.HOUSE) windowGlassColor(glassNight) else businessGlassColor(night, businessOpenness)
         // The variant says how tall the family's declared height is on screen: the size table, never a per-asset constant.
         // **The place's family, not the building's**: every piece is one metre a unit (`core.M_PER_UNIT`),
-        // so any of the six stands at its own height in any place.
+        // so any of the seven stands at its own height in any place.
         val scale = variant.spriteUnitsTall / placeFamily.unitsTall
         val deal = neighbourhoodDeal
         if (storefront != null) dealStorefront(family, storefront, spec, deal) else NeighbourhoodComposer.deal(family, spec, deal)
-        // Who is at the windows now, and in a house which are lit, once for the building's frame.
+        // Who is at the windows, and in a house which are lit, once for the building's frame.
         val roster = r.roster
         val layout = r.windowLayout
         if (roster != null && layout != null) {
@@ -2992,41 +3329,27 @@ class SceneObjectRenderer(
     /** One building's people this frame: see [drawWindowPeople]. Reused from building to building. */
     private val windowFigures = WindowWalk.Figures()
 
-    /**
-     * One person at a window: the roster's person whose first window was [origin] (their look, at every
-     * window), on a sill at [cx], [cy], sized by a pane [winW] wide, [facing] +1 as drawn or -1 mirrored.
-     * [clipped]: only the part inside the clip box, in the building's units -- a walker cut to its pane.
-     */
     // ------------------------------------------------------------------ the tables before the bar
 
     /** The seed of a bar's tables and shop window: its identity's, and [salt] -- its place and copy, the near row's apart. */
     private fun barSeedOf(r: StaticRuntime, salt: Int): Int = buildingSeedOf(r.spec) * 17 + salt
 
-    /** The bar's door in [neighbourhoodDeal] once dealt: its middle and its width, in the bar's units. */
-    private var barDoor = 8f
-    private var barDoorW = 12f
-
-    private fun findBarDoor() {
-        val deal = neighbourhoodDeal
-        barDoor = 14f
-        barDoorW = 12f
-        for (index in 0 until deal.size) {
-            val d = deal[index].piece.door ?: continue
-            if (deal[index].baseY == 0f) { barDoor = d.x + d.w * 0.5f; barDoorW = d.w }
-        }
-    }
-
     /**
      * The tables before the bar [r] (the bar's runtime), at the size the place draws the bar ([drawNeighbourhoodBuilding]'s
      * scale), in its units: the chairs, the customers sitting or walking between the door and their chair, then the tables
-     * in front ([BarTerrace]). Shut or in the rain they stay out, empty. Nothing allocated.
+     * in front ([BarTerrace]). Shut, or in the rain or the snow, they stay out, empty. Nothing allocated.
      */
     private fun drawBarTables(canvas: SceneCanvas, r: StaticRuntime, elapsed: SceneTime, dayBlend: Float, variant: SceneSpace.SceneVariant) {
         val placeFamily = NeighbourhoodTable.FAMILIES[variant] ?: return
         dealStorefront(Storefront.BAR.family, Storefront.BAR, r.spec, neighbourhoodDeal)
-        findBarDoor()
-        val door = barDoor
-        val doorW = barDoorW
+        // The bar's door in the deal, on the ground: its middle and its width, in the bar's units (14 and 12 without one).
+        val deal = neighbourhoodDeal
+        var door = 14f
+        var doorW = 12f
+        for (index in 0 until deal.size) {
+            val d = deal[index].piece.door ?: continue
+            if (deal[index].baseY == 0f) { door = d.x + d.w * 0.5f; doorW = d.w }
+        }
         val t = elapsed.seconds
         val scale = variant.spriteUnitsTall / placeFamily.unitsTall
         canvas.save()
@@ -3061,65 +3384,58 @@ class SceneObjectRenderer(
 
     /**
      * **The parasols on the lake's shore** ([LakeParasols], decision 137), drawn by `PaperRenderer` after the lake and before
-     * the hills, which cover what stands below the crest's line: under *Show Parasols* at its amount, only where the lake has
-     * a shore ([LakeParasols.shore]). [lakeTop] is the water's top on the screen, [shift] and [tileWidth] the hills' own
-     * scroll and [tileBias] the tiles that scroll is past its wrap ([LakeParasols.groupCopy]), [phase] the crest's
-     * ([SceneSpace.hillCrestPhase]); [t] the scene's time; [falling] whether rain or snow falls this frame. Nothing allocated.
+     * the hills, which cover what stands below the crest's line: under *Show Parasols* at its amount, only where the lake has a
+     * shore ([LakeParasols.shore], decided by the lowest any stretch's crest can go, [EndlessHills.VALLEY_WAVE_BOUND], so the
+     * switch's line is true on every stretch). A group at every hump of each hill stretch ([EndlessHills.Humps]), its number
+     * from the scene's seed, the stretch and the hump. [lakeTop] is the water's top on the screen, [shift] and [tileWidth] the
+     * hills' own scroll and [tileBias] the copies that scroll is past its wrap; [t] the scene's time; [falling] whether rain or
+     * snow falls this frame. Nothing allocated.
      */
     fun drawLakeParasols(
         canvas: SceneCanvas, t: Double, screenW: Float, screenH: Float, lakeTop: Float, shift: Float, tileWidth: Float,
-        tileBias: Int, phase: Float, dayBlend: Float, falling: Boolean,
+        tileBias: Int, seed: Int, humps: EndlessHills.Humps, dayBlend: Float, falling: Boolean,
     ) {
         val c = customization
         if (!c.parasols.visible) return
-        val crest = crestShapeAt(phase)
-        if (LakeParasols.shore(c.lake, c.hillsVariation, crest) != LakeParasols.Shore.SHORE) return
+        if (LakeParasols.shore(c.lake, c.hillsVariation) != LakeParasols.Shore.SHORE) return
         val count = LakeParasols.count(c.parasols.density)
         if (count == 0 || tileWidth <= 0f) return
-        val m = SceneSpace.LAKE_PIXELS_PER_METRE * SceneSpace.sceneScale(screenH)
         val variation = c.hillsVariation
+        val m = SceneSpace.LAKE_PIXELS_PER_METRE * SceneSpace.sceneScale(screenH)
         // Nobody by night, while rain or snow falls, or in winter clothes.
         val people = dayBlend > 0.5f && !falling && outdoorSeasonIndex() == 0
         val stripe1 = c.parasolStripeColor(0, dayBlend)
         val stripe2 = c.parasolStripeColor(1, dayBlend)
         val water = LakeParasols.WATER_ABOVE_METRES * m
-        val humps = crest.humpTileX
-        for (copy in -1..2) for (hump in humps.indices) {
-            // Every hump of the crest, the two big ones and the small ones: a group on each.
-            val high = humps[hump]
-            val peakX = shift + (high + copy) * tileWidth
-            if (peakX < -tileWidth * 0.5f - 12f * m || peakX > screenW + 12f * m) continue
-            // The group's middle: the high point where the water stands above it, else down the right-hand slope to the first
-            // spot where it does, at most to the valley after it ([LakeParasols.groupTileX]).
-            val cx = shift + (LakeParasols.groupTileX(high, lakeTop, screenH, tileWidth, m, variation, phase) + copy) * tileWidth
-            if (cx.isNaN() || cx < -12f * m || cx > screenW + 12f * m) continue
-            val peak = LakeParasols.groupNumber(LakeParasols.groupCopy(copy, tileBias), hump, crest)
-            for (k in 0 until count) {
-                val x = cx + LakeParasols.SLOTS[k] * m
-                val y = lakeCrestY(x, screenH, shift, tileWidth, variation, phase)
-                // No water above this spot: no shore to stand on.
-                if (lakeTop > y - water) continue
-                val seed = peak * 17 + k
-                drawShoreSpot(canvas, x, y, m, seed, dayBlend)
-                drawShoreParasol(canvas, x, y, m, t, seed, stripe1, stripe2, dayBlend)
-                if (people) drawShoreVisitor(canvas, x, y, m, t, seed)
+        for (copy in -1..2) {
+            val h = copy - tileBias
+            val slot = humps.slotOf(seed, h)
+            for (hump in 0 until humps.count(slot)) {
+                val high = humps.x(slot, hump)
+                val peakX = shift + (high + copy) * tileWidth
+                if (peakX < -tileWidth * 0.5f - 12f * m || peakX > screenW + 12f * m) continue
+                // The group's middle: the high point where the water stands above it, else down the right-hand slope to the
+                // first spot where it does, at most to the valley after it.
+                val gx = LakeParasols.groupX(seed, h, high, lakeTop, screenH, tileWidth, m, variation)
+                if (gx.isNaN()) continue
+                val cx = shift + (gx + copy) * tileWidth
+                if (cx < -12f * m || cx > screenW + 12f * m) continue
+                val peak = LakeParasols.groupNumber(seed, h, hump)
+                for (k in 0 until count) {
+                    val x = cx + LakeParasols.SLOTS[k] * m
+                    val f = (x - shift) / tileWidth
+                    val whole = kotlin.math.floor(f)
+                    // The crest a pixel below its line, so that a foot does not float.
+                    val y = screenH * EndlessHills.crestYFraction(seed, whole.toInt() - tileBias, f - whole, variation) + 1f
+                    // No water above this spot: no shore to stand on.
+                    if (lakeTop > y - water) continue
+                    val spot = peak * 17 + k
+                    drawShoreSpot(canvas, x, y, m, spot, dayBlend)
+                    drawShoreParasol(canvas, x, y, m, t, spot, stripe1, stripe2, dayBlend)
+                    if (people) drawShoreVisitor(canvas, x, y, m, t, spot)
+                }
             }
         }
-    }
-
-    /** The crest's shape at [phase] ([SceneSpace.hillCrestShape]), worked out once a phase: the theme's, frame after frame. */
-    private var heldCrestShape: SceneSpace.HillCrestShape? = null
-
-    private fun crestShapeAt(phase: Float): SceneSpace.HillCrestShape {
-        val held = heldCrestShape
-        if (held != null && held.phase == phase) return held
-        return SceneSpace.hillCrestShape(phase).also { heldCrestShape = it }
-    }
-
-    /** The crest's y on the screen at [x]: the hills' own line, a pixel below it so that a foot does not float. */
-    private fun lakeCrestY(x: Float, screenH: Float, shift: Float, tileWidth: Float, variation: Float, phase: Float): Float {
-        val f = (x - shift) / tileWidth
-        return screenH * SceneSpace.hillCrestYFraction(f - kotlin.math.floor(f), variation, phase) + 1f
     }
 
     /** A striped beach parasol at [x], its pole on the crest at [y]: six sails in the parasols' two colours, swaying 2 degrees. */
@@ -3217,17 +3533,24 @@ class SceneObjectRenderer(
         }
     }
 
-    /**
-     * A figure in a swimsuit: [slots] (a row of [PeopleLayerTable]) with the drawing's point ([ax], [ay], its own units) at
-     * ([x], [y]), at [scale], mirrored when [mirror]; coloured as every figure by [address] and [kind], the summer's.
-     */
+    /** A figure in a swimsuit: a [drawFigureAt] in the summer's colours. */
     private fun drawSwimmer(
         canvas: SceneCanvas, slots: IntArray, ax: Float, ay: Float, x: Float, y: Float, scale: Float, mirror: Boolean,
         address: Int, kind: Int,
+    ) = drawFigureAt(canvas, slots, ax, ay, x, y, scale, mirror, address, kind, 0)
+
+    /**
+     * One figure away from the crowd (a customer of the bar's, a swimmer): [slots] (a row of [PeopleLayerTable]) with the
+     * drawing's point ([ax], [ay], its own units) at ([x], [y]), at [scale] of its units, mirrored when [mirror]; coloured as
+     * every figure, by [address] and [kind], in [season]'s clothes.
+     */
+    private fun drawFigureAt(
+        canvas: SceneCanvas, slots: IntArray, ax: Float, ay: Float, x: Float, y: Float, scale: Float, mirror: Boolean,
+        address: Int, kind: Int, season: Int,
     ) {
         val outfit = PeopleColours.outfit(themeSeed, address, 0)
         val skin = PeopleColours.pick(themeSeed, address, PeopleColours.CH_SKIN, 0, PeopleColours.SKIN.size)
-        val colours = coloursFor(address, 0, kind, 0, outfit, skin)
+        val colours = coloursFor(address, 0, kind, season, outfit, skin)
         canvas.save()
         canvas.translate(x, y)
         canvas.scale(if (mirror) -scale else scale, scale)
@@ -3257,23 +3580,11 @@ class SceneObjectRenderer(
         canvas.drawRect(x - 2.6f, -9.6f, x - 1.2f, -8.0f, p)
     }
 
-    /**
-     * One of the bar's customers: [slots] (a row of [PeopleLayerTable]) with the drawing's point ([ax], [ay], its own units)
-     * at ([x], 0), at [scale] of its units, mirrored when [mirror]; coloured as every figure, by [address] and [kind].
-     */
+    /** One of the bar's customers, its feet on the bar's ground. */
     private fun drawBarCustomer(
         canvas: SceneCanvas, slots: IntArray, ax: Float, ay: Float, x: Float, scale: Float, mirror: Boolean,
         address: Int, kind: Int, season: Int,
-    ) {
-        val outfit = PeopleColours.outfit(themeSeed, address, 0)
-        val skin = PeopleColours.pick(themeSeed, address, PeopleColours.CH_SKIN, 0, PeopleColours.SKIN.size)
-        val colours = coloursFor(address, 0, kind, season, outfit, skin)
-        canvas.save()
-        canvas.translate(x, 0f)
-        canvas.scale(if (mirror) -scale else scale, scale)
-        drawPersonLayers(canvas, slots, -ax, -ay, colours)
-        canvas.restore()
-    }
+    ) = drawFigureAt(canvas, slots, ax, ay, x, 0f, scale, mirror, address, kind, season)
 
     /**
      * The bar's customers standing inside at its ground-floor windows ([piece], the ground piece) while their table is empty,
@@ -3317,6 +3628,11 @@ class SceneObjectRenderer(
         }
     }
 
+    /**
+     * One person at a window: the roster's person whose first window was [origin] (their look, at every
+     * window), on a sill at [cx], [cy], sized by a pane [winW] wide, [facing] +1 as drawn or -1 mirrored.
+     * [clipped]: only the part inside the clip box, in the building's units -- a walker cut to its pane.
+     */
     private fun drawWindowOccupant(
         canvas: SceneCanvas,
         r: StaticRuntime,
@@ -3418,7 +3734,7 @@ class SceneObjectRenderer(
             val phase = ((r.idleSeed + i * 0.37f) * 10f) % 6.283f
             val blink = (elapsed.sinAt(2.4f, phase) * 0.5f + 0.5f)
             if (blink < 0.35f) continue // off phase of the blink cycle
-            drawBulb(canvas, xs[i], ys[i], CHRISTMAS_LIGHT_RADIUS_UNITS, christmasLightColors[i % christmasLightColors.size], 255)
+            drawBulb(canvas, xs[i], ys[i], CHRISTMAS_LIGHT_RADIUS_UNITS, CHRISTMAS_LIGHT_COLOURS[i % CHRISTMAS_LIGHT_COLOURS.size], 255)
         }
         // Three presents sized against the fir (126 units) rather than the scene (the gift is 30).
         val gifts = FirTable.GIFT_X
@@ -3446,7 +3762,7 @@ class SceneObjectRenderer(
      * ([SceneCustomization.fallColorsEnabled]), mutually exclusive (WallpaperPrefs clears one when the
      * other is set).
      */
-    private fun drawTree(canvas: SceneCanvas, r: StaticRuntime, elapsed: SceneTime, dayBlend: Float = 1f) {
+    private fun drawTree(canvas: SceneCanvas, r: StaticRuntime, elapsed: SceneTime, dayBlend: Float) {
         if (standsAsFir(r)) {
             drawFir(canvas, r, elapsed, dayBlend)
             return
@@ -3513,19 +3829,6 @@ class SceneObjectRenderer(
     private fun fallLeafColorFor(r: StaticRuntime): Int = FALL_LEAF_TREE_PALETTE[fallToneOf(r.idleSeed)]
 
     /**
-     * The light colours and, below, the six lights' positions: built once, not per tree per frame,
-     * as parallel `FloatArray`s, so nothing is boxed.
-     */
-    private val christmasLightColors = CHRISTMAS_LIGHT_COLOURS
-
-    /**
-     * Where the lights sit in a **unit disc** (all within 0.81): scaled by a crown's measured half
-     * extents, they fall inside it by construction.
-     */
-    private val christmasLightX = CHRISTMAS_LIGHT_X
-    private val christmasLightY = CHRISTMAS_LIGHT_Y
-
-    /**
      * Scatters blinking lights across an ellipse of foliage, inside the plant's own sway transform so
      * they lean with the branches. [centerX] is the trunk for a leafy tree; a palm's leaning crown is
      * seven units off it.
@@ -3542,14 +3845,14 @@ class SceneObjectRenderer(
         // The lights are discs ([drawBulb]).
         canvas.save()
         canvas.translate(centerX, centerY)
-        for (i in christmasLightX.indices) {
+        for (i in CHRISTMAS_LIGHT_X.indices) {
             val phase = ((r.idleSeed + i * 0.37f) * 10f) % 6.283f
             val blink = (elapsed.sinAt(2.4f, phase) * 0.5f + 0.5f)
             if (blink < 0.35f) continue // off phase of the blink cycle
             // Scaled here, only for the lights drawn this frame.
-            val lx = christmasLightX[i] * radiusX
-            val ly = christmasLightY[i] * radiusY
-            drawBulb(canvas, lx, ly, CHRISTMAS_LIGHT_RADIUS_UNITS, christmasLightColors[i % christmasLightColors.size], 255)
+            val lx = CHRISTMAS_LIGHT_X[i] * radiusX
+            val ly = CHRISTMAS_LIGHT_Y[i] * radiusY
+            drawBulb(canvas, lx, ly, CHRISTMAS_LIGHT_RADIUS_UNITS, CHRISTMAS_LIGHT_COLOURS[i % CHRISTMAS_LIGHT_COLOURS.size], 255)
         }
         canvas.restore()
     }
@@ -3569,7 +3872,6 @@ class SceneObjectRenderer(
         // Against the body's measured landmarks: hat brim -63, head -61..-39, neck -38.
         drawSprite(canvas, R.drawable.snowman_nose, 4f, -51f)
         drawSprite(canvas, R.drawable.snowman_scarf, -12f, -40f)
-        strokePaint.style = Paint.Style.STROKE
         strokePaint.strokeWidth = 3f
         strokePaint.color = 0xFF7A4B2E.toInt()
         // Twig arms from the torso, where the lower sphere reaches +/-15.7 at -30, not the head.
@@ -3611,7 +3913,7 @@ class SceneObjectRenderer(
      * drawing's, so Fall Colors does not reach it (an orange over finished art would compound two
      * colours); winter and *Halloween* have whole crowns of their own.
      */
-    private fun drawPalmTree(canvas: SceneCanvas, r: StaticRuntime, elapsed: SceneTime, dayBlend: Float = 1f) {
+    private fun drawPalmTree(canvas: SceneCanvas, r: StaticRuntime, elapsed: SceneTime, dayBlend: Float) {
         val sway = elapsed.sinAt(0.9f, r.idleSeed) * 6f
         drawGroundShadow(canvas, 22f)
         // How lit it is: a shade, not a tint ([drawShadedSprite]).
@@ -3718,12 +4020,12 @@ class SceneObjectRenderer(
         drawSprite(canvas, R.drawable.firetruck_ladder, FIRE_TRUCK_LADDER_X_UNITS, FIRE_TRUCK_LADDER_Y_UNITS)
         drawSprite(canvas, R.drawable.firetruck_body, FIRE_TRUCK_BODY_X_UNITS, FIRE_TRUCK_BODY_Y_UNITS)
         // The beacons brighten toward night: a colour already painted costs nothing to change.
-        fillPaint.color = ColorUtils.blendARGB(0xFFD6362E.toInt(), BEACON_RED_LIT, nightGlow)
+        fillPaint.color = SceneColour.blendArgb(0xFFD6362E.toInt(), BEACON_RED_LIT, nightGlow)
         canvas.drawRect(
             FIRE_TRUCK_BEACON_RED_LEFT_X, FIRE_TRUCK_BEACON_TOP_Y_UNITS,
             FIRE_TRUCK_BEACON_RED_RIGHT_X, FIRE_TRUCK_CAB_ROOF_Y_UNITS, fillPaint,
         )
-        fillPaint.color = ColorUtils.blendARGB(0xFF2B5FCB.toInt(), BEACON_BLUE_LIT, nightGlow)
+        fillPaint.color = SceneColour.blendArgb(0xFF2B5FCB.toInt(), BEACON_BLUE_LIT, nightGlow)
         canvas.drawRect(
             FIRE_TRUCK_BEACON_BLUE_LEFT_X, FIRE_TRUCK_BEACON_TOP_Y_UNITS,
             FIRE_TRUCK_BEACON_BLUE_RIGHT_X, FIRE_TRUCK_CAB_ROOF_Y_UNITS, fillPaint,
@@ -3799,7 +4101,6 @@ class SceneObjectRenderer(
         outfit,
         skinIndex,
     )
-
 
     /**
      * The cream frame of the panes as shapes, built once for the bodies without a frames drawing (the bus): one quad an
@@ -4020,8 +4321,7 @@ class SceneObjectRenderer(
         canvas.drawRect(POLICE_LAMP_BLUE_LEFT_X, POLICE_LAMP_TOP_Y_UNITS, POLICE_LAMP_BLUE_RIGHT_X, POLICE_LAMP_BOTTOM_Y_UNITS, fillPaint)
         val lit = litVehicleAlpha(nightGlow)
         if (lit > 0) {
-            // The alpha with the colour, in one call: the alpha lives in the colour, so a colour set after it would lose it
-            // and the beacons would come on whole instead of with the other lamps ([litVehicleAlpha]).
+            // Over the same colour, whole by day already: drawn again with the other lamps, it changes at most a rounding.
             fillPaint.setColourWithAlpha(BEACON_RED_LIT, lit)
             canvas.drawRect(POLICE_LAMP_RED_LEFT_X, POLICE_LAMP_TOP_Y_UNITS, POLICE_LAMP_RED_RIGHT_X, POLICE_LAMP_BOTTOM_Y_UNITS, fillPaint)
             fillPaint.setColourWithAlpha(BEACON_BLUE_LIT, lit)
@@ -4192,9 +4492,12 @@ class SceneObjectRenderer(
     /**
      * The parked cars (decision 124): a compact and a saloon standing along the far kerb at [PARKED_TILE_X] of every copy
      * of the street, still, empty, their lamps unlit, in the colours of the street's second and third plain cars. Drawn while
-     * [parkedCarsDrawn] says so.
+     * [parkedCarsDrawn] says so, and while the street's period is above 0: each car's copies are walked a tile at a time
+     * until one has passed the right edge, which with a period of 0 (an unsized surface, its shift then NaN) or NaN no copy
+     * would ever pass, so then no parked car is drawn, as no walker is ([drawPeople]).
      */
     private fun drawParkedCars(canvas: SceneCanvas, geom: GroundGeometry, screenWidth: Float, screenHeight: Float, dayBlend: Float) {
+        if (!(geom.tileWidth > 0f)) return
         if (!parkedCarsDrawn(layout, customization)) return
         val lane = SceneSpace.ROAD_LANE_FAR_Y_FRACTION + PARKED_LANE_OFFSET_FRACTION
         val scale = SceneSpace.CAR_BASE_SCALE * SceneSpace.perspectiveScaleAt(lane) * SceneSpace.sceneScale(screenHeight)

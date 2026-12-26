@@ -61,7 +61,7 @@ different tool** — re-measure rather than trust them.
 | `fit <name>…` | Recovers rectangular geometry from a shipped PNG; `--emit` writes the SVG |
 | `render` | Renders every SVG source into `staging/` |
 | `compare` | Measures `staging/` against the shipped PNGs into `reports/` |
-| `all` | probe, inventory, validate, normalize, render, compare |
+| `all` | probe, inventory, render, compare, validate, normalize |
 
 One generator sits beside the module rather than inside it, on the pattern
 `buildings/build_neighbourhood.py` set:
@@ -116,7 +116,7 @@ scarecrow/                the Halloween scarecrow's generator
 halloween/                the Halloween decorations' generator: cobweb, jack-o'-lantern
 vehicles/                 the cars' and the bus's generator (build_cars.py)
 scene/                    the crests', the three trees', the paper stars' and the cloud's generator (build_scene.py)
-papercut.py               the paper-cutout geometry the sleigh's, the moon's and the Halloween generators share (cut edges, under-papers, the 3-px grid)
+papercut.py               the paper-cutout geometry the generators share (cut edges, under-papers, the 3-px grid); the concept scripts and the buildings take its wobble
 concepts/                 the drawing scripts of the people, the lake and the sky, beside their proposals
 ```
 
@@ -228,8 +228,8 @@ notification's icon into `drawable`):
   `concepts/people/README.md` has the rest.
 
 `concepts/people/`, `concepts/skywater/` and `concepts/rainbird/` hold the scripts that drew the
-people; the dolphin and the sailboat; and the bird and the umbrella, each beside the proposals it drew (the cloud and the
-crests come from `scene/build_scene.py`). An SVG in `sources/svg/` that one of them drew names it in its
+people; the dolphin and the sailboat; and the umbrella, each beside the proposals it drew (the cloud and the
+crests come from `scene/build_scene.py`, the swallows from `birds/build_birds.py`). An SVG in `sources/svg/` that one of them drew names it in its
 opening comment.
 
 ## The registry covers every sprite, and says where each one comes from
@@ -375,15 +375,13 @@ off by one — because a criterion that cannot fail asserts nothing.
 
 Every sprite with a committed SVG source compares `PIXEL_IDENTICAL` in the
 committed `reports/fidelity.json`, with a largest alpha difference of 0.
-`ShippedAgainstSourceTest` (`tests/test_fidelity.py`) keeps a looser bound across
-the set as the guard: no pixel that is solid in one rendering and empty in the
-other, so **no sprite's shape differs from its source**, and no single pixel's
-coverage moving by as much as half.
+`ShippedAgainstSourceTest` (`tests/test_fidelity.py`) holds it: every sprite is its
+source, pixel for pixel.
 
 Layered paper-cutout artwork is the case to know: where two opaque shapes meet,
 the antialiased band lives in RGB at full alpha rather than in the alpha channel,
 outside the band the edge conditions allow, so a rasteriser that resolves it
-differently gets `DIVERGENT`. Read that verdict with the shape bounds above in mind.
+differently gets `DIVERGENT` without a shape having moved.
 
 ## Padding and grid normalisation
 

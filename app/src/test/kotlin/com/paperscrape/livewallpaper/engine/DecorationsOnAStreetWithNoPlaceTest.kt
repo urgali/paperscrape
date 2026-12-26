@@ -19,20 +19,20 @@ import org.junit.Test
 class DecorationsOnAStreetWithNoPlaceTest {
 
     /**
-     * The street `random:<n>` was born with, as data stored before every street had every category describes it (its own
-     * objects, the trees decision 97 gives it, its seasonal decorations): the street the lines of a theme that lacks a
-     * category read, which the catalogue does not lay ([SceneObjectCatalog.withEveryCategory]; the guard that stays).
-     * Null where the JVM cannot build it.
+     * The street `random:<n>` was born with ([RandomSceneGenerator.born], without its cars, which no decoration reads), as
+     * stored data that lacks a category describes it (its own objects, the trees decision 97 gives it, its seasonal
+     * decorations): the street the lines of a theme that lacks a category read, which the catalogue does not lay
+     * ([SceneObjectCatalog.withEveryCategory]; the guard that stays).
      */
-    private fun randomStreet(n: Int): SceneObjectLayout? = runCatching {
+    private fun randomStreet(n: Int): SceneObjectLayout {
         val id = "random:$n"
-        val born = SceneObjectCatalog.withTrees(RandomSceneGenerator.generateLayout(id, 0), id)
-        born.copy(staticObjects = born.staticObjects + SceneObjectCatalog.seasonalDecorationCandidates(id))
-    }.getOrNull()
+        val born = SceneObjectCatalog.withTrees(SceneObjectLayout(RandomSceneGenerator.born(id).staticObjects, emptyList()), id)
+        return born.copy(staticObjects = born.staticObjects + SceneObjectCatalog.seasonalDecorationCandidates(id))
+    }
 
     @Test
     fun `on a random street with no house and no building, the buildings hold the Christmas side off neither`() {
-        val (id, street) = (1..2000).asSequence().mapNotNull { n -> randomStreet(n)?.let { "random:$n" to it } }.first { (_, s) ->
+        val (id, street) = (1..2000).asSequence().map { n -> "random:$n" to randomStreet(n) }.first { (_, s) ->
             s.staticObjects.none { it.type == SceneObjectType.HOUSE || it.type == SceneObjectType.SKYSCRAPER }
         }
         val d = SceneCustomization.DEFAULT
@@ -50,7 +50,7 @@ class DecorationsOnAStreetWithNoPlaceTest {
     /** A street with towers and no place: a tower standing carries the lights, a tower thinned away does not. */
     @Test
     fun `on a random street with towers and no place, the lights hang on a tower that stands`() {
-        val (id, street) = (1..2000).asSequence().mapNotNull { n -> randomStreet(n)?.let { "random:$n" to it } }.first { (_, s) ->
+        val (id, street) = (1..2000).asSequence().map { n -> "random:$n" to randomStreet(n) }.first { (_, s) ->
             s.staticObjects.none { it.type == SceneObjectType.HOUSE || StorefrontStreet.isPlace(it) } &&
                 s.staticObjects.any { it.type == SceneObjectType.SKYSCRAPER }
         }
@@ -121,7 +121,7 @@ class DecorationsOnAStreetWithNoPlaceTest {
                 else -> byTheTheme(c, defaults, s)
             }
         }
-        val streets = (1..80).mapNotNull { n -> randomStreet(n)?.let { "random:$n" to it } } +
+        val streets = (1..80).map { n -> "random:$n" to randomStreet(n) } +
             ThemeCatalog.ALL.map { it.id to SceneObjectCatalog.layoutFor(it.id, it.accentColor) }
         val noPlace = streets.count { (_, s) -> s.staticObjects.none { StorefrontStreet.isPlace(it) } }
         assertTrue("too few streets with no place: $noPlace", noPlace >= 5)

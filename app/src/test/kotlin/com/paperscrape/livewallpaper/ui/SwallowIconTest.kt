@@ -7,11 +7,10 @@ import org.junit.Test
 import java.io.File
 
 /**
- * ***Birds*' icon is the scene's own swallow** (`DESIGN_NOTES.md` §9, "Icons", and §12, decision 107:
- * the swallow, wings half raised, level): the points of `ui/icons/Swallow.kt` are those of
- * `tools/assets/sources/svg/bird_swallow_1.svg`, its four papers in their order, fitted [SWALLOW_SPAN] wide from x = 1 and
- * centred on y = 12 -- worked out again here, so a redraw of the bird that leaves the icon behind fails. And it stands inside
- * the 24 x 24 of the Material icons beside it.
+ * ***Birds*' icon is the scene's own swallow** (decision 107: the swallow, wings half raised, level): the points of
+ * `ui/icons/Swallow.kt` are those of `tools/assets/sources/svg/bird_swallow_1.svg`, its four papers in their order, fitted
+ * [SWALLOW_SPAN] wide from x = 1 and centred on y = 12 -- worked out again here, so a redraw of the bird that leaves the
+ * icon behind fails. And it stands inside the 24 x 24 of the Material icons beside it.
  */
 class SwallowIconTest {
 
@@ -22,12 +21,12 @@ class SwallowIconTest {
             m.groupValues[1].trim().split(Regex("\\s+")).map { p -> p.split(",").let { it[0].toDouble() to it[1].toDouble() } }
         }.toList()
         assertEquals("the swallow's four papers", 4, papers.size)
-        val turned = papers // level, as drawn
-        val xs = turned.flatten().map { it.first }
-        val ys = turned.flatten().map { it.second }
+        // Level, as drawn: the points as the SVG has them.
+        val xs = papers.flatten().map { it.first }
+        val ys = papers.flatten().map { it.second }
         val k = SWALLOW_SPAN / (xs.max() - xs.min())
         val cy = (ys.max() + ys.min()) / 2
-        val expected = turned.map { paper -> paper.map { (x, y) -> (x - xs.min()) * k + 1 to (y - cy) * k + 12 } }
+        val expected = papers.map { paper -> paper.map { (x, y) -> (x - xs.min()) * k + 1 to (y - cy) * k + 12 } }
 
         val kotlin = repoFile("app/src/main/kotlin/com/paperscrape/livewallpaper/ui/icons/Swallow.kt").readText()
         val drawn = kotlin.split("materialPath {").drop(1).map { path ->

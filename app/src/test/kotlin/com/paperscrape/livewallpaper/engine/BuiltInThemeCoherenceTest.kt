@@ -2,7 +2,6 @@ package com.paperscrape.livewallpaper.engine
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -25,10 +24,9 @@ class BuiltInThemeCoherenceTest {
     private fun defaults(id: String) = defaultCustomizationFor(id)
 
     @Test
-    fun `every built-in theme resolves and has defaults`() {
+    fun `every built-in theme resolves by its id`() {
         assertTrue("the catalogue should not be empty", ThemeCatalog.ALL.isNotEmpty())
         ThemeCatalog.ALL.forEach { theme ->
-            assertNotNull("${theme.id} has no defaults", defaults(theme.id))
             assertEquals("byId must round-trip ${theme.id}", theme.id, ThemeCatalog.byId(theme.id).id)
         }
     }
@@ -65,32 +63,16 @@ class BuiltInThemeCoherenceTest {
 
     @Test
     fun `neither flag implies the other`() {
-        // All four combinations have to be reachable, because each is a scene somebody might
-        // want. Asserted on the data class rather than through a theme, since the themes only
-        // happen to use three of the four.
+        // Read through what hangs the decorations ([DecorationExclusion.christmasOn]), on the data class rather than
+        // through a theme: Winter Colors alone hangs no Christmas decoration, and the three Christmas switches hang
+        // theirs without Winter Colors.
         val none = SceneCustomization.DEFAULT.copy(winterColorsEnabled = false, christmasBuildingLightsEnabled = false, christmasTreeLightsEnabled = false, christmasFirsEnabled = false)
         val winterOnly = SceneCustomization.DEFAULT.copy(winterColorsEnabled = true, christmasBuildingLightsEnabled = false, christmasTreeLightsEnabled = false, christmasFirsEnabled = false)
         val christmasOnly = SceneCustomization.DEFAULT.copy(winterColorsEnabled = false, christmasBuildingLightsEnabled = true, christmasTreeLightsEnabled = true, christmasFirsEnabled = true)
-        val both = SceneCustomization.DEFAULT.copy(winterColorsEnabled = true, christmasBuildingLightsEnabled = true, christmasTreeLightsEnabled = true, christmasFirsEnabled = true)
 
-        assertFalse(none.winterColorsEnabled); assertFalse(DecorationExclusion.christmasOn(none))
-        assertTrue(winterOnly.winterColorsEnabled); assertFalse(DecorationExclusion.christmasOn(winterOnly))
-        assertFalse("Christmas must not switch winter on", christmasOnly.winterColorsEnabled)
-        assertTrue((christmasOnly.christmasBuildingLightsEnabled && christmasOnly.christmasTreeLightsEnabled && christmasOnly.christmasFirsEnabled))
-        assertTrue(both.winterColorsEnabled); assertTrue((both.christmasBuildingLightsEnabled && both.christmasTreeLightsEnabled && both.christmasFirsEnabled))
-    }
-
-    @Test
-    fun `the christmas layer is independent of both seasonal palettes`() {
-        // Fall and Winter Colors are two readings of the same leaves and exclude each other.
-        // Lights are hung on top of whatever the trees look like, so they exclude nothing --
-        // including autumn, which is unusual but not contradictory.
-        val autumnWithLights = SceneCustomization.DEFAULT.copy(
-            fallColorsEnabled = true,
-            christmasBuildingLightsEnabled = true, christmasTreeLightsEnabled = true, christmasFirsEnabled = true,
-        )
-        assertTrue(autumnWithLights.fallColorsEnabled)
-        assertTrue((autumnWithLights.christmasBuildingLightsEnabled && autumnWithLights.christmasTreeLightsEnabled && autumnWithLights.christmasFirsEnabled))
+        assertFalse(DecorationExclusion.christmasOn(none))
+        assertFalse(DecorationExclusion.christmasOn(winterOnly))
+        assertTrue("Christmas must not need winter", DecorationExclusion.christmasOn(christmasOnly))
     }
 
     @Test
@@ -230,14 +212,10 @@ class BuiltInThemeCoherenceTest {
 
     @Test
     fun `snow decorations only appear where there is snow`() {
-        // Snowmen and penguins are winter objects; a snowman on a beach is the same class of
-        // error as an umbrella in the snow, in the other direction.
+        // Penguins are winter objects; a penguin on a beach is the same class of error as an umbrella in the
+        // snow, in the other direction. Where the snowmen stand is the test of the snowmen and the scarecrows above.
         warmThemes.forEach { id ->
-            assertFalse("$id should not have snowmen", defaults(id).snowmen.visible)
             assertFalse("$id should not have penguins", defaults(id).penguins.visible)
-        }
-        winterThemes.forEach { id ->
-            assertTrue("$id should have snowmen", defaults(id).snowmen.visible)
         }
     }
 

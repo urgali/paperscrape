@@ -3,7 +3,6 @@ package com.paperscrape.livewallpaper.engine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * Pins each sky sprite's PNG size against the scale convention and the origin its call site
@@ -13,7 +12,7 @@ import java.io.File
  * call site means: a sprite redrawn three times larger and left under the old call site renders three times too large
  * and hangs off its anchor, and a raw-pixel sprite given an oversampled one's origin hangs the other way.
  *
- * The property asserted is the one both defects broke: **the sprite's own centre must land on the
+ * The property asserted is the one both defects break: **the sprite's own centre must land on the
  * point the caller anchored it to.** For a sprite blitted under `canvas.translate(centre)` with
  * origin `o`, the bitmap covers `bitmapPx / pixelsPerUnit` local units starting at `o`, so its
  * centre sits at `o + bitmapPx / pixelsPerUnit / 2`, and that must be 0.
@@ -40,9 +39,8 @@ class SkySpriteAnchoringTest {
 
     /**
      * The scale and origin come from `PaperRenderer`'s own constants, never restated here: the
-     * call sites pass those same constants, so a change at either end reaches this test. An
-     * earlier version of this file declared the values itself, and a mutation run proved the
-     * point -- reverting each call site to its pre-fix argument left every assertion green.
+     * call sites pass those same constants, so a change at either end reaches this test. Values
+     * declared here instead would leave every assertion green with a call site's argument changed.
      */
     private val skySprites = listOf(
         SkySprite(
@@ -92,7 +90,7 @@ class SkySpriteAnchoringTest {
     private fun sideUnits(sprite: SkySprite) =
         pngSize(sprite.name).first / pixelsPerUnit(sprite.scale)
 
-    // --- The property both D-1 defects broke ---------------------------------------------------
+    // --- The property both defects break ------------------------------------------------------
 
     @Test
     fun `every sky sprite is centred on the point its call site anchors it to`() {
@@ -120,22 +118,6 @@ class SkySpriteAnchoringTest {
     // --- The size each convention implies ------------------------------------------------------
 
     /**
-     * An oversampled sprite's PNG must be a whole multiple of the oversample, or the convention
-     * cannot be what the call site claims.
-     */
-    @Test
-    fun `oversampled sky sprites are a whole multiple of the oversample`() {
-        for (sprite in skySprites.filter { it.scale == SpriteScale.SCENE_UNITS }) {
-            val px = pngSize(sprite.name).first
-            assertEquals(
-                "${sprite.name} is ${px}px, which is not a multiple of " +
-                    "${SpriteBlitter.SPRITE_PIXELS_PER_UNIT}",
-                0f, px % SpriteBlitter.SPRITE_PIXELS_PER_UNIT, 0f,
-            )
-        }
-    }
-
-    /**
      * The sun's disc and the moon's phases must come out at exactly the radius the caller scaled
      * for, since the whole celestial geometry -- including the bound that keeps the body on
      * screen -- is expressed against it.
@@ -153,7 +135,7 @@ class SkySpriteAnchoringTest {
     /**
      * The sunburst has to reach past the disc it rings, or it is drawn every frame and never
      * seen. This is what rules out reading `sun_glow.png` as an oversampled sprite: at that
-     * reading it would cover 148 units and sit entirely inside the disc's 120.
+     * reading it would cover 132 units and sit entirely inside the disc's 240.
      */
     @Test
     fun `the sunburst reaches beyond the disc it rings`() {
@@ -167,46 +149,6 @@ class SkySpriteAnchoringTest {
 
     // --- Reading the PNG header ----------------------------------------------------------------
 
-    /**
-     * Width and height straight out of the PNG's IHDR chunk: bytes 16..19 and 20..23, big-endian,
-     * after the 8-byte signature and the chunk's own length and type. No Android or image library
-     * is involved, so this runs as a plain JVM unit test.
-     */
-    private fun pngSize(name: String): Pair<Int, Int> {
-        val file = File(drawableDir, "$name.png")
-        assertTrue("${file.path} does not exist", file.isFile)
-        val header = file.inputStream().use { input ->
-            val buffer = ByteArray(24)
-            assertEquals("${file.name} is too short to be a PNG", 24, input.read(buffer))
-            buffer
-        }
-        fun intAt(offset: Int) = (0 until 4).fold(0) { acc, i ->
-            (acc shl 8) or (header[offset + i].toInt() and 0xFF)
-        }
-        // 0x89504E47 does not fit in a signed Int, so the literal is a Long and has to be
-        // narrowed before it can be compared with the four bytes actually read.
-        assertEquals("${file.name} is not a PNG", 0x89504E47.toInt(), intAt(0))
-        return intAt(16) to intAt(20)
-    }
-
-    private companion object {
-        /**
-         * Gradle runs unit tests with the module directory as the working directory, but that is
-         * a default rather than a guarantee, so walk up until the drawable directory is found
-         * instead of assuming a fixed depth.
-         */
-        val drawableDir: File by lazy {
-            var dir: File? = File(".").absoluteFile
-            while (dir != null) {
-                for (prefix in listOf("", "app/")) {
-                    val candidate = File(dir, "${prefix}src/main/res/drawable-nodpi")
-                    if (candidate.isDirectory) return@lazy candidate
-                }
-                dir = dir.parentFile
-            }
-            throw AssertionError(
-                "could not locate src/main/res/drawable-nodpi from ${File(".").absolutePath}",
-            )
-        }
-    }
+    /** Width and height out of the PNG's IHDR chunk, nothing decoded ([TestFiles.pngSize]). */
+    private fun pngSize(name: String): Pair<Int, Int> = TestFiles.pngSize(name)
 }

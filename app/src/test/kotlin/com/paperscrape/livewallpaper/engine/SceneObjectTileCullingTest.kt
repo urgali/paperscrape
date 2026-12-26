@@ -6,22 +6,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Tests for the per-object tile enumeration that replaced the fixed `x`, `x - tileWidth`,
- * `x + tileWidth` copy loop in `SceneObjectRenderer.draw`.
+ * Tests for the per-object tile enumeration in `SceneObjectRenderer.draw`.
  *
  * The scene tiles horizontally: an object anchored at `x` also exists at every `x + k*tileWidth`,
  * and every copy that intersects the viewport must be painted or a gap opens at the wrap seam.
- * The old code enumerated three fixed copies and let each cull itself; the new code derives the
- * range from the geometry via [SceneObjectRenderer.firstVisibleTileOffset].
+ * The renderer derives the range of copies from the geometry ([SceneObjectRenderer.firstVisibleTileOffset],
+ * [SceneObjectRenderer.tileOffsetLimit]) and lets each copy cull itself.
  *
  * The requirement is asymmetric in exactly the same way the culling predicate's is:
  *
  *  - **Never lose a copy.** A missing copy is a visible pop at a screen edge.
  *  - **Skip what cannot be seen.** An extra rejected iteration only costs a comparison.
  *
- * So the central test here is not "the new code is correct in the abstract" but "the new code
- * paints exactly what the old code painted" ([`old and new enumeration paint the same copies`]),
- * over the whole reachable parameter space. Everything else supports that claim.
+ * Over the whole reachable parameter space the derived range paints exactly what the three copies
+ * `x`, `x - tileWidth` and `x + tileWidth`, each culled, paint
+ * ([`the derived range paints what three fixed copies paint`]), and exactly what a brute-force scan
+ * of the lattice finds. Everything else supports that claim.
  */
 class SceneObjectTileCullingTest {
 
@@ -37,8 +37,8 @@ class SceneObjectTileCullingTest {
 
     /**
      * Depth and size-variation pairs taken from `SceneObjectCatalog`, spanning the band's two ends
-     * and both of its widest categories. `scale` is now a variation around 1 rather than a
-     * category size, so the extremes are 1 plus or minus half the declared spread.
+     * and both of its widest categories. `scale` is a variation around 1, not a category size, so
+     * the extremes are 1 plus or minus half the declared spread.
      */
     private val objectShapes = arrayOf(
         SceneObjectType.SKYSCRAPER to (0.0f to 0.92f),  // tower, farthest / smallest
@@ -60,15 +60,12 @@ class SceneObjectTileCullingTest {
             SceneObjectRenderer.effectiveScaleFor(spec, SceneSpace.REFERENCE_SCREEN_HEIGHT_PX)
     }
 
-    /** `anchorX`, reproduced exactly: it is private, and the enumeration starts from its result. */
-    private fun anchorX(tileFractionX: Float, shiftXWrapped: Float, tileWidth: Float): Float {
-        var x = shiftXWrapped + tileFractionX * tileWidth
-        if (x < -tileWidth * 0.5f) x += tileWidth
-        return x
-    }
+    /** The renderer's own anchor ([SceneObjectRenderer.anchorXOf]): the enumeration starts from its result. */
+    private fun anchorX(tileFractionX: Float, shiftXWrapped: Float, tileWidth: Float): Float =
+        SceneObjectRenderer.anchorXOf(tileFractionX, GroundGeometry(shiftXWrapped, tileWidth))
 
-    /** The enumeration this change replaced: three fixed copies, each gated by the predicate. */
-    private fun legacyCopies(x: Float, halfWidth: Float, tileWidth: Float, screenWidth: Float): List<Float> {
+    /** Three fixed copies, `x`, `x - tileWidth` and `x + tileWidth`, each gated by the predicate. */
+    private fun threeFixedCopies(x: Float, halfWidth: Float, tileWidth: Float, screenWidth: Float): List<Float> {
         val out = ArrayList<Float>(3)
         for (copyX in floatArrayOf(x, x - tileWidth, x + tileWidth)) {
             if (SceneObjectRenderer.isHorizontallyVisible(copyX, halfWidth, screenWidth)) out.add(copyX)
@@ -77,9 +74,9 @@ class SceneObjectTileCullingTest {
     }
 
     /**
-     * The enumeration `SceneObjectRenderer.draw` now performs, in the same order and with the same
+     * The enumeration `SceneObjectRenderer.draw` performs, in the same order and with the same
      * arithmetic -- each copy's x recomputed from its tile index, not accumulated, so the values
-     * compared against [legacyCopies] below are bit-for-bit the ones production produces.
+     * compared against [threeFixedCopies] below are bit-for-bit the ones production produces.
      */
     private fun currentCopies(x: Float, halfWidth: Float, tileWidth: Float, screenWidth: Float): List<Float> {
         val out = ArrayList<Float>(3)
@@ -116,18 +113,18 @@ class SceneObjectTileCullingTest {
         }
     }
 
-    // --- T1: equivalence with the enumeration it replaces --------------------------------------
+    // --- T1: the derived range against three fixed copies ----------------------------------------
 
     @Test
-    fun `old and new enumeration paint the same copies`() {
+    fun `the derived range paints what three fixed copies paint`() {
         var cases = 0
         var painted = 0
         forEachRealisticCase { screenWidth, tileWidth, x, halfWidth ->
-            val legacy = legacyCopies(x, halfWidth, tileWidth, screenWidth)
+            val fixed = threeFixedCopies(x, halfWidth, tileWidth, screenWidth)
             val current = currentCopies(x, halfWidth, tileWidth, screenWidth)
             assertEquals(
                 "copy set differs at x=$x halfWidth=$halfWidth tileWidth=$tileWidth screenWidth=$screenWidth",
-                legacy.sorted(),
+                fixed.sorted(),
                 current.sorted(),
             )
             cases++
@@ -173,13 +170,13 @@ class SceneObjectTileCullingTest {
     fun `an object scrolling through a whole tile period is never lost and never doubled`() {
         // Walk shiftXWrapped continuously through one full period for the widest object and check
         // the enumeration against brute force at every step. A dropped copy for even one step of
-        // the sweep is the pop this change must not introduce, and it shows up here as a mismatch.
+        // the sweep is a pop at a screen edge, and it shows up here as a mismatch.
         //
         // Note what is deliberately *not* asserted: that the object is on screen throughout. The
         // tiling period is 2 x screenWidth while an object spans at most screenWidth + 2*halfWidth,
-        // so roughly a quarter of every period genuinely has no copy on screen at all. That is the
-        // intended "candidates span a two-screen period" behaviour described in
-        // PaperRenderer.drawHillLayers, not a gap this enumeration creates.
+        // so roughly a quarter of every period genuinely has no copy on screen at all: the objects
+        // span a two-screen period (the tile width, twice the screen's), and this is not a gap the
+        // enumeration creates.
         val screenWidth = 1080f
         val tileWidth = tileWidthFor(screenWidth)
         val halfWidth = halfWidthFor(SceneObjectType.HOUSE, 0.95f, 1.08f)
@@ -215,9 +212,8 @@ class SceneObjectTileCullingTest {
         // only possible for one wide enough that consecutive copies overlap, which needs
         // `halfWidth >= (tileWidth - screenWidth) / 2`; a narrower object is legitimately off
         // screen for part of the cycle, because objects are sparse rather than a continuous band.
-        // The width is therefore derived from that condition rather than borrowed from a category,
-        // which is what this used to do -- and it only worked because objects were then drawn far
-        // larger than the scene's own proportions call for.
+        // The width is therefore derived from that condition, not borrowed from a category: at the
+        // scene's own proportions no category is that wide.
         val screenWidth = 480f // narrow enough that two copies can be visible at once
         val tileWidth = tileWidthFor(screenWidth)
         val halfWidth = (tileWidth - screenWidth) / 2f + 1f
@@ -280,7 +276,7 @@ class SceneObjectTileCullingTest {
     @Test
     fun `firstVisibleTileOffset starts at most one tile early`() {
         // Starting early is the safe direction, but an unbounded overshoot would put wasted
-        // iterations back into the loop this change exists to shorten.
+        // iterations into the loop.
         forEachRealisticCase(fractionSteps = 17, shiftSteps = 19) { _, tileWidth, x, halfWidth ->
             val k0 = SceneObjectRenderer.firstVisibleTileOffset(x, halfWidth, tileWidth)
             // The copy one tile past the start must have reached x = 0 or beyond on its right edge.
@@ -348,9 +344,8 @@ class SceneObjectTileCullingTest {
 
     @Test
     fun `the enumeration stays short`() {
-        // Starting one tile early is free only while the loop stays short. If a future change to
-        // the tiling period or to an object's extent made the range wide, this is where it shows
-        // up rather than as a quiet per-frame cost.
+        // Starting one tile early is free only while the loop stays short. A tiling period or an
+        // object's extent that made the range wide shows up here rather than as a quiet per-frame cost.
         var iterations = 0
         var cases = 0
         forEachRealisticCase(fractionSteps = 17, shiftSteps = 19) { screenWidth, tileWidth, x, halfWidth ->
@@ -361,7 +356,7 @@ class SceneObjectTileCullingTest {
             iterations += n
             cases++
         }
-        // The fixed loop it replaced always did exactly 3.
+        // Three fixed copies would be 3 every time.
         assertTrue("expected fewer iterations on average than the fixed 3", iterations < 2 * cases)
     }
 
@@ -369,24 +364,21 @@ class SceneObjectTileCullingTest {
 
     @Test
     fun `a non-positive tile width takes the single-copy path`() {
-        // GroundGeometry's initial value carries tileWidth = 1f and is never consumed, but draw()
-        // must not depend on a call order to terminate. The guard lives in draw(); this pins the
-        // condition it tests, so removing the guard and relying on the loop fails here.
+        // PaperRenderer's GroundGeometry starts with tileWidth = 0, as an unsized surface gives, and
+        // draw() of a renderer drawn alone takes a non-positive tile width before the enumeration (its
+        // `tileWidth <= 0f` guard); on the wallpaper, drawn through drawEndless, EndlessStreet.prepare,
+        // drawPeople and drawParkedCars return on it.
+        // What is pinned here is why the guard is needed: such a period gives no usable range.
         val screenWidth = 1080f
         val halfWidth = halfWidthFor(SceneObjectType.HOUSE, 0.95f, 1.08f)
-        // Documents why the guard has to exist: with a zero tile width the derived range is not a
-        // usable bound, so draw() must not reach the loop at all.
-        for (tileWidth in floatArrayOf(0f, -1f, -2160f)) {
-            assertFalse("tileWidth=$tileWidth must be rejected before the enumeration", tileWidth > 0f)
-        }
         // With no tiling period the bounds are computed from infinities and are not a usable
         // range at all -- the endpoints saturate rather than describing anything.
         assertEquals(Int.MIN_VALUE, SceneObjectRenderer.firstVisibleTileOffset(540f, halfWidth, 0f))
         assertEquals(Int.MAX_VALUE, SceneObjectRenderer.tileOffsetLimit(540f, halfWidth, 0f, screenWidth) - 1)
 
-        // And a *small but positive* period is the case the guard really has to catch, because it
-        // passes any "is it positive" test while producing a range with thousands of entries. This
-        // is why PaperRenderer's placeholder GroundGeometry carries tileWidth = 0 rather than 1.
+        // A small but positive period passes the guard (`tileWidth <= 0f`) and gives a range of
+        // thousands of copies: this is why PaperRenderer's placeholder GroundGeometry carries
+        // tileWidth = 0 rather than 1.
         val tinyPeriodRange = SceneObjectRenderer.tileOffsetLimit(540f, halfWidth, 1f, screenWidth) -
             SceneObjectRenderer.firstVisibleTileOffset(540f, halfWidth, 1f)
         assertTrue("expected an unusably wide range, got $tinyPeriodRange", tinyPeriodRange > 1000)
@@ -420,18 +412,18 @@ class SceneObjectTileCullingTest {
     }
 
     @Test
-    fun `an out of range anchor can be drawn where the fixed three copy loop lost it`() {
-        // The one deliberate behaviour difference, pinned so it is a decision rather than a
-        // surprise. For an anchor several tiles out, the fixed `x`, `x - tileWidth`,
-        // `x + tileWidth` loop tested three positions that were all off screen and the object
-        // silently vanished; a derived range finds the copy that is genuinely visible.
-        // Unreachable from any generated layout -- only from a hand-edited or corrupt payload.
+    fun `an out of range anchor three fixed copies miss is drawn`() {
+        // Where the derived range and three fixed copies part, pinned so it is a decision rather
+        // than a surprise. For an anchor several tiles out, the three positions `x`, `x - tileWidth`
+        // and `x + tileWidth` are all off screen and the object would vanish; the derived range finds
+        // the copy that is genuinely visible. Unreachable from any generated layout -- only from a
+        // hand-edited or corrupt payload.
         val screenWidth = 1080f
         val tileWidth = tileWidthFor(screenWidth)
         val halfWidth = halfWidthFor(SceneObjectType.HOUSE, 0.95f, 1.08f)
         val x = anchorX(4.25f, -0.25f * tileWidth, tileWidth)
 
-        assertTrue("the fixed three-copy loop should have found nothing here", legacyCopies(x, halfWidth, tileWidth, screenWidth).isEmpty())
+        assertTrue("three fixed copies find nothing here", threeFixedCopies(x, halfWidth, tileWidth, screenWidth).isEmpty())
         assertEquals(
             "the derived range must find the copy that is actually on screen",
             groundTruthCopies(x, halfWidth, tileWidth, screenWidth),
@@ -444,8 +436,8 @@ class SceneObjectTileCullingTest {
 
     @Test
     fun `two copies of the same object can never overlap`() {
-        // This is what makes the order copies are painted in irrelevant, which in turn is why
-        // switching from `0, -1, +1` to ascending tile order cannot change a pixel.
+        // This is what makes the order copies are painted in irrelevant: ascending tile order, or
+        // `0, -1, +1`, cannot change a pixel.
         for (screenWidth in screenWidths) {
             val tileWidth = tileWidthFor(screenWidth)
             for ((type, shape) in objectShapes) {

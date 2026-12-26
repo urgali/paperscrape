@@ -74,7 +74,8 @@ internal class GroundedPrecipitation {
     private var shift = 0f
     private var tileWidth = 0f
     private var hillsVariation = 1f
-    private var crestPhase = 0f
+    private var scrollTileBias = 0
+    private var sceneSeed = 1
     private var lakeTopPx = Float.NaN
     private var bandTopPx = 0f
 
@@ -105,7 +106,7 @@ internal class GroundedPrecipitation {
         elapsed: SceneTime, wholeFallPx: Float,
         lengthMin: Float, lengthMax: Float, radiusMin: Float, radiusMax: Float, sway: Float, snowColour: Int,
         rainAlpha: Int, snowAlpha: Int,
-        shift: Float, tileWidth: Float, hillsVariation: Float, crestPhase: Float, lakeTopPx: Float,
+        shift: Float, tileWidth: Float, scrollTileBias: Int, sceneSeed: Int, hillsVariation: Float, lakeTopPx: Float,
     ) {
         this.canvas = canvas; this.paint = paint; this.sprites = sprites; this.coverage = coverage
         this.isRain = isRain; this.intensity = intensity; this.effectOffset = effectOffset
@@ -114,7 +115,8 @@ internal class GroundedPrecipitation {
         this.baseSpeedPx = fallSpeed * wholeFallPx
         this.lengthMin = lengthMin; this.lengthMax = lengthMax; this.radiusMin = radiusMin; this.radiusMax = radiusMax
         this.sway = sway; this.snowColour = snowColour; this.rainAlpha = rainAlpha; this.snowAlpha = snowAlpha
-        this.shift = shift; this.tileWidth = tileWidth; this.hillsVariation = hillsVariation; this.crestPhase = crestPhase
+        this.shift = shift; this.tileWidth = tileWidth; this.hillsVariation = hillsVariation
+        this.scrollTileBias = scrollTileBias; this.sceneSeed = sceneSeed
         this.lakeTopPx = lakeTopPx
         this.bandTopPx = screenH * SceneSpace.OBJECT_BAND_TOP_Y_FRACTION
         build(seed, screenW.toInt(), screenH.toInt(), lakeTopPx)
@@ -125,7 +127,10 @@ internal class GroundedPrecipitation {
         }
         active = true
         cursor = 0
-        for (i in 0 until POOL) if (landsFar[i]) drawCandidate(i, farLandingPx(i))
+        // Asked here too, before the landing is worked out: without a lake it is six sines of the crest a drop.
+        for (i in 0 until POOL) {
+            if (landsFar[i] && !CandidateThreshold.absentUpTo(i, intensity, effectOffset, fallbackIndex)) drawCandidate(i, farLandingPx(i))
+        }
     }
 
     /** The near drops that land above [yLimitPx], in order, not yet drawn: called before the things that stand there. */
@@ -198,11 +203,15 @@ internal class GroundedPrecipitation {
         return top + t * (bandTopPx - top)
     }
 
-    /** The hill's crest above screen x [x] this frame, as `PaperRenderer.buildBaseHillPath` draws it. */
+    /**
+     * The hill's crest above screen x [x] this frame, as `PaperRenderer` draws the hills: the endless crest
+     * ([EndlessHills.crestYFraction]) of the street copy under [x], numbered by the scroll as the street's are.
+     */
     private fun crestPx(x: Float): Float {
         if (tileWidth <= 0f) return bandTopPx
         val f = (x - shift) / tileWidth
-        return screenH * SceneSpace.hillCrestYFraction(f - kotlin.math.floor(f), hillsVariation, crestPhase)
+        val whole = kotlin.math.floor(f)
+        return screenH * EndlessHills.crestYFraction(sceneSeed, whole.toInt() - scrollTileBias, f - whole, hillsVariation)
     }
 
     private fun drawCandidate(i: Int, landY: Float) {
@@ -267,9 +276,8 @@ internal class GroundedPrecipitation {
             }
         } else {
             val r = CandidateNoise.range(seed, i, CandidateNoise.CH_WIDTH, radiusMin, radiusMax) * s
-            val swayNow = elapsed.sinAt(1.3f, phase[i] * 6.28f) * sway * s
-            val x = baseX + swayNow
             if (head + r < landY) {
+                val x = baseX + flakeSway(elapsed, phase[i], 0f) * sway * s
                 sprites.drawDisc(canvas, x, head, r, snowColour, (snowAlpha * fadeIn * far).toInt())
                 return
             }
@@ -277,7 +285,8 @@ internal class GroundedPrecipitation {
             val landedAt = (landY - r - fallStartY) / speed
             val age = (t - landedAt) / rest
             if (age < 0f || age >= 1f) return
-            // Lies where it fell, its sway stopped where it struck, and fades.
+            // Lies where it fell, its sway the one of the moment it struck, and fades.
+            val x = baseX + flakeSway(elapsed, phase[i], t - landedAt) * sway * s
             sprites.drawDisc(canvas, x, landY - r, r, snowColour, (snowAlpha * (1f - age) * far).toInt())
         }
     }
@@ -299,7 +308,7 @@ internal class GroundedPrecipitation {
         /** `PaperRenderer.PRECIPITATION_POOL_SIZE`. */
         const val POOL = 240
 
-        /** The landing channel, beside the window roster's 530s and the distant houses' 512s. */
+        /** The landing channel of [CandidateNoise], apart from every other channel. */
         const val CH_LAND = 9701
 
         /** The lowest line a drop lands on: the screen's bottom, a hair above the edge. */
@@ -310,6 +319,16 @@ internal class GroundedPrecipitation {
 
         /** How solid the farthest drop is against the nearest. */
         const val FAR_ALPHA = 0.6f
+
+        /** How fast a falling flake sways, radians a second. */
+        private const val SWAY_RATE = 1.3f
+
+        /**
+         * Where along its sway, -1 to 1, a flake of phase [phase] is at [elapsed], [sinceLanded] seconds after it struck: the
+         * moment's own while it falls (0), the one it struck at from then on, so it lies still.
+         */
+        internal fun flakeSway(elapsed: SceneTime, phase: Float, sinceLanded: Float): Float =
+            elapsed.sinAt(SWAY_RATE, phase * 6.28f - SWAY_RATE * sinceLanded)
 
         const val SPLASH_SECONDS = 0.18f
         const val SPLASH_METRES = 0.16f

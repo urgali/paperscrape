@@ -18,6 +18,7 @@ Run from `tools/assets/`:
 
 from __future__ import annotations
 
+import functools
 import json
 import sys
 import unittest
@@ -35,6 +36,17 @@ from paperscrape_assets import raster  # noqa: E402
 REPO_ROOT = TOOL_ROOT.parent.parent
 RUNTIME_DIR = REPO_ROOT / "app/src/main/res/drawable-nodpi"
 REGISTRY_PATH = TOOL_ROOT / "sources/sprites.json"
+#: Where the generator's mix is written for these tests: scratch output, not committed.
+BUILD_OUT = TOOL_ROOT / "buildings" / "out"
+
+
+@functools.lru_cache(maxsize=1)
+def built_mix():
+    """`build_concept("mix", ...)`'s `(table, pieces, files)`, built once for the whole run: the
+    classes below read it and none changes it."""
+    from build_neighbourhood import families
+    from core import build_concept
+    return build_concept("mix", families(), BUILD_OUT)
 
 
 def every_group():
@@ -96,10 +108,8 @@ class ShippedSetTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        from build_neighbourhood import families
-        from core import build_concept
-        cls.out = TOOL_ROOT / "buildings" / "out"
-        _table, _pieces, cls.files = build_concept("mix", families(), cls.out)
+        cls.out = BUILD_OUT
+        _table, _pieces, cls.files = built_mix()
 
     def setUp(self):
         self.shipped = {p.stem for p in RUNTIME_DIR.glob("*.png")}
@@ -317,10 +327,8 @@ class ChristmasPlacesTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        from build_neighbourhood import families, kotlin_table
-        from core import build_concept
-        out = TOOL_ROOT / "buildings" / "out"
-        cls.table, cls.pieces, _files = build_concept("mix", families(), out)
+        from build_neighbourhood import kotlin_table
+        cls.table, cls.pieces, _files = built_mix()
         cls.kotlin = kotlin_table(cls.table, cls.pieces)
         cls.tops = {o for t in cls.table.values() for o in t["slots"][-1]["options"] + t["slots"][-1]["heights"]}
         cls.grounds = {o for t in cls.table.values() for o in t["slots"][0]["options"] + t["slots"][0]["heights"]}

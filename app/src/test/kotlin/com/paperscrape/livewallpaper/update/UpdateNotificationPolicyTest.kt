@@ -1,5 +1,6 @@
 package com.paperscrape.livewallpaper.update
 
+import com.paperscrape.livewallpaper.engine.TestFiles
 import com.paperscrape.livewallpaper.engine.WEATHER_REFRESH_INTERVAL_MS
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -100,14 +101,6 @@ class UpdateNotificationPolicyTest {
     @Test
     fun `the boundary constant is 33`() {
         assertEquals(33, UpdateNotificationPolicy.RUNTIME_PERMISSION_SDK)
-        assertEquals(
-            NotificationPermission.NOT_REQUIRED,
-            UpdateNotificationPolicy.permissionFor(UpdateNotificationPolicy.RUNTIME_PERMISSION_SDK - 1, granted = true),
-        )
-        assertEquals(
-            NotificationPermission.GRANTED,
-            UpdateNotificationPolicy.permissionFor(UpdateNotificationPolicy.RUNTIME_PERMISSION_SDK, granted = true),
-        )
     }
 
     // ------------------------------------------------------------------ may post / must ask
@@ -245,53 +238,15 @@ class UpdateNotificationPolicyTest {
         assertEquals(3L * 60 * 60 * 1000, UpdateNotificationPolicy.UPDATE_CHECK_INTERVAL_MILLIS)
     }
 
-    /**
-     * Every unreachable outcome earns a retry, but GitHub's limit: a refusal that says this
-     * network has spent its requests is asked again once, when it lifts, not on the back-off -- every try before it
-     * would be refused too. A real answer earns no retry, and nor does "no check ran". The scheduler's half of it is
-     * `UpdateCheckCadenceTest`.
-     */
-    @Test
-    fun `only a check that found nothing out is retried sooner, and the limit only once`() {
-        for (reason in UpdateCheckResult.Unreachable.Reason.entries) {
-            val next = UpdateCheckSchedule.afterCheck(UpdateCheckResult.Unreachable(reason))
-            if (reason == UpdateCheckResult.Unreachable.Reason.RATE_LIMITED) {
-                assertEquals(UpdateCheckSchedule.Next.AFTER_LIMIT, next)
-            } else {
-                assertEquals("$reason should be retried", UpdateCheckSchedule.Next.RETRY, next)
-            }
-        }
-        assertEquals(UpdateCheckSchedule.Next.DONE, UpdateCheckSchedule.afterCheck(UpdateCheckResult.UpToDate))
-        assertEquals("no check was made on this pass", UpdateCheckSchedule.Next.DONE, UpdateCheckSchedule.afterCheck(null))
-    }
-
     // -- the "switched off in your phone's settings" line --------------------------------------------
 
     @Test
-    fun `below Android 13 the app's own notification switch is what blocks, and nothing else`() {
+    fun `the app's notification switch and the channel are what block, each alone`() {
         // The BV6600's case, and the one this phone can show: App info -> Notifications -> off.
-        // Whatever the saved switch says: below 33 there is no permission to tell two cases apart.
-        val permission = UpdateNotificationPolicy.permissionFor(29, granted = false)
-        for (switchOn in listOf(false, true)) {
-            assertTrue(UpdateNotificationPolicy.blockedInPhoneSettings(permission, appNotificationsEnabled = false, channelTurnedOff = false, notifySwitchOn = switchOn))
-            assertFalse(UpdateNotificationPolicy.blockedInPhoneSettings(permission, appNotificationsEnabled = true, channelTurnedOff = false, notifySwitchOn = switchOn))
-            assertTrue("the channel alone", UpdateNotificationPolicy.blockedInPhoneSettings(permission, appNotificationsEnabled = true, channelTurnedOff = true, notifySwitchOn = switchOn))
-        }
-    }
-
-    @Test
-    fun `on Android 13 a permission not yet granted is not reported as switched off in settings`() {
-        // areNotificationsEnabled is false there before the first grant; turning the switch on asks,
-        // so the screen must not tell a new user their settings have it off. The switch is off:
-        // the row asks before it stores "on".
-        val notAsked = UpdateNotificationPolicy.permissionFor(33, granted = false)
-        assertFalse(UpdateNotificationPolicy.blockedInPhoneSettings(notAsked, appNotificationsEnabled = false, channelTurnedOff = false, notifySwitchOn = false))
-        assertTrue("the channel still counts", UpdateNotificationPolicy.blockedInPhoneSettings(notAsked, appNotificationsEnabled = false, channelTurnedOff = true, notifySwitchOn = false))
-        val granted = UpdateNotificationPolicy.permissionFor(34, granted = true)
-        for (switchOn in listOf(false, true)) {
-            assertTrue("granted, then switched off in the app's page", UpdateNotificationPolicy.blockedInPhoneSettings(granted, appNotificationsEnabled = false, channelTurnedOff = false, notifySwitchOn = switchOn))
-            assertFalse(UpdateNotificationPolicy.blockedInPhoneSettings(granted, appNotificationsEnabled = true, channelTurnedOff = false, notifySwitchOn = switchOn))
-        }
+        assertTrue(UpdateNotificationPolicy.blockedInPhoneSettings(appNotificationsEnabled = false, channelTurnedOff = false))
+        assertFalse(UpdateNotificationPolicy.blockedInPhoneSettings(appNotificationsEnabled = true, channelTurnedOff = false))
+        assertTrue("the channel alone", UpdateNotificationPolicy.blockedInPhoneSettings(appNotificationsEnabled = true, channelTurnedOff = true))
+        assertTrue(UpdateNotificationPolicy.blockedInPhoneSettings(appNotificationsEnabled = false, channelTurnedOff = true))
     }
 
     /**
@@ -301,17 +256,13 @@ class UpdateNotificationPolicyTest {
      * so the phone reports DENIED and notifications disabled while *Notify me about new versions*
      * stays on as saved. With the normal line there -- *"Puts a quiet notification in the
      * shade…"* -- the row would promise a notification that would not come. It must read the blocked line,
-     * at every level from 33 up, and only while the switch is on: with it off the same two facts
-     * are the not-yet-asked state above.
+     * at every level from 33 up, and only while the switch is on: with it off the same two facts are a permission never
+     * asked for -- areNotificationsEnabled is false there before the first grant, and turning the switch on asks -- so the
+     * row must not tell a new user their settings have it off.
      */
     @Test
     fun `on Android 13 and later, notifications switched off in the phone's settings are said, with the switch on`() {
         for (sdk in listOf(33, 34, 35, 36, 37)) {
-            val revoked = UpdateNotificationPolicy.permissionFor(sdk, granted = false)
-            val blocked = UpdateNotificationPolicy.blockedInPhoneSettings(
-                revoked, appNotificationsEnabled = false, channelTurnedOff = false, notifySwitchOn = true,
-            )
-            assertTrue("API $sdk: switched off in the phone's settings, switch on", blocked)
             // The row says it, and the switch is off, and a tap asks (the dialog, or
             // the phone's page where the system will not show it again).
             val row = row(sdk, granted = false, appNotificationsEnabled = false, notifySwitchOn = true)
@@ -319,10 +270,6 @@ class UpdateNotificationPolicyTest {
             assertFalse("API $sdk: the switch reads off", row.shownOn)
             assertEquals(UpdateNotificationPolicy.NotifyTap.ASK_PERMISSION, row.tap)
             // The same phone with the switch off is a user who never asked: the normal line.
-            val notAsked = UpdateNotificationPolicy.blockedInPhoneSettings(
-                revoked, appNotificationsEnabled = false, channelTurnedOff = false, notifySwitchOn = false,
-            )
-            assertFalse("API $sdk: not asked yet", notAsked)
             assertEquals(
                 UpdateNotificationPolicy.NotifyRowLine.DESCRIPTION,
                 row(sdk, granted = false, appNotificationsEnabled = false, notifySwitchOn = false).line,
@@ -361,25 +308,11 @@ class UpdateNotificationPolicyTest {
             screen.contains("notifySwitchOn = settings.updateNotificationsEnabled,"),
         )
         assertTrue("and draw the switch from it", screen.contains("checked = notifyRow.shownOn,"))
-        val notifier = source("update/UpdateNotifier.kt")
-        assertTrue(
-            "a post is only attempted with the switch on, and must be judged so",
-            notifier.contains("phone.blocks(notifySwitchOn = true)"),
-        )
+        assertTrue("a post asks the phone's state first", source("update/UpdateNotifier.kt").contains("phone.blocks"))
     }
 
-    private fun source(path: String): String {
-        val suffix = "src/main/kotlin/com/paperscrape/livewallpaper/$path"
-        var dir: java.io.File? = java.io.File(".").absoluteFile
-        while (dir != null) {
-            for (prefix in listOf("", "app/")) {
-                val f = java.io.File(dir, "$prefix$suffix")
-                if (f.isFile) return f.readText()
-            }
-            dir = dir.parentFile
-        }
-        error("source not found: $suffix")
-    }
+    private fun source(path: String): String =
+        TestFiles.locate("src/main/kotlin/com/paperscrape/livewallpaper/$path").readText()
 
     @Test
     fun `the blocked line appears whenever the phone blocks, switch on or off`() {

@@ -16,12 +16,10 @@ Run from `tools/assets/`: python3 -m unittest discover -s tests
 """
 from __future__ import annotations
 
-import io
 import math
 import re
 import sys
 import unittest
-from collections import deque
 from pathlib import Path
 
 import numpy as np
@@ -30,9 +28,11 @@ from PIL import Image
 TOOL_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(TOOL_ROOT))
 sys.path.insert(0, str(TOOL_ROOT / "moon"))
+sys.path.insert(0, str(TOOL_ROOT / "tests"))
 
 import build_jack_moon  # noqa: E402
-from paperscrape_assets.raster import render_svg, same_output  # noqa: E402
+from _two_px import crisp_image, erode, erode_disc, pieces  # noqa: E402
+from paperscrape_assets.raster import same_output  # noqa: E402
 
 RENDERER = TOOL_ROOT.parent.parent / "app" / "src" / "main" / "kotlin" / "com" / "paperscrape" / "livewallpaper" / "engine" / "PaperRenderer.kt"
 
@@ -40,48 +40,13 @@ RENDERER = TOOL_ROOT.parent.parent / "app" / "src" / "main" / "kotlin" / "com" /
 CARD_PX, PHONE_PX = 44.0, 158.0
 
 
-def erode(m, r):
-    out = m.copy()
-    for _ in range(r):
-        p = np.pad(out, 1, constant_values=False)
-        out = (p[1:-1, 1:-1] & p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:]
-               & p[:-2, :-2] & p[2:, 2:] & p[:-2, 2:] & p[2:, :-2])
-    return out
-
-
-def pieces(m):
-    seen = np.zeros_like(m)
-    H, W = m.shape
-    out = []
-    for y in range(H):
-        for x in range(W):
-            if m[y, x] and not seen[y, x]:
-                q = deque([(y, x)])
-                seen[y, x] = True
-                pts = []
-                while q:
-                    a, b = q.popleft()
-                    pts.append((a, b))
-                    for da, db in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                        c, d = a + da, b + db
-                        if 0 <= c < H and 0 <= d < W and m[c, d] and not seen[c, d]:
-                            seen[c, d] = True
-                            q.append((c, d))
-                out.append(pts)
-    return out
-
-
-def crisp(svg: str) -> np.ndarray:
-    return np.array(Image.open(io.BytesIO(render_svg(svg.replace("<svg ", '<svg shape-rendering="crispEdges" ', 1)).png_bytes)).convert("RGBA"))
-
-
 class JackMoonTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
         cls.out = build_jack_moon.build()
-        cls.moon = crisp(cls.out[build_jack_moon.SVG_DIR / "moon_jack_o_lantern.svg"].decode())
-        cls.light = crisp(cls.out[build_jack_moon.SVG_DIR / "moon_jack_o_lantern_light.svg"].decode())
+        cls.moon = np.array(crisp_image(cls.out[build_jack_moon.SVG_DIR / "moon_jack_o_lantern.svg"].decode()))
+        cls.light = np.array(crisp_image(cls.out[build_jack_moon.SVG_DIR / "moon_jack_o_lantern_light.svg"].decode()))
 
     def test_every_file_is_the_generator_output(self):
         for path, data in self.out.items():
@@ -160,20 +125,13 @@ class JackMoonTest(unittest.TestCase):
         k = 4
         x, y, w4, h4 = build_jack_moon.light_box()
         big = re.sub(r'width="\d+" height="\d+"', f'width="{w4 * k}" height="{h4 * k}"', build_jack_moon.light_svg(), count=1)
-        a = crisp(big).astype(int)
+        a = np.array(crisp_image(big)).astype(int)
         light = a[:, :, 3] == 255
         yellow = light & (np.abs(a[:, :, :3] - np.array([0xFF, 0xD5, 0x4F])).sum(axis=2) == 0)
         self.assertGreater(int(yellow.sum()), 1000, "no yellow found")
         width = 2.0 / (PHONE_PX / build_jack_moon.W) * k
         # The light eroded by a disc of that radius: what is left is at least that far from every pixel outside it.
-        reach = int(math.ceil(width))
-        far = light.copy()
-        padded = np.pad(light, reach, constant_values=False)
-        h4, w4 = light.shape
-        for dy in range(-reach, reach + 1):
-            for dx in range(-reach, reach + 1):
-                if dx * dx + dy * dy <= width * width:
-                    far &= padded[reach + dy:reach + dy + h4, reach + dx:reach + dx + w4]
+        far = erode_disc(light, 2 * width)
         near = yellow & ~far
         self.assertEqual(0, int(near.sum()), f"yellow under {width / k:.2f} px of the 240 from a cut's edge: the rim is under 2 px there on the wallpaper")
         # And there is a rim: the orange is between them.

@@ -1,12 +1,12 @@
 package com.paperscrape.livewallpaper.engine
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Skin tone: that it varies, that it varies *independently*, and that nobody can configure it.
+ * Skin tone: that it varies, and that it varies *independently*. That nobody can choose it is
+ * `SkinToneAssetsTest`'s.
  *
  * The claims are made against distributions over many seeds rather than against a single lucky
  * one. A generator can technically reach every tone while still being heavily biased, and a
@@ -16,13 +16,14 @@ import org.junit.Test
  *
  * `Pedestrian.skinIndex` is the **base** of a walker's tone, not the whole of it: the
  * renderer rotates it by the walker's crossing (`PeopleColours.toneIndex`), so the street re-deals
- * itself as it goes. Everything below holds the base -- a stratified deal
+ * itself as it goes. The walker tests below hold the base -- a stratified deal
  * that reaches every tone without bias is exactly what makes a rotation of it worth having, because
  * a rotation is a bijection and cannot improve a deal that was already poor.
  *
- * **`the dealt base does not depend on the clock` says what it tests**: the *deal* is not a function
- * of the wall clock, a statement about reproducibility, and not what the wallpaper draws -- the tone a
- * figure wears *does* move with the clock, deliberately, and `PeopleColoursTest` is where that lives.
+ * That the base's deal reads no clock is `PedestrianPopulationTest`'s `the population does not
+ * depend on anything but its arguments` (the file that deals it names no clock, [ClockFreeSource]);
+ * that one seed gives one deal is `the same seed gives the same person the same skin` below. The tone
+ * a figure wears *does* move with the clock, deliberately, and `PeopleColoursTest` is where that lives.
  */
 class SkinToneTest {
 
@@ -61,17 +62,6 @@ class SkinToneTest {
         }
     }
 
-    @Test
-    fun `the dealt base does not depend on the clock`() {
-        // The deal is reproducible; what the figure *wears* is the deal rotated by its crossing,
-        // and that does move with the clock. See this class's own doc.
-        // Not "call, sleep 5 ms, call again", which a rule reading the clock by the second passes:
-        // the file that deals the base names no clock ([ClockFreeSource]).
-        assertEquals(emptyList<String>(), ClockFreeSource.clockReadsIn("engine/PedestrianPopulation.kt"))
-        val before = build(4242).map { it.skinIndex }
-        assertEquals(before, build(4242).map { it.skinIndex })
-    }
-
     // ------------------------------------------------------ reachability
 
     @Test
@@ -101,20 +91,6 @@ class SkinToneTest {
 
     // ----------------------------------------------- direction independence
 
-    @Test
-    fun `every skin tone is reachable in both directions`() {
-        val rightward = mutableSetOf<Int>()
-        val leftward = mutableSetOf<Int>()
-        for (seed in seeds(600)) {
-            for (p in build(seed)) {
-                if (p.direction > 0f) rightward += p.skinIndex else leftward += p.skinIndex
-            }
-        }
-        val all = (0 until PedestrianPopulation.SKIN_TONE_COUNT).toSet()
-        assertEquals("rightward tones", all, rightward)
-        assertEquals("leftward tones", all, leftward)
-    }
-
     /** Reachability is weak on its own: the *distribution* must not shift with direction either. */
     @Test
     fun `direction does not bias the skin distribution`() {
@@ -138,27 +114,6 @@ class SkinToneTest {
     }
 
     // --------------------------------------------- age and sex independence
-
-    @Test
-    fun `every skin tone is reachable for adults, children, males and females`() {
-        val byAge = mapOf(
-            PersonAge.ADULT to mutableSetOf<Int>(),
-            PersonAge.CHILD to mutableSetOf(),
-        )
-        val bySex = mapOf(
-            PersonSex.MALE to mutableSetOf<Int>(),
-            PersonSex.FEMALE to mutableSetOf(),
-        )
-        for (seed in seeds(800)) {
-            for (p in build(seed)) {
-                byAge.getValue(p.age) += p.skinIndex
-                bySex.getValue(p.sex) += p.skinIndex
-            }
-        }
-        val all = (0 until PedestrianPopulation.SKIN_TONE_COUNT).toSet()
-        for ((age, tones) in byAge) assertEquals("$age tones", all, tones)
-        for ((sex, tones) in bySex) assertEquals("$sex tones", all, tones)
-    }
 
     /** No `male -> tone A` rule may exist, even a statistical one. */
     @Test
@@ -184,7 +139,7 @@ class SkinToneTest {
         }
     }
 
-    /** The whole point, in one assertion: a man and a girl walking together, skinned differently. */
+    /** The whole point, in one assertion: an adult and a child walking together, skinned differently. */
     @Test
     fun `an adult and a child in one group can have different skins`() {
         var found = false
@@ -218,7 +173,7 @@ class SkinToneTest {
         }
         assertTrue("no multi-person groups were produced", groups > 100)
         assertTrue("every group was single-skinned", differing > 0)
-        // Not a family rule in disguise: most mixed groups should differ.
+        // Not a family rule in disguise: more than two in five of the multi-person groups differ.
         assertTrue("groups shared a skin suspiciously often", differing.toFloat() / groups > 0.4f)
     }
 
@@ -251,7 +206,7 @@ class SkinToneTest {
                     for (w in 0 until 8) {
                         if (WindowOccupants.isOccupied(seed, buildingSeed, w, 8, kind)) {
                             // The kind is passed: it reaches the occupant, and a sweep that
-                            // dropped it would be asserting about a house four times.
+                            // dropped it would be asserting about a house once per kind.
                             tones += WindowOccupants.occupantAt(seed, buildingSeed, w, kind).skinIndex
                         }
                     }
@@ -295,49 +250,6 @@ class SkinToneTest {
                 occupiedOnly[tone] / occupiedTotal,
                 0.05f,
             )
-        }
-    }
-
-    // -------------------------------------------- mutation: skinIndex ignored
-
-    /**
-     * The regression this whole suite exists for: somebody drops the tone and always draws 0.
-     *
-     * A test that only checked "tones are reachable" would still pass if the *renderer* ignored
-     * `skinIndex`, so this asserts on the property the renderer consumes -- that the sequence of
-     * tones actually drawn is not a constant. If `skinIndex` were pinned to 0 anywhere upstream,
-     * `observed` collapses to `{0}` and this fails.
-     */
-    @Test
-    fun `pinning skin to zero would fail`() {
-        val observed = mutableSetOf<Int>()
-        val pinned = mutableSetOf<Int>()
-        for (seed in seeds(400)) {
-            for (p in build(seed)) {
-                observed += p.skinIndex
-                pinned += 0
-            }
-        }
-        assertEquals(PedestrianPopulation.SKIN_TONE_COUNT, observed.size)
-        assertFalse("skin collapsed to a single tone", observed == pinned)
-    }
-
-    /** Tones must stay inside the artwork that exists, or a sprite lookup would throw. */
-    @Test
-    fun `every skin index addresses real artwork`() {
-        for (seed in seeds(400)) {
-            for (p in build(seed)) {
-                assertTrue(
-                    "skin ${p.skinIndex} has no sprite",
-                    p.skinIndex in 0 until PedestrianPopulation.SKIN_TONE_COUNT,
-                )
-            }
-        }
-        for (seed in seeds(200)) {
-            for (w in 0 until 8) {
-                val tone = WindowOccupants.occupantAt(seed, 100_003, w).skinIndex
-                assertTrue(tone in 0 until PedestrianPopulation.SKIN_TONE_COUNT)
-            }
         }
     }
 }

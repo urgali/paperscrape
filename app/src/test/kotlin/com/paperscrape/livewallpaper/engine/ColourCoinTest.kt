@@ -6,7 +6,7 @@ import org.junit.Test
 
 /**
  * The menu's "Each one randomly uses Color 1 or Color 2" is a fair coin, and
- * making it one changed which colour objects wear and nothing about which objects stand.
+ * the coin decides which colour an object wears and nothing about which objects stand.
  *
  * Read through [colorFor] -- the function the renderer and the gallery card both call -- rather
  * than through the private coin, by giving the category two colours that cannot be confused and
@@ -52,8 +52,8 @@ class ColourCoinTest {
         for (theme in ThemeCatalog.ALL) {
             val c = marked(defaultCustomizationFor(theme.id))
             val standing = standing(theme.id)
-            // A place among the houses has no colour of its own since v5.13: each of the six buildings
-            // that stand in the places wears its group's pair by the coin of its identity, so the six
+            // A place among the houses has no colour of its own: each of the seven buildings that
+            // stand in the places wears its group's pair by the coin of its identity, so the seven
             // identities are counted in the places' stead.
             val identities = StorefrontStreet.identities(StorefrontStreet.places(
                 SceneObjectCatalog.layoutFor(theme.id, ThemeCatalog.byId(theme.id).accentColor),
@@ -72,8 +72,8 @@ class ColourCoinTest {
             }
         }
         val total = first + second
-        // Before v5.7F: 94 to 206 (31 %). The bound is a fair coin's, not a target: two standard
-        // deviations of 300 flips is +/- 5.8 points around half.
+        // The bound is a fair coin's, not a target: +/- 6 points around half is about two standard
+        // deviations of the three hundred-odd flips counted here.
         assertTrue("Color 1 on $first of $total objects", first in (total * 0.44).toInt()..(total * 0.56).toInt())
         for ((type, n) in byType) {
             val sum = n[0] + n[1]
@@ -94,28 +94,26 @@ class ColourCoinTest {
                 if (c.colorFor(car, 1f) == one) first++
             }
         }
-        // Before v5.7F: 16 of 84.
         assertTrue("Color 1 on $first of $total plain cars", first in (total * 0.38).toInt()..(total * 0.62).toInt())
     }
 
     /**
-     * The twelve gallery cards keep the colours they were approved with (v5.7A), pixel for pixel.
+     * The twelve gallery cards wear the colours the maintainer approved, pixel for pixel.
      *
-     * The card asks the coin about seven fixed positions (`PreviewIdentity`, the same on every
-     * card), chosen so each row shows both of the user's colours, and neither the cards nor those
-     * positions are to be touched. The coin's channel was chosen among the three of 1..400 that
-     * answer exactly as the pre-v5.7F coin did at all of them; this pins the answers, so a channel
-     * that re-coloured a card fails here. **No other test would**: measured by mutation, channel
-     * 119 re-colours cards and left `ThemePreviewSceneTest`, `ThemePreviewTruthTest` and
+     * The card asks the coin about fixed positions (`PreviewIdentity`, the same on every card),
+     * chosen so each row shows both of the user's colours, and neither the cards nor those
+     * positions are to be touched. This pins the coin's answers there, so a coin channel that
+     * re-colours a card fails here. **No other test does**: the coin moved to channel 119
+     * re-colours cards and leaves `ThemePreviewSceneTest`, `ThemePreviewTruthTest` and
      * `PreviewRendererAgreementTest` green.
      */
     @Test
     fun `the gallery card positions wear the colours the cards were approved with`() {
         val id = ThemePreviewScenes.PreviewIdentity
         val c = marked(defaultCustomizationFor("sunset"))
-        // Asked as the card asks it (v5.11): by the drawing, because three of the card's towers stand
-        // at depths the scene keeps for its places, and the coin by the position -- and its three rows
-        // among the houses by the building each draws (v5.13), whichever it is: the coin is the row's.
+        // Asked as the card asks it: by the drawing, because three of the card's towers stand at
+        // depths the scene keeps for its places, and the coin by the position -- and its three rows
+        // among the houses by the building each draws, whichever it is: the coin is the row's.
         fun wears(type: SceneObjectType, variant: SceneSpace.SceneVariant, x: Float, d: Float): Int {
             val spec = StaticSceneObject(type, depthFraction = d, tileFractionX = x)
             val colours = if (variant == SceneSpace.SceneVariant.TOWER || type == SceneObjectType.HOUSE) {
@@ -129,8 +127,8 @@ class ColourCoinTest {
         val sky = SceneObjectType.SKYSCRAPER
         val tower = SceneSpace.SceneVariant.TOWER
         assertEquals(
-            // As v5.7A approved them, read off the pre-v5.7F coin: towers 2 1 1 2, restaurant 1,
-            // school 1, bar 2, large house 1, small house 2.
+            // As the maintainer approved them: towers 2 1 1 2, restaurant 1, school 1, bar 2,
+            // large house 1, small house 2.
             listOf(2, 1, 1, 2, 1, 1, 2, 1, 2),
             listOf(
                 wears(sky, tower, id.TOWER_X[0], id.TOWER_DEPTH[0]), wears(sky, tower, id.TOWER_X[1], id.TOWER_DEPTH[1]),
@@ -145,18 +143,17 @@ class ColourCoinTest {
     }
 
     /**
-     * The whole of what the maintainer authorised: the colour moves, the objects do not. Stated
-     * structurally, because it is structural -- the coin is not an input to [keepCandidate] -- and
-     * pinned as a count (300 when v5.7F measured it with the old coin and the new one alike; what it is
-     * today, and why it moved, is beside the assertion), so a later change that did couple them would move it.
+     * The colour moves with the coin, the objects do not. Stated structurally, because it is
+     * structural -- the coin is not an input to [keepCandidate] -- and pinned as a count (what it is
+     * made of is beside the assertion), so a change that coupled them would move it.
      */
     @Test
     fun `the coin does not decide which objects stand`() {
         val total = ThemeCatalog.ALL.sumOf { standing(it.id).size }
         // The count follows the density rule (`DensityResolutionTest`: the threshold reads a real
-        // fraction) and the streets' plan, never the coin: two places among the houses on each of the
-        // twelve streets (24, never thinned), and no tower on the candidates they take. This test
-        // is about the coin, which still decides no object's presence, as the loop below shows.
+        // fraction) and the streets' plan, never the coin: five places among the houses on each of the
+        // twelve streets (60, never thinned), and no tower on the candidates they take. This test
+        // is about the coin, which decides no object's presence, as the loop below shows.
         assertEquals("objects wearing a colour pair that stand at the twelve defaults", 302, total)
         // And recolouring every category leaves the same set standing, object for object.
         for (theme in ThemeCatalog.ALL) {

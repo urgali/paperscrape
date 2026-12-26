@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Adaptive-icon background for the Autumn alias: sky, sun, hill, ground and road, in that
-     theme's own colours. Nothing here is invented for the icon: SceneTheme.AUTUMN.skyDay for the
-     sky ramp, the scene's green hill (hillColorsDay[0] is what the autumn scene actually draws
-     behind the town) and its rust ground.
+<!-- Adaptive-icon background for the Autumn alias: sky, sun, hill, ground, road, fallen leaves
+     and the leaf pile at the oak's foot. Every colour but the sun's (the neutral icon's) is the
+     scene's: ThemeCatalog.AUTUMN.skyDay for the sky, the back mountains' green for the hill, the
+     hills' rust (hillColorsDay[0]) for the ground, and the road's and the falling leaves' own.
 
      Containment: the only drawing that has to stay inside the safe zone is the sun, at 29.79 dp
      from the centre against a safe radius of 33 dp, so 3.21 dp of margin. Everything else in this
-     file reaches the edge or lies outside the mask on purpose: sky, hill, ground, asphalt, centre
-     line, fallen leaves are background that bleeds under any launcher mask, and clipping them is
-     the intended behaviour. -->
+     file is background a mask may clip: sky, hill, ground, asphalt and centre line reach the
+     edge, and the fallen leaves and their pile lie along the ground 28 to 52 dp from the centre,
+     where a launcher mask cuts the farther ones; clipping them is the intended behaviour. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"

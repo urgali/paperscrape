@@ -1,28 +1,30 @@
 package com.paperscrape.livewallpaper.update
 
+import com.paperscrape.livewallpaper.engine.TestFiles
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * **A configuration change during an update's download does not end the download.**
  *
  * The settings Activity handles itself the configuration changes a user makes with the phone in hand -- turning it,
- * dark mode, the font's size, and the font's weight, *Bold text*, a change of its own since Android 12
- * (`fontWeightAdjustment`) -- and the ones the phone makes around them: a keyboard, a mouse or a touch screen joined
- * or taken away, another colour range of the screen, a SIM card, the grammatical gender chosen in the phone's
- * settings. So none of them makes it again and cancels the download running in its scope (`UpdateDownloadLifetimeTest`).
- * One the list does not claim recreates the Activity, cancels the download and, for a screen opened from the update
- * notification, asks GitHub again. Reads the manifest, as `UpdateDownloadLifetimeTest` does.
+ * dark mode, the display's size, the language, the font's size, and the font's weight, *Bold text*, a change of its own
+ * from Android 12 (`fontWeightAdjustment`) -- and the ones the phone makes around them: a keyboard, a mouse or a touch
+ * screen joined or taken away, another colour range of the screen, a SIM card, the grammatical gender chosen in the
+ * phone's settings. So none of them makes it again and cancels the download running in its scope
+ * (`UpdateDownloadLifetimeTest`). One the list does not claim recreates the Activity, cancels the download and, for a
+ * screen opened from the update notification, asks GitHub again. Read off the manifest's `android:configChanges`, the
+ * one test class that reads it.
  */
 class SettingsActivityConfigChangesTest {
 
+    /** What a user does with the phone in hand while a download runs; the two font settings handled alike. */
     @Test
-    fun `the settings activity handles Bold text itself`() {
+    fun `the settings activity handles itself the changes a user makes with the phone in hand`() {
         val handled = handledChanges()
-        assertTrue("SettingsActivity must handle 'fontWeightAdjustment'; declared: $handled", "fontWeightAdjustment" in handled)
-        // And the font's size, so the two font settings are handled alike.
-        assertTrue("fontScale" in handled)
+        for (change in listOf("orientation", "screenSize", "uiMode", "density", "locale", "fontScale", "fontWeightAdjustment")) {
+            assertTrue("SettingsActivity must handle '$change' itself, or a download dies when it happens; declared: $handled", change in handled)
+        }
     }
 
     /**
@@ -54,21 +56,9 @@ class SettingsActivityConfigChangesTest {
 
     /** The flags of `android:configChanges` on `.ui.SettingsActivity`. */
     private fun handledChanges(): Set<String> {
-        val manifest = walkUp("src/main/AndroidManifest.xml").readText()
+        val manifest = TestFiles.locate("src/main/AndroidManifest.xml").readText()
         val declaration = manifest.substring(manifest.indexOf("android:name=\".ui.SettingsActivity\"")).substringBefore(">")
         return Regex("""android:configChanges="([^"]*)"""").find(declaration)?.groupValues?.get(1).orEmpty()
             .split("|").map { it.trim() }.toSet()
-    }
-
-    private fun walkUp(relative: String): File {
-        var dir: File? = File(".").absoluteFile
-        while (dir != null) {
-            for (prefix in listOf("", "app/")) {
-                val f = File(dir, "$prefix$relative")
-                if (f.isFile) return f
-            }
-            dir = dir.parentFile
-        }
-        error("$relative not found")
     }
 }

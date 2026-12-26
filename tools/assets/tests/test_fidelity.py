@@ -18,6 +18,7 @@ Run from `tools/assets/`:
 
 from __future__ import annotations
 
+import hashlib
 import sys
 import struct
 import unittest
@@ -114,55 +115,40 @@ class VerdictTest(unittest.TestCase):
 
 
 class RecoveredGeometryTest(unittest.TestCase):
-    """The criterion applied to the real sprites, including the near misses.
+    """The criterion applied to a real sprite, including the near misses.
 
-    `car_lamp_front` is a full-canvas rounded rectangle in the shipped library --
-    one `<rect>` with `rx="1.5"` and nothing else in the document -- so `fit`
-    determines it completely: one free parameter, swept exhaustively. It is pinned
-    in both directions: the recovered radius reproduces the sprite, and the
-    neighbouring grid values do not.
+    `car_lamp_front`'s committed source is one `<polygon>` and nothing else: a 6x4-unit
+    rectangle filling its canvas, with a 1-unit cut at each corner, drawn at
+    `SPRITE_PIXELS_PER_UNIT` pixels per unit. `fit` approximates it with a rounded
+    rectangle, one free parameter swept exhaustively, and recovers a radius close to
+    `LENS_RADIUS`. The cases go both ways: the shipped PNG is the render of its own
+    source, and rounded rectangles one grid unit either side of `LENS_RADIUS` do not
+    reproduce it (no rounded rectangle does: the corners are cut, not curved).
 
-    The case has to stay on a sprite that ships as a single full-canvas `<rect>`
-    whose radius the source declares: a white rectangle compared against a drawing
-    of several elements is a different picture, not a different antialiasing
-    decision.
+    The case has to stay on a sprite whose source is a single shape filling its canvas:
+    a rectangle compared against a drawing of several elements is a different picture,
+    not a different antialiasing decision.
     """
 
-    #: The lens's radius, in pixels, as its committed source declares it: `rx="1.5"`
-    #: in a viewBox authored at `SPRITE_PIXELS_PER_UNIT` pixels per scene unit.
+    #: The radius, in pixels, that `fit` has to recover from the lens's pixels to within half a
+    #: pixel: 1.5 units. The source declares no radius; a rounded rectangle of about this one
+    #: comes closest to its 1-unit corner cuts.
     LENS_RADIUS = 1.5 * inventory.SPRITE_PIXELS_PER_UNIT
 
-    #: The sprite these cases are fitted against: one `<rect>`, full canvas, declared radius.
+    #: The sprite these cases are measured on: one `<polygon>` filling its canvas.
     LENS = "car_lamp_front"
 
-    def test_the_shipped_trims_radius_is_recovered_from_its_pixels(self):
+    def test_the_shipped_lens_radius_is_recovered_from_its_pixels(self):
         fitted = fit.fit_rounded_rect(self.LENS, runtime_pixels(self.LENS))
         self.assertEqual((18, 12), (fitted.width, fitted.height))
         self.assertLess(abs(fitted.best_radius - self.LENS_RADIUS), 0.5)
-        # **The snapped radius is not asserted equal to the declared one.** Snapping puts the
-        # recovered radius on the sprite grid, and this lens is `rx="1.5"` -- half a unit -- so its
-        # 4.5 px snaps to 6.0, and an assertion that they are equal would be asserting the snap is
-        # wrong. What the test is about is the recovery, which the line above pins to within half a
-        # pixel.
+        # **The snapped radius is not asserted equal to `LENS_RADIUS`.** Snapping puts the
+        # recovered radius on whole units of the sprite grid, and 1.5 units is half a unit off it,
+        # so the recovered radius snaps to 6.0 px. What the test is about is the recovery, which the
+        # line above pins to within half a pixel.
         self.assertEqual(6.0, fitted.snapped_radius)
 
-    def test_fitted_radius_reproduces_the_shipped_trim(self):
-        """Reproduced from the sprite's own source form, not from a 1:1 rounded rectangle.
-
-        `rounded_rect_svg` writes a document at one pixel per user unit; every committed
-        source is authored at `SPRITE_PIXELS_PER_UNIT` and scaled by its viewBox. The two
-        describe the same rectangle and the rasteriser resolves their curves a hair
-        differently, which matters because the shipped PNGs are exact renders of their own
-        sources. The radius is the one `fit` recovers; only the document form it is rendered
-        in is the source's.
-        """
-        result = fidelity.compare(
-            self.LENS, runtime_pixels(self.LENS), source_pixels(f"{self.LENS}.svg")
-        )
-        self.assertIn(result.verdict, ("PIXEL_IDENTICAL", "EDGE_EQUIVALENT"))
-        self.assertEqual(0, result.interior_alpha_mismatch)
-
-    def test_wrong_radius_does_not_reproduce_the_shipped_trim(self):
+    def test_wrong_radius_does_not_reproduce_the_shipped_lens(self):
         reference = runtime_pixels(self.LENS)
         step = inventory.SPRITE_PIXELS_PER_UNIT
         for radius in (self.LENS_RADIUS - step, self.LENS_RADIUS + step):
@@ -182,36 +168,22 @@ class RecoveredGeometryTest(unittest.TestCase):
         within a tenth of a unit: no solid/empty conflict anywhere, every difference on the
         antialiased edge. It still scores 0.9976, because on a sprite that small the edge is a
         large share of the area -- which is the failure mode of an area ratio applied to a
-        boundary phenomenon, and the reason `IOU_REPORTING_FLOOR` reports rather than gates.
+        boundary phenomenon, and the reason the ratio is reported and gates nothing.
         """
         reference = render_rounded_rect(60, 12, 6)
         for radius in (5.8, 5.9):
             with self.subTest(radius=radius):
                 result = fidelity.compare("pill", reference, render_rounded_rect(60, 12, radius))
-                self.assertLess(result.alpha_iou, fidelity.IOU_REPORTING_FLOOR)
+                self.assertLess(result.alpha_iou, 0.999)
                 self.assertEqual(0, result.interior_alpha_mismatch)
 
 
 class ShippedAgainstSourceTest(unittest.TestCase):
     """What the pinned toolchain does and does not reproduce, across the set.
 
-    `reports/fidelity.json` records every compared sprite as `PIXEL_IDENTICAL`, a
-    largest alpha difference of 0, so the shape bounds hold with room to spare and
-    stay as the guard against a rasteriser that resolves partially covered pixels
-    differently.
-
-    Two of the bounds are *shape* bounds, and criterion-independent: no sprite has
-    a pixel that is solid in one rendering and empty in the other, and no single
-    pixel's coverage moves by as much as half. A geometry difference -- a displaced
-    shape, a wrong radius, a re-authored drawing -- cannot satisfy either. The third
-    holds the colour as well: every sprite is its source pixel for pixel.
+    `reports/fidelity.json` records every compared sprite as `PIXEL_IDENTICAL`, and that
+    is the bound: every sprite is its source pixel for pixel, shape and colour.
     """
-
-    #: Half of 255, rounded down: a disagreement this large would mean the two
-    #: rasterisers do not agree about which side of a pixel's centre an edge falls
-    #: on, which is a geometry difference rather than a coverage one.
-    #: `reports/fidelity.json` records 0 across the set.
-    MAX_COVERAGE_DELTA = 127
 
     @classmethod
     def setUpClass(cls):
@@ -229,25 +201,12 @@ class ShippedAgainstSourceTest(unittest.TestCase):
         # shipped. A drawing added or removed with an SVG of its own moves this count.
         self.assertEqual(154, len(self.results))
 
-    def test_no_shipped_sprite_differs_from_its_source_in_shape(self):
-        for result in self.results:
-            with self.subTest(name=result.name):
-                self.assertTrue(result.size_match)
-                self.assertEqual(0, result.interior_alpha_mismatch)
-
-    def test_no_pixels_coverage_moves_by_half(self):
-        for result in self.results:
-            with self.subTest(name=result.name):
-                self.assertLessEqual(result.max_alpha_diff, self.MAX_COVERAGE_DELTA)
-
     def test_every_shipped_sprite_is_its_source_pixel_for_pixel(self):
         """The colour too, not only the shape: every channel of every pixel.
 
-        The two bounds above hold the shape and nothing else, so a fill changed in a source
-        SVG and never exported -- `taxi_checker.svg`'s `#2B2A33` made `#2B2A34` -- passes them,
-        and `validate` and every other test with them; only `compare`, outside the routine,
-        says DIVERGENT. Every sprite with a source is rendered pixel-identical to what ships,
-        so that is the bound. If the pinned rasteriser itself ever moves, the probe
+        A fill changed in a source SVG and never exported -- `taxi_checker.svg`'s `#2B2A33` made
+        `#2B2A34` -- passes `validate` and every other test; only `compare`, outside the routine,
+        says DIVERGENT. If the pinned rasteriser itself ever moves, the probe
         (`RasteriserTest`) fails beside this and every figure is re-measured.
         """
         for result in self.results:
@@ -321,8 +280,8 @@ class RasteriserTest(unittest.TestCase):
                     continue
                 body, written = recompressed, True
             other_file += struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
-        other = raster.Raster(png_bytes=other_file, pixels=raster.png_pixels(other_file))
-        self.assertNotEqual(rendered.sha256, other.sha256, "the premise: the two files differ")
+        other = raster.Raster(raster.png_pixels(other_file))
+        self.assertNotEqual(rendered.sha256, hashlib.sha256(other_file).hexdigest(), "the premise: the two files differ")
         self.assertEqual(raster.probe()["probe_sha256"], other.pixels_sha256)
 
     def test_rendering_is_repeatable_within_a_run(self):

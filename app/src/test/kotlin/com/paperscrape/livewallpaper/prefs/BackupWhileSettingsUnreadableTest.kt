@@ -1,5 +1,6 @@
 package com.paperscrape.livewallpaper.prefs
 
+import com.paperscrape.livewallpaper.engine.TestFiles
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.datastore.core.DataStore
@@ -45,7 +46,7 @@ class BackupWhileSettingsUnreadableTest {
 
     private companion object {
         val savedThemesContext: Context =
-            FilesDirContext(File(System.getProperty("java.io.tmpdir"), "paperscrape-no-saved-themes-${System.nanoTime()}"))
+            FilesDirContext(TestFiles.temporaryFolder("paperscrape-no-saved-themes"))
     }
 
     private val themeId = stringPreferencesKey("theme_id")

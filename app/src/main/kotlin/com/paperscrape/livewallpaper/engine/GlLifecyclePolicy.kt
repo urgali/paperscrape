@@ -5,8 +5,8 @@ package com.paperscrape.livewallpaper.engine
  * a context is rebuilt, when a trim may run and when an EGL surface may be reused -- kept here so
  * they can be tested.
  *
- * Spelled out inline in `PaperEngine`'s surface callbacks and in
- * [GlRenderThread]'s frame loop, nothing could reach them, and each can be wrong in a way
+ * Inline in `PaperEngine`'s surface callbacks and in
+ * [GlRenderThread]'s frame loop no test could reach them, and each can be wrong in a way
  * that only shows up on a device that happens to destroy and recreate a wallpaper surface or lose
  * a GL context -- which is exactly the kind of rule that stays wrong. Same reason
  * `LiveWeatherInputs` and `LiveWeatherSchedule` are pure objects rather than code inside the
@@ -120,17 +120,20 @@ internal object GlLifecyclePolicy {
     /**
      * Whether a memory trim asked for from another thread may run **now**.
      *
-     * GL calls need a current context, and the render loop has exactly one moment that guarantees
-     * one: after `prepareFrame` has returned true. A trim queued as a Runnable would run where
-     * queued work is drained, at the top of the loop -- before any context is made current, and in
+     * GL calls need a current context, and the render loop has two moments that guarantee one: after
+     * `prepareFrame` has returned true, where the loop asks this with [framePrepared] true, and in the
+     * hidden branch once `makeCurrentWhileHidden` has made the context current on this window's surface.
+     * Never in the window-gone branch, nor at the top of the loop, where queued work is drained: a
+     * trim queued as a Runnable would run there -- before any context is made current, and in
      * the surface-gone branch *after* the context has been explicitly unbound. Run there,
      * `glDeleteTextures` silently no-ops while the target forgets the handles anyway, and repacking
      * the atlas' white pixel fails, leaving a target that believes it is usable with nothing to
      * draw flat fills from.
      *
-     * The request survives until a frame can honour it, rather than being dropped: a trim asked for
-     * while the wallpaper has no window is still worth doing when one comes back, which is exactly
-     * when memory pressure tends to arrive.
+     * The request survives until the first of those two moments, rather than being dropped (the hidden
+     * branch drops it only when there is no context or usable target, so nothing was uploaded to give
+     * back): a trim asked for while the wallpaper has no window is still worth doing when one comes
+     * back, which is exactly when memory pressure tends to arrive.
      */
     fun mayApplyTrim(trimRequested: Boolean, framePrepared: Boolean): Boolean =
         trimRequested && framePrepared
@@ -152,6 +155,14 @@ internal object GlLifecyclePolicy {
      */
     fun mayReuseEglSurface(hasEglSurface: Boolean, surfaceStale: Boolean): Boolean =
         hasEglSurface && !surfaceStale
+
+    /**
+     * Whether a frame that could not be prepared is no fault of the GPU's: the window went away while it was being
+     * prepared, and is gone still ([holderGone]) or has been replaced already ([changed]: a rotation takes one and gives
+     * another in one message). The loop then only looks again; counted as a failure, on an engine's first frame it would
+     * leave the wallpaper on the `Canvas` for good.
+     */
+    fun windowChangedMeanwhile(holderGone: Boolean, changed: Boolean): Boolean = holderGone || changed
 
     /**
      * Whether the `Canvas` loop may run on an engine: only one that has given up on GL

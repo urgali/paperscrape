@@ -198,8 +198,7 @@ class RainDropEndsTest {
         var strokes = 0
         override fun drawLine(startX: Float, startY: Float, stopX: Float, stopY: Float, paint: Paint) {
             if (paint.color ushr 24 != 0) strokes++
-            val fall = stopY - startY
-            if (fall <= 0f || abs((stopX - startX) + 0.25f * fall) > 0.01f) return
+            if (!isRainDrop(startX, startY, stopX, stopY)) return
             caps += paint.strokeCap
             if (paint.color ushr 24 != 0) drawn++
         }

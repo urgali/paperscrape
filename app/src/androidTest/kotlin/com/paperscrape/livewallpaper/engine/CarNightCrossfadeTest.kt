@@ -11,7 +11,7 @@ import org.junit.Test
  *
  * `CarCountOffScreenApplyTest` pins the off-screen rule for a slider the user drags.
  * This is the case the rule really exists for: with day density 1 and night density 0 the target
- * count slides from ten to one across the sunset with nobody touching anything, and a car that
+ * count slides from ten to none (decision 104) across the sunset with nobody touching anything, and a car that
  * materialised in the middle of the road while the user watched the light change would be the
  * defect. So the scene is driven through a whole dusk (and a dawn) on the renderer's real clock
  * inputs, every frame's road is read back as vehicle runs, and every run must be *accounted for*:
@@ -19,8 +19,9 @@ import org.junit.Test
  * frame or three earlier (vehicle-detection flicker at the threshold is matched against a short
  * history rather than a single frame, so a detection blink is not misread as a pop).
  *
- * The trees, the houses, the places and the parasols are off: the near row below the road (decision 96) reaches over
- * the road's lower edge -- a crown, a turret's roof -- and [VehiclePresence] would count it as a vehicle standing still.
+ * The trees, the houses, the places and the parasols are off ([VehiclePresence.carsOnly]): the near row below the road
+ * (decision 96) reaches over the road's lower edge -- a crown, a turret's roof -- and [VehiclePresence] would count it as
+ * a vehicle standing still.
  *
  * The clock is compressed — the hour advances faster than the 1/30 s frame delta would imply —
  * which the invariant is insensitive to: membership may flip only off screen, however fast the
@@ -28,7 +29,7 @@ import org.junit.Test
  */
 class CarNightCrossfadeTest {
 
-    internal class DuskScene {
+    private class DuskScene {
         val bitmap: Bitmap = Bitmap.createBitmap(SceneGolden.WIDTH, SceneGolden.HEIGHT, Bitmap.Config.ARGB_8888)
         private val target = CanvasSceneTarget()
         private val renderer = PaperRenderer(
@@ -42,16 +43,7 @@ class CarNightCrossfadeTest {
             val scene = GoldenScene(name = "dusk-crossfade", dayPhase = GoldenScene.day())
             scene.configure(renderer)
             renderer.sceneCustomization = renderer.sceneCustomization.let {
-                it.copy(
-                    cars = it.cars.copy(visible = true, density = 1f),
-                    carsNightDensity = 0f,
-                    trees = it.trees.copy(visible = false),
-                    houses = it.houses.copy(visible = false),
-                    buildings = it.buildings.copy(visible = false),
-                    shopsVisible = false,
-                    publicsVisible = false,
-                    parasols = it.parasols.copy(visible = false),
-                )
+                VehiclePresence.carsOnly(it).copy(cars = it.cars.copy(visible = true, density = 1f), carsNightDensity = 0f)
             }
             target.bind(Canvas(bitmap))
             // The traffic golden's own warm-up, so the road starts with the full day's traffic. All but
@@ -126,9 +118,11 @@ class CarNightCrossfadeTest {
         assertNoPops(frames, "dusk")
 
         assertTrue("the day frames must start with several vehicles", frames.first().runs.size >= 3)
+        // At night density 0 no car drives (decision 104). One run is let through: what the near lane can hold
+        // standing at night has not been measured on this scene, and a run that stands there is not a pop.
         val settled = frames.takeLast(DRAIN_FRAMES / 2)
         assertTrue(
-            "after dusk the road must be down to the one night car (saw ${settled.maxOf { it.runs.size }})",
+            "after dusk the road must be down to no car, a run standing aside (saw ${settled.maxOf { it.runs.size }})",
             settled.maxOf { it.runs.size } <= 1,
         )
 
@@ -153,9 +147,10 @@ class CarNightCrossfadeTest {
 
     private companion object {
         /** Runs shrink below the detector's 12-column floor while crossing an edge, so anything
-         * born or dying inside this margin is an ordinary entry or exit, not a pop. Derived from
-         * the widest vehicle: the fire engine spans ~99 units * ~1.6 scale ~= 160 px at this
-         * frame's near lane, and a run is unaccounted only if wholly clear of the margin. */
+         * born or dying inside this margin is an ordinary entry or exit, not a pop. Sized against
+         * the widest vehicle, the bus: 210 units at the cars' scale, about 103 px at this 800 px
+         * frame's near lane (the fire engine about 69), so the margin holds more than half of it,
+         * and a run is unaccounted only if wholly clear of the margin. */
         const val EDGE_PX = 80
 
         /** One frame moves a near-lane car by `0.075/30` of ~600 px of travel ~= 1.5 px; three

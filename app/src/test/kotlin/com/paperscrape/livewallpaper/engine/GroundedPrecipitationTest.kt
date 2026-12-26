@@ -47,6 +47,29 @@ class GroundedPrecipitationTest {
         assertEquals(0.45f, GroundedPrecipitation.MIN_SCALE)
     }
 
+    /** A flake on the ground lies still where it struck: its sway is the one it struck at for as long as it rests. */
+    @Test
+    fun `a landed flake does not slide, and falls to where it lies`() {
+        var most = 0f
+        for (start in doubleArrayOf(0.0, 12.5, 86_400.25, 2_000_000.0)) for (k in 0..20) {
+            val phase = k / 20f
+            val struck = GroundedPrecipitation.flakeSway(SceneTime(start), phase, 0f)
+            var since = 0f
+            while (since < GroundedPrecipitation.SNOW_REST_SECONDS) {
+                val now = SceneTime(start + since)
+                assertEquals("phase $phase, $since s after it struck", struck, GroundedPrecipitation.flakeSway(now, phase, since), 0.002f)
+                most = maxOf(most, kotlin.math.abs(GroundedPrecipitation.flakeSway(now, phase, 0f) - struck))
+                since += 1f / 30f
+            }
+        }
+        assertTrue("a flake still falling sways on", most > 1f)
+        val lines = source("GroundedPrecipitation.kt")
+        val falling = indexOf(lines, "val x = baseX + flakeSway(elapsed, phase[i], 0f) * sway * s")
+        val lying = indexOf(lines, "val x = baseX + flakeSway(elapsed, phase[i], t - landedAt) * sway * s")
+        assertTrue(lines[falling + 1].startsWith("sprites.drawDisc(canvas, x, head, r,"))
+        assertTrue(lines[lying + 1].startsWith("sprites.drawDisc(canvas, x, landY - r, r,"))
+    }
+
     private fun source(name: String): List<String> {
         var dir: File? = File(".").absoluteFile
         while (dir != null && !File(dir, "app/src/main").isDirectory && !File(dir, "src/main").isDirectory) dir = dir.parentFile
@@ -79,8 +102,21 @@ class GroundedPrecipitationTest {
         assertEquals("before the road", "precip?.drawUpTo(screenHeight * SceneSpace.roadTopYFraction())", s[road - 1])
         val meadow = indexOf(s, "drawGroundFlowers(canvas, geom, screenWidth, screenHeight, near = true)", road)
         assertEquals("before the near row", "precip?.drawUpTo(screenHeight * SceneSpace.NEAR_MEADOW_TOP_Y_FRACTION)", s[meadow - 1])
-        val near = indexOf(s, "val groundY = screenHeight * SceneSpace.nearRowFeetYFraction(r.spec.depthFraction)", meadow)
+        val near = indexOf(s, "val groundY = screenHeight * SceneSpace.nearRowFeetYFraction(r.spec.depthFraction)", indexOf(s, "private fun drawNearRow(", meadow))
         assertEquals("before each object of the near row", "precipitation?.drawUpTo(groundY)", s[near + 2])
+
+        // The endless scene's street: every stretch on the screen back to front together, the drops in the same order.
+        val endless = indexOf(s, "private fun drawEndless(e: EndlessStreet, canvas: SceneCanvas, geom: GroundGeometry, dayBlend: Float, elapsedSeconds: SceneTime, screenWidth: Float, screenHeight: Float, hour24: Float) {")
+        val eStatic = indexOf(s, "e.child(best).endlessDrawStatic(cursor[best], canvas, geom, e.copy(best), dayBlend, elapsedSeconds, screenWidth, screenHeight)", endless)
+        assertEquals("before each object of the stretches' streets", "precip?.drawUpTo(screenHeight * SceneSpace.groundYFraction(bestDepth))", s[eStatic - 1])
+        val eRoad = indexOf(s, "drawRoad(canvas, dayBlend, screenWidth, screenHeight, geom.shiftXWrapped, geom.tileWidth)", eStatic)
+        assertEquals("before the road", "precip?.drawUpTo(screenHeight * SceneSpace.roadTopYFraction())", s[eRoad - 1])
+        val eMeadow = indexOf(s, "for (j in 0 until n) e.child(j).endlessDrawGround(canvas, geom, e.copy(j), screenWidth, screenHeight, near = true)", eRoad)
+        assertEquals("before the near row", "precip?.drawUpTo(screenHeight * SceneSpace.NEAR_MEADOW_TOP_Y_FRACTION)", s[eMeadow - 1])
+        val eNear = indexOf(s, "e.child(best).endlessDrawNear(cursor[best], canvas, geom, e.copy(best), dayBlend, elapsedSeconds, screenWidth, screenHeight)", eMeadow)
+        assertEquals("before each object of the near rows", "precip?.drawUpTo(screenHeight * SceneSpace.nearRowFeetYFraction(bestDepth))", s[eNear - 1])
+        assertEquals("the scene's renderer draws the stretches", 1,
+            s.count { it == "endless?.let { drawEndless(it, canvas, geom, dayBlend, elapsedSeconds, screenWidth, screenHeight, hour24); return }" })
     }
 
     /**

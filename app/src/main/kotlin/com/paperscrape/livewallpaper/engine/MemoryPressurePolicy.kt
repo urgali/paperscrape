@@ -100,7 +100,7 @@ internal object MemoryPressurePolicy {
      * decoded and uploaded again. Measured on the BV6600 (2026-10-26) with the whole atlas dropped, the wallpaper on screen
      * and `am send-trim-memory <pid> RUNNING_CRITICAL` sent to it: the GL memory read 33 615 kB before the trim and after
      * it, and one frame took 700 ms -- nothing given back, at the cost of a frozen frame and of decodes under memory
-     * pressure. Hidden, the same trim gives back the page, about 16 MB ([GlSceneTarget.trimTexturesWhileHidden]).
+     * pressure. Hidden, the same trim gives back the whole page ([GlSceneTarget.trimTexturesWhileHidden]).
      */
     fun gpuTrimFor(engineDrawing: Boolean): GpuTrim =
         if (engineDrawing) GpuTrim.STANDALONE_TEXTURES else GpuTrim.EVERYTHING

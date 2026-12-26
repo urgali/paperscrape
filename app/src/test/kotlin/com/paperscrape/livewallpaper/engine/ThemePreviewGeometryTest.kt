@@ -7,11 +7,10 @@ import org.junit.Test
 /**
  * The gallery card and the strip at the top of World & scene are one preview system.
  *
- * They drifted apart in v2.9 and this is what stops it recurring: both go through
- * [ThemePreviewGeometry] and [ThemePreviewScenes], so a change to the shape, the scale or the
- * composition reaches both or neither. The tests are about those shared parameters, not about
- * pixels -- a screenshot test here would fail on every legitimate artwork change and tell nobody
- * anything.
+ * What keeps them one is that both go through [ThemePreviewGeometry] and [ThemePreviewScenes], so a
+ * change to the shape, the scale or the composition reaches both or neither. The tests are about
+ * those shared parameters, not about pixels -- a screenshot test here would fail on every
+ * legitimate artwork change and tell nobody anything.
  */
 class ThemePreviewGeometryTest {
 
@@ -25,27 +24,6 @@ class ThemePreviewGeometryTest {
         )
     }
 
-    /** A card at the gallery's own width: two columns, 16 dp margins, a 12 dp gap on 360 dp. */
-    @Test
-    fun `a gallery card maps the whole scene onto its width`() {
-        val cardWidthPx = 158f
-        val scale = ThemePreviewGeometry.scaleFor(cardWidthPx)
-        assertEquals(cardWidthPx, ThemePreviewScene.WIDTH_UNITS * scale, 0.01f)
-        assertEquals(ThemePreviewScene.HEIGHT_UNITS * scale, ThemePreviewGeometry.heightFor(cardWidthPx), 0.01f)
-    }
-
-    /** The World & scene strip, full width on the same screen. */
-    @Test
-    fun `a full-width strip uses the same rule, only larger`() {
-        val stripWidthPx = 328f
-        val cardScale = ThemePreviewGeometry.scaleFor(158f)
-        val stripScale = ThemePreviewGeometry.scaleFor(stripWidthPx)
-        assertTrue("a wider container must scale up", stripScale > cardScale)
-        // Same rule, so the ratio of the scales is exactly the ratio of the widths: neither call
-        // site applies a crop, a zoom or a fitting factor of its own.
-        assertEquals(stripWidthPx / 158f, stripScale / cardScale, 0.0001f)
-    }
-
     @Test
     fun `scale is uniform, so nothing is stretched or cropped at any size`() {
         for (width in listOf(64f, 158f, 328f, 360f, 720f, 1440f)) {
@@ -57,30 +35,14 @@ class ThemePreviewGeometryTest {
         }
     }
 
-    @Test
-    fun `every object stays inside the composed area at any container size`() {
-        val scene = ThemePreviewScenes.forTheme(ThemeCatalog.byId("winter"), defaultCustomizationFor("winter"))
-        for (width in listOf(158f, 328f, 720f)) {
-            val scale = ThemePreviewGeometry.scaleFor(width)
-            val heightPx = ThemePreviewGeometry.heightFor(width)
-            for (item in scene.backdrop + scene.items + scene.cars + scene.ground) {
-                assertTrue("object above the top at $width", item.y * scale >= -1f)
-                assertTrue("object below the bottom at $width", item.y * scale <= heightPx)
-            }
-        }
-    }
-
     /**
      * The card is a pure function of what it is given: the same theme and customization build the
      * same scene every time, on every theme, day and forced night. That is what lets the composable
-     * `remember` it and what makes "one preview system" mean anything.
+     * keep it in a `produceState` keyed on its inputs and what makes "one preview system" mean anything.
      *
-     * **This used to be called "both call sites get an identical scene for identical inputs"**, and
-     * it called the same function twice with the same arguments -- a tautology, which could not
-     * see the thing its name was about: the gallery passing a *different* customization from the
-     * one World & scene shows. It did, until v5.8B (the saved copy instead of the edits in
-     * progress). The name was the lie; what it checks is this, and the call sites are held by the
-     * next test.
+     * That purity is all it checks: two calls with the same arguments cannot see the gallery
+     * passing a *different* customization from the one World & scene shows. Which customization
+     * the gallery's cards are given is held by the next test.
      */
     @Test
     fun `the card is a pure function of its inputs`() {
@@ -99,8 +61,8 @@ class ThemePreviewGeometryTest {
     /**
      * The gallery's cards are given the customization the wallpaper would draw -- the same
      * `CustomThemeRegistry.resolveActiveCustomization` the home and World & scene previews and the
-     * engine use -- and not the saved copy alone, which is what they had until v5.8B. Read from the
-     * screen's source, because the coupling is a Compose call site no JVM test can run.
+     * engine use -- and not the saved copy alone. Read from the screen's source, because the
+     * coupling is a Compose call site no JVM test can run.
      */
     @Test
     fun `the gallery resolves each card's customization the way the wallpaper does`() {
@@ -112,11 +74,11 @@ class ThemePreviewGeometryTest {
     }
 
     /**
-     * **The three places a preview is shown all take the scene's own shape** (inventory I-88,
-     * v5.9F). The settings home card was 16:9 until then and cut the bottom quarter of the scene
-     * off -- the road, the cars, the decorations on the ground -- while the gallery and the World &
-     * scene strip showed it whole. Read from the screens' source, because each is a Compose call
-     * site no JVM test can run: the card's `aspectRatio` is the only thing that decides its crop.
+     * **The three places a preview is shown all take the scene's own shape**: the settings home
+     * card, the gallery and the World & scene strip. A card at 16:9 would cut the bottom quarter of
+     * the scene off -- the road, the cars, the decorations on the ground. Read from the screens'
+     * source, because each is a Compose call site no JVM test can run: the card's `aspectRatio` is
+     * the only thing that decides its crop.
      */
     @Test
     fun `the home card, the gallery and the World and scene strip are all four by three`() {

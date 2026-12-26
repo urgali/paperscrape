@@ -73,9 +73,8 @@ class SpriteVariantTest {
         for ((summer, winter) in seasonalHeadPairs) {
             assertNotEquals(
                 "$summer and $winter are pixel-identical, so a window occupant or a driver looks " +
-                    "the same in January as in July. This was a declared gap until the V2 asset " +
-                    "set drew the winter heads; reverting to one shared drawing is a regression, " +
-                    "not a deduplication.",
+                    "the same in January as in July: one shared drawing for the two seasons is a " +
+                    "regression, not a deduplication.",
                 digest(summer), digest(winter),
             )
         }
@@ -145,24 +144,5 @@ class SpriteVariantTest {
         return sha.digest().joinToString("") { "%02x".format(it) }
     }
 
-    private companion object {
-        /**
-         * Gradle runs unit tests with the module directory as the working directory, but that is
-         * a default rather than a guarantee, so walk up until the drawable directory is found
-         * instead of assuming a fixed depth.
-         */
-        val drawableDir: File by lazy {
-            var dir: File? = File(".").absoluteFile
-            while (dir != null) {
-                for (prefix in listOf("", "app/")) {
-                    val candidate = File(dir, "${prefix}src/main/res/drawable-nodpi")
-                    if (candidate.isDirectory) return@lazy candidate
-                }
-                dir = dir.parentFile
-            }
-            throw AssertionError(
-                "could not locate src/main/res/drawable-nodpi from ${File(".").absolutePath}",
-            )
-        }
-    }
+    private val drawableDir: File get() = TestFiles.drawableDir
 }

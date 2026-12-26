@@ -8,7 +8,7 @@ import org.junit.Test
 
 /**
  * [DayPhaseCache] always answers what [SunPositionCalculator.compute] answers, and allocates only
- * when the hour or the sun's times change (v5.10B).
+ * when the hour or the sun's times change.
  */
 class DayPhaseCacheTest {
 

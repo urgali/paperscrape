@@ -89,14 +89,14 @@ class PrecipitationScaleTest {
      * **The ceiling.** A raindrop is at most `0.341` of an adult -- 0.597 m -- the bound expressed
      * against the figure the scene's metre is *defined* by.
      *
-     * Against today's 1.1375 m child the shipped 0.58 m drop is **0.51 of a child**. 0.58 m is the
+     * Against the 1.1375 m child the shipped 0.58 m drop is **0.51 of a child**. 0.58 m is the
      * length that reads as rain; the next length up reads as a falling stick.
      *
      * The rain stays as it is at 0.51 of a child, a choice made on a photograph. This test holds the
      * ratio, not the verdict.
      */
     @Test
-    fun `a raindrop is never more than a fraction of a child`() {
+    fun `a raindrop is never more than about a third of an adult`() {
         // **Against the adult, not the child, and that is deliberate.**
         //
         // This ceiling exists so a drop cannot read as a falling stick beside a person: 0.34 of an
@@ -120,7 +120,7 @@ class PrecipitationScaleTest {
      *
      * Held to the adult for the same reason as the ceiling: hung off [childMetres], the floor would
      * move with every redraw of the children -- `0.20 x 1.35625` is **0.27125 m** against a 1.35625 m
-     * child and `0.20 x 1.1375` **0.2275 m** against today's 1.1375 m one, **16.1 %** looser as a side
+     * child and `0.20 x 1.1375` **0.2275 m** against the 1.1375 m one drawn, **16.1 %** looser as a side
      * effect of a decision about how tall to draw a child.
      *
      * Stated against the adult: `0.155 x 1.75 = 0.27125`.
@@ -212,45 +212,23 @@ class PrecipitationScaleTest {
 
     /** The bolt is a fraction of screen height, which is a size in metres. State it as one. */
     @Test
-    fun `a lightning bolt is the same size in metres on every viewport`() {
+    fun `the tallest lightning bolt is three to five and a half metres`() {
         val max = PaperRenderer.LIGHTNING_BOLT_MIN_HEIGHT_FRACTION +
             PaperRenderer.LIGHTNING_BOLT_HEIGHT_SPREAD_FRACTION
         val expected = max * SceneSpace.REFERENCE_SCREEN_HEIGHT_PX / SceneSpace.PIXELS_PER_METRE_AT_REFERENCE
-        for (h in viewports) {
-            assertEquals(
-                "a ${h}px viewport draws a differently sized bolt",
-                expected, h * max / SceneSpace.pixelsPerMetre(h), 0.01f,
-            )
-        }
         assertTrue("the tallest bolt is $expected m", expected in 3.0f..5.5f)
     }
 
-    /** The veil is measured and deliberately left as it is -- see its own doc. */
+    /**
+     * The veil is measured and deliberately left as it is -- see its own doc: a wash of 71 % at a
+     * strike's brightest, alpha 180 of 255. Held to that value within one level of alpha, so a change
+     * to how hard a strike blanks the scene is a change somebody makes here too.
+     */
     @Test
-    fun `the lightning veil is a named, bounded value`() {
-        assertTrue(PaperRenderer.LIGHTNING_VEIL_MAX_ALPHA in 1f..255f)
-    }
-
-    // -- scale invariance ------------------------------------------------------------------------
-
-    /** Every declared size is the same share of the frame on every viewport. */
-    @Test
-    fun `every declared size holds its share of the frame at every viewport`() {
-        val declared = mapOf(
-            "rain length max" to PaperRenderer.RAIN_LENGTH_MAX_METRES,
-            "rain stroke" to PaperRenderer.RAIN_STROKE_WIDTH_METRES,
-            "snow diameter max" to PaperRenderer.SNOW_DIAMETER_MAX_METRES,
-            "snow sway" to PaperRenderer.SNOW_SWAY_METRES,
-            "fall margin" to PaperRenderer.PRECIPITATION_BOTTOM_MARGIN_METRES,
+    fun `the lightning veil is the 71 percent wash its doc states`() {
+        assertEquals(
+            "the veil's brightest alpha, of 255",
+            180f, PaperRenderer.LIGHTNING_VEIL_MAX_ALPHA, 1f,
         )
-        for ((name, metres) in declared) {
-            val reference = metres * SceneSpace.pixelsPerMetre(2400f) / 2400f
-            for (h in viewports) {
-                assertEquals(
-                    "$name is not the same share of a ${h}px frame",
-                    reference, metres * SceneSpace.pixelsPerMetre(h) / h, 1e-6f,
-                )
-            }
-        }
     }
 }

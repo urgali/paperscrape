@@ -9,21 +9,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * **A new forecast may not redraw the sky between two frames** (v5.5B).
+ * **A new forecast may not redraw the sky between two frames.**
  *
- * The report, translated: waking the phone from deep sleep with Live Weather on, the clouds
- * "reset" -- a small jump, clouds vanishing or appearing from nothing, then everything smooth.
- * Measured on the BV6600: the Live Weather loop parks while the engine is invisible and re-enters
- * its body on `onVisibilityChanged(true)`, so an hourly refresh that fell due behind a dark screen
- * lands **on the frame the screen comes back**; the candidate pool then admits or drops every cloud
- * between the old cover and the new one in that single frame.
+ * Waking the phone from deep sleep with Live Weather on must not make the clouds jump. The Live
+ * Weather loop parks while the engine is invisible and re-enters its body on
+ * `onVisibilityChanged(true)`, so an hourly refresh that fell due behind a dark screen lands **on
+ * the frame the screen comes back**; without the fade the candidate pool would admit or drop every
+ * cloud between the old cover and the new one in that single frame.
  *
  * `CarNightCrossfadeTest` is the same rule for the road, and the shape of this test is deliberately
  * its shape: drive the scene through the change the user does not touch, read every frame back, and
  * require the change to be *spread out*. What differs is the measure. A car is a run of pixels on a
  * road and can be tracked; 41 heavily overlapping clouds are one silhouette, so what is measured is
- * how much of the band changed between consecutive frames — which is the quantity the report is
- * actually about.
+ * how much of the band changed between consecutive frames — which is what a jump of the clouds is.
  *
  * ### Why two assertions and not one
  *
@@ -35,9 +33,9 @@ import org.junit.Test
  *    crossing is still a whole cloud arriving in one frame, and with the per-candidate fade alone
  *    the whole margin of the sky dissolves at once.
  *  - [aSettledSkyIsUnchanged] is the other half of the bargain, and the one the goldens rest on:
- *    once the transition is over, the frames are **byte-identical** to the ones the same scene drew
- *    before the fade existed. A fade that left the sky permanently a hair off would pass the first
- *    assertion and be a worse bug than the one being fixed.
+ *    once the transition is over, the frames are **byte-identical** to the ones of the same scene
+ *    handed the new cover outright. A fade that left the sky permanently a hair off would pass the
+ *    first assertion and be a worse bug than a jump.
  *
  * ### The budget, and where it comes from
  *
@@ -87,9 +85,10 @@ class CloudCoverCrossfadeTest {
             )
         }
 
-        fun frame() {
+        /** One frame on: on the bitmap, or on [on]. */
+        fun frame(on: SceneCanvas = target) {
             clock += FRAME_SECONDS
-            renderer.draw(target, GoldenScene.day(), clock, FRAME_SECONDS)
+            renderer.draw(on, GoldenScene.day(), clock, FRAME_SECONDS)
         }
 
         /** The cloud band's pixels, as ARGB, for the row range the band can occupy. */
@@ -194,8 +193,8 @@ class CloudCoverCrossfadeTest {
         // layer has already been told to place nothing, which is its own way of losing a fade.
         for ((from, to) in listOf(COVER_FROM to COVER_TO, COVER_FROM to COVER_CLEAR)) {
             val (worst, worstFrame) = worstTransitionChurn(from, to)
-            // Printed on every run, pass or fail, because these are the numbers a release has to
-            // report and a number that only appears in a failure is a number nobody re-measures.
+            // Printed on every run, pass or fail: a number that only appears in a failure is a number
+            // nobody re-measures.
             android.util.Log.i(
                 LOG_TAG,
                 "CLOUD-CROSSFADE $from -> $to: worst single-frame churn $worst px " +
@@ -214,19 +213,23 @@ class CloudCoverCrossfadeTest {
     fun aSettledSkyIsUnchanged() {
         // Two skies, same cover, one of which got there by easing from somewhere else. Once both
         // are settled they must agree pixel for pixel: the ease is a transient, not a new steady
-        // state, which is what lets the 33 goldens stand untouched.
+        // state, which is what lets the goldens stand.
         // The two run the **same number of frames**, so their scene clocks agree to the bit and
         // every cloud that survives is in the same place in both; the only thing being compared is
-        // how they got to this cover.
+        // how they got to this cover. Only each sky's last frame is drawn on its bitmap, both on a
+        // fresh one, so what lies under the two is the same; the frames before are drawn on
+        // [SceneGolden.BlankTarget], which leaves each renderer as its bitmap would.
         val direct = Sky()
         direct.cover(COVER_TO)
-        repeat(WARM_UP_FRAMES + TRANSITION_FRAMES) { direct.frame() }
+        repeat(WARM_UP_FRAMES + TRANSITION_FRAMES - 1) { direct.frame(SceneGolden.BlankTarget) }
+        direct.frame()
 
         val eased = Sky()
         eased.cover(COVER_FROM)
-        repeat(WARM_UP_FRAMES) { eased.frame() }
+        repeat(WARM_UP_FRAMES) { eased.frame(SceneGolden.BlankTarget) }
         eased.cover(COVER_TO)
-        repeat(TRANSITION_FRAMES) { eased.frame() }
+        repeat(TRANSITION_FRAMES - 1) { eased.frame(SceneGolden.BlankTarget) }
+        eased.frame()
 
         assertEquals(
             "a sky that eased into $COVER_TO is not the sky that was handed $COVER_TO outright, " +
@@ -252,16 +255,16 @@ class CloudCoverCrossfadeTest {
         const val LOG_TAG = "CloudCoverCrossfade"
 
         /**
-         * The two covers. Milan's own step on the day the defect was reproduced -- 0.87 at 12:06
-         * and 0.42 an hour later -- so the test exercises the size of change the provider really
-         * makes rather than an extreme chosen to be easy to catch.
+         * The two covers: an hourly step of Milan's forecast -- 0.87 at 12:06 and 0.42 an hour
+         * later -- so the test exercises the size of change the provider really makes rather than
+         * an extreme chosen to be easy to catch.
          */
         const val COVER_FROM = 0.87f
         const val COVER_TO = 0.42f
 
         /**
-         * The forecast reporting a clear sky, which is a state Milan itself reached later the same
-         * afternoon (5 % at 16:00). It is the transition that ends with no cloud layer at all.
+         * The forecast reporting a clear sky (Milan's read 5 % at 16:00 the same afternoon): the
+         * transition that ends with no cloud layer at all.
          */
         const val COVER_CLEAR = 0f
 
@@ -271,7 +274,6 @@ class CloudCoverCrossfadeTest {
 
         /** Enough frames that the first-observation snap is well behind us. */
         const val WARM_UP_FRAMES = 15
-
 
         /**
          * Frames the transition is watched over.
@@ -290,8 +292,8 @@ class CloudCoverCrossfadeTest {
          * A floor taken over 20 frames against a maximum taken over 330 is not a floor, it is a
          * shorter lottery: a rare event that a settled sky produces once every few hundred frames
          * lands in the second sample and not the first, and gets attributed to the change under
-         * test. Measured here: at 20 frames the floor read 0 and the transition's own rare frames
-         * looked like a defect.
+         * test: at 20 frames the floor reads 0 and the transition's own rare frames look like a
+         * defect.
          */
         const val SETTLED_FRAMES = TRANSITION_FRAMES
 
@@ -329,9 +331,8 @@ class CloudCoverCrossfadeTest {
          *
          * | what | worst single-frame churn |
          * |---|---|
-         * | as shipped (both eases off) | **4 940 px**, on the very first frame after the change |
+         * | both eases off | **4 940 px**, on the very first frame after the change |
          * | with both eases | **6 px** |
-         * | one cloud alone, i.e. the ease removed one at a time | (see the mutation register) |
          *
          * Placed well above the second and well below the first. It is not a tolerance on the
          * scene: it is the size of the smallest event this test has to reject, which is one cloud

@@ -13,13 +13,15 @@ PaperScrape replaces your home screen background with a small landscape that kee
 moving on its own.
 
 - **A live wallpaper**, not a static image. Hills, a lake, a village and a road, drawn
-  every frame; under the road the town seen again, nearer and with room between: houses, trees, the shops and the public
+  every frame; under the road the other side of the same town, nearer and with room between: houses, trees, the shops and the public
   buildings, decorations and people walking, on several levels as the street above the road is -- what stands farther
   back higher and smaller.
-- **A new scene every day.** On a new date, the first time the screen shows the wallpaper -- never while you look at it --
-  the sky, the mountains and their villages, the street, its people and their clothes, who is at the windows and the
-  decorations change, keeping the theme's colours; the gallery card changes with it. Each built-in theme has thirty
-  streets, one a day; a random theme makes a new one in each new month, the first time it is seen.
+- **A scene without end.** As the wallpaper scrolls the scene keeps changing: every two screens the street, its houses,
+  shops and public buildings, the trees, the decorations, the town under the road, the hills, the mountains and their
+  villages are new, in the theme's colours, and on the twelve built-in themes no two screens alike; scroll back with a
+  finger and the same comes back. When it does not scroll the scene stays where it is, day after day (people, cars, clouds
+  and the hour go on); it starts again where it was, with the same buildings, after a restart, an update or another theme. The
+  gallery card shows where the scene is.
 - **Paper grain.** A crinkled paper laid over the whole scene, which scrolls with the street and leaves the colours as
   they are on average; a switch on the World & scene page, on as the app ships.
 - **A day that follows yours.** The sun and moon move with your device clock, and the
@@ -51,10 +53,10 @@ moving on its own.
   houses' page): the towers and offices on the skyline; among the houses, the shops — the restaurant,
   the bar and a shop — and the public buildings — the school, a fire station, a police station and a hospital.
   Each of the twelve themes has all seven buildings among the houses, in five places every two screens, about three on a
-  screen: each time a place comes on the screen one of the seven is chosen at random for it, never one already on the
+  screen: the first time a place comes on the screen one of the seven is chosen at random for it, never one already on the
   screen, and each house takes one of the shapes of its size the same way, a shape not on the screen while one is free (where
   more houses of a size are on the screen than it has shapes, two can match); nothing changes while you see it, so coming
-  back to the home screen finds the same ones, and scrolling back finds new ones. A small village, each house its own and a church among three houses or more, can be turned on on every mountain, set into
+  back to the home screen finds the same ones, and so does scrolling back or starting the phone again. A small village, each house its own and a church among three houses or more, can be turned on on every mountain, set into
   its slope. The trees are of three kinds -- oaks, drops and poplars, each cut from one paper -- turned either way, the
   mountains round, in two tones of paper over their shadow, and the clouds cut as the sun and the moon are. (The umbrellas people carry follow the rain and have no switch
   of their own.) A switch reads on only while what it promises happens: one that can do nothing -- at an amount where
@@ -334,8 +336,10 @@ regenerated sprite is a deliberate copy.
 ## Release
 
 Releases are built by GitHub Actions (`.github/workflows/android-build.yml`), not
-locally. Pushing a tag builds and publishes the APK to a GitHub Release; release signing
-uses secrets held in the repository settings and never present in the source tree.
+locally. Every push and pull request runs three checks side by side -- lint, the unit tests (in
+four processes on GitHub's runner) and the debug build; pushing a tag also builds and publishes
+the APK to a GitHub Release, once all three have passed. Release signing uses secrets held in
+the repository settings and never present in the source tree.
 
 Tags are `vMAJOR.MINOR` and must equal `versionName` in `app/build.gradle.kts`; the
 workflow checks that before it builds anything. `versionCode` is Android's own install

@@ -56,17 +56,8 @@ class PalmsOnEveryThemeTest {
             val c = defaultCustomizationFor(theme.id)
             assertFalse("${theme.id} shows the switch on out of the box", c.palmsShown(layoutPlantsPalms = false))
             val layout = SceneObjectCatalog.layoutFor(theme.id, theme.accentColor)
-            assertFalse("${theme.id} draws a palm out of the box", drawn(layout, c).any { it.type == SceneObjectType.PALM_TREE })
-        }
-    }
-
-    @Test
-    fun `a true the app wrote before v5_10 plants nothing`() {
-        for (theme in palmless) {
-            val written = defaultCustomizationFor(theme.id).copy(palmsEnabled = true, palmsInsteadOfTrees = false)
-            val layout = SceneObjectCatalog.layoutFor(theme.id, theme.accentColor)
-            assertFalse(written.palmsShown(layoutPlantsPalms = false))
-            assertEquals("${theme.id}: an old true changed the scene", layout.staticObjects, drawn(layout, written))
+            assertEquals("${theme.id}: the scene out of the box is its street, no palm in it", layout.staticObjects, drawn(layout, c))
+            assertFalse("${theme.id} plants a palm", layout.staticObjects.any { it.type == SceneObjectType.PALM_TREE })
         }
     }
 
@@ -138,8 +129,6 @@ class PalmsOnEveryThemeTest {
                 "$id card kept a broadleaf canopy",
                 on.contains(R.drawable.tree_canopy_oak) || on.contains(R.drawable.tree_canopy_drop),
             )
-            // An old true is not the switch on the card either.
-            assertEquals(off.items, ThemePreviewScenes.forTheme(theme, base.copy(palmsEnabled = true)).items)
         }
     }
 

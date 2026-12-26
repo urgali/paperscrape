@@ -1,18 +1,11 @@
 package com.paperscrape.livewallpaper.engine
 
 /**
- * The sky's two colours at a moment of the day: the one rule both the wallpaper and the gallery
- * card paint their sky with.
+ * The sky's two colours at a moment of the day: the one rule both the wallpaper (`PaperRenderer.drawSky`) and the
+ * gallery card paint their sky with, from the six sky colours of the customization they draw and the `dayBlend` and
+ * `progress` of `SunPositionCalculator.DayPhase` for the moment they show.
  *
- * `PaperRenderer.drawSky` computed these inline and `ThemePreviewScenes` computed its own from the
- * theme's old `skyDay`/`skyDusk`/`skyNight` arrays, which the wallpaper stopped reading when the
- * six editable colours arrived. The two had drifted to the point where Sunset's card was coral at
- * the top and the wallpaper never is, at any hour, and a sky colour the user edited never reached
- * the card at all. Both now call this, with the customization they draw and the [dayBlend] and
- * [progress] of `SunPositionCalculator.DayPhase` for the moment they show.
- *
- * Built on [SceneColour.blendArgb], which is `ColorUtils.blendARGB` cast for cast
- * (`SceneColourBlendTest`), so moving the arithmetic here moves no pixel of the wallpaper.
+ * Built on [SceneColour.blendArgb], which is `ColorUtils.blendARGB` cast for cast (`SceneColourBlendTest`).
  */
 internal object SkyGradient {
 

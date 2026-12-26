@@ -1,7 +1,6 @@
 package com.paperscrape.livewallpaper.engine
 
 import android.graphics.BitmapFactory
-import android.graphics.Paint
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.paperscrape.livewallpaper.R
@@ -9,20 +8,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import kotlin.math.cos
 import kotlin.math.sign
-import kotlin.math.sin
 
 /**
- * **Every occupant looks the way their vehicle is going** (v5.9B, inventory row I-42).
+ * **Every occupant looks the way their vehicle is going.**
  *
  * The seated artwork is drawn three-quarter with the hair toward -x,
- * so the face looks toward +x of its canvas, and +x in a vehicle's local frame is its rear. Every
- * occupant of every car rode facing the boot, in both directions equally, until v4.25 mirrored the
- * bust (`SceneObjectRenderer.drawSeatedOccupant`, `scale(-scale, scale)`). What guarded that line
- * afterwards was one pillar-clearance test that failed by accident, and **nothing
- * that asserted which way a person is looking**. On a cabin with symmetric clearance the reversal
- * would have been invisible to every test and every golden.
+ * so the face looks toward +x of its canvas, and +x in a vehicle's local frame is its rear. Drawn
+ * as it is, every occupant would ride facing the boot, in both directions equally: the bust is
+ * mirrored (`SceneObjectRenderer.drawSeatedOccupant`, `scale(-scale, scale)`). On a cabin with
+ * symmetric clearance the reversal would be invisible to every other test and every golden.
  *
  * This asserts it end to end, from the three things that decide it and nothing else:
  *
@@ -32,7 +27,7 @@ import kotlin.math.sin
  * - **which way the bust is blitted**, read off the transform in force when the renderer draws it,
  *   recorded through a `SceneCanvas` that keeps the matrix.
  *
- * Reversing v4.25's mirror turns every one of the eight vehicles below red.
+ * Taking the mirror away turns every one of the eight runs below red: four vehicle types, each way.
  */
 @RunWith(AndroidJUnit4::class)
 class OccupantFacingTest {
@@ -55,9 +50,7 @@ class OccupantFacingTest {
                     assertEquals("$label: an occupant looks the other way from the one the vehicle is going", seen.travel, s * artFacing)
                 }
             }
-            // The renderer draws the direction it is asked for. `VehicleOccupantAbCapture` carried
-            // this as its one assertion (its harness had hardcoded `reverse = true`) until
-            // v5.9C removed the capture; here it is read off the real renderer's own frames.
+            // The renderer draws the direction it is asked for, read off its own frames.
             assertEquals("$type: forward and reverse travel the same way, so the flag is ignored", -travels[0], travels[1])
         }
     }
@@ -109,7 +102,8 @@ class OccupantFacingTest {
                 ),
             ),
         )
-        val renderer = SceneObjectRenderer(layout, customization, context, "sunset")
+        // The deck dealt to this one car, or the renderer would draw the first card of the suite's fixed deck whatever the type.
+        val renderer = OneCarDeck.around(layout) { SceneObjectRenderer(layout, customization, context, "sunset") }
         val first = MatrixRecorder()
         renderer.draw(first, GroundGeometry(0f, 1080f), dayBlend = 1f, elapsedSeconds = SceneTime(120.0), screenWidth = 1080f, screenHeight = 2400f)
         renderer.update(1f)
@@ -128,54 +122,11 @@ class OccupantFacingTest {
     private class Blit(val res: Int, val x: Float, val scaleX: Float)
 
     /** Keeps the affine transform the renderer builds, and records each sprite with it. */
-    private class MatrixRecorder : SceneCanvas {
+    private class MatrixRecorder : TransformRecorder() {
         val blits = mutableListOf<Blit>()
-        private var m = floatArrayOf(1f, 0f, 0f, 1f, 0f, 0f) // a, b, c, d, tx, ty
-        private val stack = ArrayDeque<FloatArray>()
-        override fun save() { stack.addLast(m.copyOf()) }
-        override fun restore() { m = stack.removeLast() }
-        override fun translate(dx: Float, dy: Float) {
-            m[4] += m[0] * dx + m[2] * dy
-            m[5] += m[1] * dx + m[3] * dy
-        }
-        override fun scale(sx: Float, sy: Float) {
-            m[0] *= sx; m[1] *= sx; m[2] *= sy; m[3] *= sy
-        }
-        override fun rotate(degrees: Float) {
-            val r = Math.toRadians(degrees.toDouble())
-            val cs = cos(r).toFloat(); val sn = sin(r).toFloat()
-            val a = m[0] * cs + m[2] * sn; val b = m[1] * cs + m[3] * sn
-            val c = -m[0] * sn + m[2] * cs; val d = -m[1] * sn + m[3] * cs
-            m[0] = a; m[1] = b; m[2] = c; m[3] = d
-        }
-        // A sprite cut to a box (v5.12, a person walking out of a window) is recorded as the blit it is.
-        override fun drawSpriteClipped(
-            resId: Int,
-            source: SpriteSource,
-            left: Float,
-            top: Float,
-            tintColor: Int,
-            alpha: Int,
-            additive: Boolean,
-            clipLeft: Float,
-            clipTop: Float,
-            clipRight: Float,
-            clipBottom: Float,
-        ) = drawSprite(resId, source, left, top, tintColor, alpha, additive)
-
         override fun drawSprite(resId: Int, source: SpriteSource, left: Float, top: Float, tintColor: Int, alpha: Int, additive: Boolean) {
             blits += Blit(resId, m[0] * left + m[2] * top + m[4], m[0])
         }
-        override fun drawRect(left: Float, top: Float, right: Float, bottom: Float, paint: Paint) = Unit
-        override fun drawLine(startX: Float, startY: Float, stopX: Float, stopY: Float, paint: Paint) = Unit
-        override fun drawCircle(cx: Float, cy: Float, radius: Float, paint: Paint) = Unit
-        override fun drawDisc(resId: Int, source: SpriteSource, cx: Float, cy: Float, radius: Float, colour: Int, alpha: Int) = Unit
-        override fun drawOval(left: Float, top: Float, right: Float, bottom: Float, paint: Paint) = Unit
-        override fun drawWedge(cx: Float, cy: Float, radius: Float, startAngle: Float, sweepAngle: Float, paint: Paint) = Unit
-        override fun drawShape(shape: SceneShape, paint: Paint) = Unit
-        override fun drawVerticalGradientShape(shape: SceneShape, gradientTopY: Float, gradientBottomY: Float, topColor: Int, bottomColor: Int, alpha: Int) = Unit
-        override fun drawVerticalGradientRect(left: Float, top: Float, right: Float, bottom: Float, topColor: Int, bottomColor: Int) = Unit
-        override fun drawRadialGlow(cx: Float, cy: Float, radius: Float, color: Int, centerAlpha: Int) = Unit
     }
 
     private companion object {

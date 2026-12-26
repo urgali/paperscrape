@@ -62,13 +62,15 @@ import com.paperscrape.livewallpaper.prefs.parseThemeShare
 import com.paperscrape.livewallpaper.prefs.ThemeShare
 import com.paperscrape.livewallpaper.prefs.ThemeParseResult
 import com.paperscrape.livewallpaper.prefs.ThemeImportError
+import com.paperscrape.livewallpaper.prefs.AppBackup
 import com.paperscrape.livewallpaper.prefs.BoundedImport
 import com.paperscrape.livewallpaper.BuildConfig
 import androidx.compose.ui.platform.LocalContext
 import com.paperscrape.livewallpaper.ui.icons.outlined.FileOpen
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
-import android.net.Uri
+import com.paperscrape.livewallpaper.prefs.WholeFileExport
+import kotlinx.coroutines.NonCancellable
 
 /**
  * Every theme, built-in and saved, as a grid of previews, reached from the home screen's Theme row.
@@ -82,6 +84,8 @@ import android.net.Uri
 internal fun ThemeGalleryScreen(
     settings: WallpaperSettings,
     customThemeData: CustomThemeData,
+    /** The theme picked by hand, whatever the calendar shows. */
+    pickedThemeId: String,
     effectiveThemeId: String,
     calendarThemeId: String?,
     prefs: WallpaperPrefs,
@@ -96,7 +100,7 @@ internal fun ThemeGalleryScreen(
     var confirmReplace by remember { mutableStateOf<PendingReplace?>(null) }
     // (themeId, displayName) of the theme the user asked to export, held until the file is chosen.
     var exportTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
-    var pendingThemeImport by remember { mutableStateOf<Pair<Uri, ThemeShare>?>(null) }
+    var pendingThemeImport by remember { mutableStateOf<ThemeShare?>(null) }
     var themeMessage by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     /**
@@ -122,8 +126,9 @@ internal fun ThemeGalleryScreen(
             themeMessage = runCatching {
                 val (id, name) = target
                 // Package what this theme looks like *now*, resolved the way the wallpaper resolves
-                // it, so the file is the theme the user is actually looking at.
-                val look = CustomThemeRegistry.resolveActiveCustomization(
+                // it, so the file is the theme the user is actually looking at. As stored, not resolved: a night colour
+                // of the user's kept under *Day sets night* goes with it.
+                val look = CustomThemeRegistry.activeCustomizationAsStored(
                     id, settings.pendingCustomization, settings.pendingCustomizationThemeId,
                     settings.themeCustomizations,
                 )
@@ -132,8 +137,7 @@ internal fun ThemeGalleryScreen(
                     val text = ThemeShare
                         .of(id, name, look, BuildConfig.VERSION_NAME, System.currentTimeMillis())
                         .toJsonString()
-                    context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) }
-                        ?: error("could not open the chosen file for writing")
+                    WholeFileExport.write(context, uri, text)
                 }
                 "Theme exported. The file contains only the look -- no settings, no location, no API keys."
             }.getOrElse { "Could not export the theme: ${it.message}" }
@@ -148,7 +152,7 @@ internal fun ThemeGalleryScreen(
             // Bounded (BoundedImport), and read and parsed off the main thread: a file on Drive is downloaded inside the read.
             val parsed = withContext(Dispatchers.IO) { parseThemeShare(BoundedImport.readText(context, uri)) }
             when (parsed) {
-                is ThemeParseResult.Ok -> pendingThemeImport = uri to parsed.share
+                is ThemeParseResult.Ok -> pendingThemeImport = parsed.share
                 is ThemeParseResult.Failed -> themeMessage = describeTheme(parsed.error)
             }
         }
@@ -185,7 +189,7 @@ internal fun ThemeGalleryScreen(
             ThemeCard(
                 theme = overrideEntry?.theme ?: builtin,
                 customization = cardCustomization(builtin.id),
-                selected = settings.themeId == builtin.id,
+                selected = pickedThemeId == builtin.id,
                 showingToday = effectiveThemeId == builtin.id,
                 isCustomized = overrideEntry != null,
                 onSelect = { pick(builtin.id) },
@@ -194,16 +198,16 @@ internal fun ThemeGalleryScreen(
                         targetId = builtin.id,
                         targetName = overrideEntry?.name ?: builtin.displayName,
                         targetIsBuiltIn = true,
-                    ) {
+                    ) { showingId, now ->
                         customThemeStore.setOverride(
                             builtin.id,
                             snapshotEntry(
                                 builtin.id,
                                 ThemeCatalog.byId(builtin.id).displayName,
-                                effectiveThemeId,
-                                settings.pendingCustomization,
-                                settings.pendingCustomizationThemeId,
-                                settings.themeCustomizations,
+                                showingId,
+                                now.pendingCustomization,
+                                now.pendingCustomizationThemeId,
+                                now.themeCustomizations,
                             ),
                         )
                     }
@@ -234,20 +238,20 @@ internal fun ThemeGalleryScreen(
                 ThemeCard(
                     theme = entry.theme,
                     customization = cardCustomization(entry.id),
-                    selected = settings.themeId == entry.id,
+                    selected = pickedThemeId == entry.id,
                     showingToday = effectiveThemeId == entry.id,
                     isCustomized = false,
                     onSelect = { pick(entry.id) },
                     onReplaceWithCurrent = {
-                        confirmReplace = PendingReplace(targetId = entry.id, targetName = entry.name, targetIsBuiltIn = false) {
+                        confirmReplace = PendingReplace(targetId = entry.id, targetName = entry.name, targetIsBuiltIn = false) { showingId, now ->
                             customThemeStore.upsertCustomTheme(
                                 snapshotEntry(
                                     entry.id,
                                     entry.name,
-                                    effectiveThemeId,
-                                    settings.pendingCustomization,
-                                    settings.pendingCustomizationThemeId,
-                                    settings.themeCustomizations,
+                                    showingId,
+                                    now.pendingCustomization,
+                                    now.pendingCustomizationThemeId,
+                                    now.themeCustomizations,
                                 ),
                             )
                         }
@@ -300,7 +304,7 @@ internal fun ThemeGalleryScreen(
         )
     }
 
-    pendingThemeImport?.let { (_, share) ->
+    pendingThemeImport?.let { share ->
         AlertDialog(
             onDismissRequest = { pendingThemeImport = null },
             title = { Text("Import this theme?") },
@@ -376,7 +380,7 @@ internal fun ThemeGalleryScreen(
                         replaceWithCurrent(
                             targetId = pending.targetId,
                             showingId = effectiveThemeId,
-                            writeSavedVersion = pending.replace,
+                            writeSavedVersion = { pending.replace(effectiveThemeId, settings) },
                             clearEdits = { prefs.resetAllCategories(it) },
                         )
                     }
@@ -394,7 +398,10 @@ internal fun ThemeGalleryScreen(
             text = { Text("\"${entry.name}\" will be permanently deleted. This can't be undone.") },
             confirmButton = {
                 TextButton(onClick = {
-                    scope.launch { customThemeStore.deleteCustomTheme(entry.id) }
+                    scope.launch {
+                        val saved = if (customThemeData.unreadable.isEmpty()) customThemeData.customThemes.map { it.id }.toSet() else null
+                        deleteSavedTheme(entry.id, forget = { prefs.forgetSavedTheme(it, saved) }, delete = { customThemeStore.deleteCustomTheme(it) })
+                    }
                     confirmDelete = null
                 }) { Text("Delete") }
             },
@@ -403,16 +410,19 @@ internal fun ThemeGalleryScreen(
     }
 }
 
-/** A "Replace with current" asked about and not answered yet: the card's theme, and the write. */
+/**
+ * A "Replace with current" asked about and not answered yet: the card's theme, and the write, given the theme showing and
+ * the settings when it is answered -- the ones the question names, also when the calendar changed the theme meanwhile.
+ */
 private class PendingReplace(
     val targetId: String,
     val targetName: String,
     val targetIsBuiltIn: Boolean,
-    val replace: suspend () -> Unit,
+    val replace: suspend (showingId: String, now: WallpaperSettings) -> Unit,
 )
 
 /**
- * The gallery's "Reset to default" for a built-in theme (`DESIGN_NOTES.md` §12, decision 42): the saved version
+ * The gallery's "Reset to default" for a built-in theme (decision 42): the saved version
  * ([clearSavedVersion], `CustomThemeStore.clearOverride`) **and** the edits made to the theme in the
  * menus ([clearEdits], `WallpaperPrefs.resetAllCategories`, the call World & scene's reset makes), so
  * what the theme resolves to is its default. `ResetsDoWhatTheySayTest` resolves it on the app's own store.
@@ -441,6 +451,17 @@ internal suspend fun replaceWithCurrent(
     writeSavedVersion()
     if (targetId != showingId) clearEdits(targetId)
 }
+
+/**
+ * The gallery's "Delete": what the settings hold of the theme first ([forget], `WallpaperPrefs.forgetSavedTheme`: the
+ * choice, which passes to Sunset, and its edits), then the theme ([delete], `CustomThemeStore.deleteCustomTheme`). Two
+ * stores, one act: once begun, leaving the page does not stop it halfway.
+ */
+internal suspend fun deleteSavedTheme(id: String, forget: suspend (String) -> Unit, delete: suspend (String) -> Unit) =
+    withContext(NonCancellable) {
+        forget(id)
+        delete(id)
+    }
 
 /** Two items a row in plain Rows, not a LazyVerticalGrid, so it can sit in a scrolling Column; the themes are tens at most. */
 @Composable
@@ -478,7 +499,7 @@ private fun ThemeCard(
     onRename: (() -> Unit)?,
     onDelete: (() -> Unit)?,
     /** Packages this theme as a file somebody else can import. Every theme can be exported. */
-    onExport: (() -> Unit)? = null,
+    onExport: () -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -545,12 +566,10 @@ private fun ThemeCard(
                             onClick = { menuExpanded = false; onReset() },
                         )
                     }
-                    if (onExport != null) {
-                        DropdownMenuItem(
-                            text = { Text("Export theme") },
-                            onClick = { menuExpanded = false; onExport() },
-                        )
-                    }
+                    DropdownMenuItem(
+                        text = { Text("Export theme") },
+                        onClick = { menuExpanded = false; onExport() },
+                    )
                     if (onRename != null) {
                         DropdownMenuItem(
                             text = { Text("Rename") },
@@ -616,8 +635,9 @@ internal fun snapshotEntry(
 ): CustomThemeEntry {
     val theme = ThemeCatalog.byId(sourceThemeId).copy(id = targetId, displayName = targetName)
     val rawLayout = SceneObjectCatalog.layoutFor(sourceThemeId, theme.accentColor)
-    // What is live for sourceThemeId now (amounts, switches, colours), so the saved theme looks as it does on screen.
-    val activeCustomization = CustomThemeRegistry.resolveActiveCustomization(
+    // What is live for sourceThemeId now (amounts, switches, colours), so the saved theme looks as it does on screen; as
+    // stored, so a night colour of the user's kept under *Day sets night* is saved too.
+    val activeCustomization = CustomThemeRegistry.activeCustomizationAsStored(
         themeId = sourceThemeId,
         pendingCustomization = pendingCustomization,
         pendingThemeId = pendingCustomizationThemeId,
@@ -626,15 +646,15 @@ internal fun snapshotEntry(
     val layout = SceneObjectLayout(
         // **Every candidate is saved, standing or not**, as the cars are, with the rule the source layout is thinned by:
         // the saved switches and amounts decide what stands, so the saved theme looks as it did on screen and every
-        // switch and slider reaches every candidate (`DESIGN_NOTES.md` §12, decision 102). By the seasonal decorations'
+        // switch and slider reaches every candidate (decision 102). By the seasonal decorations'
         // candidates the catalogue finds the theme they were dealt for (decision 89).
         staticObjects = rawLayout.staticObjects,
         densityScheme = rawLayout.densityScheme,
         // **The cars are saved whole, not filtered**: the road is terrain (`SceneObjectRenderer.drawsRoad` needs
         // `layout.cars.isNotEmpty()`, and the lane pair comes from the whole list, `SceneSpace.roadEdgeMarginFraction`),
         // so a list thinned at save would lose the road for good, at 10 % or with Cars off. The saved theme still shows
-        // the same traffic: `keptCars` applies `activeCustomization` to the full list at render time
-        // (`SavedThemeCarLayoutTest`).
+        // the same traffic: the renderer applies the saved switches and amounts to the full list as it draws
+        // (`CarSelection.isKept` per car; `SavedThemeCarLayoutTest`).
         cars = rawLayout.cars,
         // A place the loader moved on a saved street is saved where that theme stored it: the copy keeps its
         // buildings' colours and people, and its next load moves the place the same way.
@@ -653,7 +673,7 @@ internal fun describeTheme(error: ThemeImportError): String = when (error) {
     ThemeImportError.NotJson ->
         "That file is not a PaperScrape theme -- it could not be read at all. Nothing changed."
     is ThemeImportError.WrongKind ->
-        if (error.found == "paperscrape-app-backup") {
+        if (error.found == AppBackup.DOCUMENT_KIND) {
             "That is a whole-app backup, not a single theme. Restore it from Advanced & about " +
                 "instead. Nothing changed."
         } else {

@@ -12,8 +12,8 @@ import org.junit.Test
  *
  * ### Why it can only be an addition
  *
- * A saved theme stores what was **standing** when it was saved (`snapshotEntry` filters the
- * layout through `keepCandidate`), so a pre-v5.6 street holds a restaurant at 0.4444, a bar at
+ * An older release saved only what was **standing** (its `snapshotEntry` filtered the layout by what
+ * the theme kept; today every candidate is saved), so a pre-v5.6 street holds a restaurant at 0.4444, a bar at
  * 0.7111 and the towers its density kept -- nothing in the school's third, and no tower the user
  * cannot see. Making one of them the school would take a building off the user's skyline to put
  * it on their street. So the migration adds one ([SceneObjectCatalog.missingSchoolFor]), and the
@@ -84,7 +84,7 @@ class SavedThemeSchoolMigrationTest {
     fun `a street that already has its school is left exactly as it was`() {
         for (themeId in themes) {
             val c = defaultCustomizationFor(themeId)
-            // As a theme is saved: without the scarecrows, which the catalogue lays again at the load (v5.16).
+            // As a theme is saved: without the scarecrows, which the catalogue lays again at the load.
             val street = SceneObjectCatalog.layoutFor(themeId, 0xFF8899AA.toInt()).asSaved().staticObjects.filter { c.keepCandidate(it) }
             assertEquals("$themeId: a v5.6 street was changed", street, loaded(savedAtFour(street)))
         }

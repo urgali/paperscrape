@@ -12,11 +12,11 @@ import org.junit.runner.RunWith
 /**
  * **What the water actually costs per frame, counted rather than estimated.**
  *
- * The v4.25 band was three screen-wide copies of: one fill, six drifting tone bands, four ripple
- * lines and five sparkles — **16 primitives a copy, 48 a frame**, at every scroll position,
- * arithmetic anyone can check against the removed `drawLakeBand`.
+ * The bound, **48 primitives a frame**, is what a band of three screen-wide copies of one fill, six
+ * drifting tone bands, four ripple lines and five sparkles (16 a copy) costs at every scroll
+ * position; the mirror must stay under it.
  *
- * v4.26's mirror is one gradient rect and five sparkles a copy; the waterline, the reflected glow
+ * The mirror is one gradient rect and five sparkles a copy; the waterline, the reflected glow
  * and the light's path are drawn once each outside the tile loop because none of them varies along
  * the scroll; and the copy that has scrolled entirely off the left edge is skipped. This scene sits
  * at a wrap of exactly zero, which is the **worst** case for the cull — all three copies are kept
@@ -136,12 +136,12 @@ class LakeDrawCallTest {
     )
 
     /**
-     * The water's own per-frame primitive count, measured, and logged so the report can quote it.
+     * The water's own per-frame primitive count, measured, and logged under the `LAKECOST` tag.
      *
      * The assertion is deliberately loose in the direction that matters: it fails if the surface
-     * ever costs as much as the band it replaced. Pinning the exact number would make this a
-     * change-detector rather than a claim — the number that matters is in the log line and in the
-     * report, and it moves legitimately with the scroll position.
+     * ever costs as much as the 48 primitives a band of the class's KDoc would cost. Pinning the
+     * exact number would make this a change-detector rather than a claim — the number that matters
+     * is in the log line, and it moves legitimately with the scroll position.
      */
     @Test
     fun theMirrorCostsLessPerFrameThanTheBandItReplaced() {
@@ -151,11 +151,11 @@ class LakeDrawCallTest {
         android.util.Log.i(
             "LAKECOST",
             "water surface: $cost primitives per frame (frame with=$with without=$without); " +
-                "the v4.25 band was 48",
+                "a band tiled in three copies costs 48",
         )
         assertTrue("the water has to cost something: $cost", cost > 0)
         assertTrue(
-            "the mirror costs $cost primitives per frame against the 48 the v4.25 band cost. If " +
+            "the mirror costs $cost primitives per frame against the 48 a band tiled in three copies costs. If " +
                 "this has stopped being a saving, the tile cull or the un-tiled waterline has " +
                 "been undone",
             cost < 48,

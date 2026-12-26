@@ -315,7 +315,7 @@ def santa_arm(s: Sheet, x: float, y: float):
     """The waving arm, Santa's middle at (x, y): sleeve, cuff, mitten and thumb, the sleeve's root on the shoulder."""
     def P(pts):
         return [(x + px, y + py) for px, py in pts]
-    s.add(P(cut(capsule(9.4, -14.4, 14.6, -24.0, 5.2, 4.6), "s-arm2", 0.12)), darker(SANTA_RED, 0.9))
+    s.add(P(cut(capsule(*SHOULDER, 14.6, -24.0, 5.2, 4.6), "s-arm2", 0.12)), darker(SANTA_RED, 0.9))
     # The cuff starts this far down the sleeve so that, with the arm turned towards the head and the head nodding towards
     # it, the sleeve between the cuff and the beard is never a sliver under 2 px on the BV6600.
     s.add(P(cut(capsule(13.6, -21.6, 14.4, -24.4, 5.0, 5.0, n=3), "s-cuff2", 0.08)), WHITE)
@@ -381,8 +381,8 @@ SACK_BROWN = "#B07A45"
 def sack(s: Sheet):
     """Santa's sack behind him, in the sleigh's frame: a big paper sack, open at the top, three presents peeping out.
 
-    The sack of decision 73, set [dx] units further back, its
-    green present [p3y] higher, its belly down to [bottom] under the sleigh's rim and its relief [sdrop] deep, so that with
+    The sack of decision 73 stands [dx] units back from the numbers below, its green present's top at [p3y], its belly
+    down to [bottom] under the sleigh's rim and its relief [sdrop] deep, so that with
     Santa's arm and the sleigh turned through their swings no paper of it is under 2 px on the BV6600
     (`tests/test_sleigh.py`): drawn without those, the green present would show as slivers over the mouth's rim, the relief
     as a strip about 1.3 px wide down the sack's right side and over the rim, and the raised arm would cut the mouth's left
@@ -467,7 +467,6 @@ def build():
         out[SVG_DIR / f"{name}.svg"] = svg.encode()
         out[RES / f"{name}.png"] = render_body(body, box, PX)
         table[key] = dict(ox=box[0] + SLEIGH_AT[0], oy=box[1] + SLEIGH_AT[1], w=box[2], h=box[3])
-    box = (table["sleigh"]["ox"] - SLEIGH_AT[0], table["sleigh"]["oy"] - SLEIGH_AT[1], table["sleigh"]["w"], table["sleigh"]["h"])
     table["shoulder"] = (SANTA_AT[0] + SHOULDER[0] + SLEIGH_AT[0], SANTA_AT[1] + SHOULDER[1] + SLEIGH_AT[1])
     table["neck"] = (SANTA_AT[0] + NECK[0] + SLEIGH_AT[0], SANTA_AT[1] + NECK[1] + SLEIGH_AT[1])
     table["hand"] = (pts["hand"][0] + SLEIGH_AT[0], pts["hand"][1] + SLEIGH_AT[1])
@@ -475,7 +474,7 @@ def build():
     table["sack"] = (pts["sack"][0] + SLEIGH_AT[0], pts["sack"][1] + SLEIGH_AT[1])
     table["santa_top"] = hat_top + SLEIGH_AT[1]
     table["santa_bottom"] = RIM_Y + SLEIGH_AT[1]
-    table["right"] = box[0] + SLEIGH_AT[0] + box[2]
+    table["right"] = table["sleigh"]["ox"] + table["sleigh"]["w"]
     poses = []
     for pose in range(4):
         dsheet, dpts = reindeer(pose)

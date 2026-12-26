@@ -54,7 +54,6 @@ class SwitchesOverAStreetThatKeepsNoneTest {
     @Test
     fun `trees at 4 percent that keep none read off, say so, and a tap brings the theme's own amount back`() {
         val bare = themesKeepingNone(DecorationExclusion.TREE_TYPES, { trees(it, 0.04f) }, { trees(it, 1f) })
-        println("themes keeping no tree at 4 %: $bare")
         assertTrue("no built-in theme keeps no tree at 4 %: the case is not exercised", bare.isNotEmpty())
         for (id in bare) {
             val c = trees(id, 0.04f)
@@ -79,7 +78,6 @@ class SwitchesOverAStreetThatKeepsNoneTest {
     @Test
     fun `Tower opening hours reads off where the Towers amount keeps no tower, and the row says so`() {
         val bare = themesKeepingNone(setOf(SceneObjectType.SKYSCRAPER), { towers(it, 0.10f) }, { towers(it, 1f) })
-        println("themes keeping no tower at 10 %: $bare")
         assertTrue("no built-in theme keeps no tower at 10 %: the case is not exercised", bare.isNotEmpty())
         for (id in bare) {
             val c = towers(id, 0.10f)
@@ -134,7 +132,6 @@ class SwitchesOverAStreetThatKeepsNoneTest {
     fun `the Halloween decorations with no house standing and the buildings off read off, and say so`() {
         val houses = { id: String, d: Float -> defaultCustomizationFor(id).let { it.copy(houses = it.houses.copy(visible = true, density = d)) } }
         val bare = themesKeepingNone(DecorationExclusion.HOUSE_TYPES, { houses(it, 0.03f) }, { houses(it, 1f) })
-        println("themes keeping no house at 3 %: $bare")
         assertTrue(bare.isNotEmpty())
         val id = bare.first()
         val c = houses(id, 0.03f).let { it.copy(buildings = it.buildings.copy(visible = false), shopsVisible = false, publicsVisible = false, halloweenDecorationsEnabled = true) }
@@ -143,7 +140,7 @@ class SwitchesOverAStreetThatKeepsNoneTest {
         assertEquals(SettingsUiModel.NO_HOUSE_FOR_HALLOWEEN_LINE, state.needsLine)
         val lights = SettingsUiModel.christmasBuildingDecoration(true, c.copy(distantHouses = c.distantHouses.copy(visible = false)), layout(id))
         assertFalse(lights.shownOn)
-        assertEquals(SettingsUiModel.NO_HOUSE_FOR_LIGHTS_LINE, lights.needsLine)
+        assertEquals(NO_HOUSE_FOR_LIGHTS_LINE, lights.needsLine)
     }
 
     @Test
@@ -156,7 +153,6 @@ class SwitchesOverAStreetThatKeepsNoneTest {
         val bare = ThemeCatalog.ALL.map { it.id }.filter {
             !keepsAny(layout(it), snowmen(0.02f), setOf(SceneObjectType.SNOWMAN)) && keepsAny(layout(it), snowmen(1f), setOf(SceneObjectType.SNOWMAN))
         }
-        println("themes keeping no snowman at 2 %: $bare")
         assertTrue(bare.isNotEmpty())
         for (id in bare) {
             assertEquals("$id: snowmen at 2 % that keep none counted on", 0, SettingsUiModel.decorationsOn(snowmen(0.02f), layout(id)))

@@ -148,9 +148,8 @@ object StormAtmosphere {
         val r = (color shr 16) and 0xFF
         val g = (color shr 8) and 0xFF
         val b = color and 0xFF
-        // Rec. 601 luma, the same weighting PaperRenderer's weather contrast work (rain, waterline,
-        // waves) uses.
-        val luma = (r * 299 + g * 587 + b * 114) / 1000f
+        // Rec. 601 luma, the weighting the rain's, the waterline's and the waves' contrast is stated in.
+        val luma = PrecipitationContrast.rec601Luma(color)
         val desaturate = desaturation * s
         val scale = 1f - darkening * s
         val nr = ((r + (luma - r) * desaturate) * scale).toInt().coerceIn(0, 255)

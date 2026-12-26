@@ -1,6 +1,7 @@
 package com.paperscrape.livewallpaper.engine
 
 import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.flow.update
 
 /**
  * Holds the latest known [CustomThemeData] in memory so [ThemeCatalog.byId] and
@@ -18,13 +19,12 @@ import java.util.concurrent.atomic.AtomicReference
 object CustomThemeRegistry {
 
     private val current = AtomicReference(CustomThemeData.EMPTY)
-    private val generationCounter = java.util.concurrent.atomic.AtomicInteger(0)
     private val generations = kotlinx.coroutines.flow.MutableStateFlow(0)
 
     /**
      * [generation] as it changes: what `WallpaperPrefs.settingsFlow` reads the preferences again
      * on. A theme's stored settings are read against the theme they belong to -- its starting colours,
-     * and how a store written before v5.13 carries its shops' colours to the public buildings -- and a
+     * and how a store without the public buildings' colours carries its shops' to them -- and a
      * theme of the user's own is known only once its store has reached this registry, which a separate
      * collector delivers in no fixed order with the preferences.
      */
@@ -39,8 +39,8 @@ object CustomThemeRegistry {
      * would count one store write twice and rebuild `SceneObjectRenderer` twice for one change.
      *
      * `CustomThemeData` is a data class, so the comparison is structural -- except that
-     * [SceneTheme] compares by id alone, so a saved theme whose colours or display name alone
-     * changed does not bump the generation -- the object renderer uses neither; the other reader,
+     * [SceneTheme] compares by id alone, so a saved theme whose colours alone
+     * changed does not bump the generation -- the object renderer does not use them; the other reader,
      * `WallpaperPrefs.settingsFlow` ([generationFlow]), reads a saved theme's sky and hills for
      * its starting colours, and a saved theme's sky changes only when "Replace with current" puts another
      * theme in its place, whose layout differs and does bump it -- and a second collector delivering the
@@ -50,7 +50,7 @@ object CustomThemeRegistry {
     fun update(data: CustomThemeData) {
         val previous = current.getAndSet(data)
         if (previous == data) return
-        generations.value = generationCounter.incrementAndGet()
+        generations.update { it + 1 }
     }
 
     /**
@@ -60,7 +60,7 @@ object CustomThemeRegistry {
      * on this, because overriding/resetting a built-in theme changes what that *same* id resolves
      * to without the id itself changing -- an id-only cache would miss it.
      */
-    fun generation(): Int = generationCounter.get()
+    fun generation(): Int = generations.value
 
     fun overrideThemeFor(builtinId: String): SceneTheme? = current.get().overrides[builtinId]?.theme
 
@@ -69,26 +69,37 @@ object CustomThemeRegistry {
     fun customEntry(id: String): CustomThemeEntry? = current.get().customThemes.firstOrNull { it.id == id }
 
     /**
-     * The random theme whose month [themeId]'s street follows ([CustomThemeEntry.randomSourceId]): [themeId] itself for a
+     * The random theme whose stretches [themeId] has ([CustomThemeEntry.randomSourceId], decision 150): [themeId] itself for a
      * random theme, a saved theme's or an override's field, or null for a theme whose street is its own.
      */
     fun randomSourceFor(themeId: String): String? =
         if (RandomSceneGenerator.isRandomThemeId(themeId)) themeId
-        else current.get().let { it.overrides[themeId] ?: it.customThemes.firstOrNull { e -> e.id == themeId } }?.randomSourceId
+        else entryFor(themeId)?.randomSourceId
 
-    fun customThemes(): List<CustomThemeEntry> = current.get().customThemes
-
-    fun overriddenBuiltinIds(): Set<String> = current.get().overrides.keys
-
-    fun hasOverride(builtinId: String): Boolean = current.get().overrides.containsKey(builtinId)
-
-    /** The saved entry (override or standalone custom theme) for this id, if any. */
+    /** The saved entry (override or standalone custom theme) for this id, if any, from one reading of the data. */
     private fun entryFor(id: String): CustomThemeEntry? =
-        current.get().overrides[id] ?: current.get().customThemes.firstOrNull { it.id == id }
+        current.get().let { it.overrides[id] ?: it.customThemes.firstOrNull { e -> e.id == id } }
 
     /**
-     * Resolves which [SceneCustomization] should actually apply when rendering [themeId] right
-     * now. Priority:
+     * Which [SceneCustomization] applies to [themeId] right now, its automatic day/night pairs worked out
+     * ([activeCustomizationAsStored] says which): what is drawn and what the settings show.
+     */
+    fun resolveActiveCustomization(
+        themeId: String,
+        pendingCustomization: SceneCustomization,
+        pendingThemeId: String?,
+        themeCustomizations: Map<String, SceneCustomization> = emptyMap(),
+    ): SceneCustomization =
+        // **The one place automatic day/night pairs are worked out.** Every consumer -- the
+        // renderer, the settings screen and the theme gallery -- resolves through this function
+        // already, so deriving here means the three cannot disagree about what a pair currently
+        // looks like, and none of them derives anything per frame. See
+        // [SceneCustomization.withResolvedDayNightColors] for why nothing is written back.
+        activeCustomizationAsStored(themeId, pendingCustomization, pendingThemeId, themeCustomizations).withResolvedDayNightColors()
+
+    /**
+     * The [SceneCustomization] that applies to [themeId] right now, as the user stored it: what a theme saved or exported
+     * carries, since the colour a pair does not use (the night's under *Day sets night*) is still the user's. Priority:
      *  1. If [themeId] is the theme currently being live-edited ([pendingThemeId] matches it),
      *     the in-progress [pendingCustomization] always wins -- even if this theme already has a
      *     saved override/custom entry, since the user is actively editing *that exact* theme
@@ -105,24 +116,14 @@ object CustomThemeRegistry {
      *     theme must never change how this one already looks.
      *  4. Otherwise, the theme's untouched default look.
      */
-    fun resolveActiveCustomization(
+    fun activeCustomizationAsStored(
         themeId: String,
         pendingCustomization: SceneCustomization,
         pendingThemeId: String?,
         themeCustomizations: Map<String, SceneCustomization> = emptyMap(),
-    ): SceneCustomization {
-        // **The one place automatic day/night pairs are worked out.** Every consumer -- the
-        // renderer, the settings screen and the theme gallery -- resolves through this function
-        // already, so deriving here means the three cannot disagree about what a pair currently
-        // looks like, and none of them derives anything per frame. See
-        // [SceneCustomization.withResolvedDayNightColors] for why nothing is written back.
-        val stored = when {
-            themeId == pendingThemeId -> pendingCustomization
-            themeCustomizations.containsKey(themeId) -> themeCustomizations.getValue(themeId)
-            else -> entryFor(themeId)?.customization ?: defaultCustomizationFor(themeId)
-        }
-        return stored.withResolvedDayNightColors()
-    }
+    ): SceneCustomization =
+        if (themeId == pendingThemeId) pendingCustomization
+        else themeCustomizations[themeId] ?: entryFor(themeId)?.customization ?: defaultCustomizationFor(themeId)
 
     /** The customization a saved entry carries, if this id names one. */
     fun savedCustomizationFor(themeId: String): SceneCustomization? = entryFor(themeId)?.customization

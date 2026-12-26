@@ -1,5 +1,6 @@
 package com.paperscrape.livewallpaper.prefs
 
+import com.paperscrape.livewallpaper.engine.TestFiles
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -8,13 +9,13 @@ import org.junit.Test
 /**
  * ARC-09: a preference write is not abandoned because the screen went away.
  *
- * Every write is launched from `rememberCoroutineScope()`, whose lifetime is the composition. An
+ * The settings screen's writes are launched from `rememberCoroutineScope()`, whose lifetime is the composition. An
  * Activity recreation -- rotation, a light/dark switch, a font-size change -- cancels that scope, so
  * a tap landing in the same frame had its write cancelled on the way to disk. Nothing is corrupted,
  * because DataStore's own write is transactional; the switch just bounces back, which reads as the
  * app ignoring the user.
  *
- * The fix is one helper rather than eighty-eight call sites, and this is the test that says so: the
+ * The fix is one helper rather than every call site, and this is the test that says so: the
  * coupling is "no write bypasses it", which is a property of the file rather than of any one write.
  */
 class DurablePrefsWriteTest {
@@ -23,9 +24,11 @@ class DurablePrefsWriteTest {
 
     @Test
     fun `no preference write goes straight to DataStore edit`() {
-        val direct = Regex("""dataStore\.edit\b""").findAll(source).count()
+        // Any receiver: inside the class the store is called `store`. The helper itself calls a bare `edit(transform)`.
+        val code = source.lines().filter { !it.trim().startsWith("*") && !it.trim().startsWith("//") }.joinToString("\n") { it.substringBefore(" // ") }
+        val direct = Regex("""\.(edit|updateData)\s*[({]""").findAll(code).count()
         assertEquals(
-            "a write is bypassing editDurably, so a rotation can still cancel it",
+            "a write is bypassing editDurably, so leaving the page can still cancel it",
             0,
             direct,
         )
@@ -49,16 +52,5 @@ class DurablePrefsWriteTest {
         )
     }
 
-    private fun prefsSource(): File {
-        val suffix = "src/main/kotlin/com/paperscrape/livewallpaper/prefs/WallpaperPrefs.kt"
-        var dir: File? = File(".").absoluteFile
-        while (dir != null) {
-            for (prefix in listOf("", "app/")) {
-                val candidate = File(dir, prefix + suffix)
-                if (candidate.isFile) return candidate
-            }
-            dir = dir.parentFile
-        }
-        error("could not locate " + suffix)
-    }
+    private fun prefsSource(): File = TestFiles.locate("src/main/kotlin/com/paperscrape/livewallpaper/prefs/WallpaperPrefs.kt")
 }

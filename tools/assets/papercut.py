@@ -1,20 +1,18 @@
-"""The cut-paper geometry the sleigh's and the Halloween moon's generators share (v5.15).
+"""The cut-paper geometry the asset generators share.
 
-The same move the fir's generator makes (`fir/build_fir.py`): every outline is a polygon whose vertices are nudged by
-a hash of the shape's name and the vertex's index -- the scissors' small wobble, never a random draw, so a run
-redraws the same bytes -- and every piece of paper a flat colour, its relief an *under-paper*, the same cut moved
-down and to the right in a darker tone of the piece's own colour: an outline goes outside the piece, never over it.
+Every outline is a polygon whose vertices are nudged by a hash of the shape's name and the vertex's index -- the
+scissors' small wobble, never a random draw, so a run redraws the same bytes -- and every piece of paper a flat
+colour, its relief an *under-paper*, the same cut moved down and to the right in a darker tone of the piece's own
+colour: an outline goes outside the piece, never over it.
 """
 from __future__ import annotations
 
 import hashlib
-import io
 import math
 import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -62,7 +60,7 @@ def capsule(x0, y0, x1, y1, w0, w1=None, n=4):
     return pts
 
 
-def polyline_band(points, w, n=3):
+def polyline_band(points, w):
     """A band of width w along a polyline, its two ends cut square-ish (a strap, a runner)."""
     left, right = [], []
     for i, (x, y) in enumerate(points):
@@ -91,15 +89,6 @@ def move(points, dx, dy):
 
 def mirror_x(points, axis=0.0):
     return [(2 * axis - x, y) for x, y in points]
-
-
-def star(cx, cy, r_out, r_in, n=5, rot=-90.0):
-    pts = []
-    for k in range(2 * n):
-        r = r_out if k % 2 == 0 else r_in
-        a = math.radians(rot + k * 180.0 / n)
-        pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
-    return pts
 
 
 def d(points) -> str:
@@ -156,7 +145,7 @@ def content_box(body: list[str], frame, px: int, margin: int = 6):
     fx, fy, fw, fh = frame
     probe = "\n".join([f'<svg xmlns="http://www.w3.org/2000/svg" width="{(fw + 2 * margin) * px}" height="{(fh + 2 * margin) * px}" '
                        f'viewBox="{fx - margin} {fy - margin} {fw + 2 * margin} {fh + 2 * margin}">', *body, "</svg>"])
-    a = np.array(Image.open(io.BytesIO(render_svg(probe).png_bytes)).convert("RGBA"))[:, :, 3]
+    a = render_svg(probe).pixels[:, :, 3]
     ys, xs = np.where(a > 0)
     if len(xs) == 0:
         raise ValueError("nothing drawn")

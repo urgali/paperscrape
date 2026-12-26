@@ -73,7 +73,7 @@ class AtlasPackerTest {
     }
 
     /**
-     * The defect v4.29 replaced the shelf packer to fix, reduced to four entries.
+     * What a shelf packer strands, reduced to four entries.
      *
      * A shelf packer sets a row's height to the **tallest** entry in it and opens the next row below
      * that, so the space above every shorter entry in the row is lost for good and nothing ever goes
@@ -136,11 +136,11 @@ class AtlasPackerTest {
      * The skyline's own account of how much of the atlas it has consumed must match what was
      * actually stamped.
      *
-     * `occupiedHeight` is the number v4.29 replaced content-area fill with, so it has to be checked
-     * against something that is not the skyline: a packer that lost a raised segment would report a
-     * lower consumed height than it had really used, which is precisely the direction that would
-     * make the atlas look roomier than it is — the same error, in kind, as the "73 % empty" reading
-     * this packer was written to answer.
+     * `occupiedHeight` is the number that says whether the atlas is big enough, so it has to be
+     * checked against something that is not the skyline: a packer that lost a raised segment would
+     * report a lower consumed height than it had really used, which is precisely the direction that
+     * would make the atlas look roomier than it is — the same error, in kind, as reading the content
+     * area's fill, which is blind to every stranded texel.
      */
     @Test
     fun `the reported consumed height matches the texels actually reserved`() {
@@ -166,13 +166,44 @@ class AtlasPackerTest {
         }
     }
 
+    /**
+     * **More segments than the skyline starts with** (`AtlasPacker`'s 64): entries one texel wide and of heights all
+     * different, laid side by side along the bottom row of a 256-wide atlas, leave a segment each -- 85 in the row, none
+     * level with its neighbour, so none merged -- and the arrays grow at the 64th. The entries after them rest on the
+     * grown skyline. Checked against the grid as above: a growth that lost a segment's height or width shows as a
+     * placement onto taken texels, or as a consumed height the grid does not have.
+     */
+    @Test
+    fun `a skyline of more segments than it starts with packs without overlap`() {
+        val size = 256
+        val packer = AtlasPacker(size, size, padding)
+        val grid = Array(size) { BooleanArray(size) }
+        // 1 to 85 tall in a scrambled order: 37 and 85 share no factor, so every height comes once.
+        val firstRow = (0 until 85).map { 1 + it * 37 % 85 }
+        for ((i, h) in firstRow.withIndex()) {
+            assertTrue("entry $i (1x$h)", packer.place(1, h))
+            assertEquals("entry $i belongs on the bottom row", padding, packer.contentY)
+            stamp(grid, reserved(packer, 1, h), size, "entry $i (1x$h)")
+        }
+        var h = 5
+        repeat(120) { i ->
+            val w = 1 + i % 7
+            if (packer.place(w, h)) stamp(grid, reserved(packer, w, h), size, "entry ${85 + i} (${w}x$h)")
+            h = (h * 5 + 3) % 23 + 1
+        }
+        var highest = 0
+        for (y in 0 until size) {
+            if (grid[y].any { it }) highest = y + 1
+        }
+        assertEquals("the packer and the grid disagree about the consumed height", highest, packer.occupiedHeight)
+    }
+
     @Test
     fun `an entry whose padding is what overflows the row still moves down`() {
         // The fit test has to be made against the *padded* width, not the content width.
         // Randomised size sweeps miss this: it needs an entry that fits by content and overflows
-        // only once its border is counted, and getting that by chance is unlikely. Mutation testing
-        // found the gap in the shelf packer — one comparing content widths placed this entry with
-        // its right border hanging outside the atlas — and the same mutation is available here.
+        // only once its border is counted, and getting that by chance is unlikely. A packer comparing
+        // content widths places this entry with its right border hanging outside the atlas.
         val width = 32
         val packer = AtlasPacker(width, 64, padding)
         packer.place(10, 10) // occupies 0..11 including padding
@@ -181,6 +212,23 @@ class AtlasPackerTest {
         assertTrue("reserved rect must not overflow the atlas: ${r[2]} > $width", r[2] <= width)
         assertEquals("must have moved below the first entry", padding, packer.contentX)
         assertEquals(12 + padding, packer.contentY)
+    }
+
+    @Test
+    fun `an entry fills the row to its last texel, one texel more goes below, and of two places as low the leftmost wins`() {
+        val packer = AtlasPacker(32, 64, padding)
+        assertTrue(packer.place(10, 10)) // 0..12, padding included
+        assertTrue(packer.place(18, 10)) // 12..32: to the edge
+        assertEquals(12 + padding to padding, packer.contentX to packer.contentY)
+        val oneMore = AtlasPacker(32, 64, padding)
+        oneMore.place(10, 10)
+        assertTrue(oneMore.place(19, 10))
+        assertEquals(padding to 12 + padding, oneMore.contentX to oneMore.contentY)
+        // Two wells as deep, 0..10 and 20..30, beside taller entries.
+        val wells = AtlasPacker(40, 64, padding)
+        for (h in listOf(4, 20, 4, 20)) assertTrue(wells.place(8, h))
+        assertTrue(wells.place(8, 4))
+        assertEquals(padding, wells.contentX)
     }
 
     @Test
@@ -246,8 +294,8 @@ class AtlasPackerTest {
     // ------------------------------------------------- the recorded walk
 
     /**
-     * An insertion sequence recorded off the device, so the packing improvement is a standing test
-     * rather than a figure in a report nobody re-runs.
+     * An insertion sequence recorded off the device, so the packing is a standing test rather than
+     * a figure in a report nobody re-runs.
      *
      * **Where it comes from.** A build of this tree with one log line added to `GlTextureAtlas.add`
      * -- the bitmap's width and height, and the atlas's identity, so the wallpaper picker's
@@ -260,7 +308,7 @@ class AtlasPackerTest {
      * **What it is not.** It is *a* recorded sequence and not a complete census: `logcat` drops
      * lines under burst, and this run recorded 304 of the 317 entries the probe's own counter
      * reported. That does not weaken what is asserted below -- a packer that fits 304 of these
-     * where the shipped one spilled 117 is being measured either way -- but it is why this is not
+     * where a shelf packer spills 117 is being measured either way -- but it is why this is not
      * an inventory of the sprite set. `SpriteGeometryTest` and `SpriteDrawScaleTest` are those.
      *
      * **Regenerating it** is that run again: add the log line, put the twelve themes on screen as
@@ -307,18 +355,18 @@ class AtlasPackerTest {
     }
 
     /**
-     * The acceptance criterion of v4.29, as a test.
+     * **Every entry of the walk fits**, as a test.
      *
-     * The shipped shelf packer put **117 of these 304 entries outside the atlas** -- each one a
-     * texture of its own and a potential batch break in every frame that draws it, which is exactly
-     * what the atlas exists to prevent. Zero is the bar, and it is asserted as zero rather than as
-     * "fewer than before" because anything above zero is the same defect at a smaller scale.
+     * A shelf packer puts **117 of these 304 entries outside the atlas** -- each one a texture of
+     * its own and a potential batch break in every frame that draws it, which is exactly what the
+     * atlas exists to prevent. Zero is the bar, and it is asserted as zero because anything above
+     * zero is the same defect at a smaller scale.
      *
      * The occupancy floor is the second half. A packer could pass the first assertion and still be
      * wasteful on a set that merely happens to fit, so the content actually placed is held above
-     * half the atlas -- measured at 58.4 % here, against the shelf packer's 39.7 % on this same
-     * sequence. 50 % is a floor with room under the measurement, not a target: if a future artwork
-     * pass pushes it down, this is where that becomes visible.
+     * half the atlas -- measured at 58.4 % here, against a shelf packer's 39.7 % on this same
+     * sequence. 50 % is a floor with room under the measurement, not a target: if new artwork
+     * pushes it down, this is where that becomes visible.
      */
     @Test
     fun `every entry of the recorded twelve-theme walk fits in the atlas`() {
@@ -342,20 +390,36 @@ class AtlasPackerTest {
         val fillPercent = 100.0 * placedArea / (size.toLong() * size)
         assertTrue(
             "the walk's content fills only $fillPercent % of the atlas. The skyline packer measured " +
-                "58.4 % and the shelf packer it replaced managed 39.7 % on this same sequence, so a " +
-                "drop back towards that is the v4.29 defect returning.",
+                "58.4 % and a shelf packer manages 39.7 % on this same sequence, so a drop back " +
+                "towards that is a shelf packer's waste returning.",
             fillPercent >= 50.0,
         )
     }
 
+    /** Tall where the device takes it, and always the square after it: a page refused is never the last one asked for. */
+    @Test
+    fun `the page asked for is tall only where the device takes it`() {
+        val size = GlTextureAtlas.DEFAULT_SIZE
+        val tall = GlTextureAtlas.TALL_HEIGHT
+        fun heights(maxTextureSize: Int, wanted: Int = tall, highpBits: Int = 23) =
+            GlTextureAtlas.pageHeights(size, wanted, GlTextureAtlas.largestSide(maxTextureSize, highpBits)).toList()
+        assertEquals(listOf(tall, size), heights(maxTextureSize = tall))
+        assertEquals(listOf(tall, size), heights(maxTextureSize = 16_384))
+        assertEquals(listOf(size), heights(maxTextureSize = tall - 1))
+        assertEquals(listOf(size), heights(maxTextureSize = size))
+        assertEquals("a query that failed", listOf(size), heights(maxTextureSize = 0))
+        assertEquals("no high precision in a fragment shader", listOf(size), heights(maxTextureSize = 16_384, highpBits = 0))
+        assertEquals("the least high precision there is", listOf(tall, size), heights(maxTextureSize = 16_384, highpBits = 16))
+        assertEquals("no taller page wanted", listOf(size), heights(maxTextureSize = 16_384, wanted = size))
+    }
+
     @Test
     fun `a non-square atlas is packed to its own bounds`() {
-        // `GlTextureAtlas` passes width and height separately and v4.29 measured a non-square atlas
-        // as refused rather than impossible, so the packer has to keep the two apart. A packer that
-        // compared against one dimension twice would pass every square test above.
+        // `GlTextureAtlas` passes width and height separately, so the packer has to keep the two
+        // apart: a packer that compared against one dimension twice would pass every square test above.
         val packer = AtlasPacker(64, 16, padding)
         assertTrue(packer.fitsAtAll(60, 12))
-        assertFalse("12 wide fits, 12 tall plus padding does not leave room for two", packer.fitsAtAll(60, 16))
+        assertFalse("16 tall plus padding does not fit a 16-tall atlas", packer.fitsAtAll(60, 16))
         assertTrue(packer.place(60, 12))
         assertFalse(packer.place(60, 12))
     }

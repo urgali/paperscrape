@@ -389,6 +389,7 @@ class ThemePreviewSceneTest {
                 assertTrue("${theme.id} object off the left edge", item.x >= -10f)
                 assertTrue("${theme.id} object off the right edge", item.x <= ThemePreviewScene.WIDTH_UNITS + 10f)
                 assertTrue("${theme.id} object below the card", item.y <= ThemePreviewScene.HEIGHT_UNITS)
+                assertTrue("${theme.id} object above the card", item.y >= -0.5f)
             }
         }
     }

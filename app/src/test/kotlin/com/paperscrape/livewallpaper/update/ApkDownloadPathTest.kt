@@ -22,15 +22,13 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * The download half of the updater, exercised against a real HTTP server on localhost.
  *
- * Everything here used to be untestable: `downloadAndVerify` took a `Context` purely to decide
- * where the file goes, which pulled the whole thing onto a device. `downloadAndVerifyTo` takes a
- * `File`, so the parts that actually fail -- an error response, a truncated body, a checksum that
- * does not match, a server that sends no `Content-Length`, cancellation -- are ordinary JVM tests.
+ * `downloadAndVerifyTo` takes the target `File` rather than a `Context`, so the parts that actually
+ * fail -- an error response, a truncated body, a checksum that does not match, a server that sends
+ * no `Content-Length`, cancellation -- are ordinary JVM tests.
  *
- * A real socket rather than a mocked `HttpURLConnection` is deliberate: the bug this suite was
- * written alongside lived in how the transfer was *driven*, not in how it was mocked, and a fake
- * that returns bytes on demand cannot express "the server stopped early" or "the caller was
- * cancelled mid-stream".
+ * A real socket rather than a mocked `HttpURLConnection` is deliberate: what can go wrong is how
+ * the transfer is *driven*, and a fake that returns bytes on demand cannot express "the server
+ * stopped early" or "the caller was cancelled mid-stream".
  */
 class ApkDownloadPathTest {
 
@@ -47,7 +45,7 @@ class ApkDownloadPathTest {
     private var apkStatus = 200
     private var checksumStatus = 200
 
-    /** When true, `/apk` promises `apkBody.size` bytes and then sends only half of them. */
+    /** When true, `/apk` promises `apkBody.size` bytes, sends only half of them and closes the connection. */
     private var truncate = false
 
     /** When true, `/apk` answers with chunked encoding, so there is no `Content-Length`. */
@@ -93,7 +91,7 @@ class ApkDownloadPathTest {
             exchange.close()
             return
         }
-        // 0 means "chunked, length unknown"; a positive value is a promise the client will check.
+        // 0 means "chunked, length unknown"; a positive value is the `Content-Length` the downloader holds the body to.
         val declared = if (withoutContentLength) 0L else apkBody.size.toLong()
         exchange.sendResponseHeaders(200, declared)
         val toSend = if (truncate) apkBody.size / 2 else apkBody.size
@@ -108,8 +106,11 @@ class ApkDownloadPathTest {
                     if (slicePauseMs > 0) Thread.sleep(slicePauseMs)
                 }
             }
-        } catch (_: Exception) {
-            // The client hung up (truncation or cancellation). Nothing to do.
+        } catch (e: Exception) {
+            // Truncated: closing a body short of its length throws, and the exception handed back to the server
+            // closes the connection, so the client reads the end of the stream at once. Otherwise the client hung
+            // up (cancellation): nothing to do.
+            if (truncate) throw e
         }
     }
 
@@ -187,13 +188,12 @@ class ApkDownloadPathTest {
     }
 
     /**
-     * A server that promises N bytes and sends N/2.
+     * A server that promises N bytes, sends N/2 and closes the connection.
      *
-     * What this pins is the *outcome*: `Failed` rather than `ChecksumMismatch`, and no partial file
-     * left behind. It does **not** prove the explicit `downloaded != total` guard runs -- a
-     * mutation that removes that guard leaves this test green, because `HttpURLConnection` detects
-     * the premature end of a fixed-length body and throws first. The guard is the backstop for a
-     * transport that ends a body quietly, and the next test is the one that reaches it.
+     * The JDK's `HttpURLConnection` reads that early end as the end of the stream, with no error, so
+     * the explicit `downloaded != total` guard is what reports `Failed` rather than
+     * `ChecksumMismatch`, "the release is corrupt", for half an APK; and no partial file is left
+     * behind.
      */
     @Test
     fun `a truncated body fails rather than reporting a corrupt release`() {
@@ -209,14 +209,14 @@ class ApkDownloadPathTest {
     }
 
     /**
-     * The backstop itself (v5.9G): a transport that promises N bytes, hands over N/2 and then ends
-     * the stream as if nothing were wrong -- the one case `HttpURLConnection` never produces on a
-     * real socket, which is why the test above cannot reach the guard. Here only the explicit
-     * `downloaded != total` check stands between half an APK and the checksum comparison, which
-     * would report `ChecksumMismatch`, "the release is corrupt", for what is a failed download.
+     * The same guard reached with no socket at all: a transport that promises N bytes, hands over
+     * N/2 and then ends the stream as if nothing were wrong. Here only the explicit
+     * `downloaded != total` check stands between half an APK and the checksum comparison, whatever
+     * a client and a server do with a short body (the test above reaches the guard because the
+     * JDK's client ends the stream quietly; Android's own client throws there instead).
      *
-     * A fake connection, which the class KDoc rules out for everything else, because this is the
-     * one thing a real socket cannot express. It is reached through a URL scheme of its own
+     * A fake connection, which the class KDoc rules out for everything else, because it holds the
+     * guard apart from any HTTP code. It is reached through a URL scheme of its own
      * ([QuietTransport]), so the production code opens it exactly as it opens a real one.
      */
     @Test
@@ -278,8 +278,8 @@ class ApkDownloadPathTest {
      * Cancellation must not look like failure.
      *
      * Returning `Failed` here would have the screen say the download failed when the user simply
-     * left it, and -- worse for the bug this suite exists for -- swallowing the
-     * `CancellationException` would let a caller believe the flow ended normally.
+     * left it, and swallowing the `CancellationException` would let a caller believe the flow ended
+     * normally.
      */
     @Test
     fun `cancelling mid-download throws CancellationException and leaves no partial file`() {
@@ -314,7 +314,7 @@ class ApkDownloadPathTest {
 
 /**
  * A `quiet://` URL whose connection declares [declared] bytes and hands over [body], then ends the
- * stream without an error: the transport the guard in `ApkDownloader.downloadHashing` exists for.
+ * stream without an error: the case the guard in `ApkDownloader.downloadHashing` exists for.
  *
  * Registered once per JVM through `URL.setURLStreamHandlerFactory`, which answers only for its own
  * scheme, so `http` and every other protocol keep the JDK's own handlers.

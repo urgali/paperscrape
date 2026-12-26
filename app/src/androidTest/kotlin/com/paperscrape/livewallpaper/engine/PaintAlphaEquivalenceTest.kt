@@ -12,7 +12,7 @@ import org.junit.runner.RunWith
 
 /**
  * [setAlphaWithoutAllocating] leaves a `Paint` exactly as Android's own `setAlpha` leaves it, for
- * **all 256 values** of the alpha (v5.10B). If one value gave a different colour, the frame would
+ * **all 256 values** of the alpha. If one value gave a different colour, the frame would
  * change, and the change would not be allowed in.
  *
  * On the device, because the object of the comparison is the platform's `Paint` -- Android 10's on
@@ -32,8 +32,8 @@ class PaintAlphaEquivalenceTest {
     private val colours: IntArray = intArrayOf(
         0xFFFFD97A.toInt(), // porch light
         0xFFE4E4DC.toInt(), // chimney smoke by day
-        0xFF9AA0AA.toInt(), // chimney smoke at night (v5.12)
-        0xFFBFC2C3.toInt(), // chimney smoke at dusk, half way between the two (v5.12)
+        0xFF9AA0AA.toInt(), // chimney smoke at night
+        0xFFBFC2C3.toInt(), // chimney smoke at dusk, half way between the two
         0xFFFFFFFF.toInt(), // the lightning veil, a star
         0xFF000000.toInt(),
         0xFF9DB7D5.toInt(), // a rain colour

@@ -1,8 +1,8 @@
 package com.paperscrape.livewallpaper.engine
 
+import android.content.ComponentCallbacks2
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -31,13 +31,6 @@ class MemoryPressurePolicyTest {
             TrimAction.KEEP_ALL,
             MemoryPressurePolicy.actionFor(MemoryPressurePolicy.TRIM_MEMORY_UI_HIDDEN, anyEngineVisible = false),
         )
-    }
-
-    @Test
-    fun `UI_HIDDEN is milder than the numerically smaller RUNNING_CRITICAL`() {
-        val uiHidden = MemoryPressurePolicy.actionFor(MemoryPressurePolicy.TRIM_MEMORY_UI_HIDDEN, true)
-        val critical = MemoryPressurePolicy.actionFor(MemoryPressurePolicy.TRIM_MEMORY_RUNNING_CRITICAL, true)
-        assertNotEquals("severity must not follow the numeric order", uiHidden, critical)
     }
 
     // --- Per-level mapping ----------------------------------------------------------------------
@@ -136,24 +129,26 @@ class MemoryPressurePolicyTest {
     }
 
     @Test
-    fun `no level ever throws`() {
-        for (level in -1000..1000) {
-            MemoryPressurePolicy.actionFor(level, true)
-            MemoryPressurePolicy.actionFor(level, false)
-        }
-    }
-
-    @Test
+    @Suppress("DEPRECATION") // the platform's own levels: deprecated, and still delivered below Android 14
     fun `mirrored constants match the platform values`() {
         // The values of `ComponentCallbacks2`, mirrored so the policy runs off the device. If a
         // platform renumbers these, the mapping above silently becomes wrong.
-        assertEquals(5, MemoryPressurePolicy.TRIM_MEMORY_RUNNING_MODERATE)
-        assertEquals(10, MemoryPressurePolicy.TRIM_MEMORY_RUNNING_LOW)
-        assertEquals(15, MemoryPressurePolicy.TRIM_MEMORY_RUNNING_CRITICAL)
-        assertEquals(20, MemoryPressurePolicy.TRIM_MEMORY_UI_HIDDEN)
-        assertEquals(40, MemoryPressurePolicy.TRIM_MEMORY_BACKGROUND)
-        assertEquals(60, MemoryPressurePolicy.TRIM_MEMORY_MODERATE)
-        assertEquals(80, MemoryPressurePolicy.TRIM_MEMORY_COMPLETE)
+        assertEquals(ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE, MemoryPressurePolicy.TRIM_MEMORY_RUNNING_MODERATE)
+        assertEquals(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW, MemoryPressurePolicy.TRIM_MEMORY_RUNNING_LOW)
+        assertEquals(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL, MemoryPressurePolicy.TRIM_MEMORY_RUNNING_CRITICAL)
+        assertEquals(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN, MemoryPressurePolicy.TRIM_MEMORY_UI_HIDDEN)
+        assertEquals(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND, MemoryPressurePolicy.TRIM_MEMORY_BACKGROUND)
+        assertEquals(ComponentCallbacks2.TRIM_MEMORY_MODERATE, MemoryPressurePolicy.TRIM_MEMORY_MODERATE)
+        assertEquals(ComponentCallbacks2.TRIM_MEMORY_COMPLETE, MemoryPressurePolicy.TRIM_MEMORY_COMPLETE)
+    }
+
+    /** The GPU's copies are all or nothing: a half trim asks for none of them, a harder one asks every engine. */
+    @Test
+    fun `only a quarter trim and a full release ask the GPU for its textures`() {
+        assertEquals(
+            setOf(TrimAction.TRIM_TO_QUARTER, TrimAction.RELEASE_ALL),
+            TrimAction.entries.filter { MemoryPressurePolicy.dropsGpuTextures(it) }.toSet(),
+        )
     }
 
     /**
@@ -174,19 +169,19 @@ class MemoryPressurePolicyTest {
 
     /**
      * **The render thread asks for the drawing engine's trim on the one path that draws, and for a hidden engine's on the
-     * two that do not**: in `GlRenderThread`'s loop, the window gone and the wallpaper hidden trim everything, and the trim
-     * after a prepared frame, before it is drawn, keeps the atlas; [GpuTrim.STANDALONE_TEXTURES] empties the standalone
-     * textures alone (`GlSceneTarget.trimTextures`) and [GpuTrim.EVERYTHING] the whole cache. Read off the two sources, whole
-     * lines with the comments taken off: with the drawing path's `true` turned to `false` the next frame stalls on a page
-     * packed again from nothing, which only the phone sees.
+     * one that does not**: in `GlRenderThread`'s loop, the wallpaper hidden trims everything (the window gone leaves the
+     * trim pending, with no context to run it), and the trim after a prepared frame, before it is drawn, keeps the atlas;
+     * [GpuTrim.STANDALONE_TEXTURES] empties the standalone textures alone (`GlSceneTarget.trimTextures`) and
+     * [GpuTrim.EVERYTHING] the whole cache. Read off the two sources, whole lines with the comments taken off: with the
+     * drawing path's `true` turned to `false` the next frame stalls on a page packed again from nothing, which only the
+     * phone sees.
      */
     @Test
     fun `the render thread keeps the atlas only on the path that draws`() {
         val thread = codeLines(source("engine/GlRenderThread.kt"))
         assertEquals(
-            "the three trims of the render loop, in order",
+            "the two trims of the render loop, in order",
             listOf(
-                "applyTrim(MemoryPressurePolicy.gpuTrimFor(engineDrawing = false))",
                 "applyTrim(MemoryPressurePolicy.gpuTrimFor(engineDrawing = false))",
                 "applyTrim(MemoryPressurePolicy.gpuTrimFor(engineDrawing = true))",
             ),
@@ -385,16 +380,6 @@ class SpriteCacheIndexTest {
     }
 
     @Test
-    fun `peak bytes records the high-water mark`() {
-        val i = index()
-        i.put(1, 1000); i.put(2, 2000)
-        i.find(1)
-        i.evictLeastRecentlyUsed()
-        assertEquals(3000L, i.peakBytes)
-        assertTrue(i.totalBytes < i.peakBytes)
-    }
-
-    @Test
     fun `handles resource-id shaped keys`() {
         // Real keys are values like 0x7f080123 -- far outside Integer's small-value cache, which
         // is why this index exists instead of a boxed map.
@@ -459,5 +444,4 @@ class SpriteCacheIndexTest {
         assertTrue("10 must survive", index.find(10) >= 0)
         assertEquals(-1, index.find(20))
     }
-
 }

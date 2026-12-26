@@ -1,5 +1,6 @@
 package com.paperscrape.livewallpaper.prefs
 
+import com.paperscrape.livewallpaper.engine.TestFiles
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.datastore.core.DataStore
@@ -46,7 +47,7 @@ class ImportWhileSettingsUnreadableTest {
 
     private companion object {
         val savedThemesContext: Context =
-            FilesDirContext(File(System.getProperty("java.io.tmpdir"), "paperscrape-no-saved-themes-import-${System.nanoTime()}"))
+            FilesDirContext(TestFiles.temporaryFolder("paperscrape-no-saved-themes-import"))
     }
 
     @Test
@@ -79,5 +80,25 @@ class ImportWhileSettingsUnreadableTest {
             result,
         )
         assertEquals("the settings store was written", 0, store.writes)
+    }
+
+    /**
+     * The settings' own write, the first of the two, fails: nothing was written, and it is said so ([RolledBack]) -- the
+     * settings store is not asked to put back what it still holds, which would fail as the write did and read as an import
+     * that could not be undone.
+     */
+    @Test
+    fun `an import whose first write fails changed nothing, and says so`() = runBlocking {
+        val store = Store(flowOf(mutablePreferencesOf(stringPreferencesKey("theme_id") to "autumn")))
+        var themesWritten = 0
+        val themes = object : CustomThemeStore(savedThemesContext) {
+            override suspend fun readOnce(): CustomThemeData? = CustomThemeData.EMPTY
+            override suspend fun replaceAllJson(json: String) { themesWritten++ }
+        }
+        val repository = BackupRepository(WallpaperPrefs(store), themes, "6.1", now = { 0L })
+        val document = AppBackup.from(WallpaperSettings(themeId = "winter"), CustomThemeData.EMPTY, "6.1", 0L).toJsonString()
+        assertEquals(BackupRepository.ImportResult.RolledBack, repository.import(document))
+        assertEquals("asked once, never to put back", 1, store.writes)
+        assertEquals("the saved themes were written", 0, themesWritten)
     }
 }

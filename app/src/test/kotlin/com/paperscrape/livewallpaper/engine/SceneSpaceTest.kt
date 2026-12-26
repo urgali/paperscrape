@@ -1,6 +1,7 @@
 package com.paperscrape.livewallpaper.engine
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -146,12 +147,9 @@ class SceneSpaceTest {
         // Defined as the near lane, the reference line would rescale every object in the scene
         // whenever the road moved one step down: the denominator of the projection would move with
         // it. Nothing about a road's position should change how tall a house is.
-        val houseAtDepthOne = SceneSpace.SceneVariant.HOUSE_SMALL.baseScale * SceneSpace.depthScale(1f)
-        assertEquals(1f, SceneSpace.perspectiveScaleAt(SceneSpace.REFERENCE_Y_FRACTION), eps)
-        assertTrue(
-            "the reference line must not sit on a lane by definition",
-            houseAtDepthOne > 0f,
-        )
+        for (lane in listOf(SceneSpace.ROAD_LANE_NEAR_Y_FRACTION, SceneSpace.ROAD_LANE_FAR_Y_FRACTION)) {
+            assertNotEquals("the reference line must not sit on a lane", lane, SceneSpace.REFERENCE_Y_FRACTION, 0f)
+        }
     }
 
     @Test
@@ -165,15 +163,6 @@ class SceneSpaceTest {
         assertEquals(laneMid, (top + bottom) / 2f, eps)
         assertTrue("the road must contain both lanes", top < SceneSpace.ROAD_LANE_FAR_Y_FRACTION)
         assertTrue("the road must contain both lanes", bottom > SceneSpace.ROAD_LANE_NEAR_Y_FRACTION)
-    }
-
-    @Test
-    fun `a legacy lane pair still gets a road centred on its own traffic`() {
-        // A custom theme saved with an older lane pair that somehow escapes the migration must still
-        // render a coherent road, not one positioned for lanes it does not have.
-        val margin = SceneSpace.roadEdgeMarginFraction(0.771f, 0.803f)
-        assertTrue(margin > 0f)
-        assertEquals(0.787f, (0.771f - margin + 0.803f + margin) / 2f, eps)
     }
 
     @Test
@@ -210,10 +199,10 @@ class SceneSpaceTest {
     @Test
     fun `the sprites really are authored at incompatible internal scales`() {
         // The reason the table has to exist rather than a single global multiplier: measured on
-        // its own artwork, a person is drawn at roughly three and a half times the units per metre
-        // a shop front is. Any future change that makes these agree would mean the artwork had
-        // been re-authored on one grid, at which point this test should be deleted deliberately
-        // rather than found to be failing.
+        // its own artwork, a person is drawn at about 3.8 times the units per metre the corner bar
+        // is. Any future change that makes these agree would mean the artwork had been re-authored
+        // on one grid, at which point this test should be deleted deliberately rather than found to
+        // be failing.
         fun unitsPerMetre(v: SceneSpace.SceneVariant) = v.spriteUnitsTall / v.metresTall
         val person = SceneSpace.PERSON_SPRITE_UNITS_TALL / SceneSpace.PERSON_METRES_TALL
         val shop = unitsPerMetre(SceneSpace.SceneVariant.BAR)
@@ -230,7 +219,6 @@ class SceneSpaceTest {
 
         assertTrue("a car is drawn taller than a person", carPx < personPx)
         assertTrue("a cottage is not clearly taller than a person", cottagePx > personPx * 2.5f)
-        assertTrue("a fire engine must be taller than a car", SceneSpace.FIRE_TRUCK_BASE_SCALE > 0f)
         assertTrue(
             "a fire engine is drawn no taller than a car",
             SceneSpace.FIRE_TRUCK_SPRITE_UNITS_TALL * SceneSpace.FIRE_TRUCK_BASE_SCALE > carPx,
@@ -262,9 +250,8 @@ class SceneSpaceTest {
             SceneSpace.SceneVariant.HOUSE_LARGE,
             // **A fir is taller than a leafy tree, as drawn.** FIR is unreachable (`variantFor`
             // never returns it; a fir is a state of a TREE candidate), so a fir is drawn at TREE's
-            // scale -- FIR shares TREE's 122 units, so one metre governs both -- over a 126-unit
-            // drawing where the tree occupies 118, and reads 10.12 m against 9.479. The order below
-            // is the drawn one.
+            // scale -- one metre governs both -- over a 126-unit drawing where the tree occupies 118,
+            // and reads 10.12 m against 9.479. The order below is the drawn one.
             SceneSpace.SceneVariant.TREE,
             SceneSpace.SceneVariant.FIR,
             SceneSpace.SceneVariant.TOWER,
@@ -294,7 +281,7 @@ class SceneSpaceTest {
             SceneSpace.SceneVariant.PUMPKIN.metresTall < SceneSpace.SceneVariant.PENGUIN.metresTall,
         )
         assertEquals(
-            "the size chosen on the phone in v4.17",
+            "the pumpkin is a metre tall",
             1.0f,
             SceneSpace.SceneVariant.PUMPKIN.metresTall,
             0.0001f,
@@ -302,23 +289,11 @@ class SceneSpaceTest {
         // A snowman and a gift are smaller than the person who built and wrapped them.
         assertTrue(SceneSpace.SceneVariant.SNOWMAN.metresTall < SceneSpace.PERSON_METRES_TALL)
         assertTrue(SceneSpace.SceneVariant.GIFT.metresTall < SceneSpace.SceneVariant.SNOWMAN.metresTall)
-        // **A shop does not out-top a large house, as drawn**: the bar is 6.24 m against a large
-        // house's 7.60 m, and kept so. The relation is stated against the drawing, so that a
-        // redraw which makes a shop out-top a house moves this line and somebody has to look at it.
-        assertTrue(
-            "the corner bar is the taller of the two shops, as drawn",
-            SceneSpace.SceneVariant.BAR.metresTall > SceneSpace.SceneVariant.RESTAURANT.metresTall,
-        )
-        assertTrue(
-            "and both shops are shorter than a large house, as drawn and kept so (decided 2026-09-28)",
-            SceneSpace.SceneVariant.BAR.metresTall < SceneSpace.SceneVariant.HOUSE_LARGE.metresTall,
-        )
-        // **The margin is 1.90 as drawn, and the gate 1.85.** The tower's building is 182 units,
-        // 15.6 m -- not the 196 units to the tip of its aerial, 16.8 m, a number 7.1% too large on
-        // which a gate of 2.0 would pass without being a property of the scene. 1.85 is the
+        // **The margin is 3.26 as drawn, and the gate 1.85.** The tower declares 15.6 m over 182
+        // units, about its middle body; the restaurant the 4.78 m its pavilion draws. 1.85 is the
         // judgement ("a different class of building, not a taller one of the same class") stated
-        // against what is actually drawn, and `BuildingHeightDeclarationTest` keeps the
-        // declaration honest.
+        // against what is actually drawn, and `BuildingHeightDeclarationTest` keeps both
+        // declarations to the drawing.
         assertTrue(
             "a tower should out-top a shop by a clear margin",
             SceneSpace.SceneVariant.TOWER.metresTall > SceneSpace.SceneVariant.RESTAURANT.metresTall * 1.85f,

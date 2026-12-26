@@ -10,110 +10,14 @@ import org.junit.Test
  * **Nobody at a window appears or disappears from one frame to the next: they walk** (decision
  * 59, at the closing too, not only as windows light and go dark; [WindowWalk]).
  *
- * Asked of every building of the twelve built-in streets -- the houses, the towers and the six buildings
- * among the houses (the restaurant, the bar, the shop, the school, the fire and the police station) -- frame by frame at thirty frames a second, across the roster's changes and across a
+ * Asked of every building of the twelve built-in streets -- the houses, the towers and the seven buildings
+ * among the houses (the restaurant, the bar, the shop, the school, the fire station, the police station and the hospital) -- frame by frame at thirty frames a second, across the roster's changes and across a
  * closing and an opening, by the rule the renderer draws with (`SceneObjectRenderer.drawWindowPeople`):
  * a person standing still is drawn whole at their window, a walker only where their bust overlaps a pane
  * they may be seen through, cut to it. What is measured is **how much of each person is in sight**, the
  * width of them inside the glass: it may change by no more than a walker's step in a frame.
  */
-class WindowWalkTest {
-
-    private class Building(
-        val theme: String,
-        val kind: WindowBuildingKind,
-        val buildingSeed: Int,
-        val deal: NeighbourhoodComposer.Deal,
-        val plan: WindowRoster.Plan,
-        val layout: WindowWalk.Layout,
-    )
-
-    /**
-     * Every house and tower of the twelve streets, its roster and its windows as `SceneObjectRenderer.giveRoster`
-     * makes them, and the six buildings among the houses of every street as the renderer makes them
-     * (`SceneObjectRenderer.storefronts`: each from its identity, dealt by `dealStorefront`); a place
-     * itself has no roster.
-     */
-    private val buildings: List<Building> by lazy {
-        val out = mutableListOf<Building>()
-        for (theme in ThemeCatalog.ALL) {
-            val seed = theme.id.hashCode()
-            val layout = SceneObjectCatalog.layoutFor(theme.id, theme.accentColor)
-            val identities = StorefrontStreet.identities(layout, theme.id)!!
-            val dealt = layout.staticObjects.filter {
-                (it.type == SceneObjectType.HOUSE || it.type == SceneObjectType.SKYSCRAPER) && !StorefrontStreet.isPlace(it)
-            }.mapNotNull { spec -> NeighbourhoodTable.FAMILIES[SceneObjectRenderer.variantFor(spec)]?.let { Triple(spec, it, null as Storefront?) } } +
-                Storefront.ALL.mapIndexed { k, storefront -> Triple(identities[k], storefront.family, storefront) }
-            for ((spec, family, storefront) in dealt) {
-                val deal = NeighbourhoodComposer.Deal()
-                if (storefront != null) {
-                    SceneObjectRenderer.dealStorefront(family, storefront, spec, deal)
-                } else {
-                    NeighbourhoodComposer.deal(family, spec, deal)
-                }
-                val buildingSeed = SceneObjectRenderer.buildingSeedOf(spec)
-                val people = WindowRoster.neverEmpty(
-                    WindowOccupants.occupantCount(seed, buildingSeed, deal.peopleWindows, family.kind), deal.peopleWindows, family.kind,
-                )
-                val house = family.kind == WindowBuildingKind.HOUSE
-                val plan = WindowRoster.plan(seed, buildingSeed, deal.windowCount, deal.paneCount, people, house = house)
-                out += Building(theme.id, family.kind, buildingSeed, deal, plan, WindowWalk.layoutOf(deal, open = !house))
-            }
-        }
-        out
-    }
-
-    private val frame = 1.0 / 30.0
-
-    /** The most a person's width in sight may change in one frame: a step at walking pace. */
-    private val step = (WindowWalk.SPEED * frame).toFloat() + 1e-3f
-
-    /** How much of each person of [b] is in sight in [figures], into [out] (by person), as the renderer draws them. */
-    private fun inSight(b: Building, figures: WindowWalk.Figures, out: FloatArray) {
-        out.fill(0f)
-        val layout = b.layout
-        for (f in 0 until figures.count) {
-            val person = figures.person[f]
-            val still = figures.still[f]
-            if (still >= 0) {
-                val width = layout.width[still]
-                // Drawn whole and uncut: it has to be all inside its pane, or the first step of a walk,
-                // which is cut, would take a sliver away at once.
-                val left = WindowWalk.bustLeft(layout.centre(still), 1, width)
-                val right = WindowWalk.bustRight(layout.centre(still), 1, width)
-                assertTrue("${b.theme} ${b.kind}: a bust standing still pokes out of its pane", left >= layout.edge(still, -1) && right <= layout.edge(still, 1))
-                out[person] += right - left
-                continue
-            }
-            val ref = figures.window[f]
-            val left = WindowWalk.bustLeft(figures.x[f], figures.facing[f], layout.width[ref])
-            val right = WindowWalk.bustRight(figures.x[f], figures.facing[f], layout.width[ref])
-            for (w in 0 until layout.windows) {
-                if (!figures.seenThrough(f, w, layout)) continue
-                val overlap = minOf(right, layout.edge(w, 1)) - maxOf(left, layout.edge(w, -1))
-                if (overlap > 0f) out[person] += overlap
-            }
-        }
-    }
-
-    /** The panes a person is seen through in [figures], as a mask, for [person]. */
-    private fun panesSeen(b: Building, figures: WindowWalk.Figures, person: Int): Int {
-        var mask = 0
-        val layout = b.layout
-        for (f in 0 until figures.count) {
-            if (figures.person[f] != person) continue
-            if (figures.still[f] >= 0) { mask = mask or (1 shl figures.still[f]); continue }
-            val ref = figures.window[f]
-            val left = WindowWalk.bustLeft(figures.x[f], figures.facing[f], layout.width[ref])
-            val right = WindowWalk.bustRight(figures.x[f], figures.facing[f], layout.width[ref])
-            for (w in 0 until layout.windows) {
-                if (!figures.seenThrough(f, w, layout)) continue
-                if (minOf(right, layout.edge(w, 1)) - maxOf(left, layout.edge(w, -1)) > 0f) mask = mask or (1 shl w)
-            }
-        }
-        return mask
-    }
-
+class WindowWalkTest : WindowWalkScene() {
     @Test
     fun `the streets give houses, shops, schools, stations and towers to walk in`() {
         val kinds = buildings.groupingBy { it.kind }.eachCount()
@@ -128,61 +32,6 @@ class WindowWalkTest {
     }
 
     @Test
-    fun `a person never appears or disappears as the roster moves them`() {
-        val figures = WindowWalk.Figures()
-        var walksSeen = 0
-        var framesWalking = 0
-        for (b in buildings) {
-            val p = b.plan
-            if (p.people == 0) continue
-            val before = FloatArray(p.people)
-            val now = FloatArray(p.people)
-            // Every change forward and the turn back, from just before it until the next (the longest walk is under that:
-            // the next change is at least half a minute away), into the room and back too.
-            for (tick in 1L..(WindowRoster.STEPS + 3L)) {
-                val t0 = WindowRoster.tickTime(p, tick)
-                var t = t0 - 0.5
-                WindowWalk.figuresAt(p, b.layout, SceneTime(t), null, figures)
-                inSight(b, figures, before)
-                var walked = false
-                while (t < t0 + p.period - 0.5) {
-                    t += frame
-                    WindowWalk.figuresAt(p, b.layout, SceneTime(t), null, figures)
-                    inSight(b, figures, now)
-                    if ((0 until figures.count).any { figures.still[it] < 0 }) { walked = true; framesWalking++ }
-                    for (person in 0 until p.people) {
-                        assertTrue(
-                            "${b.theme} ${b.kind} tick $tick at ${"%.3f".format(t - t0)} s: person $person went from " +
-                                "${before[person]} to ${now[person]} units in sight in one frame",
-                            kotlin.math.abs(now[person] - before[person]) <= step,
-                        )
-                    }
-                    now.copyInto(before)
-                }
-                if (walked) walksSeen++
-            }
-            // Between changes everybody stands, and every one of them not in the room is whole in sight.
-            WindowWalk.figuresAt(p, b.layout, SceneTime(WindowRoster.tickTime(p, 2) - 1.0), null, figures)
-            assertEquals("${b.theme}: all of them at their windows", (0 until p.people).count { p.seat(1, it) >= 0 }, figures.count)
-            assertTrue("${b.theme}: all standing", (0 until figures.count).all { figures.still[it] >= 0 })
-        }
-        assertTrue("walks seen: $walksSeen, frames walking: $framesWalking", walksSeen > 500 && framesWalking > 50_000)
-    }
-
-    /**
-     * Every house of the streets again with as many people as it has windows, one more at a time -- the
-     * same windows, the same seeds: a walker takes the light along only where every lit window has
-     * somebody at it, which the streets' houses, at a third of their windows, never reach.
-     */
-    private val crowdedHouses: List<Pair<Building, WindowRoster.Plan>> by lazy {
-        buildings.filter { it.kind == WindowBuildingKind.HOUSE }.flatMap { b ->
-            (1..b.plan.windows).map { people ->
-                b to WindowRoster.plan(b.theme.hashCode(), b.buildingSeed, b.deal.windowCount, b.deal.paneCount, people, house = true)
-            }
-        }
-    }
-
-    @Test
     fun `nobody is seen behind a house window that is not lit, and nobody appears with the light`() {
         val figures = WindowWalk.Figures()
         var checked = 0
@@ -192,10 +41,9 @@ class WindowWalkTest {
             val now = FloatArray(p.people)
             for (tick in 0L..(if (p === b.plan) WindowRoster.STEPS + 3L else 8L)) {
                 val t0 = WindowRoster.tickTime(p, tick)
-                var t = t0
-                WindowWalk.figuresAt(p, b.layout, SceneTime(t - frame), null, figures)
+                WindowWalk.figuresAt(p, b.layout, SceneTime(t0 - frame), null, figures)
                 inSight(b, figures, before)
-                while (t < t0 + p.period - frame) {
+                fun look(t: Double) {
                     WindowWalk.figuresAt(p, b.layout, SceneTime(t), null, figures)
                     inSight(b, figures, now)
                     for (person in 0 until p.people) {
@@ -209,8 +57,17 @@ class WindowWalkTest {
                         }
                     }
                     now.copyInto(before)
+                }
+                // Frame by frame until the change's walk is over and its lights have faded (the longest move, the walk into
+                // or out of the room and a second more: every fade ends within two seconds of the walker leaving), then once
+                // just before the next change: in between nobody moves and no light changes.
+                val walkOver = t0 + minOf(p.period - frame, b.layout.longestMove + WindowWalk.ROOM_WALK_MARGIN_SECONDS + 1.0)
+                var t = t0
+                while (t < walkOver) {
+                    look(t)
                     t += frame
                 }
+                if (walkOver < t0 + p.period - frame) look(t0 + p.period - 2 * frame)
             }
         }
         assertTrue("checked $checked", checked > 100_000)
@@ -285,23 +142,6 @@ class WindowWalkTest {
         assertTrue("moves to another floor: $stairsSeen", stairsSeen > 50)
         println("WindowWalkTest: the longest move takes $longestMove s")
         assertTrue("and is over before the next change", longestMove + WindowWalk.ROOM_WALK_MARGIN_SECONDS < WindowRoster.TICK_MIN_SECONDS)
-    }
-
-    // ---------------------------------------------------------------- the hours
-
-    /**
-     * The hours at the minute ([BusinessHours]) around one closing and the next opening, [start] the
-     * start of the closing's last minute: everybody in and open before it; nobody due in, still open, through it;
-     * shut and nobody due for [shut] seconds; then open with everybody due in again.
-     */
-    private fun hours(t: Double, start: Double, people: Int, shut: Double = 40.0): Pair<Int, Boolean> {
-        val s = t - start
-        return when {
-            s < 0 -> people to true
-            s < 60 -> 0 to true
-            s < 60 + shut -> 0 to false
-            else -> people to true
-        }
     }
 
     /**
@@ -402,8 +242,7 @@ class WindowWalkTest {
      * **Out before the closing minute at every closing measured**: on every business of the twelve streets, closings
      * whose last minute starts at up to 32 moments among the roster's own changes -- its first eight changes, four
      * offsets each, a walk of the roster under way or not, from the scene's first second on -- the last person is out
-     * within the minute. The slowest is printed
-     * (`HOURS_LAST_OUT`): what the documents quote.
+     * within the minute. The slowest is printed (`HOURS_LAST_OUT`).
      */
     @Test
     fun `at every closing measured the last person is out before the closing minute`() {
@@ -549,22 +388,6 @@ class WindowWalkTest {
         }
     }
 
-    /** Open, everybody in; shut, nobody: the rule the first state is ([WindowOccupants.isOccupied]). */
-    @Test
-    fun `open is everybody at the windows, shut nobody`() {
-        for (b in buildings.filter { it.kind != WindowBuildingKind.HOUSE && it.plan.people > 1 }.take(20)) {
-            val seed = b.theme.hashCode()
-            val dealt = WindowOccupants.occupantCount(seed, 0, b.plan.windows, b.kind)
-            val open = (0 until b.plan.windows).count { WindowOccupants.isOccupied(seed, 0, it, b.plan.windows, b.kind, 1f) }
-            assertEquals(dealt.coerceAtMost(b.plan.windows), open)
-            for (o in floatArrayOf(0f, 0.5f, 0.99f)) {
-                assertEquals("at $o", 0, (0 until b.plan.windows).count { WindowOccupants.isOccupied(seed, 0, it, b.plan.windows, b.kind, o) })
-            }
-        }
-    }
-
-    // ---------------------------------------------------------------- the geometry
-
     @Test
     fun `a floor's windows are one size, so a walker is one size along it`() {
         for (b in buildings) {
@@ -586,7 +409,6 @@ class WindowWalkTest {
         val share = match.groupValues[1].toFloat()
         val divisor = SceneObjectRenderer.WINDOW_OCCUPANT_DIVISOR_UNITS
         assertEquals("drawWindowOccupant's pane share", share, WindowWalk.BUST_PANE_SHARE, 0f)
-        assertEquals(divisor, SceneObjectRenderer.WINDOW_OCCUPANT_DIVISOR_UNITS, 0f)
         for (pane in floatArrayOf(11f, 12f, 13f, 14f, 16f)) {
             assertEquals(pane * share / divisor, WindowWalk.bustScale(pane), 0f)
         }
@@ -670,7 +492,8 @@ class WindowWalkTest {
     /**
      * **A building stops asking who walked once its longest walk is over** (the cost of the walk):
      * [WindowWalk.figuresAt] looks for the roster's walker only while the seconds since the last change are
-     * under [WindowWalk.Layout.longestMove]. That is a shortcut and not a rule only if no move of the building
+     * under [WindowWalk.Layout.longestMove] and [WindowWalk.ROOM_WALK_MARGIN_SECONDS] more, for the walk into or out
+     * of the room. That is a shortcut and not a rule only if no move of the building
      * lasts longer: every pair of windows is asked here, and the longest of them is the number.
      */
     @Test
@@ -732,8 +555,138 @@ class WindowWalkTest {
         }
         assertTrue("compared $compared", compared > 100_000)
     }
+}
 
-    private fun repoRoot(): File {
+/** What [WindowWalkTest] and [WindowWalkContinuityTest] share: the streets' buildings and their windows, and how a walker is seen. */
+abstract class WindowWalkScene {
+    internal class Building(
+        val theme: String,
+        val kind: WindowBuildingKind,
+        val buildingSeed: Int,
+        val deal: NeighbourhoodComposer.Deal,
+        val plan: WindowRoster.Plan,
+        val layout: WindowWalk.Layout,
+    )
+
+    /**
+     * Every house and tower of the twelve streets, its roster and its windows as `SceneObjectRenderer.giveRoster`
+     * makes them, and the seven buildings among the houses of every street as the renderer makes them
+     * (`SceneObjectRenderer.storefronts`: each from its identity, dealt by `dealStorefront`); a place
+     * itself has no roster.
+     */
+    internal val buildings: List<Building> by lazy {
+        val out = mutableListOf<Building>()
+        for (theme in ThemeCatalog.ALL) {
+            val seed = theme.id.hashCode()
+            val layout = SceneObjectCatalog.layoutFor(theme.id, theme.accentColor)
+            val identities = StorefrontStreet.identities(layout, theme.id)!!
+            val dealt = layout.staticObjects.filter {
+                (it.type == SceneObjectType.HOUSE || it.type == SceneObjectType.SKYSCRAPER) && !StorefrontStreet.isPlace(it)
+            }.mapNotNull { spec -> NeighbourhoodTable.FAMILIES[SceneObjectRenderer.variantFor(spec)]?.let { Triple(spec, it, null as Storefront?) } } +
+                Storefront.ALL.mapIndexed { k, storefront -> Triple(identities[k], storefront.family, storefront) }
+            for ((spec, family, storefront) in dealt) {
+                val deal = NeighbourhoodComposer.Deal()
+                if (storefront != null) {
+                    SceneObjectRenderer.dealStorefront(family, storefront, spec, deal)
+                } else {
+                    NeighbourhoodComposer.deal(family, spec, deal)
+                }
+                val buildingSeed = SceneObjectRenderer.buildingSeedOf(spec)
+                val people = WindowRoster.neverEmpty(
+                    WindowOccupants.occupantCount(seed, buildingSeed, deal.peopleWindows, family.kind), deal.peopleWindows, family.kind,
+                )
+                val house = family.kind == WindowBuildingKind.HOUSE
+                val plan = WindowRoster.plan(seed, buildingSeed, deal.windowCount, deal.paneCount, people, house = house)
+                out += Building(theme.id, family.kind, buildingSeed, deal, plan, WindowWalk.layoutOf(deal, open = !house))
+            }
+        }
+        out
+    }
+
+    internal val frame = 1.0 / 30.0
+
+    /** The most a person's width in sight may change in one frame: a step at walking pace. */
+    internal val step = (WindowWalk.SPEED * frame).toFloat() + 1e-3f
+
+    /** How much of each person of [b] is in sight in [figures], into [out] (by person), as the renderer draws them. */
+    internal fun inSight(b: Building, figures: WindowWalk.Figures, out: FloatArray) {
+        out.fill(0f)
+        val layout = b.layout
+        for (f in 0 until figures.count) {
+            val person = figures.person[f]
+            val still = figures.still[f]
+            if (still >= 0) {
+                val width = layout.width[still]
+                // Drawn whole and uncut: it has to be all inside its pane, or the first step of a walk,
+                // which is cut, would take a sliver away at once.
+                val left = WindowWalk.bustLeft(layout.centre(still), 1, width)
+                val right = WindowWalk.bustRight(layout.centre(still), 1, width)
+                assertTrue("${b.theme} ${b.kind}: a bust standing still pokes out of its pane", left >= layout.edge(still, -1) && right <= layout.edge(still, 1))
+                out[person] += right - left
+                continue
+            }
+            val ref = figures.window[f]
+            val left = WindowWalk.bustLeft(figures.x[f], figures.facing[f], layout.width[ref])
+            val right = WindowWalk.bustRight(figures.x[f], figures.facing[f], layout.width[ref])
+            for (w in 0 until layout.windows) {
+                if (!figures.seenThrough(f, w, layout)) continue
+                val overlap = minOf(right, layout.edge(w, 1)) - maxOf(left, layout.edge(w, -1))
+                if (overlap > 0f) out[person] += overlap
+            }
+        }
+    }
+
+    /** The panes a person is seen through in [figures], as a mask, for [person]. */
+    internal fun panesSeen(b: Building, figures: WindowWalk.Figures, person: Int): Int {
+        var mask = 0
+        val layout = b.layout
+        for (f in 0 until figures.count) {
+            if (figures.person[f] != person) continue
+            if (figures.still[f] >= 0) { mask = mask or (1 shl figures.still[f]); continue }
+            val ref = figures.window[f]
+            val left = WindowWalk.bustLeft(figures.x[f], figures.facing[f], layout.width[ref])
+            val right = WindowWalk.bustRight(figures.x[f], figures.facing[f], layout.width[ref])
+            for (w in 0 until layout.windows) {
+                if (!figures.seenThrough(f, w, layout)) continue
+                if (minOf(right, layout.edge(w, 1)) - maxOf(left, layout.edge(w, -1)) > 0f) mask = mask or (1 shl w)
+            }
+        }
+        return mask
+    }
+
+    /**
+     * Every house of the streets again with as many people as it has windows, one more at a time -- the
+     * same windows, the same seeds: a walker takes the light along only where every lit window has
+     * somebody at it, which the streets' houses, at a third of their windows, never reach.
+     */
+    internal val crowdedHouses: List<Pair<Building, WindowRoster.Plan>> by lazy {
+        buildings.filter { it.kind == WindowBuildingKind.HOUSE }.flatMap { b ->
+            (1..b.plan.windows).map { people ->
+                b to WindowRoster.plan(b.theme.hashCode(), b.buildingSeed, b.deal.windowCount, b.deal.paneCount, people, house = true)
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- the hours
+
+    /**
+     * The hours at the minute ([BusinessHours]) around one closing and the next opening, [start] the
+     * start of the closing's last minute: everybody in and open before it; nobody due in, still open, through it;
+     * shut and nobody due for [shut] seconds; then open with everybody due in again.
+     */
+    internal fun hours(t: Double, start: Double, people: Int, shut: Double = 40.0): Pair<Int, Boolean> {
+        val s = t - start
+        return when {
+            s < 0 -> people to true
+            s < 60 -> 0 to true
+            s < 60 + shut -> 0 to false
+            else -> people to true
+        }
+    }
+
+    // ---------------------------------------------------------------- the geometry
+
+    internal fun repoRoot(): File {
         var dir: File? = File(".").absoluteFile
         while (dir != null) {
             if (File(dir, "app/src/main/res/drawable-nodpi").isDirectory) return dir

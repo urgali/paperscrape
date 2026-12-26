@@ -129,17 +129,18 @@ class HorsemanFlightTest {
         assertTrue("flights with pumpkins: $firsts, then $gaps more", firsts > 20 && gaps > 100)
     }
 
+    /**
+     * Set off already throwing ([HorsemanFlight.startForTest]: the first pumpkin on the first frame), a second later he is
+     * mid-crossing (a flight lasts 9 s at the shortest) and that pumpkin is in the air whatever the dice (a fall lasts 1.6 s
+     * at the shortest); then the switch goes off.
+     */
     @Test
-    fun `held for the tests it drops nothing, and switched off it lands what is falling and starts again at 8 seconds`() {
+    fun `switched off mid-flight, what is falling lands and he starts again at 8 seconds`() {
         val f = HorsemanFlight()
-        f.heldProgress = 0.5f
-        repeat(300) { f.update(dt, true, Float.POSITIVE_INFINITY, w, h) }
-        assertTrue(f.flying)
-        assertEquals(0.5f, f.flightProgress, 0f)
-        assertEquals(0, f.dropsFalling)
-        f.heldProgress = -1f
-        repeat(120) { f.update(dt, true, Float.POSITIVE_INFINITY, w, h) }
-        assertTrue("one let fall since", f.dropsFalling >= 1)
+        f.startForTest(h)
+        repeat(30) { f.update(dt, true, Float.POSITIVE_INFINITY, w, h) }
+        assertTrue("still in flight", f.flying)
+        assertTrue("one thrown since he set off", f.dropsFalling >= 1)
         f.update(dt, false, Float.POSITIVE_INFINITY, w, h)
         assertFalse(f.flying)
         assertTrue("those falling keep falling", f.dropsFalling >= 1)
@@ -381,8 +382,8 @@ class HorsemanFlightTest {
         }
         // And the renderer hands it the seat it drew him on, every frame he is drawn; the pumpkins in the air are drawn turned.
         val renderer = java.io.File(sourceRoot(), "engine/PaperRenderer.kt").readLines().map { it.substringBefore("//").trim() }
-        assertTrue("the seat drawn", "flight.seatX = headlessHorsemanDrawer.seatX(effectElapsed)" in renderer)
-        assertTrue("with his bob", "flight.seatY = headlessHorsemanDrawer.seatY(effectElapsed)" in renderer)
+        assertTrue("the seat drawn", "flight.seatX = headlessHorsemanDrawer.seatX(frameTime)" in renderer)
+        assertTrue("with his bob", "flight.seatY = headlessHorsemanDrawer.seatY(frameTime)" in renderer)
         val effect = java.io.File(sourceRoot(), "engine/HeadlessHorsemanEffect.kt").readLines().map { it.substringBefore("//").trim() }
         assertTrue("a pumpkin in the air drawn at its turn", "lanternDraw.blit(x, y, f.dropDir[i], f.dropDegrees(i), a)" in effect)
     }

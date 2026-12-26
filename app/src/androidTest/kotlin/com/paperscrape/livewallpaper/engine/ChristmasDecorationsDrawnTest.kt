@@ -10,23 +10,23 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * **Where the renderer hangs the Christmas decorations, read off what it draws** (v5.14, decision 67): every building's
+ * **Where the renderer hangs the Christmas decorations, read off what it draws** (decision 67): every building's
  * wreath centred on its own front door ([BuildingDoor], as the buildings' generator wrote it into `NeighbourhoodTable.kt`)
  * at [SceneObjectRenderer.WREATH_DROP] below its top, and its roof's bulbs on its top piece's roofline (`roofX`), a
  * tower's half as large again ([SceneObjectRenderer.TOWER_DECORATION_SCALE]) -- the factor `ChristmasDecorationsTest`
  * holds the two pixels with, on the JVM, from the constant.
  *
- * Until v5.14C nothing read where `drawDecorations` puts them: `DoorShutterTest` places the wreath from the constants and
- * `ChristmasDecorationsTest` takes the towers' factor from its constant, and no golden turns the Christmas lights on, so a
- * wreath moved off its door, or every decoration drawn at the houses' size on a tower, passed every test.
+ * `DoorShutterTest` places the wreath from the constants and `ChristmasDecorationsTest` takes the towers' factor from its
+ * constant: neither reads where `drawDecorations` puts them, so a wreath moved off its door, or every decoration drawn at
+ * the houses' size on a tower, passes both. This test reads it off the drawing.
  *
- * The frame of every built-in theme with *Lights on the buildings* on (*Christmas lights* until v5.16), at one in the morning, is drawn on a canvas that draws
+ * The frame of every built-in theme with *Lights on the buildings* on, at one in the morning, is drawn on a canvas that draws
  * nothing and records the transform calls: a building is drawn in a frame of its own (`canvas.save()`, its scale), its
  * pieces each in a frame under it (`SpriteBlitter`'s), its wreath in a frame under it too (translated to the wreath's
  * centre, scaled by the decorations' factor), and its bulbs straight into it ([SceneCanvas.drawDisc]). A building is
  * known by its pieces' drawings, and its door by the one piece with a door among them.
  *
- * **And the rest of what the gallery card hangs since v5.14C2** (`CardDecorationsTest` holds the card to the same points):
+ * **And the rest of what the gallery card hangs** (`CardDecorationsTest` holds the card to the same points):
  * a tower's star -- its middle pentagon and five points, the fir's gold, centred 6.5 units times a tower's scale above its
  * top piece's highest point, its points 7 and its notches 3 units times that scale from its middle -- and none on another
  * building; the strings under its sills, as many as the rule gives -- every sill of a building with four or fewer, three in
@@ -45,8 +45,8 @@ class ChristmasDecorationsDrawnTest {
 
     /**
      * The renderer's numbers, read into fields and not used as constants inside the loops below: with them inlined,
-     * d8 kept the bulb's radius in a register the wreaths' loop then reused, and this test's own debug APK multiplied
-     * whatever was left in it -- the expected radius came out 0.0 on the real code (v5.14C, `dexdump` of the method).
+     * d8 can keep the bulb's radius in a register the wreaths' loop then reuses, and this test's own debug APK then
+     * multiplies whatever is left in it -- the expected radius comes out 0.0 on the real code (`dexdump -d` of the method).
      */
     private val bulbRadius = SceneObjectRenderer.CHRISTMAS_LIGHT_BULB_RADIUS_UNITS
     private val towerScale = SceneObjectRenderer.TOWER_DECORATION_SCALE

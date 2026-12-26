@@ -4,10 +4,10 @@ package com.paperscrape.livewallpaper.engine
  * How populated a day/night category is right now, given the two densities and the time of day.
  *
  * Pure and separate from the renderer because both halves of it are worth pinning: the crossfade,
- * and the upgrade rule for users who set a density before there were two of them.
+ * and the rule for a store that holds one density, the daytime one.
  *
- * Written for the pedestrians and named for them; since v4.22 the car count blends its two
- * densities through the same two functions (see `CarSelection.densityAt`). One model, two users,
+ * Written for the pedestrians and named for them; the cars' two densities go through the same two
+ * functions (see `CarSelection.densityAt`). One model, two users,
  * on purpose — the rules below are statements about *a* day/night density pair, and duplicating
  * them per category would let two copies of "a crossfade, not a threshold" drift apart.
  */
@@ -29,13 +29,12 @@ object PeopleDensity {
     }
 
     /**
-     * The night density for a user upgrading from a build that had only one.
+     * The night density of a store that holds only the daytime one.
      *
-     * [stored] is null when the preference has never been written, which is exactly the state
-     * every pre-v2.12 install is in. Falling back to the daytime density means the scene after the
-     * upgrade is the scene before it -- the same number of pedestrians at every hour, as there was
-     * when one slider governed both. Any other default would silently change what an existing user
-     * had set up, which is not something a settings refactor is entitled to do.
+     * [stored] is null when the preference has never been written, as in an install that never
+     * wrote the night density. Falling back to the daytime density draws such a store as it was set
+     * up -- the same number of pedestrians at every hour, one slider governing both. Any other
+     * default would silently change what an existing user had set up.
      */
     fun resolveNightDensity(stored: Float?, dayDensity: Float): Float = stored ?: dayDensity
 }

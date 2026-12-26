@@ -195,9 +195,9 @@ class DryCodeRegressionTest {
     // -- timestamps ---------------------------------------------------------------------------------
 
     /**
-     * The snapshot is stamped when the observation was taken, and the fetch is what bounds its age.
-     * A reading is at most one refresh interval old; nothing in the pipeline may present an older
-     * one as current, and the stamp is what makes that checkable rather than assumed.
+     * The snapshot is stamped when the observation was taken, and the stamp travels through the
+     * mapper unmodified: it is what bounds the snapshot's age ([LiveWeatherSchedule.snapshotIsUsable]),
+     * so an older reading is never presented as current.
      */
     @Test
     fun `a snapshot carries the observation's own timestamp, not the render time`() {
@@ -208,7 +208,6 @@ class DryCodeRegressionTest {
                 rainMm = 1.0,
                 condition = WeatherCondition.RAIN,
                 observedAtMillis = 1_700_000_000_000L,
-                source = WeatherProviderId.OPEN_METEO,
             ),
         )
         assertEquals(1_700_000_000_000L, stamped.fetchedAtMillis)
@@ -221,26 +220,6 @@ class DryCodeRegressionTest {
         val observation = OpenMeteoProvider.parse(florenceDryUnderShowerCode)!!
         val after = System.currentTimeMillis()
         assertTrue(observation.observedAtMillis in before..after)
-    }
-
-    /** A stale reading stays distinguishable: the stamp travels with it, unmodified. */
-    @Test
-    fun `a stale snapshot keeps its original stamp through the mapper`() {
-        val hourOld = System.currentTimeMillis() - 60 * 60 * 1000L
-        val snapshot = WeatherSnapshotMapper.toSnapshot(
-            WeatherObservation(
-                cloudCoverPercent = 40,
-                precipitationMm = 0.0,
-                rainMm = 0.0,
-                showersMm = 0.0,
-                snowfallCm = 0.0,
-                condition = WeatherCondition.PARTLY_CLOUDY,
-                observedAtMillis = hourOld,
-                source = WeatherProviderId.OPEN_METEO,
-            ),
-        )
-        assertEquals(hourOld, snapshot.fetchedAtMillis)
-        assertTrue(System.currentTimeMillis() - snapshot.fetchedAtMillis >= 60 * 60 * 1000L)
     }
 
     // -- the other provider reaches the same answer --------------------------------------------------

@@ -22,7 +22,7 @@ enum class StorefrontGroup { SHOPS, PUBLIC }
  * stands in it is this.
  *
  * **[home] is not where the building stands.** On a built-in street the restaurant, the school and the
- * bar take their identity from the place each stood in on the v5.12 street, kept as a literal
+ * bar take their identity from the place each stands in on the street saved by v5.12, kept as a literal
  * ([StorefrontStreet.identities]) -- the coin of Color 1 or Color 2, the bar's figure, the seed of the
  * people at its windows -- so the restaurant of a theme has the same people, colour and figure in
  * every place it stands (how many people a building shows does not change,
@@ -92,7 +92,7 @@ enum class Storefront(
          * `ShopPlanTable`): every one but the hospital. Its front is as wide as the widest of them (the
          * school's) and lower than the fire station's, and `StorefrontFrontVisibilityTest` holds that it keeps both rules
          * in every place of every built-in street as planned, so planning with it too would only move places it does not
-         * need moved (Halloween's): street 0 stays the plan's table, bit for bit (decision 139, the plan kept as day 0).
+         * need moved (Halloween's): street 0 stays the plan's table, bit for bit (the street a saved built-in theme holds).
          */
         val PLANNED: Array<Storefront> = ALL.filter { it != HOSPITAL }.toTypedArray()
     }
@@ -241,12 +241,11 @@ internal object StorefrontStreet {
 
     /**
      * The built-in theme whose street's places [places] are -- the same positions to the bit, street 0's plan
-     * ([ShopPlanTable.SHOP_X]), or street 0 as earlier builds planned it ([EarlierStreetPlaces.SHOP_X]: a theme saved
-     * before the plan stopped keeping room for the street's parasols) -- or null. A built-in theme saved with five places
-     * stores its street 0 with them where the plan put them, whatever the scene's day ([SceneObjectCatalog.layoutFor] with
-     * no day, which the gallery saves from), and no other street 0 stands its places there: a street saved by v5.12 has
-     * three, a random theme's stand where they were rolled. The other 29 streets are not asked: their places stand on the
-     * same grid, and over 360 streets two themes' could share a set.
+     * ([ShopPlanTable.SHOP_X]), or street 0 as a plan keeping room for the street's parasols lays it out
+     * ([EarlierStreetPlaces.SHOP_X]: a theme saved by the builds that planned so) -- or null. A built-in theme saved with five places
+     * stores its street 0 with them where the plan put them ([SceneObjectCatalog.layoutFor], which the gallery saves
+     * from), and no other street 0 stands its places there: a street saved by v5.12 has three, a random theme's stand
+     * where they were rolled.
      */
     internal fun builtInStreetOf(places: List<StaticSceneObject>): String? {
         val xs = FloatArray(places.size) { places[it].tileFractionX }.also { it.sort() }
@@ -274,9 +273,9 @@ internal object StorefrontStreet {
      * **The six buildings' identities on each built-in street, fixed** (the hospital's is worked out, [identities]) -- the object each one's colour
      * coin, figure and people are taken from ([identities]), in [Storefront.ALL]'s order, bit for bit, so a
      * literal: the places move, the identities do not. The restaurant, the school and the bar take theirs
-     * from where they stood on the v5.12 street -- that release's place of each, its position, depth and
+     * from where they stand on the street saved by v5.12 -- the place of each there, its position, depth and
      * figure -- and the shop, the fire station and the police station from the place of their
-     * [Storefront.home] on the v5.13B street, half a tile along. So every building keeps the people at its
+     * [Storefront.home] on the street saved by v5.13B, half a tile along. So every building keeps the people at its
      * windows, the colour and the figure it has (how many people a building shows does not change,
      * `DESIGN_NOTES.md` §12, decision 54). `WindowPeopleCountTest` counts them, theme by theme: the
      * restaurant, the school and the bar against the 5.12, the shop and the two stations against v5.13B.
@@ -432,18 +431,18 @@ internal object StorefrontStreet {
     }
 
     /**
-     * [identities] as the scene's [day] wears them ([SceneDay], decision 139: the buildings' identity is the day's): on day
-     * 0 the same array; on another day each building's identity moved along
-     * the tile by a share of its own, from the day's street salt ([SceneDay.streetSalt]) and its index, so its colour coin,
-     * its pieces (signs, awnings) and its people's seed are the day's, the same all that day. The figure ([StaticSceneObject.silhouette])
-     * and the depth stay, so each building is as tall as on every other day. No two share one, as in [identities].
+     * [identities] as a stretch of the endless street wears them (decision 143: each stretch's buildings have their own
+     * identities): for salt 0 the same array; for another each building's identity moved along the tile by a share of its
+     * own, from the stretch's street salt ([SceneSalt.streetSalt]) and its index, so its colour coin, its pieces (signs,
+     * awnings) and its people's seed are the stretch's. The figure ([StaticSceneObject.silhouette]) and the depth stay. No
+     * two share one, as in [identities].
      */
-    fun ofDay(identities: Array<StaticSceneObject>, day: Int): Array<StaticSceneObject> {
-        val salt = SceneDay.streetSalt(day)
+    fun ofStretch(identities: Array<StaticSceneObject>, stretchSalt: Int): Array<StaticSceneObject> {
+        val salt = SceneSalt.streetSalt(stretchSalt)
         if (salt == 0) return identities
         val out = ArrayList<StaticSceneObject>(identities.size)
         for ((k, id) in identities.withIndex()) {
-            var identity = id.copy(tileFractionX = (id.tileFractionX + CandidateNoise.value(salt, k, DAY_IDENTITY_CHANNEL)).mod(1f))
+            var identity = id.copy(tileFractionX = (id.tileFractionX + CandidateNoise.value(salt, k, STRETCH_IDENTITY_CHANNEL)).mod(1f))
             while (out.any { SceneObjectRenderer.buildingSeedOf(it) == SceneObjectRenderer.buildingSeedOf(identity) }) {
                 identity = identity.copy(tileFractionX = (identity.tileFractionX + 1f / 97f).mod(1f))
             }
@@ -452,8 +451,8 @@ internal object StorefrontStreet {
         return out.toTypedArray()
     }
 
-    /** The noise channel of [ofDay]'s shares. */
-    private const val DAY_IDENTITY_CHANNEL = 139
+    /** The noise channel of [ofStretch]'s shares. */
+    private const val STRETCH_IDENTITY_CHANNEL = 139
 
     /**
      * The three buildings a gallery card draws among its houses, far to near (its restaurant's, school's

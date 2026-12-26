@@ -88,11 +88,15 @@ class SolarDayScheduleTest {
 
     @Test
     fun `a Custom position recomputes a stale day, with Live Weather off`() {
-        // Live Weather off and a Custom position: only this pass recomputes the day.
-        assertEquals(
-            Action.RECOMPUTE_FROM_HELD_POSITION,
-            tick(liveWeatherEnabled = false, deviceSource = false, weatherAttemptDue = false, hasPosition = true, dayIsStale = true),
-        )
+        // Live Weather off and a Custom position: only this pass recomputes the day, a refresh due or not. The user's
+        // position does not move with the phone.
+        for (due in listOf(false, true)) {
+            assertEquals(
+                "weatherAttemptDue=$due",
+                Action.RECOMPUTE_FROM_HELD_POSITION,
+                tick(liveWeatherEnabled = false, deviceSource = false, weatherAttemptDue = due, hasPosition = true, dayIsStale = true),
+            )
+        }
     }
 
     @Test
@@ -109,12 +113,15 @@ class SolarDayScheduleTest {
 
     @Test
     fun `the phone's position asks the phone again for a stale day, with Live Weather off`() {
-        // Not recomputed from the position held: a new offset is most often a phone that moved
-        // (`StaleDayAsksThePhoneTest`).
-        assertEquals(
-            Action.ASK_DEVICE,
-            tick(liveWeatherEnabled = false, deviceSource = true, weatherAttemptDue = true, hasPosition = true, dayIsStale = true),
-        )
+        // Not recomputed from the position held, a refresh due or not: a new offset is most often a phone that moved
+        // (`StaleDayAsksThePhoneTest` works out what the position held would give).
+        for (due in listOf(false, true)) {
+            assertEquals(
+                "weatherAttemptDue=$due",
+                Action.ASK_DEVICE,
+                tick(liveWeatherEnabled = false, deviceSource = true, weatherAttemptDue = due, hasPosition = true, dayIsStale = true),
+            )
+        }
     }
 
     @Test

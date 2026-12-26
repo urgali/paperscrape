@@ -2,6 +2,7 @@ package com.paperscrape.livewallpaper.update
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -111,7 +112,7 @@ object UpdateNotifier {
 
     /**
      * What the phone's settings say about PaperScrape's notifications right now: the three facts
-     * [UpdateNotificationPolicy.blockedInPhoneSettings] decides from, besides the app's own switch.
+     * [UpdateNotificationPolicy.blockedInPhoneSettings] decides from, and the permission.
      * Read by the settings screen whenever it comes to the front -- the way to change any of them is
      * to leave for the phone's settings and return -- and by [post].
      */
@@ -120,10 +121,8 @@ object UpdateNotifier {
         val appNotificationsEnabled: Boolean,
         val channelTurnedOff: Boolean,
     ) {
-        /** See [UpdateNotificationPolicy.blockedInPhoneSettings]; [notifySwitchOn] is the switch as saved. */
-        fun blocks(notifySwitchOn: Boolean): Boolean = UpdateNotificationPolicy.blockedInPhoneSettings(
-            permission, appNotificationsEnabled, channelTurnedOff, notifySwitchOn,
-        )
+        /** See [UpdateNotificationPolicy.blockedInPhoneSettings]. */
+        val blocks: Boolean get() = UpdateNotificationPolicy.blockedInPhoneSettings(appNotificationsEnabled, channelTurnedOff)
     }
 
     /**
@@ -227,7 +226,7 @@ object UpdateNotifier {
         val phone = phoneState(context)
         if (!UpdateNotificationPolicy.mayPost(phone.permission)) return false
         // Only ever called with *Notify me about new versions* on (the update job checks it first).
-        if (phone.blocks(notifySwitchOn = true)) return false
+        if (phone.blocks) return false
 
         // FLAG_IMMUTABLE is mandatory from API 31 and available from 23, so it is unconditional
         // rather than version-gated. Nothing here needs to fill the intent in later.
@@ -250,8 +249,6 @@ object UpdateNotifier {
             .setColor(NOTIFICATION_COLOUR)
             .setContentTitle(context.getString(R.string.update_notification_title, tagName))
             .setContentText(context.getString(R.string.update_notification_body, currentVersionName))
-            // Read below API 26 only, which this app does not reach: the channel decides.
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
             .setOnlyAlertOnce(true)
             .setAutoCancel(true)
@@ -260,6 +257,8 @@ object UpdateNotifier {
 
         return try {
             NotificationManagerCompat.from(context).notify(tagName, NOTIFICATION_ID, notification)
+            // One at a time: the release before, still in the shade, is no longer the one to install.
+            takeBack(context, except = tagName)
             true
         } catch (_: SecurityException) {
             // Defensive. A post without POST_NOTIFICATIONS is normally dropped silently rather
@@ -269,8 +268,13 @@ object UpdateNotifier {
         }
     }
 
-    /** Takes back the notification for one release, if it is still in the shade. */
-    fun cancel(context: Context, tagName: String) {
-        NotificationManagerCompat.from(context).cancel(tagName, NOTIFICATION_ID)
+    /** Takes back the notification about a release, whichever it is, if one is still in the shade. */
+    fun cancel(context: Context) = takeBack(context, except = null)
+
+    private fun takeBack(context: Context, except: String?) {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        for (shown in manager.activeNotifications) {
+            if (shown.id == NOTIFICATION_ID && shown.tag != except) manager.cancel(shown.tag, shown.id)
+        }
     }
 }

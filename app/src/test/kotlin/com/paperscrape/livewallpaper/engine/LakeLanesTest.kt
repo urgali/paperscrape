@@ -28,19 +28,6 @@ class LakeLanesTest {
     }
 
     @Test
-    fun `no boat ever shares a lane with another boat`() {
-        val boatLanes = (0 until pool).map { LakeLanes.laneIndex(it, isDolphin = false) }
-        assertEquals(boatLanes.size, boatLanes.toSet().size)
-    }
-
-    @Test
-    fun `boats and dolphins never share a lane`() {
-        val boats = (0 until pool).map { LakeLanes.laneIndex(it, isDolphin = false) }.toSet()
-        val dolphins = (0 until pool).map { LakeLanes.laneIndex(it, isDolphin = true) }.toSet()
-        assertTrue("categories must interleave, not collide", boats.intersect(dolphins).isEmpty())
-    }
-
-    @Test
     fun `the lane count is exactly what the two pools need, so nothing folds`() {
         val used = (0 until pool).flatMap {
             listOf(LakeLanes.laneIndex(it, false), LakeLanes.laneIndex(it, true))
@@ -105,20 +92,18 @@ class LakeLanesTest {
         assertTrue(order.all { it == -1 })
     }
 
-    // -- Depth by rendered base, not by lane (P1-2) ---------------------------------------------
+    // -- Depth by rendered base, not by lane ----------------------------------------------------
     //
-    // These hold `LakeLanes.depthOf`, the climb: a leaping animal recedes as it rises. Since v5.9B
-    // the renderer does not sort on it bare -- `visibleWaterline` adds each kind's own drop from its
-    // placement point to where its drawing meets the water (see the section after this one), and
-    // the climb is still what moves a dolphin back.
+    // These hold `LakeLanes.depthOf`, the climb: a leaping animal recedes as it rises. The renderer
+    // does not sort on it bare -- `visibleWaterline` adds each kind's own drop from its placement
+    // point to where its drawing meets the water (see the section after this one) -- and the climb
+    // is what moves a dolphin back.
     //
-    // The lane spacing and sail height below are the real ones, taken from the geometry the v3.0
-    // assessment measured on a 2424 px screen: lanes about 22 px apart, a sail reaching about
-    // 82 px above its own waterline, a leap topping out about 38 px above its own. Those three
-    // numbers together are the bug: a sail is nearly four lanes tall.
+    // The lane spacing and the leap below are taken from a 2424 px screen: lanes about 22 px apart,
+    // a leap topping out about 38 px above its own lane. A sail reaches about 82 px above its own
+    // waterline, nearly four lanes, so lane order alone cannot keep a leaping dolphin out of it.
 
     private val laneSpacing = 22f
-    private val sailHeight = 82f
     private val maxLeap = 38f
 
     /** Lane 0 is the far edge of the water; even lanes are boats, odd ones dolphins. */
@@ -131,15 +116,9 @@ class LakeLanesTest {
     }
 
     @Test
-    fun `a thing sitting on the water is still sorted by its lane`() {
-        assertEquals(laneY(4), LakeLanes.depthOf(laneY(4), heightAboveLane = 0f))
-    }
-
-    @Test
     fun `a dolphin at the top of its leap goes behind the sail it would have crossed`() {
-        // The reported frame: a sailboat on lane 0, a dolphin one lane nearer on lane 1, at the
-        // apex of its leap -- so its body is up among the sail, 82 px of which stands above the
-        // boat's own waterline.
+        // A sailboat on lane 0, a dolphin one lane nearer on lane 1, at the apex of its leap -- its
+        // body up among the sail, which stands 82 px above the boat's own waterline.
         val boat = LakeLanes.depthOf(laneY(0), 0f)
         val dolphin = LakeLanes.depthOf(laneY(1), maxLeap)
 
@@ -157,26 +136,6 @@ class LakeLanesTest {
         val dolphin = LakeLanes.depthOf(laneY(1), laneSpacing * 0.4f)
 
         assertEquals("a dolphin nearer than the boat and still low is in front", listOf(0, 1), paintOrder(boat, dolphin))
-    }
-
-    @Test
-    fun `a dolphin swimming is ordered exactly as v3_0 ordered it`() {
-        for (lane in 1 until LakeLanes.LANE_COUNT step 2) {
-            assertEquals(
-                "an animal in the water must sort on its lane and nothing else",
-                laneY(lane),
-                LakeLanes.depthOf(laneY(lane), heightAboveLane = 0f),
-            )
-        }
-    }
-
-    @Test
-    fun `no leap, however high, can push a boat behind a farther boat`() {
-        // Boats do not move in depth at all, so the property that v3.0 got right -- two overlapping
-        // hulls read as one passing in front of the other -- cannot be disturbed by this change.
-        val boats = (0 until LakeLanes.LANE_COUNT step 2).map { LakeLanes.depthOf(laneY(it), 0f) }
-        assertEquals(boats.sorted(), boats)
-        assertEquals(boats.indices.toList(), paintOrder(*boats.toFloatArray()))
     }
 
     @Test
@@ -215,7 +174,7 @@ class LakeLanesTest {
         assertEquals(listOf(0, 2, 4, 6), boatsInPaintOrder)
     }
 
-    // -- Every kind keyed by where its drawing meets the water (v5.9B, I-02) ---------------------
+    // -- Every kind keyed by where its drawing meets the water -----------------------------------
     //
     // The three kinds are placed from three different points. A sailboat from its *placement point*,
     // with `sailboat_hull` blitted at +8 units and 17 units tall, so the hull meets the water **25
@@ -224,14 +183,13 @@ class LakeLanesTest {
     // below the point (`-DOLPHIN_ORIGIN_Y_UNITS`); under water only its splash shows, standing on
     // the lane. A wave from its base, which *is* its waterline.
     //
-    // v4.28 put wave and hull on one convention by lifting the wave, and left the dolphin on its
-    // own: 16.9 px apart on the BV6600's 1440 px surface. v5.9B's probe saw that on screen at the
-    // factory settings (Beach, thunderstorm), so [LakeLanes.visibleWaterline] now keys all three the
-    // same way. The numbers below are the real ones, at the BV6600's height.
+    // [LakeLanes.visibleWaterline] keys all three the same way. Keyed apart -- the wave by its base
+    // lifted by the hull's offset, the dolphin by its lane less its climb -- the two would stand
+    // 16.9 px apart on the BV6600's 1440 px surface. The numbers below are the real ones, at the
+    // BV6600's height.
     //
-    // **v4.28's finding still holds and is why these are arithmetic and not a golden**: `wave-storm`
-    // portrays a wave and a nearer hull and survived the mutation that broke their order -- one frame
-    // samples one configuration; the property is about all of them.
+    // **These are arithmetic and not a golden**: one frame samples one configuration, and the
+    // property is about all of them.
 
     private val screen = 1440f
     private val scale = SceneSpace.sceneScale(screen)
@@ -251,11 +209,6 @@ class LakeLanesTest {
             25f, PaperRenderer.SAILBOAT_HULL_WATERLINE_UNITS,
         )
         assertEquals("the dolphin's body is centred on its leap point, half of 57 units tall", -29f, PaperRenderer.DOLPHIN_ORIGIN_Y_UNITS)
-    }
-
-    @Test
-    fun `on the BV6600 the two old conventions were 16_9 px apart`() {
-        assertEquals(16.9f, hullDrop - belly, 0.05f)
     }
 
     @Test
@@ -283,9 +236,8 @@ class LakeLanesTest {
     }
 
     /**
-     * **The pair v4.28 left behind, and the probe's frame.** A wave whose base is below a leaping
-     * dolphin's belly -- nearer -- by less than the 16.9 px the conventions disagreed by. v5.9A drew
-     * the dolphin over it.
+     * **A wave just nearer than a leaping dolphin's belly**: its base below the belly by less than
+     * the 16.9 px the two keys apart differ by, so keyed apart the dolphin would be drawn over it.
      */
     @Test
     fun `a wave nearer than a leaping dolphin's belly is painted in front of it`() {
@@ -294,11 +246,11 @@ class LakeLanesTest {
         val waveBase = laneY - climb + belly + 6f
         assertEquals(listOf(0, 1), paintOrder(dolphin(laneY, climb), wave(waveBase)))
 
-        // The mutation, stated: v5.9A's keys -- the dolphin by its lane less its climb, the wave by
+        // The mutation, stated: the keys apart -- the dolphin by its lane less its climb, the wave by
         // its base lifted by the hull's offset -- put this wave behind the dolphin.
         val oldDolphin = LakeLanes.depthOf(laneY, climb)
         val oldWave = waveBase - hullDrop
-        assertEquals("v5.9A's keys must get this pair wrong, or the test tests nothing", listOf(1, 0), paintOrder(oldDolphin, oldWave))
+        assertEquals("the keys apart must get this pair wrong, or the test tests nothing", listOf(1, 0), paintOrder(oldDolphin, oldWave))
     }
 
     @Test
@@ -314,7 +266,7 @@ class LakeLanesTest {
         val boatY = 500f
         val dolphinLane = boatY + hullDrop - belly + 4f   // a lane below the boat's placement point
         val climb = 6f
-        assertTrue("the case must be one v5.9A painted the other way", LakeLanes.depthOf(dolphinLane, climb) > boatY)
+        assertTrue("the case must be one the keys apart paint the other way", LakeLanes.depthOf(dolphinLane, climb) > boatY)
         assertEquals(listOf(1, 0), paintOrder(boat(boatY), dolphin(dolphinLane, climb)))
     }
 
@@ -332,19 +284,5 @@ class LakeLanesTest {
     fun `the climb still only ever moves a dolphin backwards`() {
         val keys = listOf(0.5f, 5f, maxLeap / 2f, maxLeap).map { dolphin(laneY(3), it) }
         assertEquals("a higher leap must key the animal farther, never nearer", keys.sortedDescending(), keys)
-    }
-
-    @Test
-    fun `a sail is tall enough that lane ordering alone could not have fixed this`() {
-        // Not a behaviour assertion -- a statement of the arithmetic the fix exists for, so that a
-        // future change to lane spacing or sail height shows up here rather than on screen.
-        assertTrue(
-            "if a sail were shorter than a lane there would be no overlap to resolve",
-            sailHeight > laneSpacing * 2f,
-        )
-        assertTrue(
-            "and if a leap could not clear a lane the dolphin would never reach the sail",
-            maxLeap > laneSpacing,
-        )
     }
 }

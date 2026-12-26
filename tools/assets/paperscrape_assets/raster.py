@@ -31,6 +31,7 @@ import io
 import struct
 import zlib
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
 
 import numpy as np
@@ -95,10 +96,14 @@ PROBE_EXPECTED_SHA256 = "ec77e95decaa9c2705fa0b3f07d9dc9332ba552fc176ac8a32c38f2
 
 @dataclass(frozen=True)
 class Raster:
-    """A rendered sprite: its PNG bytes and its pixels."""
+    """A rendered sprite: its pixels, and their PNG file, encoded when it is first asked for (most callers read only the
+    pixels, and the encoding costs more than the drawing)."""
 
-    png_bytes: bytes
     pixels: np.ndarray  # (h, w, 4) uint8, straight (non-premultiplied) alpha
+
+    @cached_property
+    def png_bytes(self) -> bytes:
+        return encode_png(Image.fromarray(self.pixels))
 
     @property
     def size(self) -> tuple[int, int]:
@@ -127,8 +132,7 @@ def render_svg(svg_text: str) -> Raster:
             shape_rendering="geometric_precision",
         )
     )
-    image = Image.open(io.BytesIO(raw)).convert("RGBA")
-    return Raster(png_bytes=encode_png(image), pixels=np.array(image))
+    return Raster(np.array(Image.open(io.BytesIO(raw)).convert("RGBA")))
 
 
 def render_svg_file(path: Path) -> Raster:

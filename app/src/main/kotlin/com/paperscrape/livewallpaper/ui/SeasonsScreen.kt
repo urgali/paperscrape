@@ -22,7 +22,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.paperscrape.livewallpaper.engine.AMOUNT_MAX
+import com.paperscrape.livewallpaper.engine.AMOUNT_MIN
+import com.paperscrape.livewallpaper.engine.CustomThemeRegistry
 import com.paperscrape.livewallpaper.engine.ObjectVariantConfig
 import com.paperscrape.livewallpaper.engine.SceneCustomization
 import com.paperscrape.livewallpaper.engine.SceneObjectLayout
@@ -35,7 +39,7 @@ import kotlinx.coroutines.launch
  * The seasons decorations are grouped under. Presentation only; no flag knows about it.
  *
  * No Summer: the Palms switch would be all it held, and that switch is on the Trees page of
- * World & scene (`DESIGN_NOTES.md` §12, decision 39): the palms stand in the trees' places, so they
+ * World & scene (decision 39): the palms stand in the trees' places, so they
  * are set where the trees are. A Summer row would count nothing and open an empty page.
  */
 private enum class Season(val title: String) {
@@ -52,13 +56,13 @@ private enum class Season(val title: String) {
  *
  * Not one flat screen: there, two palette switches would silently cancel each other, the Flowers
  * switch (a spring decoration) would sit under a "Christmas" heading beside a "Halloween" one, and
- * six fully expanded category blocks would make roughly sixty controls in one scroll, with each
+ * seven fully expanded category blocks would make roughly sixty controls in one scroll, with each
  * block's season named thousands of pixels above it.
  *
  * The screen only groups the flags. The palette is one choice because its two flags are mutually
  * exclusive (see [SettingsUiModel]); each decoration keeps its own switch, in the season a user
- * would look for it under; and density and colours are one level down, which is how every Scene
- * Objects category works.
+ * would look for it under; and density and colours are one level down, which is how every World
+ * & scene category works.
  */
 @Composable
 internal fun SeasonsScreen(
@@ -104,8 +108,8 @@ internal fun SeasonsScreen(
                 )
                 Text(
                     "Autumn turns the trees to autumn tones with leaves drifting down, darker at night. Winter " +
-                        "turns the hills and mountains to snow, settles snow on trees, rooftops and cars, and dresses " +
-                        "people for the cold. One at a time - the Christmas lights are separate and work with either.",
+                        "turns the hills and mountains to snow and settles snow on trees, rooftops and cars. " +
+                        "One at a time - the Christmas lights are separate and work with either.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 12.dp),
@@ -123,11 +127,11 @@ internal fun SeasonsScreen(
                         )
                         PreferenceSlider(
                             label = { shown ->
-                                Text("Snow piles: ${(shown * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium)
+                                Text("Snow piles: ${percentOf(shown)}%", style = MaterialTheme.typography.bodyMedium)
                             },
                             value = customization.snowPiles,
                             onCommit = { committed -> scope.launch { prefs.setSnowPiles(committed, forThemeId) } },
-                            valueRange = 0f..1f,
+                            valueRange = AMOUNT_MIN..AMOUNT_MAX,
                         )
                     }
                     SeasonalPalette.AUTUMN -> {
@@ -140,11 +144,11 @@ internal fun SeasonsScreen(
                         )
                         PreferenceSlider(
                             label = { shown ->
-                                Text("Leaf piles: ${(shown * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium)
+                                Text("Leaf piles: ${percentOf(shown)}%", style = MaterialTheme.typography.bodyMedium)
                             },
                             value = customization.leafPiles,
                             onCommit = { committed -> scope.launch { prefs.setLeafPiles(committed, forThemeId) } },
-                            valueRange = 0f..1f,
+                            valueRange = AMOUNT_MIN..AMOUNT_MAX,
                         )
                     }
                     SeasonalPalette.NONE -> {}
@@ -211,7 +215,7 @@ internal fun SeasonsScreen(
         AlertDialog(
             onDismissRequest = { confirmDecorationsReset = false },
             title = { Text("Reset $themeName's decorations?") },
-            text = { Text(SettingsUiModel.decorationsResetMessage(themeName)) },
+            text = { Text(SettingsUiModel.decorationsResetMessage(themeName, savedByUser = CustomThemeRegistry.customEntry(forThemeId) != null)) },
             confirmButton = {
                 TextButton(onClick = {
                     scope.launch { prefs.resetDecorations(forThemeId) }
@@ -248,7 +252,7 @@ internal fun SeasonsScreen(
 @Composable
 private fun SeasonRow(
     season: Season,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     contents: List<Pair<String, Boolean>>,
     onClick: () -> Unit,
 ) {
@@ -299,7 +303,7 @@ private fun SeasonDetailScreen(
                     )
                 }
                 Season.CHRISTMAS -> {
-                    // *Christmas lights* as three switches (`DESIGN_NOTES.md` §12, decision 76), each line all it does;
+                    // *Christmas lights* as three switches (decision 76), each line all it does;
                     // each greyed with the reason while the Halloween decorations are on (`DecorationExclusion`: the
                     // first on wins).
                     ChristmasDecorationRow(
@@ -344,7 +348,7 @@ private fun SeasonDetailScreen(
                         title = "Halloween",
                         // What the switch does, all of it: the moon, the trees -- not one standing as a Christmas fir
                         // -- the palms and the pumpkins. Every other Halloween thing has a switch of its own below
-                        // (`DESIGN_NOTES.md` §12, decision 75).
+                        // (decision 75).
                         supporting = HALLOWEEN_LINE,
                         checked = customization.halloweenEnabled,
                         onCheckedChange = { scope.launch { prefs.setHalloweenEnabled(it, forThemeId) } },
@@ -432,7 +436,7 @@ private fun SeasonDetailScreen(
         }
         SettingsCaption(
             when (season) {
-                Season.WINTER -> "Snow on trees, roofs and clothing is the Winter palette, on the previous screen."
+                Season.WINTER -> "Snow on trees and roofs is the Winter palette, on the previous screen."
                 Season.CHRISTMAS -> "The Christmas lights and firs work with any palette, including none. They and the " +
                     "Halloween decorations are never on together: the first turned on stays."
                 Season.NEW_YEAR -> "Fireworks are available on any theme, not only the New Year's Eve one."
@@ -471,6 +475,9 @@ internal const val CHRISTMAS_TREE_LIGHTS_LINE = "Blinking lights on the trees an
 internal const val CHRISTMAS_FIRS_LINE =
     "One tree in three becomes a Christmas fir, with its lights, a star on top and presents at its foot"
 
+/** The line under *Fireworks* (decision 103). */
+private const val FIREWORKS_LINE = "Fireworks burst over the town at night."
+
 /** The line under *Halloween*: its four things -- the moon, the trees, the palms, the pumpkins -- and no more (decision 75). */
 internal const val HALLOWEEN_LINE =
     "The moon with a carved face lit from inside, bare branches on the leafy trees, withered palms, and a face carved on every pumpkin"
@@ -489,9 +496,6 @@ internal const val LAUGHING_MOON_LINE =
 internal const val NIGHT_SKY_BY_DAY_LINE =
     "The whole scene stays night all day: the Halloween moon takes the sun's place, lit windows and night colours. " +
         "The shops keep their real opening hours."
-/** The line under *Fireworks* (decision 103). */
-internal const val FIREWORKS_LINE = "Fireworks burst over the town at night."
-
 internal const val STILL_MOON_LINE =
     "The Halloween moon stays still, low over the roofs under the clouds, instead of crossing the sky. " +
         "Without Night sky by day it comes out after sunset and fades before sunrise, where it stands."
@@ -501,10 +505,12 @@ internal const val HALLOWEEN_DECORATIONS_LINE =
 internal const val SCARECROWS_LINE = "Scarecrows with a carved pumpkin for a head, where the snowmen stand"
 internal const val HEADLESS_HORSEMAN_LINE =
     "The Headless Horseman gallops across the sky about once a minute, throwing pumpkins on fire from his hand"
-internal const val RAIN_TO_SNOW_LINE = "When it rains, from Live Weather or the scene, it snows instead, with no lightning."
 internal const val BLOOD_RAIN_LINE =
     "When it rains, the rain is red and its drops twice as thick. Your rain colours are kept for when this is off; " +
         "snow stays snow."
+
+/** The line under *Turn rain to snow*, on the Winter page (decision 140). */
+internal const val RAIN_TO_SNOW_LINE = "When it rains, from Live Weather or the scene, it snows instead, with no lightning."
 
 /** The line under *Laughing moon*, *Night sky by day* or *Moon stays in place*: what it does, or -- locked -- what holds it. */
 private fun halloweenMoonLine(line: String, state: HalloweenMoonSwitchUiState): String = when {
@@ -565,7 +571,7 @@ private fun DecorationRows(
         } else if (shown.noneAtThisAmount) {
             SettingsUiModel.noneAtThisAmountLine(config.density)
         } else {
-            (about?.let { "$it. " } ?: "") + "Density ${(config.density * 100).toInt()}%"
+            (about?.let { "$it. " } ?: "") + "Density ${percentOf(config.density)}%"
         },
         checked = shown.shownOn,
         onCheckedChange = { wanted ->
@@ -620,7 +626,6 @@ private fun DecorationOptionsScreen(
             forThemeId = forThemeId,
             prefs = prefs,
             scope = scope,
-            showTitle = false,
             showVisibilitySwitch = false,
             // No switch here, the season's screen has it; and every street has every decoration's candidates.
             stands = true, onTheme = true,
@@ -629,12 +634,5 @@ private fun DecorationOptionsScreen(
             onEditColor = { label, color, onChange -> editingTarget = ColorEditTarget(label, color, onChange) },
         )
     }
-    editingTarget?.let { target ->
-        ColorPickerDialog(
-            title = target.label,
-            initialColor = target.color,
-            onConfirm = { c -> target.onChange(c); editingTarget = null },
-            onDismiss = { editingTarget = null },
-        )
-    }
+    ColorEditDialog(editingTarget) { editingTarget = null }
 }

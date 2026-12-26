@@ -79,11 +79,11 @@ class StarSky(val seed: Int, val colours: IntArray) {
     override fun hashCode(): Int = seed * 31 + colours.contentHashCode()
 
     /**
-     * This sky on the scene's day [day] ([SceneDay]): the same colours, its stars laid out from its seed with the day's
-     * salt -- itself on day 0. A new object: the renderer asks once a day or a theme, not once a frame.
+     * This sky with the salt of [skyNumber] ([SceneSalt.skySalt]): the same colours, its stars laid out from its seed with
+     * the salt -- itself for 0. A new object: the renderer asks once a theme, not once a frame.
      */
-    fun onDay(day: Int): StarSky {
-        val salt = SceneDay.skySalt(day)
+    fun withSalt(skyNumber: Int): StarSky {
+        val salt = SceneSalt.skySalt(skyNumber)
         return if (salt == 0) this else StarSky(seed xor salt, colours)
     }
 
@@ -115,7 +115,7 @@ class StarSky(val seed: Int, val colours: IntArray) {
  * away stars and never moves one. Three kinds of paper star: most are points ([DOT], one disc of the atlas), some
  * four-pointed crosses ([CROSS], two thin diamonds -- the drawing `star_paper_cross` -- and a centre disc), a few
  * five-pointed stars ([STAR5], the drawing `star_paper_five`), the drawings white masks tinted with the star's colour, each in one
- * of the sky's four colours, breathing between 72 % and 100 % and never going out. At dusk they come out one at a time,
+ * of the sky's four colours, breathing between 44 % and 100 % and never going out. At dusk they come out one at a time,
  * the largest first; near a bright moon the small ones vanish and the large ones dim.
  *
  * Nothing is allocated per frame: the pool is primitive arrays, and each cross or five-pointed star is one quad of the
@@ -148,8 +148,11 @@ class StarField {
          */
         fun reachPx(width: Int): Float = STAR_REACH_MAX_UNITS * width / 720f + 1f
 
-        /** The breath: 72 % to 100 %, never out. */
-        const val TWINKLE_FLOOR = 0.72f
+        /** The breath's middle: a star's alpha swings 0.28 either side of it, from 44 % to 100 %, never out ([breath]). */
+        const val TWINKLE_MIDDLE = 0.72f
+
+        /** A star's breath at a [sin] in [-1, 1]: [TWINKLE_MIDDLE] at 0, 44 % at -1, 100 % at 1 (decisions 120 and 155). */
+        fun breath(sin: Float): Float = TWINKLE_MIDDLE + (1f - TWINKLE_MIDDLE) * sin
 
         /** How far from the moon a star feels its light, in moon radii. */
         const val MOON_REACH_RADII = 5f
@@ -280,7 +283,7 @@ class StarField {
         for (i in 0 until count) {
             val vis = duskVisibility(base, rank[i])
             if (vis <= 0f) continue
-            var a = vis * (TWINKLE_FLOOR + (1f - TWINKLE_FLOOR) * time.sinAt(rate[i], phase[i]))
+            var a = vis * breath(time.sinAt(rate[i], phase[i]))
             if (bright > 0f) {
                 val dx = originX + x[i] - moonX
                 val dy = y[i] - moonY

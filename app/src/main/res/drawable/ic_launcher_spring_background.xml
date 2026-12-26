@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Adaptive-icon background for the Spring alias: sky, sun, hill, ground and road, in that
-     theme's own colours. Nothing here is invented for the icon: SceneTheme.SPRING.skyDay for the
+     theme's own colours. Nothing here is invented for the icon: ThemeCatalog.SPRING.skyDay for the
      sky ramp, hillColorsDay[2] for the hill, hillColorsDay[0] for the meadow.
 
      Containment: the only drawing that has to stay inside the safe zone is the sun, at 29.79 dp

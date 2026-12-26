@@ -1,6 +1,5 @@
 package com.paperscrape.livewallpaper.ui
 
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material3.Button
 import com.paperscrape.livewallpaper.engine.CalendarSpan
 import com.paperscrape.livewallpaper.engine.ClothesCalendar
@@ -22,10 +21,10 @@ import com.paperscrape.livewallpaper.ui.icons.outlined.Cottage
 import com.paperscrape.livewallpaper.ui.icons.outlined.DirectionsCar
 import com.paperscrape.livewallpaper.ui.icons.outlined.BeachAccess
 import com.paperscrape.livewallpaper.ui.icons.outlined.Looks
+import com.paperscrape.livewallpaper.ui.icons.Hills
 import com.paperscrape.livewallpaper.ui.icons.Swallow
 import com.paperscrape.livewallpaper.ui.icons.outlined.Flare
 import com.paperscrape.livewallpaper.ui.icons.outlined.House
-import com.paperscrape.livewallpaper.ui.icons.outlined.Landscape
 import com.paperscrape.livewallpaper.ui.icons.outlined.Park
 import com.paperscrape.livewallpaper.ui.icons.outlined.StarBorder
 import com.paperscrape.livewallpaper.ui.icons.outlined.Storefront
@@ -60,6 +59,11 @@ import com.paperscrape.livewallpaper.engine.StorefrontGroup
 import com.paperscrape.livewallpaper.engine.WallpaperEngineCensus
 import com.paperscrape.livewallpaper.engine.defaultCustomizationFor
 import com.paperscrape.livewallpaper.engine.sunCloudHeightForFraction
+import com.paperscrape.livewallpaper.engine.AMOUNT_MAX
+import com.paperscrape.livewallpaper.engine.AMOUNT_MIN
+import com.paperscrape.livewallpaper.engine.OPENING_HOUR_MAX
+import com.paperscrape.livewallpaper.engine.OPENING_HOUR_MIN
+import com.paperscrape.livewallpaper.engine.quantiseToQuarterHour
 import com.paperscrape.livewallpaper.engine.sunCloudHeightFraction
 import com.paperscrape.livewallpaper.prefs.CustomThemeStore
 import com.paperscrape.livewallpaper.prefs.ObjectCategory
@@ -68,6 +72,8 @@ import com.paperscrape.livewallpaper.prefs.WallpaperSettings
 import com.paperscrape.livewallpaper.weather.WeatherRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.MonthDay
 
 /**
  * Everything the scene is made of, plus how it moves: the categories grouped the way the scene is
@@ -102,6 +108,12 @@ internal fun WorldSceneScreen(
      * the street has none at all.
      */
     standing: StandingObjects,
+    /**
+     * The settings' date (`SettingsScreen`'s `today`, read again at midnight and each time the settings come to the
+     * front): the People page reads the clothes calendar for this day, so a page left open over midnight shows the new
+     * day's *Winter clothes* (decision 160).
+     */
+    today: LocalDate,
     prefs: WallpaperPrefs,
     customThemeStore: CustomThemeStore,
     customThemeData: CustomThemeData,
@@ -109,13 +121,16 @@ internal fun WorldSceneScreen(
     onBack: () -> Unit,
 ) {
     var activeSection by remember { mutableStateOf<String?>(null) }
-    // **The whole-scope reset asks first, and names what goes** (`DESIGN_NOTES.md` §12, decision 42):
+    // A theme saved or imported by the user goes back to the look it was saved with, not to the app's.
+    val savedByUser = customThemeData.customThemes.any { it.id == forThemeId }
+    // **The whole-scope reset asks first, and names what goes** (decision 42):
     // `resetAllCategories` removes this theme's entire customization record, Seasons & decorations'
     // too, which is more than the button's name says.
     var confirmSceneReset by remember { mutableStateOf(false) }
-    // Whether the lake gives the parasols a shore: its height, the hills' variation and this theme's crest (decision 137).
-    val parasolsShore = remember(customization.lake, customization.hillsVariation, forThemeId) {
-        LakeParasols.shoreOf(customization.lake, customization.hillsVariation, forThemeId)
+    // Whether the lake gives the parasols a shore: its height against the lowest the hills' crest can reach at their variation,
+    // the same on every stretch and theme (decision 137).
+    val parasolsShore = remember(customization.lake, customization.hillsVariation) {
+        LakeParasols.shore(customization.lake, customization.hillsVariation)
     }
     // **As soon as Weather & time's switch reads on** the theme's own weather controls are not drawn, and the pages
     // and their rows say what the scene draws at that moment: the forecast, or this theme's own weather while the
@@ -151,7 +166,7 @@ internal fun WorldSceneScreen(
             SettingsNavigationRow(
                 title = "Sun and moon",
                 supporting = onOffSummary(SettingsUiModel.showSun(customization).shownOn, "Sun") + ", " +
-                    onOffSummary(customization.moon.visible, "moon").lowercase(),
+                    onOffSummary(customization.moon.visible, "moon"),
                 icon = Icons.Outlined.WbSunny,
                 onClick = { activeSection = "sunmoon" },
             )
@@ -178,7 +193,7 @@ internal fun WorldSceneScreen(
                 title = "Rain and snow",
                 supporting = when {
                     weatherPages != null -> weatherPages.rowSummary
-                    // Nothing falls without a cloud (`DESIGN_NOTES.md` §12, decision 98), whatever the switch holds.
+                    // Nothing falls without a cloud (decision 98), whatever the switch holds.
                     !SettingsUiModel.skyHasClouds(customization.clouds.visible, customization.clouds.density) -> NO_CLOUDS_SUMMARY
                     else -> amountSummary(customization.precipitation.visible, customization.precipitation.intensity)
                 },
@@ -200,7 +215,7 @@ internal fun WorldSceneScreen(
 
         SettingsSectionHeader("Landscape")
         SettingsGroup {
-            // **The buildings in four rows** (`DESIGN_NOTES.md` §12, decision 63): the houses, the towers,
+            // **The buildings in four rows** (decision 63): the houses, the towers,
             // the shops and the public buildings, each a page of its own one tap from here.
             SettingsNavigationRow(
                 title = "Houses",
@@ -242,7 +257,7 @@ internal fun WorldSceneScreen(
             SettingsNavigationRow(
                 title = "Hills",
                 supporting = "Colours and variation",
-                icon = Icons.Outlined.Landscape,
+                icon = Hills,
                 onClick = { activeSection = "hills" },
             )
             SettingsNavigationRow(
@@ -334,11 +349,11 @@ internal fun WorldSceneScreen(
         SettingsGroup {
             SettingsSliderRow(
                 title = "Scroll speed",
-                valueLabel = { shown -> "${(shown * 100).toInt()}%" },
+                valueLabel = { shown -> "${percentOf(shown)}%" },
                 supporting = "The scenery drifts by itself at this speed, all the time - separate from swiping.",
                 value = settings.scrollSpeed,
                 onCommit = { committed -> scope.launch { prefs.setScrollSpeed(committed) } },
-                valueRange = 0f..1f,
+                valueRange = WallpaperSettings.SCROLL_SPEED_MIN..WallpaperSettings.SCROLL_SPEED_MAX,
             )
             SettingsSliderRow(
                 title = "Parallax strength",
@@ -350,7 +365,8 @@ internal fun WorldSceneScreen(
                 },
                 value = settings.parallaxStrength,
                 onCommit = { committed -> scope.launch { prefs.setParallaxStrength(committed) } },
-                valueRange = 0.5f..2f,
+                // The limits the store and a backup are read within (decision 162).
+                valueRange = WallpaperSettings.PARALLAX_STRENGTH_MIN..WallpaperSettings.PARALLAX_STRENGTH_MAX,
                 enabled = scrolls,
             )
             val background = SettingsUiModel.dependentSwitch(settings.scrollBackground, available = scrolls)
@@ -396,21 +412,21 @@ internal fun WorldSceneScreen(
             onClick = { confirmSceneReset = true },
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp),
         ) {
-            Text("Reset this theme's scene to defaults")
+            Text(if (savedByUser) "Reset this theme's scene" else "Reset this theme's scene to defaults")
         }
     }
 
     if (confirmSceneReset) {
         AlertDialog(
             onDismissRequest = { confirmSceneReset = false },
-            title = { Text("Reset $themeName to defaults?") },
+            title = { Text(if (savedByUser) "Reset $themeName?" else "Reset $themeName to defaults?") },
             // The sentence names the screen whose work also goes, by **season**, not by object:
             // `resetAllCategories` removes every customization key of this theme, on the decorations
             // side more than the `ObjectCategory` values (the Halloween, Christmas, Santa, flowers and
             // palette switches), and the Palms switch's two fields, on this screen's Trees page. A list
             // of objects would go stale one decoration later; the seasons are the whole of that screen.
             // **Motion stays**: it is every theme's. See [SettingsUiModel.sceneResetMessage].
-            text = { Text(SettingsUiModel.sceneResetMessage(themeName)) },
+            text = { Text(SettingsUiModel.sceneResetMessage(themeName, savedByUser)) },
             confirmButton = {
                 TextButton(onClick = {
                     scope.launch {
@@ -451,7 +467,7 @@ internal fun WorldSceneScreen(
         "parasols" -> ParasolsSubScreen(customization, standing.parasols, parasolsShore, forThemeId, prefs, scope, onGoToLake = { activeSection = "lake" }) { activeSection = null }
         "lake" -> LakeSubScreen(customization, forThemeId, prefs, scope) { activeSection = null }
         "cars" -> CarsSubScreen(customization, forThemeId, prefs, scope) { activeSection = null }
-        "people" -> PeopleSubScreen(customization, settings.clothesCalendar, forThemeId, prefs, scope) { activeSection = null }
+        "people" -> PeopleSubScreen(customization, settings.clothesCalendar, today, forThemeId, prefs, scope) { activeSection = null }
         "birds" -> BirdsSubScreen(customization, forThemeId, prefs, scope) { activeSection = null }
     }
 }
@@ -463,7 +479,7 @@ private fun onOffSummary(visible: Boolean, subject: String): String =
     if (visible) "$subject on" else "$subject off"
 
 private fun densitySummary(visible: Boolean, density: Float): String =
-    if (visible) "On - ${(density * 100).toInt()}%" else "Off"
+    if (visible) "On - ${percentOf(density)}%" else "Off"
 
 /** The line under the Towers amount (decision 45): what it thins. */
 internal const val TOWERS_DENSITY_LINE = "Thins out the towers behind the houses."
@@ -496,10 +512,10 @@ internal const val DISTANT_OWN_COLOURS_LINE_OFF =
     "Each distant house randomly uses Color 1 or Color 2, and blends into its night version as it gets dark."
 
 /**
- * A car density as the slider prints it: the per cent. At 0 % no car drives at that hour (`CarSelection.countFor`,
- * decision 104), as every amount at 0 % is none, so the bottom needs no words of its own.
+ * A car density as the Night density slider prints it: the per cent, as the Day density's. At 0 % no car drives at that
+ * hour (`CarSelection.countFor`, decision 104), as every amount at 0 % is none, so the bottom needs no words of its own.
  */
-internal fun carDensityValue(density: Float): String = "${(density * 100).toInt()}%"
+internal fun carDensityValue(density: Float): String = "${percentOf(density)}%"
 
 /** The stars' density, or 0 where it places no star at all (`PaperRenderer.starCountFor`). */
 private fun starsDrawnAmount(density: Float): Float = if (PaperRenderer.starCountFor(density) == 0) 0f else density
@@ -512,15 +528,14 @@ internal const val NO_CLOUDS_SUMMARY = "Off - no clouds"
 
 /**
  * [densitySummary] for the things the wallpaper draws none of at 0 % or, for a category of the street, at an
- * amount that keeps none on this theme ([stands], [StandingObjects]). The cars keep [densitySummary]: at 0 %
- * there is still a car; the people have [peopleSummary].
+ * amount that keeps none on this theme ([stands], [StandingObjects]). The cars and the people have [carsSummary] and
+ * [peopleSummary]: none only with both densities at 0 %.
  */
-
 private fun amountSummary(visible: Boolean, amount: Float, stands: Boolean = amount > 0f): String {
     val shown = SettingsUiModel.amountSwitch(visible, amount, stands)
     return when {
         shown.noneAtZero && visible -> NONE_AT_ZERO_SUMMARY
-        shown.noneAtThisAmount -> "None at ${(amount * 100).toInt()}% on this theme"
+        shown.noneAtThisAmount -> "None at ${percentOf(amount)}% on this theme"
         else -> densitySummary(visible, amount)
     }
 }
@@ -626,7 +641,7 @@ private fun SunMoonSubScreen(customization: SceneCustomization, forThemeId: Stri
         // A plain 0-100 %, like the density sliders, mapped onto the renderer's arc-height range: the
         // stored value keeps its own scale, so nothing saved needs migrating.
         PreferenceSlider(
-            label = { shown -> Text("Sun/Cloud Height: ${(shown * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium) },
+            label = { shown -> Text("Sun/Cloud Height: ${percentOf(shown)}%", style = MaterialTheme.typography.bodyMedium) },
             value = sunCloudHeightFraction(customization.sky.sunCloudHeight),
             onCommit = { fraction ->
                 scope.launch { prefs.setSkySunCloudHeight(sunCloudHeightForFraction(fraction), forThemeId) }
@@ -635,10 +650,7 @@ private fun SunMoonSubScreen(customization: SceneCustomization, forThemeId: Stri
             valueRange = 0f..1f,
         )
     }
-    editingTarget?.let { target ->
-        ColorPickerDialog(title = target.label, initialColor = target.color,
-            onConfirm = { c -> target.onChange(c); editingTarget = null }, onDismiss = { editingTarget = null })
-    }
+    ColorEditDialog(editingTarget) { editingTarget = null }
 }
 
 @Composable
@@ -670,10 +682,7 @@ private fun SkySubScreen(customization: SceneCustomization, forThemeId: String, 
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    editingTarget?.let { target ->
-        ColorPickerDialog(title = target.label, initialColor = target.color,
-            onConfirm = { c -> target.onChange(c); editingTarget = null }, onDismiss = { editingTarget = null })
-    }
+    ColorEditDialog(editingTarget) { editingTarget = null }
 }
 
 @Composable
@@ -696,10 +705,10 @@ private fun StarsSubScreen(customization: SceneCustomization, forThemeId: String
         )
         // Locked with the switch off, where it would move and change nothing.
         PreferenceSlider(
-            label = { shown -> Text("# of Stars: ${(shown * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium) },
+            label = { shown -> Text("# of Stars: ${percentOf(shown)}%", style = MaterialTheme.typography.bodyMedium) },
             value = customization.stars.density,
             onCommit = { committed -> scope.launch { prefs.setStarsDensity(committed, forThemeId) } },
-            valueRange = 0f..1f,
+            valueRange = AMOUNT_MIN..AMOUNT_MAX,
             enabled = SettingsUiModel.amountSliderEnabled(customization.stars.visible),
         )
         // Off and locked while Show Stars reads off, the stored choice kept, and the line says what is missing
@@ -755,10 +764,10 @@ private fun CloudsSubScreen(customization: SceneCustomization, forThemeId: Strin
                 },
             )
             PreferenceSlider(
-                label = { shown -> Text("# of Clouds: ${(shown * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium) },
+                label = { shown -> Text("# of Clouds: ${percentOf(shown)}%", style = MaterialTheme.typography.bodyMedium) },
                 value = customization.clouds.density,
                 onCommit = { committed -> scope.launch { prefs.setCloudsDensity(committed, forThemeId) } },
-                valueRange = 0f..1f,
+                valueRange = AMOUNT_MIN..AMOUNT_MAX,
                 enabled = SettingsUiModel.amountSliderEnabled(customization.clouds.visible),
             )
         }
@@ -770,10 +779,7 @@ private fun CloudsSubScreen(customization: SceneCustomization, forThemeId: Strin
             onModeChange = { scope.launch { prefs.setCloudsAutoMode(it, forThemeId) } },
         )
     }
-    editingTarget?.let { target ->
-        ColorPickerDialog(title = target.label, initialColor = target.color,
-            onConfirm = { c -> target.onChange(c); editingTarget = null }, onDismiss = { editingTarget = null })
-    }
+    ColorEditDialog(editingTarget) { editingTarget = null }
 }
 
 @Composable
@@ -826,10 +832,10 @@ private fun PrecipitationSubScreen(customization: SceneCustomization, forThemeId
                 Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             PreferenceSlider(
-                label = { shown -> Text("Intensity: ${(shown * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium) },
+                label = { shown -> Text("Intensity: ${percentOf(shown)}%", style = MaterialTheme.typography.bodyMedium) },
                 value = precip.intensity,
                 onCommit = { committed -> scope.launch { prefs.setPrecipitationIntensity(committed, forThemeId) } },
-                valueRange = 0f..1f,
+                valueRange = AMOUNT_MIN..AMOUNT_MAX,
                 enabled = falling,
             )
         }
@@ -879,10 +885,7 @@ private fun PrecipitationSubScreen(customization: SceneCustomization, forThemeId
             )
         }
     }
-    editingTarget?.let { target ->
-        ColorPickerDialog(title = target.label, initialColor = target.color,
-            onConfirm = { c -> target.onChange(c); editingTarget = null }, onDismiss = { editingTarget = null })
-    }
+    ColorEditDialog(editingTarget) { editingTarget = null }
 }
 
 @Composable
@@ -915,10 +918,10 @@ private fun RainbowSubScreen(customization: SceneCustomization, forThemeId: Stri
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         PreferenceSlider(
-            label = { shown -> Text("Opacity: ${(shown * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium) },
+            label = { shown -> Text("Opacity: ${percentOf(shown)}%", style = MaterialTheme.typography.bodyMedium) },
             value = rainbow.opacity,
             onCommit = { committed -> scope.launch { prefs.setRainbowOpacity(committed, forThemeId) } },
-            valueRange = 0f..1f,
+            valueRange = AMOUNT_MIN..AMOUNT_MAX,
             enabled = SettingsUiModel.amountSliderEnabled(rainbow.visible),
         )
     }
@@ -930,15 +933,12 @@ private fun HousesSubScreen(customization: SceneCustomization, housesStand: Bool
     SettingsFormSubScreen("Houses", onBack) {
         ObjectCategorySection(
             title = "Houses", config = customization.houses, category = ObjectCategory.HOUSES,
-            forThemeId = forThemeId, prefs = prefs, scope = scope, noneAtZero = true, stands = housesStand, onTheme = housesOnTheme, showTitle = false,
+            forThemeId = forThemeId, prefs = prefs, scope = scope, stands = housesStand, onTheme = housesOnTheme,
             onEditColor = { label, color, onChange -> editingTarget = ColorEditTarget(label, color, onChange) },
             colourLine = HOUSES_COLOUR_LINE,
         )
     }
-    editingTarget?.let { target ->
-        ColorPickerDialog(title = target.label, initialColor = target.color,
-            onConfirm = { c -> target.onChange(c); editingTarget = null }, onDismiss = { editingTarget = null })
-    }
+    ColorEditDialog(editingTarget) { editingTarget = null }
 }
 
 /**
@@ -956,7 +956,7 @@ private fun TowersSubScreen(customization: SceneCustomization, towersStand: Bool
         // 109). **Its colours are the towers'**: the shops and the public buildings have their own pages.
         ObjectCategorySection(
             title = "Towers", config = customization.buildings, category = ObjectCategory.BUILDINGS,
-            forThemeId = forThemeId, prefs = prefs, scope = scope, showTitle = false, noneAtZero = true, stands = towersStand,
+            forThemeId = forThemeId, prefs = prefs, scope = scope, stands = towersStand,
             // A street with no tower has nothing for the switch to show; at 0 %, or at an amount that keeps none, the
             // switch reads off and says so (decision 40): the shops and the public buildings have switches of their own.
             onTheme = towersOnTheme,
@@ -997,10 +997,7 @@ private fun TowersSubScreen(customization: SceneCustomization, towersStand: Bool
             colourLine = BUILDINGS_COLOUR_LINE,
         )
     }
-    editingTarget?.let { target ->
-        ColorPickerDialog(title = target.label, initialColor = target.color,
-            onConfirm = { c -> target.onChange(c); editingTarget = null }, onDismiss = { editingTarget = null })
-    }
+    ColorEditDialog(editingTarget) { editingTarget = null }
 }
 
 /**
@@ -1052,14 +1049,11 @@ private fun StorefrontGroupSubScreen(
             },
         )
     }
-    editingTarget?.let { target ->
-        ColorPickerDialog(title = target.label, initialColor = target.color,
-            onConfirm = { c -> target.onChange(c); editingTarget = null }, onDismiss = { editingTarget = null })
-    }
+    ColorEditDialog(editingTarget) { editingTarget = null }
 }
 
 /**
- * One group of opening hours (`DESIGN_NOTES.md` §12, decision 62): its switch and, while it is on, its two
+ * One group of opening hours (decision 62): its switch and, while it is on, its two
  * hours -- the towers', the shops' (the restaurant, the bar and the shop) or the public buildings' (the
  * school's; the fire and the police station and the hospital never close), each on its page and reset with it.
  *
@@ -1092,14 +1086,14 @@ private fun OpeningHoursGroup(
             value = openHour,
             onCommit = { committed -> onOpen(quantiseToQuarterHour(committed)) },
             storedAs = ::quantiseToQuarterHour,
-            valueRange = 0f..24f,
+            valueRange = OPENING_HOUR_MIN..OPENING_HOUR_MAX,
         )
         PreferenceSlider(
             label = { shown -> Text("Until: ${formatHour(shown)}", style = MaterialTheme.typography.bodyMedium) },
             value = closeHour,
             onCommit = { committed -> onClose(quantiseToQuarterHour(committed)) },
             storedAs = ::quantiseToQuarterHour,
-            valueRange = 0f..24f,
+            valueRange = OPENING_HOUR_MIN..OPENING_HOUR_MAX,
         )
         Text(
             HOURS_CLOCK_LINE,
@@ -1141,17 +1135,16 @@ private const val HOURS_CLOCK_LINE =
         "day obeys them too. Closing past midnight works (09:00 until 02:00). Setting both to the same " +
         "time means always open."
 
-/** A decimal hour as the clock text the opening-hours sliders print, quantised to 15 minutes. */
+/**
+ * A decimal hour as the clock text the opening-hours sliders print, quantised to 15 minutes: the quarter hour the slider
+ * stores ([quantiseToQuarterHour]), so the stored value matches the printed one.
+ */
 private fun formatHour(hour: Float): String {
     val q = quantiseToQuarterHour(hour)
     val h = q.toInt() % 24
     val m = ((q - q.toInt()) * 60).toInt()
     return "%02d:%02d".format(h, m)
 }
-
-/** The stored value matches the printed one: both round to the same quarter hour. */
-private fun quantiseToQuarterHour(hour: Float): Float =
-    (Math.round(hour.coerceIn(0f, 24f) * 4f) / 4f)
 
 @Composable
 private fun HillsSubScreen(customization: SceneCustomization, forThemeId: String, prefs: WallpaperPrefs, scope: CoroutineScope, onBack: () -> Unit) {
@@ -1176,20 +1169,17 @@ private fun HillsSubScreen(customization: SceneCustomization, forThemeId: String
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         PreferenceSlider(
-            label = { shown -> Text("Variation: ${(shown * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium) },
+            label = { shown -> Text("Variation: ${percentOf(shown)}%", style = MaterialTheme.typography.bodyMedium) },
             value = customization.hillsVariation,
             onCommit = { committed -> scope.launch { prefs.setHillsVariation(committed, forThemeId) } },
-            valueRange = 0f..1f,
+            valueRange = AMOUNT_MIN..AMOUNT_MAX,
         )
     }
-    editingTarget?.let { target ->
-        ColorPickerDialog(title = target.label, initialColor = target.color,
-            onConfirm = { c -> target.onChange(c); editingTarget = null }, onDismiss = { editingTarget = null })
-    }
+    ColorEditDialog(editingTarget) { editingTarget = null }
 }
 
 /**
- * The distant houses (`DESIGN_NOTES.md` §12, decision 52): a switch, an amount, and their walls' colours (decision 135):
+ * The distant houses (decision 52): a switch, an amount, and their walls' colours (decision 135):
  * *Same colours as Houses*, with the row to that page while it is on, and their own two pairs, changeable while it is off. The switch follows decision 40 through
  * [SettingsUiModel.distantHouses]: off at 0 % with the tap bringing back 50 %, off with no mountain
  * layer on with the tap going to Mountains; the stored choice is never rewritten.
@@ -1235,10 +1225,10 @@ private fun DistantHousesSubScreen(
             },
         )
         PreferenceSlider(
-            label = { shown -> Text("Amount: ${(shown * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium) },
+            label = { shown -> Text("Amount: ${percentOf(shown)}%", style = MaterialTheme.typography.bodyMedium) },
             value = config.density,
             onCommit = { committed -> scope.launch { prefs.setDistantHousesDensity(committed, forThemeId) } },
-            valueRange = 0f..1f,
+            valueRange = AMOUNT_MIN..AMOUNT_MAX,
             enabled = SettingsUiModel.amountSliderEnabled(config.visible) && mountains,
         )
         // Their walls' colours (decision 135): the houses' while the switch is on, the row under it leading there; their
@@ -1280,10 +1270,7 @@ private fun DistantHousesSubScreen(
             enabled = !config.coloursFromHouses,
         )
     }
-    editingTarget?.let { target ->
-        ColorPickerDialog(title = target.label, initialColor = target.color,
-            onConfirm = { c -> target.onChange(c); editingTarget = null }, onDismiss = { editingTarget = null })
-    }
+    ColorEditDialog(editingTarget) { editingTarget = null }
 }
 
 @Composable
@@ -1309,10 +1296,7 @@ private fun MountainsSubScreen(customization: SceneCustomization, forThemeId: St
             winter = winter,
         )
     }
-    editingTarget?.let { target ->
-        ColorPickerDialog(title = target.label, initialColor = target.color,
-            onConfirm = { c -> target.onChange(c); editingTarget = null }, onDismiss = { editingTarget = null })
-    }
+    ColorEditDialog(editingTarget) { editingTarget = null }
 }
 
 /**
@@ -1338,10 +1322,10 @@ private fun TreesSubScreen(
     SettingsFormSubScreen("Trees", onBack) {
         ObjectCategorySection(
             title = "Trees", config = customization.trees, category = ObjectCategory.TREES,
-            forThemeId = forThemeId, prefs = prefs, scope = scope, showTitle = false, noneAtZero = true, stands = treesStand, onTheme = treesOnTheme,
+            forThemeId = forThemeId, prefs = prefs, scope = scope, stands = treesStand, onTheme = treesOnTheme,
             onEditColor = { label, color, onChange -> editingTarget = ColorEditTarget(label, color, onChange) },
             afterDensity = {
-                // On every theme (`DESIGN_NOTES.md` §12, decision 39): on the two that plant palms it keeps
+                // On every theme (decision 39): on the two that plant palms it keeps
                 // or removes them, on every other it puts palms where the ordinary trees stand, a Christmas
                 // fir staying a fir. It starts off there (`SceneCustomization.palmsInsteadOfTrees`), and is
                 // off and locked while no tree stands or every tree left is a Christmas fir; on a street with
@@ -1379,21 +1363,20 @@ private fun TreesSubScreen(
             },
         )
     }
-    editingTarget?.let { target ->
-        ColorPickerDialog(title = target.label, initialColor = target.color,
-            onConfirm = { c -> target.onChange(c); editingTarget = null }, onDismiss = { editingTarget = null })
-    }
+    ColorEditDialog(editingTarget) { editingTarget = null }
 }
 
 /**
- * Visibility and density for the pedestrians, and nothing else: not an [ObjectCategorySection], whose
- * four colour swatches nothing here would take. The people are recoloured by the scene itself, a new
- * combination at every crossing (`DESIGN_NOTES.md` §12, decision 30), not by a colour the user picks.
+ * Visibility, the day and night densities and the clothes (*Winter clothes*, the clothes calendar and its two spans) for
+ * the pedestrians: not an [ObjectCategorySection], whose four colour swatches nothing here would take. The people are
+ * recoloured by the scene itself, a new combination at every crossing (decision 30), not by a colour the user picks.
+ * [today] is the settings' date, handed down by [WorldSceneScreen]: the page reads no clock of its own (decision 160).
  */
 @Composable
 private fun PeopleSubScreen(
     customization: SceneCustomization,
     clothesCalendar: ClothesCalendar,
+    today: LocalDate,
     forThemeId: String,
     prefs: WallpaperPrefs,
     scope: CoroutineScope,
@@ -1421,22 +1404,22 @@ private fun PeopleSubScreen(
                 scope.applyAmountTap(
                     SettingsUiModel.peopleTap(wanted, config.density, customization.peopleNightDensity, defaultDensityOf(ObjectCategory.PEOPLE, forThemeId)),
                     setVisible = { prefs.setCategoryVisible(ObjectCategory.PEOPLE, it, forThemeId) },
-                    setAmount = { prefs.setCategoryDensity(ObjectCategory.PEOPLE, it, forThemeId) },
+                    setAmount = { prefs.bringBack(ObjectCategory.PEOPLE, it, forThemeId) },
                 )
             },
         )
         PreferenceSlider(
-            label = { shown -> Text("Day density: ${(shown * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium) },
+            label = { shown -> Text("Day density: ${percentOf(shown)}%", style = MaterialTheme.typography.bodyMedium) },
             value = config.density,
             onCommit = { committed -> scope.launch { prefs.setCategoryDensity(ObjectCategory.PEOPLE, committed, forThemeId) } },
-            valueRange = 0f..1f,
+            valueRange = AMOUNT_MIN..AMOUNT_MAX,
             enabled = SettingsUiModel.amountSliderEnabled(config.visible),
         )
         PreferenceSlider(
-            label = { shown -> Text("Night density: ${(shown * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium) },
+            label = { shown -> Text("Night density: ${percentOf(shown)}%", style = MaterialTheme.typography.bodyMedium) },
             value = customization.peopleNightDensity,
             onCommit = { committed -> scope.launch { prefs.setPeopleNightDensity(committed, forThemeId) } },
-            valueRange = 0f..1f,
+            valueRange = AMOUNT_MIN..AMOUNT_MAX,
             enabled = SettingsUiModel.amountSliderEnabled(config.visible),
         )
         Text(
@@ -1444,10 +1427,10 @@ private fun PeopleSubScreen(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        // *Winter clothes* and the clothes calendar (decision 130): the switch reads the clothes worn today, locked while the
-        // calendar decides today, the stored choice kept for the days it leaves out (decision 40).
-        val today = remember { java.time.MonthDay.now() }
-        val clothes = SettingsUiModel.winterClothes(customization.winterClothes, clothesCalendar, today)
+        // *Winter clothes* and the clothes calendar (decision 130): the switch reads the clothes worn on the settings'
+        // date (decision 160), locked while the calendar decides that day, the stored choice kept for the days it leaves
+        // out (decision 40).
+        val clothes = SettingsUiModel.winterClothes(customization.winterClothes, clothesCalendar, MonthDay.from(today))
         SettingSwitchRow(
             title = SettingsUiModel.WINTER_CLOTHES_TITLE,
             subtitle = if (clothes.interactive) SettingsUiModel.WINTER_CLOTHES_LINE else SettingsUiModel.WINTER_CLOTHES_BY_CALENDAR_LINE,
@@ -1494,25 +1477,10 @@ private fun ClothesDatesEditor(winter: Boolean, calendar: ClothesCalendar, onSav
     SettingsSubScreen(title = if (winter) SettingsUiModel.WINTER_DATES_TITLE else SettingsUiModel.SUMMER_DATES_TITLE, onBack = onClose) {
         SettingsBanner(if (winter) SettingsUiModel.WINTER_DATES_BANNER else SettingsUiModel.SUMMER_DATES_BANNER)
         SettingsGroup {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                DateEntryField("Starts (day/month)", startText, { startText = it }, ImeAction.Next, Modifier.fillMaxWidth())
-                DateEntryField("Ends (day/month)", endText, { endText = it }, ImeAction.Done, Modifier.fillMaxWidth())
-            }
-            SettingsRow(
-                title = "${startDay?.let(::formatDay) ?: "—"} to ${endDay?.let(::formatDay) ?: "—"}",
-                supporting = if (draft != null) "${draft.lengthInDays} days" + if (draft.wraps) ", running through the end of the year" else ""
-                    else "Type both dates as two numbers, the day first: 03/05 is 3 May.",
-            )
+            DateSpanFields(startText, endText, { startText = it }, { endText = it }, startDay, endDay, draft)
         }
         if (badEntries.isNotEmpty()) {
-            SettingsBanner(
-                badEntries.joinToString(" and ") { "\"$it\"" } + (if (badEntries.size > 1) " are not dates. " else " is not a date. ") +
-                    "The day comes first, then the month, so 03/05 is 3 May. This cannot be saved.",
-                isError = true,
-            )
+            SettingsBanner(notADateLine(badEntries), isError = true)
         } else if (overlaps) {
             SettingsBanner(if (winter) SettingsUiModel.WINTER_OVERLAP_LINE else SettingsUiModel.SUMMER_OVERLAP_LINE, isError = true)
         }
@@ -1540,7 +1508,7 @@ private fun ClothesDatesEditor(winter: Boolean, calendar: ClothesCalendar, onSav
 private fun ParasolsSubScreen(
     customization: SceneCustomization,
     parasolsStand: Boolean,
-    shore: com.paperscrape.livewallpaper.engine.LakeParasols.Shore,
+    shore: LakeParasols.Shore,
     forThemeId: String,
     prefs: WallpaperPrefs,
     scope: CoroutineScope,
@@ -1549,12 +1517,12 @@ private fun ParasolsSubScreen(
 ) {
     var editingTarget by remember { mutableStateOf<ColorEditTarget?>(null) }
     // With no shore to stand on the switch reads off and greyed and says why, its Density with it; a tap goes to the Lake
-    // page and writes nothing, so the stored choice comes back with a shore (decision 137, rule 8.7).
+    // page and writes nothing, so the stored choice comes back with a shore (decision 137).
     val noShore = SettingsUiModel.parasolsShoreLine(shore)
     SettingsFormSubScreen("Parasols", onBack) {
         ObjectCategorySection(
             title = "Parasols", config = customization.parasols, category = ObjectCategory.PARASOLS,
-            forThemeId = forThemeId, prefs = prefs, scope = scope, showTitle = false, noneAtZero = true, stands = parasolsStand, onTheme = true,
+            forThemeId = forThemeId, prefs = prefs, scope = scope, stands = parasolsStand, onTheme = true,
             visibilitySwitch = noShore?.let { line ->
                 {
                     Box(Modifier.fillMaxWidth().clickable(onClick = onGoToLake)) {
@@ -1576,10 +1544,7 @@ private fun ParasolsSubScreen(
                 "switch does not turn them off.",
         )
     }
-    editingTarget?.let { target ->
-        ColorPickerDialog(title = target.label, initialColor = target.color,
-            onConfirm = { c -> target.onChange(c); editingTarget = null }, onDismiss = { editingTarget = null })
-    }
+    ColorEditDialog(editingTarget) { editingTarget = null }
 }
 
 @Composable
@@ -1593,12 +1558,11 @@ private fun CarsSubScreen(customization: SceneCustomization, forThemeId: String,
         val carsShown = SettingsUiModel.cars(cars.visible, cars.density, customization.carsNightDensity)
         ObjectCategorySection(
             title = "Cars", config = cars, category = ObjectCategory.CARS,
-            forThemeId = forThemeId, prefs = prefs, scope = scope, showTitle = false,
+            forThemeId = forThemeId, prefs = prefs, scope = scope,
             // Not one of the street's categories a theme can lack ([StandingObjects]).
             stands = true, onTheme = true,
             onEditColor = { label, color, onChange -> editingTarget = ColorEditTarget(label, color, onChange) },
             densityLabel = "Day density",
-            densityValue = ::carDensityValue,
             visibilitySwitch = {
                 SettingSwitchRow(
                     title = "Show Cars",
@@ -1608,7 +1572,7 @@ private fun CarsSubScreen(customization: SceneCustomization, forThemeId: String,
                         scope.applyAmountTap(
                             SettingsUiModel.carsTap(wanted, cars.density, customization.carsNightDensity, defaultDensityOf(ObjectCategory.CARS, forThemeId)),
                             setVisible = { prefs.setCategoryVisible(ObjectCategory.CARS, it, forThemeId) },
-                            setAmount = { prefs.setCategoryDensity(ObjectCategory.CARS, it, forThemeId) },
+                            setAmount = { prefs.bringBack(ObjectCategory.CARS, it, forThemeId) },
                         )
                     },
                 )
@@ -1637,7 +1601,7 @@ private fun CarsSubScreen(customization: SceneCustomization, forThemeId: String,
                     label = { shown -> Text("Night density: ${carDensityValue(shown)}", style = MaterialTheme.typography.bodyMedium) },
                     value = customization.carsNightDensity,
                     onCommit = { committed -> scope.launch { prefs.setCarsNightDensity(committed, forThemeId) } },
-                    valueRange = 0f..1f,
+                    valueRange = AMOUNT_MIN..AMOUNT_MAX,
                     enabled = SettingsUiModel.amountSliderEnabled(customization.cars.visible),
                 )
                 Text(
@@ -1650,10 +1614,7 @@ private fun CarsSubScreen(customization: SceneCustomization, forThemeId: String,
             },
         )
     }
-    editingTarget?.let { target ->
-        ColorPickerDialog(title = target.label, initialColor = target.color,
-            onConfirm = { c -> target.onChange(c); editingTarget = null }, onDismiss = { editingTarget = null })
-    }
+    ColorEditDialog(editingTarget) { editingTarget = null }
 }
 
 @Composable
@@ -1683,10 +1644,10 @@ private fun BirdsSubScreen(customization: SceneCustomization, forThemeId: String
         )
         val flying = SettingsUiModel.amountSliderEnabled(customization.birds.visible)
         PreferenceSlider(
-            label = { shown -> Text("# of Birds: ${(shown * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium) },
+            label = { shown -> Text("# of Birds: ${percentOf(shown)}%", style = MaterialTheme.typography.bodyMedium) },
             value = customization.birds.density,
             onCommit = { committed -> scope.launch { prefs.setBirdsDensity(committed, forThemeId) } },
-            valueRange = 0f..1f,
+            valueRange = AMOUNT_MIN..AMOUNT_MAX,
             enabled = flying,
         )
         // `PaperRenderer.drawBirds` returns before the night is asked while the birds are off: off and
@@ -1726,15 +1687,12 @@ private fun BirdsSubScreen(customization: SceneCustomization, forThemeId: String
                 },
                 value = colorWeight.weight,
                 onCommit = { committed -> scope.launch { prefs.setBirdWeight(index, committed, forThemeId) } },
-                valueRange = 0f..1f,
+                valueRange = AMOUNT_MIN..AMOUNT_MAX,
                 enabled = flying,
             )
         }
     }
-    editingTarget?.let { target ->
-        ColorPickerDialog(title = target.label, initialColor = target.color,
-            onConfirm = { c -> target.onChange(c); editingTarget = null }, onDismiss = { editingTarget = null })
-    }
+    ColorEditDialog(editingTarget) { editingTarget = null }
 }
 
 @Composable
@@ -1765,10 +1723,10 @@ private fun LakeSubScreen(customization: SceneCustomization, forThemeId: String,
             onModeChange = { scope.launch { prefs.setLakeAutoMode(it, forThemeId) } },
         )
         PreferenceSlider(
-            label = { shown -> Text("Lake Height: ${(shown * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium) },
+            label = { shown -> Text("Lake Height: ${percentOf(shown)}%", style = MaterialTheme.typography.bodyMedium) },
             value = customization.lake.height,
             onCommit = { committed -> scope.launch { prefs.setLakeHeight(committed, forThemeId) } },
-            valueRange = 0f..1f,
+            valueRange = AMOUNT_MIN..AMOUNT_MAX,
             enabled = SettingsUiModel.amountSliderEnabled(customization.lake.visible),
         )
         // **The four controls below follow the lake**: with no water nothing floats on it
@@ -1808,10 +1766,10 @@ private fun LakeSubScreen(customization: SceneCustomization, forThemeId: String,
             },
         )
         PreferenceSlider(
-            label = { shown -> Text("# of Sailboats: ${(shown * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium) },
+            label = { shown -> Text("# of Sailboats: ${percentOf(shown)}%", style = MaterialTheme.typography.bodyMedium) },
             value = customization.lake.sailboatsDensity,
             onCommit = { committed -> scope.launch { prefs.setLakeSailboatsDensity(committed, forThemeId) } },
-            valueRange = 0f..1f,
+            valueRange = AMOUNT_MIN..AMOUNT_MAX,
             enabled = lakeContents.interactive && SettingsUiModel.amountSliderEnabled(customization.lake.sailboatsVisible),
         )
         val dolphins = SettingsUiModel.amountSwitch(lakeContents.dolphinsShownOn, customization.lake.dolphinsDensity)
@@ -1833,17 +1791,14 @@ private fun LakeSubScreen(customization: SceneCustomization, forThemeId: String,
             },
         )
         PreferenceSlider(
-            label = { shown -> Text("# of Dolphins: ${(shown * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium) },
+            label = { shown -> Text("# of Dolphins: ${percentOf(shown)}%", style = MaterialTheme.typography.bodyMedium) },
             value = customization.lake.dolphinsDensity,
             onCommit = { committed -> scope.launch { prefs.setLakeDolphinsDensity(committed, forThemeId) } },
-            valueRange = 0f..1f,
+            valueRange = AMOUNT_MIN..AMOUNT_MAX,
             enabled = lakeContents.interactive && SettingsUiModel.amountSliderEnabled(customization.lake.dolphinsVisible),
         )
     }
-    editingTarget?.let { target ->
-        ColorPickerDialog(title = target.label, initialColor = target.color,
-            onConfirm = { c -> target.onChange(c); editingTarget = null }, onDismiss = { editingTarget = null })
-    }
+    ColorEditDialog(editingTarget) { editingTarget = null }
 }
 
 /**

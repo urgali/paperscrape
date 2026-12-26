@@ -23,7 +23,6 @@ import math
 import re
 import sys
 import unittest
-from collections import deque
 from pathlib import Path
 
 import numpy as np
@@ -32,9 +31,11 @@ from PIL import Image, ImageDraw
 TOOL_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(TOOL_ROOT))
 sys.path.insert(0, str(TOOL_ROOT / "sleigh"))
+sys.path.insert(0, str(TOOL_ROOT / "tests"))
 
 import build_sleigh  # noqa: E402
-from paperscrape_assets.raster import render_svg, same_output  # noqa: E402
+from _two_px import crisp_image, erode, erode_disc, pieces, table_array, table_value  # noqa: E402
+from paperscrape_assets.raster import same_output  # noqa: E402
 
 PX = 3
 
@@ -56,68 +57,13 @@ def drawing_order() -> list[str]:
         "arm": "SantaSleighTable.ARM_RES, ",
         "head": "SantaSleighTable.HEAD_RES, ",
         "reins": "line(canvas, x, y, dir, sc, rein, hx, hy,",
-        "reindeer": "drawDeer(canvas, x, y, dir, sc, a,",
+        "reindeer": "drawDeer(canvas, x, y, dir, sc, SantaSleighTable.LEAD_X,",
         "nose": "sprites.drawDisc(",
     }
     found = {k: body.find(m) for k, m in marks.items()}
     missing = [k for k, i in found.items() if i < 0]
     assert not missing, f"SantaSleighDrawer.draw no longer draws {missing} as this test reads it"
     return sorted(found, key=found.get)
-
-
-def erode_disc(m, d):
-    """[m] eroded by a disc [d] px across: what is left is where a disc that wide fits."""
-    r = d / 2
-    k = int(math.floor(r))
-    out = m.copy()
-    for dy in range(-k, k + 1):
-        for dx in range(-k, k + 1):
-            if dx * dx + dy * dy > r * r:
-                continue
-            p = np.pad(m, k, constant_values=False)
-            out &= p[k + dy:k + dy + m.shape[0], k + dx:k + dx + m.shape[1]]
-    return out
-
-
-def erode(m, r):
-    out = m.copy()
-    for _ in range(r):
-        p = np.pad(out, 1, constant_values=False)
-        out = (p[1:-1, 1:-1] & p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:]
-               & p[:-2, :-2] & p[2:, 2:] & p[:-2, 2:] & p[2:, :-2])
-    return out
-
-
-def pieces(m):
-    seen = np.zeros_like(m)
-    H, W = m.shape
-    out = []
-    for y in range(H):
-        for x in range(W):
-            if m[y, x] and not seen[y, x]:
-                q = deque([(y, x)])
-                seen[y, x] = True
-                pts = []
-                while q:
-                    a, b = q.popleft()
-                    pts.append((a, b))
-                    for da, db in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                        c, d = a + da, b + db
-                        if 0 <= c < H and 0 <= d < W and m[c, d] and not seen[c, d]:
-                            seen[c, d] = True
-                            q.append((c, d))
-                out.append(pts)
-    return out
-
-
-def table_value(text, name):
-    m = re.search(rf"const val {name} = (-?[0-9.]+)f", text)
-    return float(m.group(1))
-
-
-def table_array(text, name):
-    m = re.search(rf"val {name} = floatArrayOf\(([^)]*)\)", text)
-    return [float(v) for v in m.group(1).replace("f", "").split(",")]
 
 
 class SleighTest(unittest.TestCase):
@@ -129,8 +75,7 @@ class SleighTest(unittest.TestCase):
         cls.images = {n: Image.open(io.BytesIO(cls.out[build_sleigh.RES / f"{n}.png"])).convert("RGBA") for n in build_sleigh.NAMES}
         # The same SVGs rendered without antialiasing: every pixel is one paper's, so a piece's width is its own.
         cls.crisp = {
-            n: Image.open(io.BytesIO(render_svg(cls.out[build_sleigh.SVG_DIR / f"{n}.svg"].decode().replace(
-                "<svg ", '<svg shape-rendering="crispEdges" ', 1)).png_bytes)).convert("RGBA")
+            n: crisp_image(cls.out[build_sleigh.SVG_DIR / f"{n}.svg"].decode())
             for n in build_sleigh.NAMES
         }
 
@@ -140,7 +85,7 @@ class SleighTest(unittest.TestCase):
                 self.assertTrue(path.exists(), f"{path} is missing")
                 self.assertTrue(same_output(path, data), f"{path.name} is not what sleigh/build_sleigh.py writes: run it with --res")
 
-    def composed(self, pose: int, crisp: bool = False, lead_bob: float = 0.0, sleigh_bob: float = 0.0,
+    def composed(self, pose: int, lead_bob: float = 0.0, sleigh_bob: float = 0.0,
                  only: tuple[str, ...] | None = None, arm: float = 0.0, head: float = 0.0, rock: float = 0.0) -> Image.Image:
         """The group as the renderer draws it at 3 px a unit (`SantaSleighDrawer.draw`, in its order, [drawing_order]):
         the traces; the sleigh swaying by [sleigh_bob] units; the reins from Santa's fist to each collar's front; the
@@ -149,9 +94,9 @@ class SleighTest(unittest.TestCase):
         cord a line [`SANTA_REIN_UNITS`/`SANTA_TRACE_UNITS`] wide with round ends, as the renderer's paints. Santa's arm
         turned [arm] degrees round the shoulder, his head [head] round the neck, the sleigh with both [rock] round its
         front, the fist the reins leave with it (the renderer's `canvas.rotate`: clockwise on the screen for a positive
-        angle). With [crisp], from the renders without antialiasing (the cords are drawn without it too, the turns by the
-        nearest pixel); [only], the steps to draw."""
-        images = self.crisp if crisp else self.images
+        angle). From the renders without antialiasing (the cords are drawn without it too, the turns by the nearest pixel);
+        [only], the steps to draw."""
+        images = self.crisp
         left, right = self.table["left"], self.table["right"]
         top, bottom = -60, 50
         canvas = Image.new("RGBA", (int((right - left + 4) * PX), (bottom - top) * PX), (0, 0, 0, 0))
@@ -181,12 +126,11 @@ class SleighTest(unittest.TestCase):
         c, s_ = math.cos(math.radians(rock)), math.sin(math.radians(rock))
         hx, hy = self.table["hand"][0] - self.table["front"][0], self.table["hand"][1] - self.table["front"][1]
         hand = (fx + hx * c - hy * s_, fy + hx * s_ + hy * c)
-        resample = Image.NEAREST if crisp else Image.BICUBIC
 
         def turned(layer, degrees, ux, uy):
             if degrees == 0:
                 return layer
-            return layer.rotate(-degrees, resample=resample, center=atf(ux, uy))
+            return layer.rotate(-degrees, resample=Image.NEAREST, center=atf(ux, uy))
 
         def piece(name, key):
             layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
@@ -251,14 +195,13 @@ class SleighTest(unittest.TestCase):
     def swings():
         """Santa through his swings (`SantaSleighTable`): the arm every 2 degrees from one end of its wave to the other,
         each with the head and the sleigh's rock at both ends and at rest -- the three swings run at rates that never
-        keep step, so every pairing comes. The sleigh's sway moves the group by whole pixels at this size and is left at
-        rest."""
+        keep step, so every pairing comes. The sleigh's sway moves the group by whole pixels at this size: not among them."""
         lo, hi = build_sleigh.ARM_REST - build_sleigh.ARM_SWING, build_sleigh.ARM_REST + build_sleigh.ARM_SWING
         for i in range(int(round((hi - lo) / 2)) + 1):
             arm = lo + 2.0 * i
             for head in (-build_sleigh.HEAD_SWING, 0.0, build_sleigh.HEAD_SWING):
                 for rock in (-build_sleigh.ROCK_SWING, 0.0, build_sleigh.ROCK_SWING):
-                    yield arm, head, rock, 0.0
+                    yield arm, head, rock
 
     def test_through_its_swings_no_colour_is_a_piece_under_a_two_pixel_disc(self):
         """Santa waving, nodding and rocking (`SantaSleighDrawer`): through every swing ([swings]), every piece of
@@ -266,8 +209,8 @@ class SleighTest(unittest.TestCase):
         which a band holds at any angle -- on the crisp renders turned by the nearest pixel. Pieces under 12 px are the
         corners where three papers meet."""
         side = 2.0 / build_sleigh.px_per_unit_on_the_bv6600() * PX
-        for arm, head, rock, sleigh_bob in self.swings():
-            a = np.array(self.composed(0, crisp=True, sleigh_bob=sleigh_bob, arm=arm, head=head, rock=rock)).astype(int)
+        for arm, head, rock in self.swings():
+            a = np.array(self.composed(0, arm=arm, head=head, rock=rock)).astype(int)
             opaque = a[:, :, 3] == 255
             keys = (a[:, :, 0] << 16) | (a[:, :, 1] << 8) | a[:, :, 2]
             for k in np.unique(keys[opaque]):
@@ -277,7 +220,7 @@ class SleighTest(unittest.TestCase):
                 for pts in pieces(m):
                     if len(pts) < 12:
                         continue
-                    with self.subTest(arm=arm, head=head, rock=rock, sway=sleigh_bob, colour="#%02X%02X%02X" % c, at=pts[0]):
+                    with self.subTest(arm=arm, head=head, rock=rock, colour="#%02X%02X%02X" % c, at=pts[0]):
                         self.assertTrue(any(er[y, x] for y, x in pts), f"{len(pts)} px of #{'%02X%02X%02X' % c} under a {side:.1f} px disc everywhere")
 
     def test_no_colour_is_a_piece_under_two_pixels_on_the_bv6600(self):
@@ -289,7 +232,7 @@ class SleighTest(unittest.TestCase):
         side = 2.0 / build_sleigh.px_per_unit_on_the_bv6600() * PX
         r = math.ceil((math.ceil(side) - 1) / 2)
         for pose, lead_bob, sleigh_bob in self.strides():
-            a = np.array(self.composed(pose, crisp=True, lead_bob=lead_bob, sleigh_bob=sleigh_bob)).astype(int)
+            a = np.array(self.composed(pose, lead_bob=lead_bob, sleigh_bob=sleigh_bob)).astype(int)
             opaque = a[:, :, 3] == 255
             keys = (a[:, :, 0] << 16) | (a[:, :, 1] << 8) | a[:, :, 2]
             for k in np.unique(keys[opaque]):
@@ -307,8 +250,8 @@ class SleighTest(unittest.TestCase):
         the reindeer (drawn last, the reins would cut the details they cross), and the cords are in it -- a cord cuts the
         papers it crosses, so a composition without the cords passes pieces under 2 px that the phone shows."""
         self.assertEqual(["traces", "sleigh", "arm", "head", "reins", "reindeer", "nose"], drawing_order())
-        bare = np.array(self.composed(0, crisp=True, only=("sleigh", "reindeer", "nose")))
-        whole = np.array(self.composed(0, crisp=True))
+        bare = np.array(self.composed(0, only=("sleigh", "reindeer", "nose")))
+        whole = np.array(self.composed(0))
         for colour in (build_sleigh.REIN_COLOUR, build_sleigh.TRACE_COLOUR):
             rgb = np.array([int(colour[i:i + 2], 16) for i in (1, 3, 5)])
             with self.subTest(cord=colour):
@@ -393,8 +336,8 @@ class SleighTest(unittest.TestCase):
         for pose in range(4):
             with self.subTest(pose=pose):
                 # Left of Rudolph's middle, where his head is and the second reindeer's is not.
-                before = np.array(self.composed(pose, crisp=True, only=("reindeer",)))
-                after = np.array(self.composed(pose, crisp=True, only=("reindeer", "nose")))
+                before = np.array(self.composed(pose, only=("reindeer",)))
+                after = np.array(self.composed(pose, only=("reindeer", "nose")))
                 lead = slice(0, int((build_sleigh.LEAD_DEER[0] - self.table["left"] + 2) * PX))
                 def count(img):
                     return int(((np.abs(img[:, lead, :3] - brown).sum(axis=2) == 0) & (img[:, lead, 3] == 255)).sum())

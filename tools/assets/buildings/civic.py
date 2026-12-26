@@ -43,7 +43,7 @@ from vocab import bay_window, door, glass_door, steps, snow_cap
 
 # ---- colours taken from the scene's own vehicles (measured off the shipped PNGs) ----------------
 FIRE_RED, FIRE_RED_U = "#D6362E", "#B82A24"          # firetruck_body
-FIRE_GREY, FIRE_GREY_U = "#C9CDD2", "#93969C"         # firetruck_ladder
+FIRE_GREY = "#C9CDD2"                                 # firetruck_ladder
 TRUCK_GLASS = "#B9D8E4"                               # firetruck_body's windscreen
 POLICE_BLUE = "#2B4A73"                               # police_stripe
 POLICE_CREAM = "#FBF4E6"                              # police_stripe

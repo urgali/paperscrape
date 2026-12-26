@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The card vocabulary of the buildings (shared by the three concepts, not a concept).
+"""The card vocabulary of the buildings, shared by the drawing modules (`k1_box`, `k2_profile`, `school` and
+`civic`), and not a drawing of its own.
 
 Each function adds cards to a Group in piece space and, where needed, declares the host face
 for the containment check. The sizes of the openings DERIVE from what has to fit inside them:
@@ -11,27 +12,25 @@ is drawn 15 % smaller than at 13, the bust being sized by its pane. A grid windo
 the building's texture (5-9 u), with no frame: at 5-13 px a frame is a line -- the towers' rows, and
 the turret's two 5 x 7; a dormer's pane (5-6 u) hosts nobody either.
 """
-from core import (W, WALL, _rgb, _hex, mix, CREAM, CREAM_U, RED, RED_U, WOOD, WOOD_U, YELLOW, STONE, SNOW, SNOW_S, SNOW_L,
-                  DARK, TERRACOTTA, SLATE, INK_ROOF, Group, rect, chamfered, arch, disc, half_disc, scallops, offset)
+from core import (W, WALL, CREAM, CREAM_U, RED, WOOD, YELLOW, STONE, SNOW, SNOW_S, SNOW_L, DARK, WHITE,
+                  Group, rect, chamfered, arch, disc, scallops)
 import math
 
-# cards derived from the wall: w * wall + (1 - w) * k  (a weight, not a mask)
-BASE_DARK = W(0.72, DARK)        # the darker ground floor (shops, tower): the card underneath
-BASE_LIGHT = W(0.55, CREAM)      # the pale plastered ground floor (houses)
-TRIM = W(0.35, CREAM)            # cornices, string courses, coping: near cream, tinted by the wall
-ROOF_TILE = W(0.30, TERRACOTTA)  # the roof tile: 70 % terracotta, 30 % the wall
-ROOF_SLATE = W(0.30, SLATE)      # the slate of the towers and the shops
-DOOR = W(0.45, WOOD)             # the door: wood tinted by the wall
-SIDE = W(0.66, DARK)             # the side face (K3): the shadow paper turned into wall
-TOP = W(0.50, CREAM)             # the lit top face (K3)
-CHIMNEY = W(0.60, DARK)
+# cards derived from the wall: w * wall + (1 - w) * k  (a weight, not a mask), k the ink, white or (the door) the wood
+BASE_DARK = W(0.74, DARK)    # ground-floor band: the wall 26 % towards the ink
+BASE_LIGHT = W(0.62, WHITE)  # the tower's hall, the fire station's tower, the hospital's ground floor: 38 % towards white
+TRIM = W(0.45, WHITE)        # cornices, coping, canopies, brackets, a chimney's cap: 55 % towards white
+ROOF_TILE = W(0.52, DARK)    # roof: the wall 48 % towards the ink
+ROOF_SLATE = W(0.52, DARK)   # the same thing: a roof has no colour of its own
+DOOR = W(0.45, WOOD)         # the door: wood tinted by the wall
+CHIMNEY = W(0.60, DARK)      # chimney: 40 % towards the ink
 GLASS = "glass"
 
 
-def wall_face(g: Group, name, pts, fill=WALL, relief=None, amp=0.0, chamfer=0.0, host=None, margin=1.0, rests=True):
+def wall_face(g: Group, name, pts, fill=WALL, relief=None, amp=0.0):
     """A wall face; registers its box as host `name`."""
     g.face(name, pts)
-    g.add(pts, fill, relief=relief, amp=amp, host=host, margin=margin, rests=rests, label=f"face {name}")
+    g.add(pts, fill, relief=relief, amp=amp, label=f"face {name}")
     return pts
 
 
@@ -76,8 +75,7 @@ def door(g: Group, host, x, y, w, h, relief, amp, style="arch", fill=DOOR, margi
     pts = arch(x, y, x + w, y + h, min(4.0, w * 0.32)) if style == "arch" else chamfered(x, y, x + w, y + h, 0.8, top_only=True)
     outline = g.add(pts, fill, relief=relief, amp=amp, host=host, margin=margin, label="door")
     g.doors.append(dict(box=(x, y, w, h), outline=outline, relief=relief))
-    if style != "plain":
-        g.add(disc(x + w * 0.78, y + h * 0.55, 0.9), YELLOW)   # the handle: a dot
+    g.add(disc(x + w * 0.78, y + h * 0.55, 0.9), YELLOW)   # the handle: a dot
     return pts
 
 
@@ -106,16 +104,13 @@ def awning(g: Group, host, x0, x1, y, depth, relief, amp, n=None, colour=RED, ma
     g.add(pts, colour, relief=relief, amp=amp * 0.5, host=host, margin=margin, label="awning", rests=True)
 
 
-def sign_plate(g: Group, host, x0, y0, x1, y1, relief, amp, emblem="disc", colour=RED, rests=False, margin=1.0):
-    """The sign: a cream plaque with its shadow and ONE emblem (a disc / a tankard / a bar): a shape,
+def sign_plate(g: Group, host, x0, y0, x1, y1, relief, amp, emblem, colour=RED, rests=False, margin=1.0):
+    """The sign: a cream plaque with its shadow and ONE emblem (a tankard / a bar): a shape,
     not a text -- at 1 px per unit a written name would be unreadable."""
     g.add(chamfered(x0, y0, x1, y1, 0.8), CREAM, relief=relief, amp=amp * 0.6, host=host, margin=margin, rests=rests, label="sign")
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     r = (y1 - y0) * 0.32
-    if emblem == "disc":
-        g.add(disc(cx, cy, r, 12), colour)
-        g.add(disc(cx, cy, r * 0.45, 8), CREAM)
-    elif emblem == "mug":      # the tankard: a rectangle with a handle (two cards)
+    if emblem == "mug":      # the tankard: a rectangle with a handle (two cards)
         g.add(chamfered(cx - r * 0.9, cy - r, cx + r * 0.6, cy + r, 0.4), YELLOW)
         g.add(rect(cx + r * 0.7, cy - r * 0.5, cx + r * 1.3, cy + r * 0.4), YELLOW)
         g.add(chamfered(cx - r * 0.9, cy - r * 1.35, cx + r * 0.6, cy - r * 0.85, 0.3), CREAM_U)
@@ -176,41 +171,20 @@ def dormer(g: Group, host, cx, y_base, w, h, relief, amp, fill=WALL, roof=ROOF_T
     g.panes.append((cx - w * 0.28, y_base - h * 0.85, w * 0.56, h * 0.65))
 
 
-def shaded(paper, t=0.34):
-    """The shadow paper of a derived card, as a card in its own right:
-    W(w, k) -> W(w(1-t), k') with the same fixed term the fixed layer would carry
-    (K3: the side face is the shadow turned into wall)."""
-    if isinstance(paper, W):
-        w2 = paper.w * (1 - t)
-        r = [(1 - paper.w) * (1 - t) * c + t * d for c, d in zip(_rgb(paper.k), _rgb(DARK))]
-        return W(w2, _hex([v / (1 - w2) for v in r]))
-    return mix(paper, DARK, t)
-
-
-def skew_rect(fx, x0, x1, y0, y1, k):
-    """A rectangle on the side face (K3): verticals stay vertical, horizontals rise by k per
-    unit of depth. x0, x1 are absolute abscissae (>= fx, the edge of the front)."""
-    return [(x0, y0 - (x0 - fx) * k), (x1, y0 - (x1 - fx) * k), (x1, y1 - (x1 - fx) * k), (x0, y1 - (x0 - fx) * k)]
-
-
-def row_stamp(name, n, w, h, pitch, amp, skew=0.0):
+def row_stamp(name, n, w, h, pitch, amp):
     """A row of n grid windows (glass only): a stamp reused row after row BY THE SAME figure
     (not a sticker shared between buildings of different sizes). Local: the first window is
-    (0,0)-(w,h). With `skew` the horizontals rise (K3's flank)."""
+    (0,0)-(w,h)."""
     g = Group(name)
     for i in range(n):
         x = i * pitch
-        if skew:
-            g.add(skew_rect(0, x, x + w, 0, h, skew), GLASS, amp=amp * 0.3)
-        else:
-            g.add(chamfered(x, 0, x + w, h, 0.5), GLASS, amp=amp * 0.4)
+        g.add(chamfered(x, 0, x + w, h, 0.5), GLASS, amp=amp * 0.4)
     return g
 
 
-def rows(piece, body, host, stamp, n, w, h, pitch, x, ys, label="window row", skew=0.0, margin=1.2):
+def rows(piece, body, host, stamp, n, w, h, pitch, x, ys, label="window row", margin=1.2):
     """Places the stamp `stamp` at every y of `ys` and declares each row inside the host face."""
     for y in ys:
         piece.stamp(stamp, x, y)
         x1 = x + (n - 1) * pitch + w
-        top = y - (x1 - x) * skew if skew else y
-        body.declare((x, top, x1, y + h), host, margin=margin, label=label)
+        body.declare((x, y, x1, y + h), host, margin=margin, label=label)

@@ -11,6 +11,7 @@ import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.JUnitCore
 import org.junit.runner.Request
@@ -35,45 +36,47 @@ class RealStoreGuardTest {
 
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
+    // The phone's own files, put back as they were at the end of this test whatever happens in it.
+    @get:Rule
+    val phoneSettings = RealPrefsGuard()
+
+    @get:Rule
+    val phoneThemes = RealPrefsGuard(CUSTOM_THEME_STORE_NAME)
+
     private fun storeFile(name: String) = File(context.filesDir, "datastore/$name.preferences_pb")
 
     @Test
     fun theStoreTestsLeaveThePhonesSettingsAndSavedThemesAsTheyFoundThem() {
         val stores = listOf(WALLPAPER_PREFS_STORE_NAME, CUSTOM_THEME_STORE_NAME)
-        val phones = stores.associateWith { name -> storeFile(name).takeIf { it.isFile }?.readBytes() }
-        try {
-            runBlocking {
-                CustomThemeStore(context).upsertCustomTheme(planted())
-                WallpaperPrefs(context).setScrollSpeed(0.37f)
-            }
-            val before = stores.associateWith { storeFile(it).readBytes() }
+        runBlocking {
+            CustomThemeStore(context).upsertCustomTheme(planted())
+            WallpaperPrefs(context).setScrollSpeed(0.37f)
+        }
+        val before = stores.associateWith { storeFile(it).readBytes() }
 
-            val requests = listOf(
-                "ThemeCustomizationPersistenceTest" to Request.aClass(ThemeCustomizationPersistenceTest::class.java),
-                "SavedThemeRenameStoreTest" to Request.aClass(SavedThemeRenameStoreTest::class.java),
-                "UnreadableSavedThemeStoreTest" to Request.aClass(UnreadableSavedThemeStoreTest::class.java),
-                "BackupRepositoryTest" to Request.aClass(BackupRepositoryTest::class.java),
-                "BeachRoadRepairTest#resetStillRemovesBuiltinOverride" to
-                    Request.method(BeachRoadRepairTest::class.java, "resetStillRemovesBuiltinOverride"),
+        val requests = listOf(
+            "ThemeCustomizationPersistenceTest" to Request.aClass(ThemeCustomizationPersistenceTest::class.java),
+            "SavedThemeRenameStoreTest" to Request.aClass(SavedThemeRenameStoreTest::class.java),
+            "UnreadableSavedThemeStoreTest" to Request.aClass(UnreadableSavedThemeStoreTest::class.java),
+            "BackupRepositoryTest" to Request.aClass(BackupRepositoryTest::class.java),
+            "BeachRoadRepairTest#resetStillRemovesBuiltinOverride" to
+                Request.method(BeachRoadRepairTest::class.java, "resetStillRemovesBuiltinOverride"),
+        )
+        val failures = ArrayList<String>()
+        for ((label, request) in requests) {
+            val result = JUnitCore().run(request)
+            assertTrue("$label: no test ran", result.runCount > 0)
+            result.failures.mapTo(failures) { "${it.description}: ${it.message}" }
+        }
+        assertTrue("the store tests must pass to say anything: $failures", failures.isEmpty())
+
+        for (name in stores) {
+            assertArrayEquals(
+                "$name.preferences_pb is not as the store tests found it: a test wrote the phone's real store " +
+                    "without a RealPrefsGuard($name)",
+                before.getValue(name),
+                storeFile(name).readBytes(),
             )
-            val failures = ArrayList<String>()
-            for ((label, request) in requests) {
-                val result = JUnitCore().run(request)
-                assertTrue("$label: no test ran", result.runCount > 0)
-                result.failures.mapTo(failures) { "${it.description}: ${it.message}" }
-            }
-            assertTrue("the store tests must pass to say anything: $failures", failures.isEmpty())
-
-            for (name in stores) {
-                assertArrayEquals(
-                    "$name.preferences_pb is not as the store tests found it: a test wrote the phone's real store " +
-                        "without a RealPrefsGuard($name)",
-                    before.getValue(name),
-                    storeFile(name).readBytes(),
-                )
-            }
-        } finally {
-            for ((name, bytes) in phones) putBack(storeFile(name), bytes)
         }
     }
 
@@ -87,17 +90,5 @@ class RealStoreGuardTest {
             layout = SceneObjectCatalog.layoutFor("beach", beach.accentColor),
             customization = defaultCustomizationFor("beach"),
         )
-    }
-
-    /** The phone's own file back as it was, or gone if there was none: written aside, then renamed over. */
-    private fun putBack(file: File, bytes: ByteArray?) {
-        if (bytes == null) {
-            file.delete()
-            return
-        }
-        file.parentFile?.mkdirs()
-        val tmp = File(file.parentFile, file.name + ".guard-tmp")
-        tmp.writeBytes(bytes)
-        check(tmp.renameTo(file)) { "could not put back ${file.name}" }
     }
 }

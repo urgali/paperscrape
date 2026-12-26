@@ -82,7 +82,6 @@ def layer_of(name: str):
 def main() -> None:
     document = json.loads(REGISTRY.read_text())
     sprites = document["sprites"]
-    by_name = {entry["name"]: entry for entry in sprites}
     shipped = sorted(p.stem for p in RES.glob("*.png"))
 
     # Layer entries are always rewritten rather than kept: they are derived from the artwork, so a
@@ -101,14 +100,13 @@ def main() -> None:
         shape, suffix = layer_of(name)
         if shape is None:
             sys.exit(f"{name} is a person sprite the registry does not know and is not a layer")
-        measured = measure_png(name)
-        template = by_name.get(shape) or by_name.get(f"{shape}_fx")
         entry = {
             "name": name,
             "category": "person",
-            "width": measured["width"],
-            "height": measured["height"],
-            "contentBox": measured["contentBox"],
+            # The four measures are filled below, with every other person entry's.
+            "width": None,
+            "height": None,
+            "contentBox": None,
             "scale": "SCENE_UNITS",
             # A mask is a colourless weight multiplied by a colour at the blit, which is exactly
             # what TINTABLE means (`DESIGN_NOTES.md` §12, decision 25); the fixed layer carries its
@@ -116,10 +114,7 @@ def main() -> None:
             "tint": "FIXED_ART" if suffix == "_fx" else "TINTABLE",
             "usage": "referenced",
             "anchorRule": "CONTENT_BOTTOM_CENTRE",
-            "anchor": [
-                round((measured["contentBox"][0] + measured["contentBox"][2]) / 2, 1),
-                measured["contentBox"][3],
-            ],
+            "anchor": None,
             "season": "winter" if "_winter_" in name else "summer",
             # `none` in the registry's own vocabulary means "no SVG of its own", which is true: a
             # layer is a *view* of a drawing rather than a drawing, and authoring one per region per
@@ -136,8 +131,6 @@ def main() -> None:
             "notes": REGION_NOTE["_fx"] if suffix == "_fx"
             else MASK_NOTE.format(region=REGION_NOTE[suffix]),
         }
-        if template is not None and "category" in template:
-            entry["category"] = template["category"]
         kept.append(entry)
         added += 1
 

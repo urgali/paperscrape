@@ -7,7 +7,7 @@ import org.junit.Test
 
 /**
  * An engine draws nothing until the user's settings and saved themes have both arrived, or until it
- * has waited [FirstFrameGate.WAIT_LIMIT_MS] for them; and it is told once (v5.10B).
+ * has waited [FirstFrameGate.WAIT_LIMIT_MS] for them; and it is told once.
  */
 class FirstFrameGateTest {
 

@@ -5,18 +5,22 @@ import org.junit.Test
 
 /**
  * The transport's status mapping, which is the part of the network layer worth testing without a
- * socket: it decides whether the settings screen says "your key was rejected", "the daily budget
- * is spent", or "try again later", and those are three different things to tell a user.
+ * socket: it decides whether the settings screen says the key was rejected, the provider's limit is
+ * reached, the request was refused, or the provider could not be reached, and those are different
+ * things to tell a user.
  */
 class WeatherHttpTest {
 
     @Test
-    fun `a rejected key is not a transient error`() {
+    fun `401 and 403 are a rejected key`() {
         assertEquals(WeatherFailure.UNAUTHORIZED, WeatherHttp.statusToFailure(401))
         assertEquals(WeatherFailure.UNAUTHORIZED, WeatherHttp.statusToFailure(403))
     }
 
-    /** WeatherAPI.com's free plan is 100,000 calls a month; 429 is what running out looks like. */
+    /**
+     * 429 is Open-Meteo's and OpenWeather's limit; WeatherAPI.com's free plan is 100,000 calls a month, and its month
+     * spent is a 403 with its code 2007 (`ProviderLimitMessageTest`).
+     */
     @Test
     fun `a spent request budget is its own failure`() {
         assertEquals(WeatherFailure.RATE_LIMITED, WeatherHttp.statusToFailure(429))

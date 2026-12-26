@@ -9,8 +9,8 @@ a visible jitter in a walk cycle and nothing at all in a still frame.
 
 So the cases here are near misses rather than obvious errors: a box one pixel
 off the grid, a group whose members disagree by one unit, a sprite that should
-not be touched at all. A test that only rejects nonsense would have passed on
-both of the real mistakes.
+not be touched at all. A test that only rejected nonsense would pass both of
+those mistakes.
 
 Run from `tools/assets/`:
 
@@ -20,16 +20,22 @@ Run from `tools/assets/`:
 from __future__ import annotations
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
+
+import numpy as np
+from PIL import Image
 
 TOOL_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(TOOL_ROOT))
+sys.path.insert(0, str(TOOL_ROOT / "tests"))
 
-from paperscrape_assets import inventory, normalize, registry  # noqa: E402
+from _shipped import shipped_measurements  # noqa: E402
+from paperscrape_assets import cli, inventory, normalize, registry  # noqa: E402
 
 REPO_ROOT = TOOL_ROOT.parent.parent
-RUNTIME_DIR = REPO_ROOT / "app/src/main/res/drawable-nodpi"
 KOTLIN_SOURCES = REPO_ROOT / "app/src"
 REGISTRY_PATH = TOOL_ROOT / "sources/sprites.json"
 
@@ -82,13 +88,12 @@ class NormalisedBoxTest(unittest.TestCase):
         would change without anything having moved. Measured at 6 pixels per frame in
         three lake goldens; see that function's docstring.
 
-        Kept as the same case with the correct expectation rather than deleted, because
-        it is the clearest statement of what the rule does: one grid cell out on all
+        It is also the clearest statement of what the rule does: one grid cell out on all
         four sides, and the crop is still a crop -- 120x126 becomes 96x120.
         """
         self.assertEqual(
             (3, 3, 99, 123),
-            normalize.normalised_box([(6, 6, 96, 120)], (120, 126), UNIT),
+            normalize.normalised_box([(6, 6, 96, 120)], (120, 126)),
         )
 
     def test_a_box_off_the_grid_is_rounded_outward_never_inward(self):
@@ -96,27 +101,13 @@ class NormalisedBoxTest(unittest.TestCase):
         # so no drawn pixel can be cropped by the rounding.
         self.assertEqual(
             (6, 6, 99, 120),
-            normalize.normalised_box([(7, 8, 97, 119)], (120, 126), UNIT),
+            normalize.normalised_box([(7, 8, 97, 119)], (120, 126)),
         )
 
     def test_rounding_never_leaves_the_canvas(self):
         self.assertEqual(
             (0, 0, 120, 126),
-            normalize.normalised_box([(1, 1, 119, 125)], (120, 126), UNIT),
-        )
-
-    def test_a_raw_pixel_sprite_is_rounded_to_the_same_grid(self):
-        """The grid is the canvas's, not the origin's.
-
-        A `CANVAS_PIXELS` sprite writes its origin in pixels, so `unit` is 1 and its
-        compensation converts one for one -- but `SpriteGeometryTest` requires every
-        shipped canvas to be a whole multiple of the sprite grid whatever convention
-        positions it. Rounding this one to its own pixel took `bird_body` to 88x21,
-        off the grid on both axes.
-        """
-        self.assertEqual(
-            (6, 6, 99, 120),
-            normalize.normalised_box([(7, 8, 97, 119)], (120, 126), 1),
+            normalize.normalised_box([(1, 1, 119, 125)], (120, 126)),
         )
 
     def test_the_compensation_is_an_exact_integer_number_of_units(self):
@@ -124,7 +115,7 @@ class NormalisedBoxTest(unittest.TestCase):
         # by the same unit again, so a compensation of 17/3 comes back as 17.000002
         # and lands the sprite on a sub-pixel position.
         for left in range(0, 60):
-            box = normalize.normalised_box([(left, 0, 90, 90)], (90, 90), UNIT)
+            box = normalize.normalised_box([(left, 0, 90, 90)], (90, 90))
             plan = normalize.Normalisation(
                 key="probe", members=("probe",), unit=UNIT,
                 size=(90, 90), box=box, origin_site=None,
@@ -171,7 +162,7 @@ class GroupTest(unittest.TestCase):
         # each frame to its own box shifts walk2's own origin 3 units from the
         # others', and one shared origin literal cannot absorb two different shifts.
         own = {
-            name: normalize.normalised_box([box], (300, 300), UNIT)
+            name: normalize.normalised_box([box], (300, 300))
             for name, box in self.FRAMES.items()
         }
         shifts = {box[0] // UNIT for box in own.values()}
@@ -188,8 +179,8 @@ class GroupTest(unittest.TestCase):
         # cropping them to their own boxes would move each occupant relative to the
         # others.
         #
-        # The moon phases would say the same thing more neatly, and are not usable here: D-10 excluded the whole
-        # canvas-anchored sky set by decision, so `plan` now skips them and the case
+        # The moon phases would say the same thing more neatly, and are not usable here: the
+        # canvas-anchored sky set is in `EXCLUSIONS`, so `plan` skips them and the case
         # would pass for the wrong reason.
         heads = {
             "person_man_summer_head_window": (0, 0, 180, 120),
@@ -226,7 +217,7 @@ class GuardColumnTest(unittest.TestCase):
     """
 
     def box_for(self, size, ink):
-        return normalize.normalised_box([ink], size, UNIT)
+        return normalize.normalised_box([ink], size)
 
     def test_ink_starting_on_a_grid_line_keeps_a_column(self):
         # Without the rule this is (27, 0, 207, 180) and the mast's left edge lands on
@@ -244,7 +235,7 @@ class GuardColumnTest(unittest.TestCase):
     def test_ink_that_reaches_the_canvas_edge_is_left_alone(self):
         """The crop is not what removed that margin, and there is none to preserve.
 
-        Every one of these sides has been clamping since the sprite was authored.
+        Each of these sides already clamps: the ink touches the canvas edge in the drawing itself.
         Widening the canvas to invent a margin would be a change to the artwork's
         rendered edge in the opposite direction, which is the thing the rule exists to
         avoid.
@@ -336,55 +327,12 @@ class TrailingCropTest(unittest.TestCase):
     def test_a_sprite_with_no_trailing_padding_is_not_a_target(self):
         self.assertEqual([], self.plan_for((120, 120), (12, 12, 120, 120)))
 
-    def test_the_shipped_set_has_no_trailing_padding_left(self):
-        specs = registry.load(REGISTRY_PATH)
-        measurements = {m.name: m for m in inventory.measure_directory(RUNTIME_DIR)}
-        referenced = set()
-        for path in KOTLIN_SOURCES.rglob("*.kt"):
-            for chunk in path.read_text(encoding="utf-8").split("R.drawable.")[1:]:
-                end = 0
-                while end < len(chunk) and (chunk[end].isalnum() or chunk[end] == "_"):
-                    end += 1
-                referenced.add(chunk[:end])
-        plans = normalize.plan(
-            measurements, {s.name: s.scale for s in specs}, referenced
-        )
-        remaining = normalize.trailing_plan(
-            normalize.pending(plans), {s.name: s.anchor_rule for s in specs}
-        )
-        self.assertEqual(
-            [], [item.key for item in remaining],
-            "these targets regained padding on the right or bottom, which "
-            "`normalize --apply-trailing` removes with nothing to compensate",
-        )
 
-
-#: How many normalisation targets still carry padding that only a compensated crop
-#: can remove.
-#:
-#: The V2 asset library went through Phase 3.3's padding pass too (the test below says
-#: so); what is left out of the pass is `EXCLUSIONS`, a list of decisions.
-#:
-#: Rose from 35 to 40 in v76.12 with the five roof snow caps, and deliberately: each
-#: is authored on the canvas of the roof it covers, so its blit origin is that roof's
-#: origin plus a stated crest rather than a number of its own. Trimming them to their
-#: own content would buy a few kilobytes and cost that derivation.
-#:
-#: **Zero, which is what closing D-10 means.** The trailing padding went first,
-#: with no origin to compensate because pixel (0,0) never moved. The leading padding
-#: followed in the same change as its compensation: 34 targets cropped, every one of
-#: their blit origins moved by the trim, and every ink pixel verified to land on the
-#: coordinate it had before. What remains is `EXCLUSIONS`, which is a list of
-#: decisions rather than a backlog -- the canvas-anchored sky sprites, whose origin
-#: constants would have to be split per sprite, the three palm crowns, and the drawings
-#: below.
-# `tree_dead_branches` stays in `EXCLUSIONS`: Halloween's bare crown is blitted at the old crown's origin
-# (`TreeSpriteLayout.DEAD_BRANCHES_X == CANOPY_X`), and its leading margin *is* that shared origin. The drawings two
-# generators write (`vehicles/build_cars.py`, `scene/build_scene.py`: the vehicles' snow and
-# glass, the cars' frames, the wheels, the three crowns with their snow and the limbs, the crests, the paper stars, the
-# cloud) are there too: each shares a canvas
-# and an origin with the drawing it lies on, a unit of guard for the scissors on every side, and its generator
-# owns the canvas, as `fir/build_fir.py` owns the fir's snow.
+#: How many normalisation targets still carry padding a compensated crop would remove: zero.
+#: What is left uncropped is `EXCLUSIONS`, each entry with its reason: among them the
+#: canvas-anchored sky sprites, whose origin constants would have to be split per sprite, the
+#: palm crowns, `tree_dead_branches`, which shares the leafy crown's origin, and the drawings
+#: whose generator owns the canvas.
 KNOWN_PENDING_CROP_COUNT = 0
 
 
@@ -393,17 +341,8 @@ class ShippedSetTest(unittest.TestCase):
 
     def setUp(self):
         self.specs = registry.load(REGISTRY_PATH)
-        self.measurements = {
-            m.name: m for m in inventory.measure_directory(RUNTIME_DIR)
-        }
-        self.referenced = set()
-        for path in KOTLIN_SOURCES.rglob("*.kt"):
-            text = path.read_text(encoding="utf-8")
-            for chunk in text.split("R.drawable.")[1:]:
-                end = 0
-                while end < len(chunk) and (chunk[end].isalnum() or chunk[end] == "_"):
-                    end += 1
-                self.referenced.add(chunk[:end])
+        self.measurements = shipped_measurements()
+        self.referenced = normalize.referenced_names(KOTLIN_SOURCES)
 
     def test_nothing_in_scope_still_carries_removable_padding(self):
         plans = normalize.plan(
@@ -412,19 +351,17 @@ class ShippedSetTest(unittest.TestCase):
             self.referenced,
         )
         pending = normalize.pending(plans)
-        # **None**: the two trees kept uncropped on purpose (the maintainer's decision) are in
-        # `EXCLUSIONS`. Phase 3.3 normalised the set that existed
-        # then and the V2 asset library went through the same pass; nothing else in scope
-        # carries removable padding, so this reads as a guard: a new sprite that ships with
-        # padding, or a crop that is undone, fails here.
+        # **None** outside `EXCLUSIONS`, which lists what is left uncropped on purpose, each
+        # with its reason; so this reads as a guard: a new sprite that ships with padding, or a
+        # crop that is undone, fails here.
         #
         # Cropping is not a standalone change: every crop shifts the sprite's content
         # inside its own box, so each one needs its blit origin compensated in the
         # same commit, and a mistake there is a visibly misplaced sprite -- a task with a
         # device look attached, not something to slip into a tooling fix.
         #
-        # Pinned as a count rather than waved through: cropping some of them, or
-        # adding a new padded sprite, both show up here.
+        # Pinned as a count rather than waved through: a new padded sprite, or an
+        # exclusion taken off a sprite that carries padding, both show up here.
         self.assertEqual(
             KNOWN_PENDING_CROP_COUNT,
             len(pending),
@@ -456,6 +393,53 @@ class ShippedSetTest(unittest.TestCase):
                 spec.content_box, measured.content_bbox,
                 f"{spec.name}: registry and PNG disagree on the content box",
             )
+
+
+class CropGuardTest(unittest.TestCase):
+    """`normalize --apply` stops before writing anything when its crop would cut drawn pixels."""
+
+    BOX = (6, 6, 24, 24)
+
+    def crop(self, folder: Path, ink_at: tuple[int, int] | None) -> None:
+        """Crops a 30 x 30 sprite with a block of ink inside `BOX` -- and, at [ink_at], one faint pixel
+        outside it -- through `cli._crop_targets`, with every path it writes to pointed into [folder]."""
+        pixels = np.zeros((30, 30, 4), dtype=np.uint8)
+        pixels[8:20, 8:20] = (200, 100, 50, 255)
+        if ink_at is not None:
+            pixels[ink_at] = (200, 100, 50, 7)
+        Image.fromarray(pixels).save(folder / "guarded.png")
+        target = normalize.Normalisation(
+            key="guarded", members=("guarded",), unit=UNIT, size=(30, 30), box=self.BOX, origin_site=None
+        )
+        with mock.patch.object(cli, "RUNTIME_DIR", folder), \
+                mock.patch.object(cli, "SVG_DIR", folder / "svg"), \
+                mock.patch.object(cli, "REGISTRY_PATH", folder / "sprites.json"), \
+                mock.patch.object(cli, "_rewritten_registry_geometry", lambda *_: ""):
+            cli._crop_targets([target], [])
+
+    def test_ink_outside_the_box_on_any_side_stops_the_crop(self):
+        # One pixel with alpha 7 beyond each side of the box in turn, the corner too: every one
+        # is cut by the crop, so every one stops it, and the sprite on disk is left as it was.
+        for side, at in (("left", (10, 2)), ("top", (2, 10)), ("right", (10, 27)),
+                         ("bottom", (27, 10)), ("top-left corner", (1, 1))):
+            with self.subTest(side=side), tempfile.TemporaryDirectory() as tmp:
+                folder = Path(tmp)
+                with self.assertRaises(SystemExit) as stopped:
+                    self.crop(folder, at)
+                self.assertIn("alpha 7", str(stopped.exception))
+                self.assertEqual((30, 30), _size(folder / "guarded.png"))
+
+    def test_a_crop_of_padding_alone_goes_through(self):
+        # The guard's other half: with nothing outside the box the crop is written.
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            self.crop(folder, None)
+            self.assertEqual((18, 18), _size(folder / "guarded.png"))
+
+
+def _size(path: Path) -> tuple[int, int]:
+    with Image.open(path) as image:
+        return image.size
 
 
 if __name__ == "__main__":

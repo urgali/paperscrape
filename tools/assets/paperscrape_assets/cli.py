@@ -11,7 +11,7 @@ Commands
 ``fit``        recover rectangular geometry from a shipped PNG
 ``render``     render every SVG source into staging/
 ``compare``    measure staged renders against the shipped PNGs
-``all``        probe, inventory, validate, normalize, render, compare
+``all``        probe, inventory, render, compare, validate, normalize
 
 Every path defaults relative to the repository root, found by walking up from
 this file. `render` never writes to `app/src/main/res/`: staged output is
@@ -78,26 +78,6 @@ def _runtime_pixels(name: str) -> np.ndarray:
         return np.array(image.convert("RGBA"))
 
 
-def _referenced_names() -> set[str]:
-    """Drawable names reachable from Kotlin, read from the sources themselves."""
-    names: set[str] = set()
-    for path in (REPO_ROOT / "app/src").rglob("*.kt"):
-        text = path.read_text(encoding="utf-8")
-        marker = "R.drawable."
-        start = 0
-        while True:
-            index = text.find(marker, start)
-            if index < 0:
-                break
-            cursor = index + len(marker)
-            end = cursor
-            while end < len(text) and (text[end].isalnum() or text[end] == "_"):
-                end += 1
-            names.add(text[cursor:end])
-            start = end
-    return names
-
-
 def cmd_probe(args: argparse.Namespace) -> int:
     result = raster.probe()
     report.write_json(REPORTS_DIR / "rasterizer-probe.json", result)
@@ -154,7 +134,7 @@ def cmd_validate(_: argparse.Namespace) -> int:
         registry.validate_variants(variants, {name: m.pixels_sha256 for name, m in runtime.items()})
     )
 
-    referenced = _referenced_names()
+    referenced = normalize.referenced_names(KOTLIN_SOURCE_DIR)
     for spec in specs:
         expected = "referenced" if spec.name in referenced else "orphan"
         if spec.usage != expected:
@@ -196,10 +176,11 @@ def cmd_validate(_: argparse.Namespace) -> int:
     # Two sprite counts, printed here rather than written into a
     # document, counted from the sets the normaliser itself defines: the sprites a lookup table
     # chooses among, which share one origin per group and are cropped together, and the ones it
-    # leaves uncropped on purpose, each with its reason in `normalize.EXCLUSIONS`.
+    # leaves uncropped on purpose, each with its reason in `normalize.EXCLUSIONS`. An excluded
+    # sprite is counted in the second only, as `normalize.plan` never crops it.
     names = {s.name for s in specs}
-    lookup_groups = normalize.co_registered_groups(names)
     kept_margin = sorted(normalize.excluded_names() & names)
+    lookup_groups = normalize.co_registered_groups(names - normalize.excluded_names())
     print(
         f"normalisation: {sum(len(g.members) for g in lookup_groups)} sprites in "
         f"{len(lookup_groups)} lookup groups, cropped together; {len(kept_margin)} left uncropped "
@@ -253,12 +234,10 @@ def _rewritten_registry_geometry(
     *declarations* -- a part's own zero, and the joint another sprite attaches to --
     and `derive_anchor` returns `None` for both by design.
 
-    Guarding this on `has_anchor` instead would ask a derivation question of a rule
-    that does not answer one: on a `PART_LOCAL` sprite the applier would stop with a
-    message saying the rule no longer holds, when it holds perfectly well, and the
-    stop would read as an anchor-model conflict rather than as the tooling defect it
-    is. `validate` re-derives every anchor afterwards, so a mistake here still fails
-    there.
+    Guarding this on `has_anchor` instead would ask `derive_anchor` for the anchor of
+    a `PART_LOCAL` sprite, whose rule declares its anchor rather than derives it, and
+    the applier would stop on the `None` it gets back. `validate` re-derives every
+    anchor afterwards, so a mistake here still fails there.
     """
     by_name = {s.name: s for s in specs}
     text = path.read_text(encoding="utf-8")
@@ -282,11 +261,6 @@ def _rewritten_registry_geometry(
             # field the registry declares in pixels, so every `SCENE_UNITS` sprite
             # would disagree with itself by a factor of three.
             anchor = registry.derive_anchor(spec.anchor_rule, box, (width, height))
-            if anchor is None:
-                raise SystemExit(
-                    f"{name}: {spec.anchor_rule} no longer holds after normalisation -- "
-                    "the crop moved the content off the point the rule names"
-                )
             entry = re.sub(
                 r'("anchor": )\[[^\]]*\]',
                 rf"\g<1>[{_format_anchor(anchor[0])}, {_format_anchor(anchor[1])}]",
@@ -333,10 +307,11 @@ def _resized_svg_canvas(path: Path, box: tuple[int, int, int, int]) -> str:
     The drawing itself is never touched. What changes is the `viewBox`, whose
     origin moves to the crop's top-left corner and whose extent shrinks to the
     crop's size, both converted from pixels by the scale the `width`/`height` pair
-    already carries -- `SPRITE_PIXELS_PER_UNIT` for every V2 source. Every
-    coordinate written in the document keeps its value and its meaning, and the
-    rendered result is the same drawing with the same pixels removed that the PNG
-    crop removed.
+    already carries -- `SPRITE_PIXELS_PER_UNIT` for most sources, one pixel a unit for
+    the sun's, the moons', the swallows' and `star_sparkle`'s. Every coordinate
+    written in the document keeps its value and its meaning, and the rendered
+    result is the same drawing with the same pixels removed that the PNG crop
+    removed.
 
     The origin is the part that is easy to leave out. A trailing-only crop leaves
     it at zero and the temptation is to hardcode that; a crop that removes columns
@@ -391,7 +366,7 @@ def _crop_targets(
     with no way back inside the working tree.
 
     So this runs in two passes. The first decodes, crops in memory, checks that no
-    opaque pixel is discarded, renders the new SVG and registry **text**, and can
+    pixel with any alpha is discarded, renders the new SVG and registry **text**, and can
     raise as often as it likes. The second writes, and by then the only way to fail is
     the filesystem itself.
     """
@@ -404,15 +379,12 @@ def _crop_targets(
             with Image.open(path) as image:
                 pixels = np.array(image.convert("RGBA"))
                 cropped = image.crop(item.box).convert("RGBA")
-            # A crop that removes an opaque pixel is a redraw, not a normalisation.
-            # Checked here rather than trusted from the plan, because this is the
-            # step that cannot be undone from the repository.
-            discarded = np.concatenate(
-                (
-                    pixels[:, item.box[2] :, 3].reshape(-1),
-                    pixels[item.box[3] :, : item.box[2], 3].reshape(-1),
-                )
-            )
+            # A crop that removes a pixel with any alpha is a redraw, not a normalisation.
+            # Checked here, on all four sides of the box, rather than trusted from the
+            # plan, because this is the step that cannot be undone from the repository.
+            outside = np.ones(pixels.shape[:2], dtype=bool)
+            outside[item.box[1] : item.box[3], item.box[0] : item.box[2]] = False
+            discarded = pixels[..., 3][outside]
             if discarded.size and int(discarded.max()) != 0:
                 raise SystemExit(
                     f"{name}: the crop would discard a pixel with alpha "
@@ -440,7 +412,7 @@ def cmd_normalize(args: argparse.Namespace) -> int:
     specs = registry.load(REGISTRY_PATH)
     scales = {s.name: s.scale for s in specs}
     measurements = _load_runtime()
-    referenced = _referenced_names()
+    referenced = normalize.referenced_names(KOTLIN_SOURCE_DIR)
     plans = normalize.plan(measurements, scales, referenced)
     outstanding = normalize.pending(plans)
     anchor_rules = {s.name: s.anchor_rule for s in specs}
@@ -673,7 +645,7 @@ def build_parser() -> argparse.ArgumentParser:
     compare.add_argument("--staging", default=str(STAGING_DIR))
     compare.set_defaults(func=cmd_compare)
 
-    every = sub.add_parser("all", help="probe, inventory, validate, render, compare")
+    every = sub.add_parser("all", help="probe, inventory, render, compare, validate, normalize")
     every.set_defaults(func=cmd_all)
     return parser
 
@@ -684,7 +656,8 @@ def cmd_all(args: argparse.Namespace) -> int:
     args.staging = str(STAGING_DIR)
     args.apply = False
     args.apply_trailing = False
-    for step in (cmd_probe, cmd_inventory, cmd_validate, cmd_normalize, cmd_render, cmd_compare):
+    # The two that write the reports before the one that finds a report stale, or a redraw would stop at `validate`.
+    for step in (cmd_probe, cmd_inventory, cmd_render, cmd_compare, cmd_validate, cmd_normalize):
         code = step(args)
         if code:
             return code

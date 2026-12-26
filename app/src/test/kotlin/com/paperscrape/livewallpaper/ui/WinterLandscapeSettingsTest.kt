@@ -17,15 +17,6 @@ import org.junit.Test
 class WinterLandscapeSettingsTest {
 
     @Test
-    fun `the winter palette owns the colours only while it is on, in the read-only version`() {
-        assertTrue(SettingsUiModel.winterOwnsLandscapeColours(winterColorsEnabled = true, readOnly = true))
-        assertFalse(SettingsUiModel.winterOwnsLandscapeColours(winterColorsEnabled = false, readOnly = true))
-        assertFalse("the editable version leaves them the user's", SettingsUiModel.winterOwnsLandscapeColours(winterColorsEnabled = true, readOnly = false))
-        assertFalse(SettingsUiModel.winterOwnsLandscapeColours(winterColorsEnabled = false, readOnly = false))
-        assertTrue("the read-only version is the one that ships", SettingsUiModel.WINTER_LANDSCAPE_READ_ONLY)
-    }
-
-    @Test
     fun `on a snowy theme the pages show its own snow`() {
         val c = defaultCustomizationFor("winter")
         val shown = SettingsUiModel.winterLandscape(c)
@@ -55,13 +46,12 @@ class WinterLandscapeSettingsTest {
     }
 
     @Test
-    fun `with the palette off, or in the editable version, the pages show the stored colours`() {
+    fun `with the palette off the pages show the stored colours`() {
         val autumn = defaultCustomizationFor("autumn")
         assertFalse(autumn.winterColorsEnabled)
         assertNull(SettingsUiModel.winterLandscape(autumn))
         val winterOff = defaultCustomizationFor("winter").copy(winterColorsEnabled = false)
         assertNull(SettingsUiModel.winterLandscape(winterOff))
-        assertNull(SettingsUiModel.winterLandscape(defaultCustomizationFor("winter"), readOnly = false))
     }
 
     @Test
@@ -97,7 +87,7 @@ class WinterLandscapeSettingsTest {
         assertEquals("both layers are handed the answer", 2, mountains.count { it == "winter = winter," })
         val sections = codeLines(source("ui/SceneCategorySections.kt"))
         val layer = functionBody(sections, "internal fun MountainLayerSection(")
-        assertTrue("winter: WinterLandscapeUiState? = null," in layer)
+        assertTrue("winter: WinterLandscapeUiState?," in layer)
         assertInARow(
             "a mountain layer",
             layer,

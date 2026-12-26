@@ -1,5 +1,6 @@
 package com.paperscrape.livewallpaper.ui
 
+import com.paperscrape.livewallpaper.engine.TestFiles
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -11,8 +12,9 @@ import org.junit.Test
  *
  * ### The behaviour this is about
  *
- * `PaperRenderer.drawMoonWithPhase` blits `moon_jack_o_lantern`, always full, and returns before
- * it ever reads `moon.realisticPhases` while `halloweenEnabled` is on. That is correct and carries
+ * `PaperRenderer.drawMoonWithPhase` blits the carved moon (`moon_jack_o_lantern`, or its laughing
+ * face), always full, and returns before it ever reads `moon.realisticPhases` while
+ * `halloweenEnabled` is on. That is correct and carries
  * its own derivation in the renderer: a carved face that waxed and waned would be a lit fraction
  * of a grin, which reads as a rendering fault rather than as a decoration. **Nothing here changes
  * that.** What this holds is the settings row: live and clickable while the renderer ignores it,
@@ -25,9 +27,8 @@ import org.junit.Test
  *
  * **The rule** is [SettingsUiModel.moonPhases]: shown off and locked while Halloween is on, the
  * stored value otherwise. With the moon shown (its default), it is a pure function of two booleans,
- * so it is asserted directly --
- * every one of the four combinations, plus the property that matters most, which is that the
- * *stored* value is never what decides interactivity.
+ * so it is asserted directly -- every one of the four combinations, and with them the property
+ * that matters most, which is that the *stored* value is never what decides interactivity.
  *
  * **The wiring** cannot be reached that way. This project has no Compose UI test infrastructure
  * (there is not one `createComposeRule` in the tree), so there is no way to tap a switch and read
@@ -57,6 +58,12 @@ class MoonPhaseControlTest {
 
     // ------------------------------------------------------------------ the rule
 
+    /**
+     * Both stored values are live, so Halloween alone decides whether the control is locked:
+     * interactivity that also hung on the stored value would give a switch locked *on* for a user
+     * who had phases enabled -- a switch showing a setting the scene does not draw, with no way to
+     * change it. And what is stored is what shows, the moment Halloween goes off.
+     */
     @Test
     fun `with Halloween off the control is the stored value, live`() {
         for (stored in listOf(true, false)) {
@@ -67,6 +74,7 @@ class MoonPhaseControlTest {
         }
     }
 
+    /** Both stored values are locked off: Halloween alone decides. */
     @Test
     fun `with Halloween on the control is off and locked, whatever is stored`() {
         for (stored in listOf(true, false)) {
@@ -77,47 +85,11 @@ class MoonPhaseControlTest {
         }
     }
 
-    /**
-     * The override is decided by Halloween alone.
-     *
-     * Stated separately from the two cases above because it is the property a future edit is most
-     * likely to break: making interactivity depend on the stored value as well would produce a
-     * switch that is locked *on* for a user who had phases enabled, which looks reasonable and is
-     * a dead end: a switch showing a setting the scene does not draw, with no way to change it.
-     */
-    @Test
-    fun `only Halloween decides whether the control is locked`() {
-        assertEquals(
-            SettingsUiModel.moonPhases(storedRealisticPhases = true, halloweenEnabled = true).interactive,
-            SettingsUiModel.moonPhases(storedRealisticPhases = false, halloweenEnabled = true).interactive,
-        )
-        assertEquals(
-            SettingsUiModel.moonPhases(storedRealisticPhases = true, halloweenEnabled = false).interactive,
-            SettingsUiModel.moonPhases(storedRealisticPhases = false, halloweenEnabled = false).interactive,
-        )
-    }
-
-    /**
-     * The stored value comes back the moment Halloween goes off -- the whole point of overriding
-     * rather than writing.
-     *
-     * On its own this is a statement about a pure function and would be weak; it is worth having
-     * because it is the *shape* of the claim the source assertions below then make true of the
-     * real app: the value that comes back is the one that was there, because nothing wrote to it.
-     */
-    @Test
-    fun `turning Halloween off restores exactly what was stored`() {
-        for (stored in listOf(true, false)) {
-            assertTrue(SettingsUiModel.moonPhases(stored, halloweenEnabled = true).overriddenByHalloween)
-            assertEquals(
-                "the preference is overridden, never replaced",
-                stored,
-                SettingsUiModel.moonPhases(stored, halloweenEnabled = false).shownOn,
-            )
-        }
-    }
-
     // ------------------------------------------------------------------ the wiring
+    //
+    // The rule above gives the stored value back the moment Halloween goes off. On a pure function
+    // that is only the *shape* of the claim; the source assertions below make it true of the real
+    // app: the value that comes back is the one that was there, because nothing wrote to it.
 
     @Test
     fun `the row reads its state from the derivation, not from the raw flag`() {
@@ -129,7 +101,7 @@ class MoonPhaseControlTest {
         assertTrue("checked must come from the derivation", body.contains("checked = moonPhases.shownOn"))
         assertTrue("enabled must come from the derivation", body.contains("enabled = moonPhases.interactive"))
         assertFalse(
-            "the raw flag must not reach the switch any more -- that is the control that lied",
+            "the raw flag must not reach the switch -- it would show what the scene does not draw",
             body.contains("checked = customization.moon.realisticPhases"),
         )
     }
@@ -160,7 +132,7 @@ class MoonPhaseControlTest {
      */
     @Test
     fun `nothing but the switch ever writes the moon-phase preference`() {
-        val callers = mainSources()
+        val callers = TestFiles.mainSources()
             .filter { it.name != "WallpaperPrefs.kt" }
             .flatMap { file ->
                 file.readLines().withIndex()
@@ -203,24 +175,8 @@ class MoonPhaseControlTest {
             .substringBefore("\nprivate fun ")
 
     private fun prefsSource(): File =
-        moduleRoot().resolve("src/main/kotlin/com/paperscrape/livewallpaper/prefs/WallpaperPrefs.kt")
+        TestFiles.locate("src/main/kotlin/com/paperscrape/livewallpaper/prefs/WallpaperPrefs.kt")
 
     private fun uiSource(name: String): File =
-        moduleRoot().resolve("src/main/kotlin/com/paperscrape/livewallpaper/ui/$name")
-
-    private fun mainSources(): List<File> =
-        moduleRoot().resolve("src/main/kotlin").walkTopDown().filter { it.extension == "kt" }.toList()
-
-    /** The `app` module directory, found the way the other source-reading tests find theirs. */
-    private fun moduleRoot(): File {
-        var dir: File? = File(".").absoluteFile
-        while (dir != null) {
-            for (prefix in listOf("", "app/")) {
-                val root = if (prefix.isEmpty()) dir else File(dir, "app")
-                if (File(root, "src/main/kotlin/com/paperscrape/livewallpaper/ui").isDirectory) return root
-            }
-            dir = dir.parentFile
-        }
-        error("app module root not found from ${File(".").absolutePath}")
-    }
+        TestFiles.locate("src/main/kotlin/com/paperscrape/livewallpaper/ui/$name")
 }

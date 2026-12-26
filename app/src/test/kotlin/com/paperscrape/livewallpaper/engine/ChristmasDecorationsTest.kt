@@ -25,10 +25,7 @@ import java.io.File
  */
 class ChristmasDecorationsTest {
 
-    private val themes = listOf(
-        "sunset", "autumn", "winter", "desert", "christmas", "new_year",
-        "beach", "city", "tundra", "easter", "halloween", "spring",
-    )
+    private val themes = ThemeCatalog.ALL.map { it.id }
 
     private val screenHeight = 1440f
 
@@ -49,7 +46,6 @@ class ChristmasDecorationsTest {
         for (themeId in themes) {
             val c = defaultCustomizationFor(themeId)
             val layout = SceneObjectCatalog.layoutFor(themeId, 0xFF8899AA.toInt())
-            val phase = SceneSpace.hillCrestPhase(themeId)
             for (spec in layout.staticObjects) {
                 when {
                     spec.type == SceneObjectType.HOUSE -> pxPerUnit(spec, spec.depthFraction).let {
@@ -59,7 +55,10 @@ class ChristmasDecorationsTest {
                         if (it < place.px) { place.px = it; place.where = "$themeId at ${spec.depthFraction}" }
                     }
                     spec.type == SceneObjectType.SKYSCRAPER -> {
-                        val drawn = SceneSpace.towerDrawnDepth(spec.depthFraction, spec.tileFractionX, c.hillsVariation, phase)
+                        // Where it stands farthest over the endless crest's stretches (decision 143): the least drawn depth.
+                        val drawn = (0 until 200).minOf { copy ->
+                            EndlessHills.towerDrawnDepth(1, copy, spec.depthFraction, spec.tileFractionX, c.hillsVariation, spec.scale)
+                        }
                         pxPerUnit(spec, drawn).let { if (it < tower.px) { tower.px = it; tower.where = "$themeId at $drawn" } }
                     }
                     spec.type == SceneObjectType.TREE -> {
@@ -69,6 +68,50 @@ class ChristmasDecorationsTest {
                 }
             }
         }
+        // The houses, places and towers of the scene's own stretches (decision 143), a tower on its own stretch's crest: forty
+        // stretches of every theme.
+        for (themeId in themes) {
+            val theme = ThemeCatalog.byId(themeId)
+            val c = defaultCustomizationFor(themeId)
+            for (copy in -20 until 20) {
+                val layout = EndlessStreets.layoutFor(theme.id, theme.accentColor, SceneSalt.stretchSalt(1, SceneSalt.LAYER_STREET, copy))
+                for (spec in layout.staticObjects) {
+                    if (!c.keepCandidate(spec, layout.densityScheme)) continue
+                    val where = "$themeId stretch $copy at ${spec.depthFraction}"
+                    when {
+                        spec.type == SceneObjectType.HOUSE -> pxPerUnit(spec, spec.depthFraction).let {
+                            if (it < house.px) { house.px = it; house.where = where }
+                        }
+                        StorefrontStreet.isPlace(spec) -> pxPerUnit(spec, spec.depthFraction).let {
+                            if (it < place.px) { place.px = it; place.where = where }
+                        }
+                        spec.type == SceneObjectType.SKYSCRAPER -> {
+                            val drawn = EndlessHills.towerDrawnDepth(1, copy, spec.depthFraction, spec.tileFractionX, c.hillsVariation, spec.scale)
+                            pxPerUnit(spec, drawn).let { if (it < tower.px) { tower.px = it; tower.where = "$themeId stretch $copy at $drawn" } }
+                        }
+                    }
+                }
+            }
+        }
+        // A random theme's towers (sizes down to 0.82, `RandomSceneGenerator.born`) on their own stretches, flat and at the
+        // most varied crest: at the farthest each is drawn ([SceneSpace.towerDrawnMinDepth] of its size).
+        var randomRead = 0
+        for (n in 1..60) {
+            val id = "random:$n"
+            for (copy in -10 until 10) {
+                val layout = runCatching { EndlessStreets.layoutFor(id, 0xFF8899AA.toInt(), SceneSalt.stretchSalt(1, SceneSalt.LAYER_STREET, copy)) }
+                    .getOrNull() ?: continue
+                randomRead++
+                for (spec in layout.staticObjects) {
+                    if (spec.type != SceneObjectType.SKYSCRAPER || StorefrontStreet.isPlace(spec)) continue
+                    for (hills in listOf(0f, 1f)) {
+                        val drawn = EndlessHills.towerDrawnDepth(1, copy, spec.depthFraction, spec.tileFractionX, hills, spec.scale)
+                        pxPerUnit(spec, drawn).let { if (it < tower.px) { tower.px = it; tower.where = "$id stretch $copy scale ${spec.scale} at $drawn" } }
+                    }
+                }
+            }
+        }
+        assertTrue("random themes' stretches read: $randomRead", randomRead > 400)
         val k = SceneObjectRenderer.TOWER_DECORATION_SCALE
         val sizes = linkedMapOf(
             "bulb" to 2f * SceneObjectRenderer.CHRISTMAS_LIGHT_BULB_RADIUS_UNITS,
@@ -78,6 +121,23 @@ class ChristmasDecorationsTest {
             "shutter box" to DoorShutter.BOX,
             "shutter slat" to DoorShutter.SLAT,
         )
+        // Whatever street a stretch stands on: the smallest tower the candidates make, at the farthest it is drawn.
+        val smallest = StaticSceneObject(SceneObjectType.SKYSCRAPER, depthFraction = 0f, tileFractionX = 0.5f, scale = 1f - SceneSpace.SIZE_VARIATION_SPREAD / 2f)
+        val finest = sizes.values.min() * k
+        val atFloor = pxPerUnit(smallest, SceneSpace.TOWER_DRAWN_MIN_DEPTH) * finest
+        val needed = (0..1000).map { it / 1000f }.first { pxPerUnit(smallest, it) * finest >= 2f }
+        println("DECORATION_2PX smallest tower's finest decoration at the floor %.3f: %.3f px (2 px from %.3f)".format(SceneSpace.TOWER_DRAWN_MIN_DEPTH, atFloor, needed))
+        assertTrue("the smallest tower's finest decoration at the floor is $atFloor px", atFloor >= 2f)
+        // Every smaller size a random theme makes, down to 0.82, at the floor of its size: as large as the built-ins' smallest.
+        for (i in 0..100) {
+            val scale = 0.82f + i * (SceneSpace.TOWER_SMALLEST_BUILT_IN_SCALE - 0.82f) / 100f
+            val small = smallest.copy(scale = scale)
+            val floor = SceneSpace.towerDrawnMinDepth(scale)
+            val px = pxPerUnit(small, floor) * finest
+            if (i == 0) println("DECORATION_2PX a tower of size 0.82 at the floor of its size %.4f: %.3f px".format(floor, px))
+            assertTrue("a tower of size $scale at $floor: $px px", px >= 2f)
+            assertEquals("a tower of size $scale at $floor", atFloor, px, atFloor * 1e-4f)
+        }
         for ((label, s) in listOf("house" to house, "place among the houses" to place, "tower" to tower)) {
             val scale = if (label == "tower") k else 1f
             for ((what, units) in sizes) {

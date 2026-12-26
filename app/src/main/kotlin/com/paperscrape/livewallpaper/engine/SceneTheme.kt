@@ -19,8 +19,8 @@ data class SceneTheme(
     val skyDay: IntArray,
     val skyDusk: IntArray,
 
-    // Hill colours; only index 0 is read, as the single hill layer's day/night colour
-    // (`hillsColorDay`/`hillsColorNight`); the other entries are not drawn.
+    // Hill colours: index 0 starts the single hill layer's (`hillsColorDay`/`hillsColorNight`), the only one drawn; the
+    // whole arrays are saved with a theme and compared to recognise a copy of a built-in (`sharesPaletteWith`).
     val hillColorsDay: IntArray,
     val hillColorsNight: IntArray,
 
@@ -266,6 +266,17 @@ object ThemeCatalog {
         HALLOWEEN, SPRING,
     )
 
+    /**
+     * [id], or Sunset's when no theme has it: the saved theme it named is gone, and what [byId] answers for it is Sunset.
+     * What the wallpaper and the settings go by for a chosen theme, so the street, its edits and the pages are those of
+     * the theme drawn. Asked once the saved themes are in [CustomThemeRegistry]; the stored choice is read as written
+     * (`DESIGN_NOTES.md` decision 162).
+     */
+    fun knownId(id: String): String =
+        if (RandomSceneGenerator.isRandomThemeId(id) || CustomThemeRegistry.overrideThemeFor(id) != null ||
+            ALL.any { it.id == id } || CustomThemeRegistry.customEntry(id) != null
+        ) id else SUNSET.id
+
     fun byId(id: String?): SceneTheme {
         if (id != null && RandomSceneGenerator.isRandomThemeId(id)) {
             return RandomSceneGenerator.generateTheme(id)
@@ -273,7 +284,7 @@ object ThemeCatalog {
         if (id != null) {
             // A user-saved replacement for a built-in theme takes priority over the hardcoded
             // default; removing it is half of the gallery's "Reset to default", which also clears
-            // the theme's edits from the menus (see CustomThemeStore, `resetBuiltinToDefault`).
+            // the theme's edits from the menus (`CustomThemeStore.clearOverride`, `resetBuiltinToDefault`).
             CustomThemeRegistry.overrideThemeFor(id)?.let { return it }
         }
         ALL.firstOrNull { it.id == id }?.let { return it }

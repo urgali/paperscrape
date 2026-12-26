@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * **The chimney smoke of v5.12** (inventory I-501 to I-504, I-507): from the top of the chimney, a
+ * **The chimney smoke**: from the top of the chimney, a
  * column that rises slowly and fades, light grey by day and a middle grey at night, and only where the
  * autumn or the winter palette is on. The numbers are [ChimneySmoke]'s; the draw call that reads them
  * is pinned at the bottom.
@@ -19,8 +19,8 @@ class ChimneySmokeTest {
     @Test
     fun `a puff is born on the cap and never covers the chimney's side`() {
         // `vocab.chimney`'s cap is a card from 1.2 units above the point the table declares (the middle
-        // of the chimney's top) to 0.6 below it. Until v5.12 the first puff's centre was 6 units below
-        // it, on the chimney's flank (I-501).
+        // of the chimney's top) to 0.6 below it. A first puff centred 6 units below that point would sit
+        // on the chimney's flank.
         val capBottom = 0.6f
         val newborn = ChimneySmoke.dy(0f) + ChimneySmoke.radius(0f)
         assertTrue("a newborn puff's lower edge ($newborn) is inside the cap", newborn in -1.2f..capBottom)

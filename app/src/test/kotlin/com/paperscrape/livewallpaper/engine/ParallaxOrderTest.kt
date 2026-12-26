@@ -4,9 +4,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * **Farther layers slide slower** (v5.8C). The lake slid at 0.25 of the scroll, faster than the
- * hills in front of it (0.15): while scrolling its sparkles passed the land before them and the
- * water read as nearer than the hills (v5.8B comment audit).
+ * **Farther layers slide slower.** A lake sliding faster than the hills in front of it would pass
+ * its sparkles over the land before them while scrolling, and the water would read as nearer than
+ * the hills.
  */
 class ParallaxOrderTest {
     @Test

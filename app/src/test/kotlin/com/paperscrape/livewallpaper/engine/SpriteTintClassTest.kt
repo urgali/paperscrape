@@ -43,9 +43,10 @@ class SpriteTintClassTest {
     /**
      * Sprites some call site multiplies by a colour. Every one must be a light neutral mask.
      *
-     * Read off the `drawTinted` call sites in `SceneObjectRenderer` and `PaperRenderer`. Of the sky's
-     * sprites only the moons, the clouds and the birds are tinted: the sun, its glow and the star
-     * sparkle are fixed art, and nothing multiplies them.
+     * Read off the `drawTinted` and `drawDisc` call sites in `SceneObjectRenderer`, `PaperRenderer`,
+     * `StarField` and [SpriteBlitter]. Of the sky's sprites the moons, the clouds, the birds, the
+     * paper stars and the point stars' disc (`deco_bulb`) are tinted: the sun and its glow are fixed
+     * art, and nothing multiplies them.
      */
     private val tintedSprites = listOf(
         // **The neighbourhood.** A building's tinted surfaces are two **weight masks** per piece --
@@ -70,9 +71,8 @@ class SpriteTintClassTest {
         // The school's wall and glass weights, summed at the blit under its group's colours, the
         // public buildings', as every building's are (decision 62).
         "school_mg", "school_mw",
-        // The short and the tall towers' first tiers and the tall one's second, the glass of the
-        // hall's windows by the door, and the three distant houses -- the houses' paper, summed in
-        // the houses' colours.
+        // The short and the tall towers' first tiers and the tall one's second, and the glass of the
+        // hall's windows by the door.
         "tower_bay_door_mg", "tower_tier1_short_mg", "tower_tier1_short_mw",
         "tower_tier1_tall_mg", "tower_tier1_tall_mw", "tower_tier2_tall_mw",
         // The shop's, the two stations' and the hospital's wall and glass weights, summed at the blit under
@@ -82,7 +82,8 @@ class SpriteTintClassTest {
         "hospital_mg", "hospital_mw",
         // The three leafy crowns, each tinted by its tree's leaf colour.
         "tree_canopy_oak", "tree_canopy_drop", "tree_canopy_poplar", "snowman_body", "gift_box",
-        // One Christmas bulb, a white disc each light tints its own colour.
+        // `deco_bulb`, the white disc of every dot ([SpriteBlitter]'s `drawDisc`: a Christmas bulb, a
+        // snowflake, a point star, a spark), each dot tinted its own colour.
         "deco_bulb",
         // The paper stars' crosses and five-pointed stars, white masks each star tints its own colour.
         "star_paper_cross", "star_paper_five",
@@ -133,7 +134,7 @@ class SpriteTintClassTest {
         // tree is not a theme colour, and multiplying it by a leaf green is the one thing
         // that would give the effect away.
         "tree_dead_branches",
-        // The dolphin's re-entry splash, two frames. Water in its own greys and blues, the
+        // The dolphin's splash as it leaves and as it meets the water, two frames. Water in its own greys and blues, the
         // same fixed art the dolphin and the lake decorations already are.
         "water_splash0", "water_splash1",
         // The neighbourhood's drifts, one per roof alternative and five along the tower's setbacks.
@@ -151,7 +152,7 @@ class SpriteTintClassTest {
         // The shop's, the two stations' and the hospital's snow, on their cornices and the tower's roof.
         "shop_snow_fx", "fire_station_snow_fx", "fire_station_tower_snow_fx", "police_station_snow_fx",
         "hospital_snow_fx",
-        // The short tower's one wide cap, and the distant houses' snow.
+        // The short tower's one wide cap.
         "tower_snow_top_wide_fx",
         "palmtree_trunk", "palmtree_fronds", "palmtree_fronds_frost",
         // Halloween's palm crown. Fixed art in the trunk browns for the same reason
@@ -175,7 +176,7 @@ class SpriteTintClassTest {
         "tower_row_tier1_fx", "tower_row_tier2_fx", "tower_row_tier3_fx",
         "tower_tier1_fx", "tower_tier2_fx", "tower_tier3_fx",
         "restaurant_pavilion_fx", "bar_chamfer_fx", "bar_signboard_fx", "school_fx",
-        // The short and the tall tower bodies' fixed layers, the hall windows' frames, the distant houses'.
+        // The short and the tall tower bodies' fixed layers and the hall windows' frames.
         "tower_bay_door_fx", "tower_tier1_short_fx", "tower_tier1_tall_fx", "tower_tier2_tall_fx",
         // The shop's and the two stations' fixed layers -- the awning's stripes, the bag, the red
         // doors and the engine, the chequered band, the light bar, the shield; the hospital's red crosses,
@@ -242,19 +243,6 @@ class SpriteTintClassTest {
      */
     private fun isRegionMask(name: String) = name.matches(Regex("""person_.*_m[shtb]"""))
 
-    /**
-     * Sprites no call site reaches, so there is no blit to agree or disagree with.
-     *
-     * **Empty, and that is the point**: an exemption list is where an unreachable sprite goes to be
-     * forgotten, and a sprite nothing blits is deleted rather than listed. `SpriteReachabilityTest`
-     * fails on a new one.
-     *
-     * The person bases declared `usage: "orphan"` in the registry are unreachable and still ship;
-     * they are not in this list because the registry carries the reason they ship, which is where
-     * such a statement belongs.
-     */
-    private val orphans = emptyList<String>()
-
     // --- The masks -----------------------------------------------------------------------------
 
     /**
@@ -314,7 +302,7 @@ class SpriteTintClassTest {
      */
     @Test
     fun `every shipped sprite is classified`() {
-        val classified = (tintedSprites + fixedArtSprites + orphans).toSet()
+        val classified = (tintedSprites + fixedArtSprites).toSet()
         val shipped = spriteNames().toSet()
 
         val unclassified = shipped
@@ -336,7 +324,7 @@ class SpriteTintClassTest {
     /** A sprite cannot be both, and listing it twice would make one of the two assertions vacuous. */
     @Test
     fun `no sprite is classified twice`() {
-        val all = tintedSprites + fixedArtSprites + orphans
+        val all = tintedSprites + fixedArtSprites
         val duplicated = all.groupBy { it }.filterValues { it.size > 1 }.keys.sorted()
         assertEquals("classified more than once: $duplicated", emptyList<String>(), duplicated)
     }
@@ -387,24 +375,5 @@ class SpriteTintClassTest {
         return names
     }
 
-    private companion object {
-        /**
-         * Gradle runs unit tests with the module directory as the working directory, but that is
-         * a default rather than a guarantee, so walk up until the drawable directory is found
-         * instead of assuming a fixed depth.
-         */
-        val drawableDir: File by lazy {
-            var dir: File? = File(".").absoluteFile
-            while (dir != null) {
-                for (prefix in listOf("", "app/")) {
-                    val candidate = File(dir, "${prefix}src/main/res/drawable-nodpi")
-                    if (candidate.isDirectory) return@lazy candidate
-                }
-                dir = dir.parentFile
-            }
-            throw AssertionError(
-                "could not locate src/main/res/drawable-nodpi from ${File(".").absolutePath}",
-            )
-        }
-    }
+    private val drawableDir: File get() = TestFiles.drawableDir
 }

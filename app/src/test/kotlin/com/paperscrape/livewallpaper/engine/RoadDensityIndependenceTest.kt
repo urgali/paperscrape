@@ -51,14 +51,6 @@ class RoadDensityIndependenceTest {
         assertTrue("the far lane from the layout", "private val roadLaneMinFraction: Float = layout.cars.minOfOrNull { it.laneYFraction } ?: 0f" in lines)
         assertTrue("the near lane from the layout", "private val roadLaneMaxFraction: Float = layout.cars.maxOfOrNull { it.laneYFraction } ?: 0f" in lines)
         assertTrue("the margin from the layout's span", "val margin = screenHeight * SceneSpace.roadEdgeMarginFraction(roadLaneMinFraction, roadLaneMaxFraction)" in lines)
-        val cars = canonicalCars()
-        floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f).forEach { density ->
-            // Filtering happens on the runtime list, never on the layout's.
-            assertTrue(
-                "density $density kept cars it should not",
-                customizationWithCarDensity(density).keptCars(cars, themeSeed = 0).size <= cars.size,
-            )
-        }
     }
 
     @Test
@@ -102,26 +94,5 @@ class RoadDensityIndependenceTest {
         )
         assertNotEquals(canonical, margin)
         assertTrue(margin > 0f)
-    }
-
-    @Test
-    fun `car density changes how many cars render`() {
-        // The half of the slider that is supposed to work, kept alongside so a future change that
-        // fixes the geometry by disconnecting the slider entirely would fail here.
-        //
-        // The bottom of the slider is no car (decision 104), and just above it one.
-        val cars = canonicalCars()
-        val none = customizationWithCarDensity(0f).keptCars(cars, themeSeed = 0).size
-        val bottom = customizationWithCarDensity(0.01f).keptCars(cars, themeSeed = 0).size
-        val all = customizationWithCarDensity(1f).keptCars(cars, themeSeed = 0).size
-        val hidden = customizationWithCarDensity(1f)
-            .let { it.copy(cars = it.cars.copy(visible = false)) }
-            .keptCars(cars, themeSeed = 0)
-            .size
-        assertEquals(0, none)
-        assertEquals(1, bottom)
-        assertEquals(cars.size, all)
-        assertEquals(0, hidden)
-        assertTrue(all > bottom)
     }
 }

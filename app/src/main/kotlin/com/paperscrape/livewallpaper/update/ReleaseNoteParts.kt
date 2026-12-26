@@ -11,29 +11,6 @@ package com.paperscrape.livewallpaper.update
  * dialog shows, the summary's words with them.
  */
 object ReleaseNoteParts {
-    /** The most lines and characters a short part holds: the rule for whoever writes a note (`ReleaseNoteFormTest`). */
-    const val SHORT_MAX_LINES = 6
-    const val SHORT_MAX_CHARS = 500
-
-    /** The first release whose note is in two parts. */
-    const val FIRST_TWO_PART_MAJOR = 5
-    const val FIRST_TWO_PART_MINOR = 22
-
-    /**
-     * Whether a note's file [text] is in the two-part form a release from [FIRST_TWO_PART_MAJOR].[FIRST_TWO_PART_MINOR] on
-     * needs: the four markup lines, and a short part before them of at most [SHORT_MAX_LINES] lines with words and
-     * [SHORT_MAX_CHARS] characters. The release workflow checks the same before the signed build.
-     */
-    fun inTwoParts(text: String): Boolean {
-        if (listOf(DETAILS_OPEN, "<summary>", SUMMARY_CLOSE, DETAILS_CLOSE).any { it !in text }) return false
-        val short = text.substringBefore(DETAILS_OPEN)
-        return short.lines().count { it.isNotBlank() } <= SHORT_MAX_LINES && short.trimEnd('\n').length <= SHORT_MAX_CHARS
-    }
-
-    /** Whether the release [major].[minor] is one whose note must be in two parts. */
-    fun needsTwoParts(major: Int, minor: Int): Boolean =
-        major > FIRST_TWO_PART_MAJOR || (major == FIRST_TWO_PART_MAJOR && minor >= FIRST_TWO_PART_MINOR)
-
     /** A note's two parts: [short] null for a note written before the form; [long] the whole rest, markup taken out. */
     data class Parts(val short: String?, val long: String)
 

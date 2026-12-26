@@ -20,7 +20,7 @@ import kotlin.random.Random
  *
  * **Allocates nothing after construction**: the order and the holders are arrays made here, for the renderer's life.
  */
-internal class VehicleDeck(val seed: Int, slots: Int) {
+internal class VehicleDeck(seed: Int, slots: Int) {
 
     /** The cards in their cyclic order. */
     private val order: IntArray
@@ -93,8 +93,9 @@ internal class VehicleDeck(val seed: Int, slots: Int) {
         }
 
         /**
-         * A card's body. The ambulance has none of the car bodies (it is drawn by the code, [CarType.AMBULANCE]); the
-         * estate stands in where a body is asked of it (its shadow and lamps are its own).
+         * A card's body. The fire engine and the ambulance have none of the car bodies (each is drawn by its own code,
+         * [CarType.FIRE_TRUCK], [CarType.AMBULANCE]); the estate stands in where a body is asked of them (their shadows and
+         * lamps are their own).
          */
         fun shellOf(card: Int): CarShell = when (card) {
             COMPACT, TAXI -> CarShell.COMPACT

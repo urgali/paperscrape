@@ -11,8 +11,8 @@ import org.junit.Test
  * The place's name and the three API keys are text fields the preferences keep up to [AppBackup.MAX_TEXT_SETTING_CHARS]
  * characters ([keptText]): a name of 300 characters is the user's as much as one of 30. An import that leaves a text
  * longer than a few words at the value the setting had loses such a name, and says nothing; it fails the first test
- * here. The import keeps the same ceiling, against a file padded to megabytes, and holds it at its own length: the
- * second.
+ * here. The import keeps the same ceiling, against a file padded to megabytes, and cuts a longer text there as the field
+ * cuts it (decision 162): the second.
  */
 class BackupLongTextSettingsTest {
 
@@ -46,13 +46,13 @@ class BackupLongTextSettingsTest {
     }
 
     @Test
-    fun `a text as long as the ceiling comes back, and one a character longer leaves the setting as it was`() {
+    fun `a text as long as the ceiling comes back, and one a character longer is cut there, as the field cuts it`() {
         val atCeiling = text("Somewhere far away ", AppBackup.MAX_TEXT_SETTING_CHARS)
         assertEquals(atCeiling, restored(WallpaperSettings(customLocationLabel = atCeiling)).customLocationLabel)
         val longer = restored(
             WallpaperSettings(customLocationLabel = atCeiling + "x"),
             over = WallpaperSettings(customLocationLabel = "Florence"),
         )
-        assertEquals("Florence", longer.customLocationLabel)
+        assertEquals(atCeiling, longer.customLocationLabel)
     }
 }

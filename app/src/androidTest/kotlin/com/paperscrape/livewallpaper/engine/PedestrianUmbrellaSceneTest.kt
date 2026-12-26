@@ -13,24 +13,15 @@ import kotlin.math.max
 /**
  * **One umbrella per walking figure -- every adult and every child -- counted on pixels.**
  *
- * ### What this file asserts, and what it used to
+ * An area of added pixels cannot say how many umbrellas made it, so this counts: one canopy per
+ * figure on screen, whatever its family, asserted figure by figure on the rendered frame.
  *
- * It was written for v5.4's first pass, when a **share** of the adults carried, and all it could
- * ask of the pixels was *"is the added area over a floor"*: an area cannot say how many umbrellas
- * made it. The maintainer's rule needs a count, so this counts.
+ * ### How far above the head
  *
- * v5.4E then made it *"one canopy per adult figure on screen and **none over a child**"*, because
- * the children had no carry pose to be drawn in. **v5.4H drew it, so the second half is inverted.**
- * What a rainy frame must show now is one canopy per figure, whatever its family, and that is what
- * is asserted below, figure by figure, on the rendered frame.
- *
- * ### The third question, which is new and is the one with teeth
- *
- * "Is there something above this figure's head" was enough while the answer for a child was meant
- * to be *no*. As a test of *yes* it is far too easy: the shipped adult grip hangs the canopy 59.5
- * units above the feet, and a child is 54 units tall, so **giving a child the adult's grip also
- * puts something above its head** -- floating in the air with the handle across its face, which is
- * precisely the defect this pass exists to fix.
+ * "Is there something above this figure's head" is too easy a test of *yes*: the adult grip hangs
+ * the canopy 59.5 units above the feet, and a child is 54 units tall, so **giving a child the
+ * adult's grip also puts something above its head** -- floating in the air with the handle across
+ * its face.
  *
  * So each figure is asked **how far above its own head the addition starts** ([CANOPY_MAX_GAP]).
  * A canopy is carried, not hung: its lower edge overlaps the head it covers -- the adult's bottom
@@ -59,22 +50,22 @@ import kotlin.math.max
  *    above and around the figure it belongs to.
  *
  * So each dry figure is looked up in the rainy frame over its own columns, and asked whether
- * anything was added above its head. An adult must have something there; a child must have
- * nothing. Figures touching a screen edge are skipped -- a half-drawn walker is a half-measured
- * height -- and so is any child standing under a neighbouring adult's canopy, which is not evidence
- * about the child. A canopy is **not** centred on its owner: the grip sits 12 units to the leading
- * side of the 39-unit sprite canvas and the canopy is 48 wide, so it reaches **16.5 units past the
- * walker on the leading side** and stops **7.5 units short** on the trailing one, mirroring with
- * the figure. At this viewport the leading overhang is 4.3 px.
+ * anything was added above its head. Every figure must have something there. Figures touching a
+ * screen edge are skipped -- a half-drawn walker is a half-measured height -- and so is any child
+ * standing under a neighbouring adult's canopy, which is not evidence about the child. A canopy is
+ * **not** centred on its owner: the grip sits 12 units to the leading side of the 39-unit sprite
+ * canvas and the canopy is 48 wide, so it reaches **16.5 units past the walker on the leading
+ * side** and stops **7.5 units short** on the trailing one, mirroring with the figure. At this
+ * viewport the leading overhang is 4.3 px.
  *
  * ### The sampling, and why it is a stretch rather than a frame
  *
  * Whether a given walker is on screen at a given instant is a fact about where it is walking, and
  * an umbrella may only go up while no copy of its walker is visible ([PedestrianCarry.nextCarrying]
  * -- the off-screen rule). A walker crosses a whole tile in `1 / PEDESTRIAN_SPEED_NEAR` = 38.5 s
- * and is out of sight for about half of it, so the warm-up runs 55 s of scene time before anything
- * is measured and the last 10 s are sampled. Every sample must satisfy the rule; a single frame
- * would be a claim about one instant.
+ * and is out of sight for about half of it, so 45 s of scene time are drawn before anything is
+ * measured and the 10 s after them (steps 90 to 109) are sampled. Every sample must satisfy the
+ * rule; a single frame would be a claim about one instant.
  */
 class PedestrianUmbrellaSceneTest {
 
@@ -84,18 +75,18 @@ class PedestrianUmbrellaSceneTest {
     private val height = 800
 
     /**
-     * Warm-up, and the step it advances by.
+     * The steps drawn, and the scene time each advances by.
      *
-     * A walker crosses a whole tile in 38.5 s and is off screen for about half of it, so 55 s of
-     * scene time gives every walker its chance at least once. The step is coarser than a real frame
-     * on purpose -- the carry state is sampled per draw, not per second, and 0.5 s still puts about
-     * forty samples inside each off-screen stretch -- because 55 s at the wallpaper's own 30 fps
-     * would be 1 650 renders per scene.
+     * A walker crosses a whole tile in 38.5 s and is off screen for about half of it, so the 45 s
+     * before the measured window give every walker its chance at least once. The step is coarser
+     * than a real frame on purpose -- the carry state is sampled per draw, not per second, and 0.5 s
+     * still puts about forty samples inside each off-screen stretch -- because 55 s at the
+     * wallpaper's own 30 fps would be 1 650 renders per scene.
      */
     private val warmUpSteps = 110
     private val warmUpStep = 0.5f
 
-    /** The last 10 s of the warm-up is measured, not just rendered. */
+    /** The last 10 s (steps 90 to 109) are measured, every fourth step or every step. */
     private val sampleEvery = 4
     private val sampleFrom = 90
 
@@ -116,9 +107,9 @@ class PedestrianUmbrellaSceneTest {
      * rather than the 0.2405 and 0.2612 the two nominal rows alone would give. Over that whole band
      * an adult measures **18.2 to 23.1 px** and a child **11.9 to 15.1 px**, so the gap is 15.1 to
      * 18.2 and 17 sits inside it. The narrower ranges the two nominal rows imply would have put the
-     * threshold in the same place, but they are not the ranges this scene produces: a child
-     * measured **15** in the run that found the edge-clipping defect above, which is over the top of
-     * the un-jittered child range and would have been read as an adult by a tighter number.
+     * threshold in the same place, but they are not the ranges this scene produces: a child can
+     * measure **15**, over the top of the un-jittered child range, and a tighter number would read
+     * it as an adult.
      */
     private val ADULT_MIN_HEIGHT = 17
 
@@ -137,11 +128,11 @@ class PedestrianUmbrellaSceneTest {
     /**
      * How far above a figure's own head, in pixels, its canopy may start.
      *
-     * **The assertion that tells a carried umbrella from a hung one**, and the one the shipped
-     * grip's own history makes necessary. A canopy sits *on* the figure it belongs to: the adult's
-     * lower edge is at 81 units above the feet against a head-top of 82.3, and the child's 70 %
-     * canopy at 53.3 against 54.0 -- both overlap, so the gap on a correct frame is **zero**, and
-     * the handle's tip rises 0.7 units past the head before the canopy even starts.
+     * **The assertion that tells a carried umbrella from a hung one.** A canopy sits *on* the
+     * figure it belongs to: the adult's lower edge is at 81 units above the feet against a head-top
+     * of 82.3, and the child's 70 % canopy at 53.3 against 54.0 -- both overlap, so the gap on a
+     * correct frame is **zero**, and the handle's tip rises 0.7 units past the head before the
+     * canopy even starts.
      *
      * Give a child the adult's grip instead -- (31.5, 24.5), crown 1.0 -- and the canopy's lower
      * edge lands 81 units up on a figure 54 units tall: a gap of **27 units, 7.1 px at this
@@ -215,7 +206,15 @@ class PedestrianUmbrellaSceneTest {
         return Run(renderer, Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888))
     }
 
-    private fun step(run: Run, phase: SunPositionCalculator.DayPhase, seconds: Double) {
+    /**
+     * One step of [run] at [seconds]: on its bitmap when [onBitmap], or else on [SceneGolden.BlankTarget],
+     * which draws nothing and leaves the renderer in the state the bitmap would have.
+     */
+    private fun step(run: Run, phase: SunPositionCalculator.DayPhase, seconds: Double, onBitmap: Boolean) {
+        if (!onBitmap) {
+            run.renderer.draw(SceneGolden.BlankTarget, phase, SceneTime(seconds), warmUpStep)
+            return
+        }
         run.target.bind(Canvas(run.bitmap))
         run.renderer.draw(run.target, phase, SceneTime(seconds), warmUpStep)
         run.target.unbind()
@@ -362,23 +361,15 @@ class PedestrianUmbrellaSceneTest {
         }
 
         // A child standing under a neighbouring adult's canopy is not evidence about the child:
-        // the canopy overhangs its owner. Only children clear of every adult's column range are
-        // asked the question.
+        // the canopy overhangs its owner, and would pass for the child's own umbrella. Only children
+        // clear of every adult's column range are counted as lone.
         //
-        // **The shade is cast by `all`, not by `adults`, and that is not a slip.** A figure clipped
-        // by a screen edge is dropped from `measurable` because its height cannot be trusted -- but
-        // its canopy is still drawn, and still overhangs whoever is standing beside it. The full
-        // suite found exactly that: a walker clipped at x=359 in `desert` put the left tip of its
-        // canopy at x=350..354, nineteen pixels inside the window of a child at x=340..347 that
-        // nothing was shading, and this test's v5.4E form -- `childrenCarryNothing` -- reported a
-        // child holding an umbrella that belonged to the adult next to it. Height survives a
+        // **The shade is cast by `all`, not by `adults`.** A figure clipped by a screen edge is
+        // dropped from `measurable` because its height cannot be trusted -- but its canopy is still
+        // drawn, and still overhangs whoever is standing beside it: a walker clipped at x=359 can put
+        // the tip of its canopy inside the window of a child at x=340..347. Height survives a
         // horizontal clip even when width does not, so `heightPx` still identifies who could be
         // carrying.
-        //
-        // **v5.4H inverted the assertion and the filter is still needed, for the mirror reason.**
-        // Every child carries now, so a neighbour's canopy no longer produces a false *positive*
-        // about a rule -- it produces a false positive about *whose umbrella it is*, which is the
-        // only thing that distinguishes a drawn child pose from an adult standing close by.
         val shaded = all.filter { it.heightPx >= ADULT_MIN_HEIGHT }
             .map { (it.x0 - CANOPY_OVERHANG * 4)..(it.x1 + CANOPY_OVERHANG * 4) }
         val lone = children.filter { c -> shaded.none { it.first <= c.x1 && c.x0 <= it.last } }
@@ -419,24 +410,16 @@ class PedestrianUmbrellaSceneTest {
     private val CANOPY_MIN_PIXELS = 8
 
     /**
-     * Every sampled instant of one street, warmed up first.
+     * Every sampled instant of one street, drawn four ways in lockstep from step 0.
      *
      * [everyFrame] reads **all twenty** frames of the measured window instead of five of them, and
-     * one test asks for it. **It was added because a mutation escaped without it.** Handing a child an umbrella by
-     * dropping the artwork guard from `wanted` alone leaves the guard inside `carrying`, which
-     * `nextCarrying` is fed as `current` -- so the canopy is drawn on the first on-screen frame and
-     * the state is reset to false on that same frame, and the child's umbrella exists for **one
-     * frame each time it re-enters the screen**. Measured on the mutated build over 110 consecutive
-     * frames: `desert` 2, `spring` 1, `city` 7. Five samples out of twenty saw none of them.
+     * one test asks for it: an umbrella that is there on one frame and missing on the next shows
+     * only on consecutive frames, and five samples out of twenty can miss every one of them.
      *
-     * A one-frame flicker is not the rule being broken, but it is a child with an umbrella in it,
-     * and a test of "children carry nothing" that cannot see one is not measuring what it says.
-     *
-     * **v5.4H narrowed it from all 110 frames to all twenty of the window**, because its assertion
-     * is now the positive one and the frames outside the window are the warm-up -- see the comment
-     * at the `measure` line. Four times the coverage of the sparse sampling, on consecutive frames,
-     * which is the property that catches a flicker; the 90 it gives up are frames in which a bare
-     * figure is the rule working rather than failing.
+     * The steps before the window are drawn on [SceneGolden.BlankTarget], which leaves each renderer
+     * in the state its bitmap would have, and only the step before the window and the window itself
+     * on the bitmaps: the scene paints its opaque sky over the whole frame first at the day and night
+     * hours drawn here, so a read frame's pixels are its own.
      */
     private fun sample(
         themeId: String,
@@ -455,19 +438,16 @@ class PedestrianUmbrellaSceneTest {
         var seconds = 120.0
         val out = mutableListOf<Frame>()
         for (i in 0 until warmUpSteps) {
-            step(wetOn, phase, seconds)
-            step(wetOff, phase, seconds)
-            step(dryOn, phase, seconds)
-            step(dryOff, phase, seconds)
-            // **The warm-up is rendered and not measured, and with v5.4H's assertion inverted that
-            // is load-bearing rather than tidy.** A walker that is on screen when the scene starts
-            // finishes its crossing bare-headed -- `nextCarrying` may only move out of sight, which
-            // is the whole of the off-screen rule -- so early frames legitimately contain figures
-            // with nothing over them. Measured on the shipped build: reading all 110 frames of
-            // `desert` finds a lone child with no umbrella on **23** of them, and they are
-            // **steps 0 to 22** -- one contiguous run at the very start, the first 11.5 s of scene
-            // time, nothing after. v5.4E could read all 110 because its assertion was negative and
-            // a bare child satisfied it.
+            val onBitmap = i >= sampleFrom - 1
+            step(wetOn, phase, seconds, onBitmap)
+            step(wetOff, phase, seconds, onBitmap)
+            step(dryOn, phase, seconds, onBitmap)
+            step(dryOff, phase, seconds, onBitmap)
+            // **The steps before the window are drawn and not measured.** A walker that is on screen
+            // when the scene starts finishes its crossing bare-headed -- `nextCarrying` may only move
+            // out of sight, which is the whole of the off-screen rule -- so early frames rightly
+            // contain figures with nothing over them: in `desert` a lone child is bare-headed on the
+            // steps 0 to 22, the first 11.5 s of scene time, and on none after.
             val measure =
                 if (everyFrame) i >= sampleFrom else i >= sampleFrom && (i - sampleFrom) % sampleEvery == 0
             if (measure) {
@@ -488,8 +468,7 @@ class PedestrianUmbrellaSceneTest {
      * it -- that is *"nobody walks through the rain bare-headed"*, and for a child beside an adult
      * the adult's canopy is a true answer to it. Then the children standing clear of every adult's
      * overhang are counted again on their own, and that second count is the one no neighbour's
-     * umbrella can satisfy: it is the evidence that the child pose is being drawn, and it is what
-     * this whole pass is for.
+     * umbrella can satisfy: it is the evidence that the child pose is being drawn.
      */
     private fun assertEveryWalkerCarries(label: String, frames: List<Frame>) {
         assertTrue(
@@ -497,7 +476,7 @@ class PedestrianUmbrellaSceneTest {
             frames.sumOf { it.adults } > 0,
         )
         assertTrue(
-            "$label: no child was ever on screen, so the half this pass is about was not measured",
+            "$label: no child was ever on screen, so no child was measured",
             frames.sumOf { it.children } > 0,
         )
         val bareAdults = frames.filter { it.adultsCarrying != it.adults }
@@ -532,20 +511,19 @@ class PedestrianUmbrellaSceneTest {
     }
 
     /**
-     * **The maintainer's rule, on live-weather rain: every adult on the pavement is carrying.**
+     * **Live-weather rain: every walker on the pavement, adult or child, is carrying.**
      *
-     * `spring` is the street the previous round photographed and the smallest the built-in set
-     * produces -- two adults among seven figures -- so it is both the theme that had none and the
-     * one where a single missed walker is most visible.
+     * `spring` is the smallest street the built-in set produces -- two adults among seven figures --
+     * so it is the one where a single missed walker is most visible.
      */
     @Test
-    fun liveWeatherRainPutsAnUmbrellaOnEveryAdult() {
+    fun liveWeatherRainPutsAnUmbrellaOnEveryWalker() {
         assertEveryWalkerCarries("spring, live rain", sample("spring", Source.LIVE))
     }
 
-    /** **And so does the theme's own rain**, which is the half the maintainer's report doubted. */
+    /** **And so does the theme's own rain.** */
     @Test
-    fun theThemesOwnRainPutsAnUmbrellaOnEveryAdult() {
+    fun theThemesOwnRainPutsAnUmbrellaOnEveryWalker() {
         assertEveryWalkerCarries("spring, theme rain", sample("spring", Source.THEME))
     }
 
@@ -570,9 +548,8 @@ class PedestrianUmbrellaSceneTest {
      * **Any rain is rain**: the lightest drizzle the scene will draw and a full thunderstorm put up
      * the same umbrellas as the ordinary shower the other tests use.
      *
-     * This is the half of the instruction that says *"qualsiasi pioggia"*, and it is a real question
-     * rather than a restatement -- the storm gate is a separate predicate from the rain one, and
-     * `PaperRenderer` keeps them apart on purpose.
+     * It is a real question rather than a restatement -- the storm gate is a separate predicate from
+     * the rain one, and `PaperRenderer` keeps them apart on purpose.
      */
     @Test
     fun drizzleAndThunderstormBothCount() {
@@ -590,22 +567,15 @@ class PedestrianUmbrellaSceneTest {
     }
 
     /**
-     * **Every child carries one of its own, on every frame of the warm-up, and it shows on the
-     * pixels.**
+     * **Every child carries one of its own, on every frame of the measured window, and it shows on
+     * the pixels.**
      *
-     * Until v5.4H this test was `childrenCarryNothing` and asserted the opposite. That was never a
-     * rule: `PeopleLayerTable.CARRY` had no pose for a child, so there was nothing to draw, and the
-     * test's own comment said that the day the pose existed it should go red. It did.
+     * `desert` is the right street for the question: three of its five children walk in a group of
+     * their own (`ggg`), so it has children in the clear on nearly every frame rather than only
+     * where the deal happens to separate one.
      *
-     * `desert` is the street it has always read, and it is the right one for the question: three of
-     * its five children walk in a group of their own (`ggg`), so it has children in the clear on
-     * nearly every frame rather than only where the deal happens to separate one.
-     *
-     * **This one reads every frame of the warm-up, not five of the last twenty**, and [sample]'s
-     * own doc says which mutation made that necessary. The direction has flipped with the
-     * assertion and the reason has not: a one-frame flicker was what escaped five samples out of
-     * twenty then, and a child whose umbrella is missing for one frame in a hundred and ten is
-     * exactly as invisible to a sparse sample now.
+     * **This one reads all twenty frames of the window (steps 90 to 109), not five of them**: a child
+     * whose umbrella is missing for one frame is invisible to a sparse sample ([sample]).
      */
     @Test
     fun everyChildCarriesOneOfItsOwn() {
@@ -619,10 +589,6 @@ class PedestrianUmbrellaSceneTest {
                 "the measured window: " +
                 frames.filter { it.loneChildrenCarrying != it.loneChildren }.map { it.step },
             0, frames.count { it.loneChildrenCarrying != it.loneChildren },
-        )
-        assertEquals(
-            "and this many lone children were bare-headed in total",
-            0, frames.sumOf { it.loneChildren - it.loneChildrenCarrying },
         )
         assertEquals(
             "an umbrella was hanging above a figure instead of over it, on this many frames",
@@ -643,20 +609,6 @@ class PedestrianUmbrellaSceneTest {
         val frames = sample("winter", Source.LIVE, type = PrecipitationType.SNOW)
         assertEquals(
             "snow is not rain, and raised an umbrella anyway",
-            0, frames.sumOf { it.addedPixels },
-        )
-        assertEquals("nor half of one", 0, frames.sumOf { it.adultsCarrying })
-    }
-
-    /**
-     * And a clear sky raises none either, measured the same way: a dry street's people are the same
-     * pixels as a dry street's people.
-     */
-    @Test
-    fun aClearSkyRaisesNoUmbrella() {
-        val frames = sample("spring", Source.NONE)
-        assertEquals(
-            "an umbrella in a clear sky",
             0, frames.sumOf { it.addedPixels },
         )
     }

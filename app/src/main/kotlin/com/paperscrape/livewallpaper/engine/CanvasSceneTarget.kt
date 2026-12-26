@@ -7,6 +7,7 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import androidx.core.graphics.withClip
+import androidx.core.graphics.withTranslation
 
 /**
  * The `android.graphics.Canvas` backend: every [SceneCanvas] operation maps to the one Canvas call
@@ -27,11 +28,11 @@ class CanvasSceneTarget : SceneCanvas {
 
     private var canvas: Canvas? = null
 
-    /** Paints owned here because the gradient entry points carry their stops as arguments. */
+    /** The gradients' paint, owned here because the gradient entry points carry their stops as arguments. */
     private val gradientPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     /**
-     * The gradients themselves, reused across calls and across frames (**P2-5**).
+     * The gradients themselves, reused across calls and across frames.
      *
      * Owned per target rather than globally so it needs no synchronisation; see
      * [GradientShaderCache] for why the hit rate is what it is. Exposed rather than private so
@@ -141,17 +142,22 @@ class CanvasSceneTarget : SceneCanvas {
     }
 
     override fun drawRadialGlow(cx: Float, cy: Float, radius: Float, color: Int, centerAlpha: Int) {
-        gradientPaint.shader = gradientCache.radial(cx, cy, radius, color, centerAlpha)
-        require().drawCircle(cx, cy, radius, gradientPaint)
+        gradientPaint.shader = gradientCache.radial(radius, color, centerAlpha)
+        drawGlowDisc(cx, cy, radius)
         gradientPaint.shader = null
     }
 
     override fun drawFadingGlow(cx: Float, cy: Float, radius: Float, color: Int, centerAlpha: Int) {
-        gradientPaint.shader = gradientCache.radial(cx, cy, radius, color, 255)
+        gradientPaint.shader = gradientCache.radial(radius, color, 255)
         gradientPaint.setAlphaWithoutAllocating(centerAlpha)
-        require().drawCircle(cx, cy, radius, gradientPaint)
+        drawGlowDisc(cx, cy, radius)
         gradientPaint.setAlphaWithoutAllocating(255)
         gradientPaint.shader = null
+    }
+
+    /** The glow's disc: its shader is centred on the origin and the canvas brings it to its place, so a glow that moves keeps it. */
+    private fun drawGlowDisc(cx: Float, cy: Float, radius: Float) {
+        require().withTranslation(cx, cy) { drawCircle(0f, 0f, radius, gradientPaint) }
     }
 
     /**
@@ -191,7 +197,7 @@ class CanvasSceneTarget : SceneCanvas {
         // under everything, so the destination alpha is already 1 and the sum saturates where it
         // stands. That is the same thing the GL backend does, where a contribution with zero alpha
         // under `GL_ONE, GL_ONE_MINUS_SRC_ALPHA` is simply added.
-        if (additive) spritePaint.xfermode = ADD   // BISECT
+        if (additive) spritePaint.xfermode = ADD
         // Every frame, unavoidably: a Canvas blit needs the pixels themselves. This backend never
         // reports the sprite as uploaded, because it holds no durable copy to justify releasing it.
         require().drawBitmap(source.bitmapFor(resId), left, top, spritePaint)

@@ -29,6 +29,12 @@ class DistantHousesTest {
 
         /** The amounts of *Distant houses* the villages are laid out at. */
         val AMOUNTS = listOf(0.01f, 0.25f, 0.5f, 0.75f, 1f)
+
+        /** The scene's seed the mountains are laid out for (decision 148: a scene has one). */
+        const val SCENE_SEED = 0x6A1B
+
+        /** The stretches each layer is laid out on (decision 143): the first, its neighbours, one behind and one far on. */
+        val STRETCHES = listOf(0, 1, 2, -1, 1000)
     }
 
     @Test
@@ -310,30 +316,41 @@ class DistantHousesTest {
             val front = salt == EffectId.MOUNTAINS_FRONT
             val offset = CandidateThreshold.offsetFor(salt)
             val fallback = CandidateThreshold.fallbackIndexFor(config.density, PaperRenderer.MOUNTAIN_POOL_SIZE, offset)
-            val seed = theme.id.hashCode() xor (salt * -0x61c88647)
+            // The layer's seed for the scene's seed [SCENE_SEED] (`PaperRenderer.seedFor`, with its sky number), then each
+            // stretch of a run its own, salted by its number (decision 143), as `drawMountainLayer` works them out.
+            val skyNumber = (SCENE_SEED and 0x3FFFFFF) or 1
+            val seed = PaperRenderer.seedFor(theme, salt, skyNumber)
+            val layerSalt = if (front) SceneSalt.LAYER_MOUNTAINS_FRONT else SceneSalt.LAYER_MOUNTAINS_BACK
             val n = PaperRenderer.MOUNTAIN_POOL_SIZE
-            val cx = FloatArray(n); val width = FloatArray(n); val height = FloatArray(n); val seeds = IntArray(n)
             val indices = (0 until n).filter { CandidateThreshold.isPresent(it, config.density, offset, fallback) }
             val tileWidth = w * 2f
             val peak = h * if (front) 0.105f else 0.15f
             val baseWidth = h * if (front) 0.175f else 0.25f
-            for (i in indices) {
-                val tileFractionX = (i + 0.5f) / n + (CandidateNoise.value(seed, i, CandidateNoise.CH_X) - 0.5f) * (1f / n) * 0.5f
-                cx[i] = tileFractionX * tileWidth
-                height[i] = peak * CandidateNoise.range(seed, i, CandidateNoise.CH_HEIGHT, 0.75f, 1.25f)
-                width[i] = baseWidth * CandidateNoise.range(seed, i, CandidateNoise.CH_WIDTH, 0.75f, 1.25f)
-                seeds[i] = DistantHouses.seedFor(seed, i)
+            for (stretch in STRETCHES) {
+                val copySeed = seed xor SceneSalt.stretchSalt(SCENE_SEED, layerSalt, stretch)
+                val cx = FloatArray(n); val width = FloatArray(n); val height = FloatArray(n); val seeds = IntArray(n)
+                for (i in indices) {
+                    val tileFractionX = (i + 0.5f) / n + (CandidateNoise.value(copySeed, i, CandidateNoise.CH_X) - 0.5f) * (1f / n) * 1.0f
+                    cx[i] = tileFractionX * tileWidth
+                    height[i] = peak * CandidateNoise.range(copySeed, i, CandidateNoise.CH_HEIGHT, 0.75f, 1.25f)
+                    width[i] = baseWidth * CandidateNoise.range(copySeed, i, CandidateNoise.CH_WIDTH, 0.75f, 1.25f)
+                    seeds[i] = DistantHouses.seedFor(copySeed, i)
+                }
+                out += Layer("$name stretch $stretch", indices, cx, width, height, seeds, h * (base + if (front) 0.015f else 0f))
             }
-            out += Layer(name, indices, cx, width, height, seeds, h * (base + if (front) 0.015f else 0f))
         }
         return out
     }
 
-    /** The village seeds of every mountain of every theme's two layers. */
+    /** The village seeds of every mountain of every theme's two layers, on every stretch of a run ([STRETCHES]). */
     private fun seedsOfEveryMountain(): List<Int> = ThemeCatalog.ALL.flatMap { theme ->
         listOf(EffectId.MOUNTAINS_BACK, EffectId.MOUNTAINS_FRONT).flatMap { layer ->
-            val layerSeed = theme.id.hashCode() xor (layer * -0x61c88647)
-            (0 until PaperRenderer.MOUNTAIN_POOL_SIZE).map { DistantHouses.seedFor(layerSeed, it) }
+            val layerSeed = PaperRenderer.seedFor(theme, layer, (SCENE_SEED and 0x3FFFFFF) or 1)
+            val layerSalt = if (layer == EffectId.MOUNTAINS_FRONT) SceneSalt.LAYER_MOUNTAINS_FRONT else SceneSalt.LAYER_MOUNTAINS_BACK
+            STRETCHES.flatMap { stretch ->
+                val copySeed = layerSeed xor SceneSalt.stretchSalt(SCENE_SEED, layerSalt, stretch)
+                (0 until PaperRenderer.MOUNTAIN_POOL_SIZE).map { DistantHouses.seedFor(copySeed, it) }
+            }
         }
     }
 
@@ -343,13 +360,19 @@ class DistantHousesTest {
         val renderer = File(sourceRoot(), "engine/PaperRenderer.kt").readText()
         val body = renderer.substringAfter("private fun drawMountainLayer(").substringBefore("private fun drawSoftMountain(")
         val lines = body.lines().map { it.trim() }
-        assertTrue(body.contains("(CandidateNoise.value(seed, i, CandidateNoise.CH_X) - 0.5f) * (1f / MOUNTAIN_POOL_SIZE) * 0.5f"))
-        assertTrue("mountainTileX[i] = tileFractionX * tileWidth" in lines)
-        assertTrue("mountainHeight[i] = peakHeight * CandidateNoise.range(seed, i, CandidateNoise.CH_HEIGHT, 0.75f, 1.25f)" in lines)
-        assertTrue("mountainWidth[i] = baseWidth * CandidateNoise.range(seed, i, CandidateNoise.CH_WIDTH, 0.75f, 1.25f)" in lines)
-        assertTrue("mountainSeed[i] = DistantHouses.seedFor(seed, i)" in lines)
-        assertTrue("drawDistantVillage(canvas, x, baseY, width, mountainHeight[i], mountainSeed[i], dayPhase.dayBlend)" in lines)
-        assertTrue(renderer.lines().map { it.trim() }.contains("theme.id.hashCode() xor (effectOrdinal * -0x61c88647) xor SceneDay.skySalt(day)"))
+        // Whole lines, comments aside (a substring passes a changed line).
+        for (line in listOf(
+            "val layer = if (seedSalt == EffectId.MOUNTAINS_BACK) SceneSalt.LAYER_MOUNTAINS_BACK else SceneSalt.LAYER_MOUNTAINS_FRONT",
+            "val copySeed = seed xor SceneSalt.stretchSalt(SceneState.seed, layer, tileOffset - bias)",
+            "val tileFractionX = (i + 0.5f) / MOUNTAIN_POOL_SIZE +",
+            "(CandidateNoise.value(copySeed, i, CandidateNoise.CH_X) - 0.5f) * (1f / MOUNTAIN_POOL_SIZE) * 1.0f",
+            "val width = baseWidth * CandidateNoise.range(copySeed, i, CandidateNoise.CH_WIDTH, 0.75f, 1.25f)",
+            "val x = origin + tileFractionX * tileWidth",
+            "val height = peakHeight * CandidateNoise.range(copySeed, i, CandidateNoise.CH_HEIGHT, 0.75f, 1.25f)",
+            "drawDistantVillage(canvas, x, baseY, width, height, DistantHouses.seedFor(copySeed, i), dayPhase.dayBlend)",
+        )) assertTrue("drawMountainLayer has no line `$line`", line in lines)
+        assertTrue(renderer.lines().map { it.trim() }.contains("private val skyNumber: Int get() = (SceneState.seed and 0x3FFFFFF) or 1"))
+        assertTrue(renderer.lines().map { it.trim() }.contains("theme.id.hashCode() xor (effectOrdinal * -0x61c88647) xor SceneSalt.skySalt(skyNumber)"))
         assertTrue(renderer.contains("peakHeightFraction = 0.15f, widthOfHeightFraction = 0.25f"))
         assertTrue(renderer.contains("baseYFraction = effectiveBaseYFraction + 0.015f, peakHeightFraction = 0.105f, widthOfHeightFraction = 0.175f"))
         assertTrue(renderer.contains("val bandHeight = screenHeight * LakeParasols.LAKE_BAND_MAX_HEIGHT_FRACTION * lake.height.coerceIn(0f, 1f)"))
@@ -397,6 +420,19 @@ class DistantHousesTest {
         assertTrue(DistantHousesConfig(visible = true, density = 0.01f).drawsAny)
         val draw = drawVillageLines()
         assertTrue(draw.indexOf("if (!config.drawsAny) return") in 0 until draw.indexOfFirst { it.startsWith("distantVillage.layout(") })
+    }
+
+    @Test
+    fun `the houses on the mountains carry the lights with either range up, and with neither there is nothing to carry them`() {
+        val d = SceneCustomization.DEFAULT
+        val alone = d.copy(
+            houses = d.houses.copy(visible = false), buildings = d.buildings.copy(visible = false), shopsVisible = false, publicsVisible = false,
+            distantHouses = DistantHousesConfig(visible = true, density = 0.5f),
+        )
+        fun hang(front: Boolean, back: Boolean) = DecorationExclusion.buildingLightsHang(
+            alone.copy(mountainsFront = d.mountainsFront.copy(visible = front), mountainsBack = d.mountainsBack.copy(visible = back)),
+        )
+        assertEquals(listOf(true, true, true, false), listOf(hang(true, true), hang(true, false), hang(false, true), hang(false, false)))
     }
 
     /** `PaperRenderer.drawDistantVillage`'s lines, trimmed. */

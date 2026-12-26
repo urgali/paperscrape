@@ -1,5 +1,6 @@
 package com.paperscrape.livewallpaper.ui
 
+import android.os.SystemClock
 import android.content.Intent
 import android.provider.Settings
 import android.widget.Toast
@@ -48,6 +49,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,7 +61,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.paperscrape.livewallpaper.R
 import com.paperscrape.livewallpaper.location.LocalityLabelCache
 import com.paperscrape.livewallpaper.location.LocationLabelResolver
@@ -69,6 +75,7 @@ import com.paperscrape.livewallpaper.prefs.WallpaperPrefs
 import com.paperscrape.livewallpaper.weather.LiveWeatherStatus
 import com.paperscrape.livewallpaper.weather.WeatherProviderId
 import com.paperscrape.livewallpaper.prefs.WallpaperSettings
+import com.paperscrape.livewallpaper.prefs.fixedHourAsTheSliderWrites
 import com.paperscrape.livewallpaper.update.UpdateNotifier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -79,7 +86,7 @@ import kotlinx.coroutines.launch
  * theme, so a destination of their own rather than a heading inside "World & scene".
  *
  * - The location is one four-way choice (Off / GPS / Network / Custom): [SettingsUiModel.locationMode]
- *   reads the stored flags into it; the writes, inline below, are `setUseLocation`,
+ *   reads the stored flags into it; the writes, inline below, are `setLocationOff`,
  *   `setUseCustomLocation` and `setDeviceLocation`.
  * - At a fixed hour nothing leaves the screen: the location choice is disabled with the reason
  *   stated, the API keys under Advanced stay editable, and Live Weather reads off, says why, and its
@@ -97,7 +104,7 @@ internal fun WeatherTimeScreen(
     onApplyWallpaper: () -> Unit,
     onBack: () -> Unit,
     /** What Live Weather's banner adds while *Turn rain to snow* is on ([SettingsUiModel.liveWeatherRainToSnowNote]), or null. */
-    rainToSnowNote: String? = null,
+    rainToSnowNote: String?,
 ) {
     var showApiKey by remember { mutableStateOf(false) }
     var showWeatherApiComKey by remember { mutableStateOf(false) }
@@ -131,6 +138,19 @@ internal fun WeatherTimeScreen(
     val currentLocationMode by rememberUpdatedState(locationMode)
     // *Update weather now* tapped under a Custom place since the page opened.
     var weatherAsked by remember { mutableStateOf(false) }
+    // The answers of the two rows ("Updated just now", "Asked...") go when the settings are left: they were true when given.
+    // At both events, since a search begun before can end while they are away; one still running stays.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP || event == Lifecycle.Event.ON_START) {
+                if (updateTap != UpdateLocationTap.SEARCHING) updateTap = UpdateLocationTap.IDLE
+                weatherAsked = false
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     LaunchedEffect(locationMode) {
         updateSearch?.cancel()
         updateTap = UpdateLocationTap.IDLE
@@ -227,7 +247,8 @@ internal fun WeatherTimeScreen(
                     title = "Fixed time",
                     valueLabel = { shown -> "${shown.toInt()}:00" },
                     value = settings.fixedHour,
-                    onCommit = { committed -> scope.launch { prefs.setFixedHour(committed) } },
+                    onCommit = { committed -> scope.launch { prefs.setFixedHour(fixedHourAsTheSliderWrites(committed)) } },
+                    storedAs = ::fixedHourAsTheSliderWrites,
                     valueRange = 0f..23f,
                     steps = 22,
                 )
@@ -250,15 +271,14 @@ internal fun WeatherTimeScreen(
                     onSelect = { index ->
                         when (LocationMode.entries[index]) {
                             LocationMode.OFF -> scope.launch {
-                                prefs.setUseLocation(false)
-                                prefs.setUseCustomLocation(false)
+                                prefs.setLocationOff()
                             }
                             // Each device mode asks for its own permission and is written only once it
                             // is granted, so a refusal leaves the previous choice in place; where the
                             // system will not ask again, PaperScrape's page opens, where it is given.
                             LocationMode.GPS -> askLocation(DeviceLocationKind.GPS, choiceAlreadyStored = locationMode == LocationMode.GPS)
                             LocationMode.NETWORK -> askLocation(DeviceLocationKind.NETWORK, choiceAlreadyStored = locationMode == LocationMode.NETWORK)
-                            LocationMode.CUSTOM -> scope.launch { prefs.setUseCustomLocation(true) }
+                            LocationMode.CUSTOM -> scope.launch { prefs.setUseCustomLocation() }
                         }
                     },
                 )
@@ -425,7 +445,7 @@ internal fun WeatherTimeScreen(
 
         SettingsSectionHeader("Live weather")
         SettingsGroup {
-            // **On only while real weather can drive the scene** (`DESIGN_NOTES.md` §12, decision 40):
+            // **On only while real weather can drive the scene** (decision 40):
             // otherwise off, the line says what is missing and the tap goes to it -- the real time back
             // on, the Location choice above, the provider's key, the system's wallpaper preview. The
             // stored choice is written only by a tap that means it, and shows by itself once nothing is
@@ -618,7 +638,16 @@ internal fun WeatherTimeScreen(
     }
 
     if (showApiKey) {
-        LiveWeatherApiKeyScreen(
+        // Optional (`OpenMeteoProvider.resolveApiKey`): blank is the free service, which needs no key; a key is
+        // for Open-Meteo's higher-limit customer endpoint under the user's own account, hence under "Advanced".
+        // There is no built-in key.
+        ApiKeyFormScreen(
+            title = "Open-Meteo API key",
+            intro = "Optional: your own Open-Meteo API key, for Open-Meteo's higher-limit service. Leave blank " +
+                "to use the free service, which needs no key. A key you enter here is used instead of the free service.",
+            fieldLabel = "API key (optional)",
+            masked = false,
+            footer = null,
             apiKey = settings.liveWeatherApiKey,
             onApply = { key -> scope.launch { prefs.setLiveWeatherApiKey(key) } },
             onBack = { showApiKey = false },
@@ -626,7 +655,16 @@ internal fun WeatherTimeScreen(
     }
 
     if (showWeatherApiComKey) {
-        WeatherApiComApiKeyScreen(
+        // Required: there is no anonymous tier, so without a key the provider makes no request and the
+        // settings screen says so.
+        ApiKeyFormScreen(
+            title = "WeatherAPI.com API key",
+            intro = "Required for the WeatherAPI.com provider: it has no keyless tier. A free account " +
+                "needs an email and no payment card, and gives 100,000 calls a month -- far more " +
+                "than one hourly refresh needs. Get one at weatherapi.com, then paste it here.",
+            fieldLabel = "API key",
+            masked = true,
+            footer = "Stored on this device only and sent only to WeatherAPI.com.",
             apiKey = settings.weatherApiComApiKey,
             onApply = { key -> scope.launch { prefs.setWeatherApiComApiKey(key) } },
             onBack = { showWeatherApiComKey = false },
@@ -634,7 +672,16 @@ internal fun WeatherTimeScreen(
     }
 
     if (showOpenWeatherKey) {
-        OpenWeatherApiKeyScreen(
+        // Required, like WeatherAPI.com's: there is no anonymous tier.
+        ApiKeyFormScreen(
+            title = "OpenWeather API key",
+            intro = "Required for the OpenWeather provider: it has no keyless tier. A free account needs " +
+                "an email and no payment card, and gives 60 calls a minute on the Current Weather " +
+                "API -- far more than one hourly refresh needs. Get one at openweathermap.org, " +
+                "then paste it here. A new key can take a little while to become active.",
+            fieldLabel = "API key",
+            masked = true,
+            footer = "Stored on this device only and sent only to OpenWeather.",
             apiKey = settings.openWeatherApiKey,
             onApply = { key -> scope.launch { prefs.setOpenWeatherApiKey(key) } },
             onBack = { showOpenWeatherKey = false },
@@ -643,41 +690,48 @@ internal fun WeatherTimeScreen(
 }
 
 /**
- * OpenWeather's key. Required, like WeatherAPI.com's: there is no anonymous tier, so without one the
- * provider makes no request and the settings screen says so. Stored in this install's DataStore, sent
- * only to OpenWeather, copied into a backup only when the user exports one; never compiled in or
- * logged, and masked here.
+ * One weather provider's API key: [intro], the field ([masked]: shown as dots), *Save API key*, and [footer] under it
+ * when there is one. The key is stored in this install's DataStore ([onApply]), sent only to its provider, copied into a
+ * backup only when the user exports one; never compiled in or logged.
  */
 @Composable
-private fun OpenWeatherApiKeyScreen(apiKey: String, onApply: (String) -> Unit, onBack: () -> Unit) {
+private fun ApiKeyFormScreen(
+    title: String,
+    intro: String,
+    fieldLabel: String,
+    masked: Boolean,
+    footer: String?,
+    apiKey: String,
+    onApply: (String) -> Unit,
+    onBack: () -> Unit,
+) {
     var text by remember(apiKey) { mutableStateOf(apiKey) }
-    SettingsFormSubScreen(title = "OpenWeather API key", onBack = onBack) {
+    SettingsFormSubScreen(title = title, onBack = onBack) {
         Text(
-            "Required for the OpenWeather provider: it has no keyless tier. A free account needs " +
-                "an email and no payment card, and gives 60 calls a minute on the Current Weather " +
-                "API -- far more than one hourly refresh needs. Get one at openweathermap.org, " +
-                "then paste it here. A new key can take a little while to become active.",
+            intro,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         OutlinedTextField(
             value = text,
             onValueChange = { text = it },
-            label = { Text("API key") },
+            label = { Text(fieldLabel) },
             singleLine = true,
-            // Compose 1.13 marks the masked field's transformation deprecated: the key field stays as it is
+            // Compose 1.13 marks the field's transformations deprecated: the key fields stay as they are
             // (decision 134).
-            visualTransformation = @Suppress("DEPRECATION") PasswordVisualTransformation(),
+            visualTransformation = @Suppress("DEPRECATION") if (masked) PasswordVisualTransformation() else VisualTransformation.None,
             modifier = Modifier.fillMaxWidth(),
         )
         Button(onClick = { onApply(text); onBack() }, modifier = Modifier.fillMaxWidth()) {
             Text("Save API key")
         }
-        Text(
-            "Stored on this device only and sent only to OpenWeather.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (footer != null) {
+            Text(
+                footer,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -711,7 +765,7 @@ private fun LocationRow(latitude: Float?, longitude: Float?, supporting: String)
         label = LocalityLabelCache.shared.labelFor(
             latitude = latitude.toDouble(),
             longitude = longitude.toDouble(),
-            nowMillis = System.currentTimeMillis(),
+            nowMillis = SystemClock.elapsedRealtime(),
         ) { lat, lon -> LocationLabelResolver.resolveCityLabel(context, lat, lon) }
     }
     if (latitude == null || longitude == null) return
@@ -760,7 +814,6 @@ private fun CustomLocationFields(
 
     suspend fun runSearch(text: String) {
         val trimmed = text.trim()
-        if (!CityGeocoder.isQuerySearchable(trimmed)) return
         lastSearched = trimmed
         searchState = CitySearchUiState.Searching
         searchState = when (val result = CityGeocoder.search(trimmed)) {
@@ -962,7 +1015,9 @@ private fun ManualCoordinateFields(
     var labelText by remember(label) { mutableStateOf(label) }
     val parsedLat = latText.toFloatOrNull()
     val parsedLon = lonText.toFloatOrNull()
-    val isValid = parsedLat != null && parsedLat in -90f..90f && parsedLon != null && parsedLon in -180f..180f
+    val latitudes = WallpaperSettings.LATITUDE_MIN..WallpaperSettings.LATITUDE_MAX
+    val longitudes = WallpaperSettings.LONGITUDE_MIN..WallpaperSettings.LONGITUDE_MAX
+    val isValid = parsedLat != null && parsedLat in latitudes && parsedLon != null && parsedLon in longitudes
     val context = LocalContext.current
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -980,7 +1035,7 @@ private fun ManualCoordinateFields(
                 label = { Text("Latitude") },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
-                isError = parsedLat == null || parsedLat !in -90f..90f,
+                isError = parsedLat == null || parsedLat !in latitudes,
             )
             OutlinedTextField(
                 value = lonText,
@@ -988,7 +1043,7 @@ private fun ManualCoordinateFields(
                 label = { Text("Longitude") },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
-                isError = parsedLon == null || parsedLon !in -180f..180f,
+                isError = parsedLon == null || parsedLon !in longitudes,
             )
         }
         Button(
@@ -1018,71 +1073,3 @@ private sealed interface CitySearchUiState {
 }
 
 private const val SEARCH_DEBOUNCE_MS = 500L
-
-/**
- * WeatherAPI.com's key, which unlike Open-Meteo's is **required**: there is no anonymous tier, so
- * without one the provider makes no request and the settings screen says so. Stored in this install's
- * DataStore, sent only to WeatherAPI.com, copied into a backup only when the user exports one; never
- * compiled in or logged, and masked here.
- */
-@Composable
-private fun WeatherApiComApiKeyScreen(apiKey: String, onApply: (String) -> Unit, onBack: () -> Unit) {
-    var text by remember(apiKey) { mutableStateOf(apiKey) }
-    SettingsFormSubScreen(title = "WeatherAPI.com API key", onBack = onBack) {
-        Text(
-            "Required for the WeatherAPI.com provider: it has no keyless tier. A free account " +
-                "needs an email and no payment card, and gives 100,000 calls a month -- far more " +
-                "than one hourly refresh needs. Get one at weatherapi.com, then paste it here.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        OutlinedTextField(
-            value = text,
-            onValueChange = { text = it },
-            label = { Text("API key") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            // Compose 1.13 marks the masked field's transformation deprecated: the key field stays as it is
-            // (decision 134).
-            visualTransformation = @Suppress("DEPRECATION") PasswordVisualTransformation(),
-        )
-        Button(onClick = { onApply(text); onBack() }, modifier = Modifier.fillMaxWidth()) {
-            Text("Save API key")
-        }
-        Text(
-            "Stored on this device only and sent only to WeatherAPI.com.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-/**
- * Optional Open-Meteo API key for Live Weather
- * ([com.paperscrape.livewallpaper.weather.OpenMeteoProvider.resolveApiKey]). Blank is fully supported:
- * the free tier needs no key, so this is only for a user who wants Open-Meteo's higher-limit customer
- * endpoint under their own account -- hence under "Advanced". There is no built-in key; the line under
- * the field says what it is used instead of: the free service.
- */
-@Composable
-private fun LiveWeatherApiKeyScreen(apiKey: String, onApply: (String) -> Unit, onBack: () -> Unit) {
-    var text by remember(apiKey) { mutableStateOf(apiKey) }
-    SettingsFormSubScreen(title = "Open-Meteo API key", onBack = onBack) {
-        Text(
-            "Optional: your own Open-Meteo API key, for Open-Meteo's higher-limit service. Leave blank " +
-                "to use the free service, which needs no key. A key you enter here is used instead of the free service.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        OutlinedTextField(
-            value = text,
-            onValueChange = { text = it },
-            label = { Text("API key (optional)") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-        )
-        Button(onClick = { onApply(text); onBack() }, modifier = Modifier.fillMaxWidth()) {
-            Text("Save API key")
-        }
-    }
-}

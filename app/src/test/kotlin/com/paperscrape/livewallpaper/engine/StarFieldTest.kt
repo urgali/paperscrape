@@ -181,9 +181,20 @@ class StarFieldTest {
         assertEquals(0f, StarField.moonBrightness(1f), 0f)
     }
 
+    /**
+     * The breath a star is drawn at, over the whole swing of its sine: from 44 % to 100 %, never out (decisions 120 and
+     * 155), and the drawing loop takes its alpha from it -- the line read whole, comments off.
+     */
     @Test
-    fun `never off - the breath stays between 72 and 100 percent`() {
-        assertEquals(0.72f, StarField.TWINKLE_FLOOR, 0f)
+    fun `never off - the breath stays between 44 and 100 percent`() {
+        val breaths = (-1000..1000).map { StarField.breath(it / 1000f) }
+        assertEquals(0.44f, breaths.min(), 1e-6f)
+        assertEquals(1f, breaths.max(), 1e-6f)
+        assertEquals(0.44f, StarField.breath(-1f), 1e-6f)
+        assertEquals(1f, StarField.breath(1f), 1e-6f)
+        val loop = java.io.File("src/main/kotlin/com/paperscrape/livewallpaper/engine/StarField.kt").readLines()
+            .map { it.substringBefore("//").trim() }
+        assertEquals(1, loop.count { it == "var a = vis * breath(time.sinAt(rate[i], phase[i]))" })
         assertEquals(0f, StarField.skyVisibility(1f), 0f)
         assertEquals(1f, StarField.skyVisibility(0f), 0f)
     }

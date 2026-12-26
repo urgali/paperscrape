@@ -11,26 +11,16 @@ import org.junit.Test
  * ### Why this is a test and not a comment
  *
  * `DOLPHIN_ORIGIN_X_UNITS` and `_Y_UNITS` place the sprite's pixel (0,0), and what they are
- * *for* is landing the animal on its leap point. Nothing enforced that, and the sentence that
- * justified the pair went wrong twice over four releases:
- *
- * - v4.26 redrew the dolphin inside the same canvas, moving the ink off the edges. The comment
- *   still said *"filled edge to edge"*, from which the old pair followed, so the animal drifted
- *   **(+0.87, +1.0) units** off its leap point and the prose said it had not.
- * - v4.31 measured that drift and corrected the prose — and its replacement derivation stated a
- *   `342x168` canvas with ink from row 0 and a centre at `(57.167, 28.0)`, which gives a y
- *   displacement of **zero**, contradicting the `+1.0` in its own next sentence. The PNG is
- *   `342x171` with ink from row 3.
- *
- * Twice, a correct conclusion was carried by arithmetic that was wrong, and twice nothing failed.
- * A comment cannot be checked; a content box can. This reads the **alpha channel of the shipped
- * PNG**, which is the artwork itself rather than any declaration of it, and is the same rule
- * `SpriteMeasurementClaimTest` applies to the prose: re-measure, do not re-type.
+ * *for* is landing the animal on its leap point. A sentence deriving the pair from the canvas
+ * cannot be checked, and ink moved inside the same canvas moves the animal off its point while
+ * the sentence still reads true. A content box can be checked: this reads the **alpha channel of
+ * the shipped PNG**, which is the artwork itself rather than any declaration of it, and is the
+ * same rule `SpriteMeasurementClaimTest` applies to the prose: re-measure, do not re-type.
  *
  * ### What is asserted
  *
  * That the origin is the negative of the content centre, in local units — so if the dolphin is
- * redrawn again, inside this canvas or another one, this fails until the pair follows the ink.
+ * redrawn, inside this canvas or another one, this fails until the pair follows the ink.
  */
 class DolphinLeapOriginTest {
 
@@ -76,9 +66,6 @@ class DolphinLeapOriginTest {
             PaperRenderer.DOLPHIN_ORIGIN_Y_UNITS + centreY,
             0.0005f,
         )
-        // The pair it moved from, named so a revert is unambiguous rather than a silent slide.
-        assertEquals("the drifted x is gone", false, PaperRenderer.DOLPHIN_ORIGIN_X_UNITS == -56.3f)
-        assertEquals("the drifted y is gone", false, PaperRenderer.DOLPHIN_ORIGIN_Y_UNITS == -28f)
     }
 
     private val drawableDir: File by lazy {

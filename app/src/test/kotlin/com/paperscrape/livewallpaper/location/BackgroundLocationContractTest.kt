@@ -64,10 +64,8 @@ class BackgroundLocationContractTest {
     }
 
     /**
-     * **No code path anywhere names background location.**
-     *
      * Asserted over the enum that owns every permission the feature knows about, so adding a third
-     * kind that asks for `ACCESS_BACKGROUND_LOCATION` fails here as well as in the manifest test.
+     * kind that asks for `ACCESS_BACKGROUND_LOCATION` fails here; the manifest is `BackgroundLocationManifestTest`'s.
      */
     @Test
     fun `no positioning kind asks for background location`() {

@@ -8,7 +8,7 @@ import org.junit.Test
 /**
  * **What the build leaves out of the APK, and the libraries it does not take.** Four promises made by
  * `app/build.gradle.kts` rather than by code: DataStore's native counter and the libraries' `.version`
- * files out of the APK, only English resources, and no library the app does not use.
+ * files out of the APK, only English resources, and no library that neither the app nor its tests use.
  *
  * Read off the build script's code lines -- its comments taken off, as `ShippedApkContractTest` does,
  * because they name what they leave out -- and off `src/main/kotlin`. Both are inputs of the unit tests
@@ -54,10 +54,11 @@ class ApkPackagingContractTest {
     }
 
     /**
-     * Seventy `.version` files under `META-INF`, read by Android Studio's App Inspection on a debuggable app and
-     * by nothing else: left out of `release` and `perf`, kept in `debug` for the inspectors. The block that leaves
-     * them out is held whole, line by line, so a selector that takes every variant in fails here as a list that
-     * names one more build type does; and it is the only place the build leaves them out.
+     * The `.version` files under `META-INF` that AndroidX libraries and kotlinx's coroutines carry (one each, where a
+     * library has one), read by Android Studio's App Inspection on a debuggable app and by nothing else: left out of
+     * `release` and `perf`, kept in `debug` for the inspectors.
+     * The block that leaves them out is held whole, line by line, so a selector that takes every variant in fails
+     * here as a list that names one more build type does; and it is the only place the build leaves them out.
      */
     @Test
     fun `the release and perf APKs leave the libraries' version files out, the debug APK keeps them`() {
@@ -94,9 +95,11 @@ class ApkPackagingContractTest {
 
     /**
      * Nothing uses `appcompat` (the theme is the platform's), there is no `@Preview` for `ui-tooling`, and
-     * the settings' icons are `material-icons-core`'s and the app's own: `material-icons-extended` would bring
-     * 11 398 classes for the 40 icons `ui/icons/` copies from it (30 Outlined, 9 Filled, 1 AutoMirrored: its `val Icons.`
-     * declarations; the swallow is the app's own drawing) into every debug build. `material-icons-core` is named,
+     * the settings' icons are `material-icons-core`'s and the app's own: `ui/icons/` copies the paths of the 40 icons
+     * the app takes from `material-icons-extended` (its `val Icons.` declarations: 30 Outlined, 9 Filled, 1 AutoMirrored;
+     * 39 paths copied, Outlined.Terrain being Outlined.Landscape's) instead of bringing the whole library into every
+     * debug build. The swallow and the hills (`Swallow.kt`, `Hills.kt`) are the app's own drawings. No instrumented
+     * test uses `espresso-core`: the runner and `ext:junit` bring what the tests use. `material-icons-core` is named,
      * because material3 does not bring it.
      */
     @Test
@@ -105,6 +108,7 @@ class ApkPackagingContractTest {
             "androidx.appcompat:appcompat",
             "androidx.compose.ui:ui-tooling",
             "androidx.compose.material:material-icons-extended",
+            "androidx.test.espresso:espresso-core",
         ).filter { buildFileCode.contains("\"$it") }
         assertEquals("libraries app/build.gradle.kts takes again", emptyList<String>(), unused)
         assertTrue(

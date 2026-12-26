@@ -22,13 +22,13 @@ android {
         minSdk = 26 // Android 8.0 - required for adaptive icons & modern WallpaperService features
         // **37: the app opts into Android 17's behaviour changes** rather than running under
         // Android 16's rules. Assessed change by change against this app's actual code, nothing
-        // needs a fix: no reflection, no LAN access, no native libraries, one notification (the
-        // update's, whose Android 13 permission update.UpdateNotificationPolicy handles), no
-        // SMS/contacts/audio/Bluetooth, no orientation or resizability declarations, and every
-        // `startActivity` is from a visible Activity. The two that are not decidable by reading
-        // code -- certificate transparency enforced by default, and ECH -- are network behaviour
-        // on the five HTTPS hosts Live Weather, the city geocoder and the updater use, and were
-        // exercised at runtime.
+        // needs a fix: no reflection, no LAN access, no native code of its own (two AndroidX
+        // libraries bring a `.so`, below), one notification (the update's, whose Android 13
+        // permission update.UpdateNotificationPolicy handles), no SMS/contacts/audio/Bluetooth, no
+        // orientation or resizability declarations, and every `startActivity` is from a visible
+        // Activity. The two that are not decidable by reading code -- certificate transparency
+        // enforced by default, and ECH -- are network behaviour on the HTTPS hosts of the
+        // manifest's INTERNET inventory, which the test phone (Android 10) cannot exercise.
         targetSdk = 37
         // **Two numbers doing two different jobs, never tied together.**
         //
@@ -45,8 +45,8 @@ android {
         // **One release, one step.** A counter bumped twice in the making of one release is how a
         // build installed for a comparison runs into `adb install -r`'s silent refusal of a
         // downgrade.
-        versionCode = 87
-        versionName = "6.0"
+        versionCode = 88
+        versionName = "6.1"
 
         // **No API key is baked into this app, and none may be.** `ShippedApkContractTest` enforces it.
         //
@@ -94,17 +94,6 @@ android {
             // Lint's ChromeOsAbiSupport asks for x86_64 back; the paragraph above is why it is not.
             //noinspection ChromeOsAbiSupport
             abiFilters += listOf("armeabi-v7a", "arm64-v8a")
-        }
-    }
-
-    sourceSets {
-        getByName("androidTest") {
-            // `directories` rather than the deprecated `srcDirs(...)`, which AGP marks
-            // @Deprecated("Use `directories` mutable set instead"). Both append to the set the
-            // source set already carries, so this is the same declaration in the current API and
-            // resolves to the same two directories -- verified by printing the resolved set
-            // both ways.
-            java.directories.add("src/androidTest/kotlin")
         }
     }
 
@@ -156,11 +145,10 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Only attach real signing if the environment actually provided one (see
-            // signingConfigs above) -- see that comment for why this isn't silently skipped.
-            if (!System.getenv("PAPERSCRAPE_RELEASE_STORE_FILE").isNullOrBlank()) {
-                signingConfig = signingConfigs.getByName("release")
-            }
+            // The real signing, when the environment provided it: the `release` config exists only
+            // then (see signingConfigs above, and why it is absent rather than empty), and without
+            // it `findByName` gives null and the APK is built unsigned.
+            signingConfig = signingConfigs.findByName("release")
         }
         debug {
             applicationIdSuffix = ".debug"
@@ -255,10 +243,10 @@ android {
                     setExceptionFormat("full")
                 }
             }
-            // Deliberately NOT enabling isReturnDefaultValues. Every class under unit test here
-            // is pure JVM logic with no Android imports; if a test ever needs a stubbed
-            // framework call, that is a signal the class under test has the wrong dependencies,
-            // not a reason to silence the stub.
+            // Deliberately NOT enabling isReturnDefaultValues: a framework call reached on the JVM
+            // throws "not mocked" instead of returning a default a test could pass on (org.json
+            // has its real implementation on the test classpath, below). A test that needs a
+            // stubbed framework call is a signal the class under test has the wrong dependencies.
         }
     }
 }
@@ -329,9 +317,9 @@ configurations.configureEach {
 }
 
 dependencies {
-    implementation("androidx.core:core-ktx:1.19.1")
+    implementation("androidx.core:core-ktx:1.20.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.1")
-    implementation("androidx.activity:activity-compose:1.13.0")
+    implementation("androidx.activity:activity-compose:1.13.1")
 
     // Jetpack Compose (settings UI). No `ui-tooling`: the project has no `@Preview`.
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
@@ -339,8 +327,9 @@ dependencies {
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.material3:material3")
     // `Icons` and the core icons the settings draw. material3 does not depend on it, so it is named
-    // here. The other icons are vectors of the app's own in `ui/`, not the 11 398 classes of
-    // `material-icons-extended`, which every debug build dexes and every R8 run reads.
+    // here. The other icons are the app's own vectors in `ui/`: those taken from
+    // `material-icons-extended` have their paths copied into `ui/icons/` instead of taking the whole
+    // library, which every debug build would dex and every R8 run would read.
     implementation("androidx.compose.material:material-icons-core")
 
     // DataStore for wallpaper preferences
@@ -372,7 +361,6 @@ dependencies {
 
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test:runner:1.7.0")
-    androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
 }
 
 // **The sprite artwork is an input to the unit tests, and Gradle cannot see it on its own.**
@@ -383,13 +371,22 @@ dependencies {
 // reports UP-TO-DATE and says the old artwork still passes -- which it does, because it is never
 // re-read: a `--rerun-tasks` every time somebody remembers, and a wrong green when nobody does.
 //
-// Declaring the directory is the whole fix. `RELATIVE` path sensitivity because the tests care
-// about file names and contents, not about where the checkout lives.
+// Declaring the directory is the whole fix: `appResources` below declares all of `src/main/res`,
+// `drawable-nodpi` with it. `RELATIVE` path sensitivity, there and in every declaration below,
+// because the tests care about file names and contents, not about where the checkout lives.
+//
+// On GitHub's runner (four processors, 16 GB) the unit tests run in four processes side by side, a test class each at a
+// time, so the publishing waits for about a quarter of them (`.github/workflows/android-build.yml`, decision 151). Here, on a
+// machine of four processors and under 6 GB that builds beside them, they stay in one: `GITHUB_ACTIONS` is set by GitHub's
+// runner alone. Which tests run does not change, only how many at once.
 tasks.withType<Test>().configureEach {
-    inputs.dir(layout.projectDirectory.dir("src/main/res/drawable-nodpi"))
-        .withPropertyName("spriteArtwork")
-        .withPathSensitivity(PathSensitivity.RELATIVE)
-    // The same problem one file over. `InternetInventoryTest` reads AndroidManifest.xml to check the
+    if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") maxParallelForks = 4
+    // A run that finds no test fails, here and on GitHub: a check that ran nothing says nothing.
+    failOnNoDiscoveredTests = true
+    // The long count of `EndlessStretchesTest` runs only when asked (`PAPERSCRAPE_LONG_STRETCHES=1`): the request is an
+    // input, so a run that asks for it is never answered from an earlier run that did not.
+    inputs.property("longStretches", providers.environmentVariable("PAPERSCRAPE_LONG_STRETCHES").orElse(""))
+    // The sprites' problem, one file over. `InternetInventoryTest` reads AndroidManifest.xml to check the
     // INTERNET inventory against the source, and a manifest-only edit changes nothing Gradle already
     // tracks as an input to the unit tests -- so, undeclared, removing a host from the inventory
     // leaves the test UP-TO-DATE and green.
@@ -402,7 +399,7 @@ tasks.withType<Test>().configureEach {
     // tests UP-TO-DATE and green without executing a line of either, and the only workaround is to
     // run every time with --rerun-tasks.
     //
-    // It is a two-line declaration rather than a habit. The cost is that editing a build script
+    // It is a declaration rather than a habit. The cost is that editing a build script
     // re-runs the unit tests, which is the correct answer: a test that reads a
     // file and does not re-run when that file changes is not checking the file.
     inputs.file(layout.projectDirectory.file("build.gradle.kts"))
@@ -420,7 +417,7 @@ tasks.withType<Test>().configureEach {
     // sources, the Python generators and the sprite registry under `tools/` and the other resources
     // are read by tests too (`UnitFrameTest`, `SpriteReachabilityTest`, `VehicleAndShopFrontTest`,
     // `SeasonalIconManifestTest`) and compile into nothing the unit tests see. Declared, an edit to
-    // any of them re-runs the unit tests, which is the answer the four declarations above give.
+    // any of them re-runs the unit tests, which is the answer the three declarations above give.
     inputs.dir(layout.projectDirectory.dir("src/main/kotlin"))
         .withPropertyName("mainSources")
         .withPathSensitivity(PathSensitivity.RELATIVE)

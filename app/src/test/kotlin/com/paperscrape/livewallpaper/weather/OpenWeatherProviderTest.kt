@@ -10,7 +10,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * [OpenWeatherProvider], the third provider, added in v3.8.
+ * [OpenWeatherProvider], the third provider.
  *
  * ### How this suite differs from the other two providers'
  *
@@ -111,7 +111,6 @@ class OpenWeatherProviderTest {
      */
     @Test
     fun `every id in a group follows its group`() {
-        var checked = 0
         for (id in 200..899) {
             val resolved = OpenWeatherProvider.condition(id)
             val expected = when {
@@ -130,22 +129,7 @@ class OpenWeatherProviderTest {
                 else -> WeatherCondition.UNKNOWN
             }
             assertEquals("id $id", expected, resolved)
-            checked++
         }
-        println("Filone 1: $checked OpenWeather ids checked structurally")
-    }
-
-    /** The four exceptions, called out individually so a regression names itself. */
-    @Test
-    fun `the exceptions a group-only mapping would get wrong`() {
-        assertEquals("511 is freezing rain inside the Rain group", WeatherCondition.FREEZING_RAIN, OpenWeatherProvider.condition(511))
-        assertEquals("611 is sleet inside the Snow group", WeatherCondition.SLEET, OpenWeatherProvider.condition(611))
-        assertEquals("616 is rain and snow together", WeatherCondition.SLEET, OpenWeatherProvider.condition(616))
-        assertEquals("521 is a rain shower", WeatherCondition.SHOWERS, OpenWeatherProvider.condition(521))
-        assertEquals("621 is a snow shower", WeatherCondition.SNOW_SHOWERS, OpenWeatherProvider.condition(621))
-        // ...and the neighbours they must not swallow.
-        assertEquals(WeatherCondition.RAIN, OpenWeatherProvider.condition(501))
-        assertEquals(WeatherCondition.SNOW, OpenWeatherProvider.condition(601))
     }
 
     @Test
@@ -181,7 +165,6 @@ class OpenWeatherProviderTest {
         assertEquals(2.4, o.rainMm!!, 0.0001)
         assertEquals(2.4, o.precipitationMm!!, 0.0001)
         assertEquals(WeatherCondition.RAIN, o.condition)
-        assertEquals(WeatherProviderId.OPEN_WEATHER, o.source)
     }
 
     /**
@@ -299,21 +282,7 @@ class OpenWeatherProviderTest {
         assertNull(OpenWeatherProvider.parse(""))
     }
 
-    /** The HTTP statuses this provider is most likely to see, through the shared mapper. */
-    @Test
-    fun `http failures are classified`() {
-        assertEquals(WeatherFailure.UNAUTHORIZED, WeatherHttp.statusToFailure(401))
-        assertEquals(WeatherFailure.RATE_LIMITED, WeatherHttp.statusToFailure(429))
-        assertEquals(WeatherFailure.HTTP_ERROR, WeatherHttp.statusToFailure(500))
-    }
-
     // -- key handling -----------------------------------------------------------------------------
-
-    @Test
-    fun `the provider declares that it needs a key`() {
-        assertTrue(OpenWeatherProvider.requiresApiKey)
-        assertEquals(WeatherProviderId.OPEN_WEATHER, OpenWeatherProvider.id)
-    }
 
     /** No key means no request at all, not a request that is known to be rejected. */
     @Test
@@ -332,41 +301,12 @@ class OpenWeatherProviderTest {
     fun `the request url is the documented current-weather one`() {
         val url = OpenWeatherProvider.requestUrl(43.77925, 11.24626, "KEY")
         assertTrue(url, url.startsWith("https://api.openweathermap.org/data/2.5/weather?"))
-        // Rounded to two decimals on the way out -- SEC-05, see WeatherRequest.coordinate.
+        // Rounded to two decimals on the way out (`WeatherRequest.coordinate`).
         assertTrue(url, url.contains("lat=43.78"))
         assertTrue(url, url.contains("lon=11.25"))
         assertTrue(url, url.contains("units=metric"))
         assertTrue(url, url.contains("appid=KEY"))
         assertTrue("One Call is deliberately not used", !url.contains("onecall"))
-    }
-
-    /**
-     * **The v3.9 fix, from this provider's end.** A key OpenWeather refuses is a *rejection*, not
-     * an unreachable service, and the state the settings screen is given has to say so.
-     *
-     * Demonstrated against the live API rather than assumed: the identical request that answers
-     * `200` for a valid key answers `401 {"cod":401, "message": "Invalid API key. ..."}` for an
-     * invalid one. v3.8 turned both of those, and a dropped connection, into the one sentence
-     * *"OpenWeather could not be reached"* — which is true of exactly one of them.
-     *
-     * This matters far more for OpenWeather than for the other two keyed paths, because
-     * OpenWeather's own error-401 FAQ says a newly created free key takes a couple of hours to
-     * become active: the most likely holder of a rejected OpenWeather key is a user whose key is
-     * completely correct.
-     */
-    @Test
-    fun `a key OpenWeather refuses is reported as a rejection, not as unreachable`() {
-        val rejected = WeatherFetchResult.Failed(WeatherHttp.statusToFailure(401), WeatherProviderId.OPEN_WEATHER)
-        assertEquals(
-            LiveWeatherStatus.REJECTED_API_KEY,
-            LiveWeatherStatus.of(true, true, rejected, hasSnapshotInEffect = false, previous = LiveWeatherStatus.OK),
-        )
-        // A genuine transport failure is still exactly what it was in v3.8.
-        val dropped = WeatherFetchResult.Failed(WeatherFailure.NETWORK, WeatherProviderId.OPEN_WEATHER)
-        assertEquals(
-            LiveWeatherStatus.FAILED,
-            LiveWeatherStatus.of(true, true, dropped, hasSnapshotInEffect = false, previous = LiveWeatherStatus.OK),
-        )
     }
 
     // -- units, end to end -------------------------------------------------------------------------

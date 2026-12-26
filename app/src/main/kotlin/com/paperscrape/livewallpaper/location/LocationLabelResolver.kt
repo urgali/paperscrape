@@ -13,15 +13,15 @@ import java.util.Locale
 
 /**
  * Turns a lat/long into a short human-readable label ("Florence, Italy"; just the place, or just
- * the country, when only one is known or the two are the same word) for display in Settings next
- * to the two location toggles -- aa's own request was explicit: both the GPS toggle and the
- * custom-location toggle need to visibly confirm *which* place they actually resolved to, not just
- * show raw coordinates.
+ * the country, when only one is known or the two are the same word) for the *Weather & time*
+ * page's row of the phone's position (GPS or Network), so the row confirms *which* place the
+ * position resolved to, not just raw coordinates. A custom location keeps the label of the city
+ * the user chose.
  *
- * [Geocoder.getFromLocation] got a new listener-based overload in API 33 (the old synchronous one
- * is now deprecated, and was always technically allowed to block on network I/O even before that)
- * -- this wraps both paths behind one suspend function so callers never need to branch on SDK
- * version themselves.
+ * [Geocoder.getFromLocation] has a listener-based overload from API 33, where the synchronous one
+ * is deprecated; the synchronous one may block on network I/O on every version. This wraps both
+ * paths behind one suspend function, so callers never need to branch on the SDK version
+ * themselves.
  */
 object LocationLabelResolver {
 
@@ -30,17 +30,16 @@ object LocationLabelResolver {
      *
      * Generous rather than tight: a reverse lookup goes to the network on most devices and a
      * momentary slow answer is not worth losing a place name over. What matters is that the number
-     * is finite — before v3.2 there was none.
+     * is finite: a geocoder that never answers must not leave the row waiting for good.
      */
     private const val LOOKUP_TIMEOUT_MILLIS = 6_000L
 
     /**
      * The position the lookup is made with: two decimals, about a kilometre, the rounding the
-     * weather requests use ([WeatherRequest.coarse], SEC-05). The platform geocoder looks the
-     * position up over the network on most devices, and until v5.8C it was sent the saved fix at
-     * full precision -- about a metre with GPS -- while the manifest's disclosure promised that only
-     * coarse coordinates leave the device (v5.8B comment audit). A place name needs no more than
-     * the neighbourhood.
+     * weather requests use ([WeatherRequest.coarse]). The platform geocoder looks the position up
+     * over the network on most devices, and the manifest's disclosure says that only coarse
+     * coordinates leave the device: the saved fix, about a metre with GPS, is never sent as it is.
+     * A place name needs no more than the neighbourhood.
      */
     internal fun lookupPosition(latitude: Double, longitude: Double): Pair<Double, Double> =
         WeatherRequest.coarse(latitude) to WeatherRequest.coarse(longitude)
@@ -56,9 +55,9 @@ object LocationLabelResolver {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 awaitOnceOrNull<Address>(LOOKUP_TIMEOUT_MILLIS) { complete ->
                     // **The full listener, not a lambda.** `GeocodeListener` declares `onGeocode`
-                    // *and* `onError`; a SAM-converted lambda implements only the first, so every
-                    // error the platform reported used to land on a default `onError` that does
-                    // nothing -- and the coroutine waited for a call that would never come. See
+                    // *and* `onError`; a SAM-converted lambda implements only the first, so an
+                    // error the platform reported would land on a default `onError` that does
+                    // nothing -- and the coroutine would wait for a call that never comes. See
                     // [awaitOnceOrNull], which is where the guarantee that this always finishes
                     // actually lives.
                     geocoder.getFromLocation(

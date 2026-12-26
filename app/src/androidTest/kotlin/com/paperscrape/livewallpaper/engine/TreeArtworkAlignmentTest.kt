@@ -117,13 +117,6 @@ class TreeArtworkAlignmentTest {
         }
     }
 
-    /** The offsets the renderer and the preview both read for the oak, asserted to be the same one. */
-    @Test
-    fun bothCallersUseTheCrownsOrigin() {
-        assertEquals(TreeSpriteLayout.CANOPY_X, TreeSpriteLayout.SNOWCAP_X, 0f)
-        assertEquals(TreeSpriteLayout.CANOPY_Y, TreeSpriteLayout.SNOWCAP_Y, 0f)
-    }
-
     private companion object {
         /** Two units on the 3x grid: how far a snow cut apart from its crown may stand proud of the leaves. */
         const val OVERHANG_PX = 6

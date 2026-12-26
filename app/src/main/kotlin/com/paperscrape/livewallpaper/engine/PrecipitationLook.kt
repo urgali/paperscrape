@@ -8,10 +8,10 @@ import com.paperscrape.livewallpaper.weather.LiveWeatherSnapshot
  *
  * - **What falls** ([kind], [intensity]): while Live Weather drives the scene ([live] non-null) the forecast's rain or snow
  *   and amount, whatever the theme's own precipitation says; otherwise the theme's, while it is visible and above 0 %.
- * - **The blood rain** ([blood], v5.16, decision 78): rain -- the theme's or the forecast's alike -- while *Blood rain* is
- *   on, red ([colour]: [PaperRenderer.BLOOD_RAIN_NIGHT] to [PaperRenderer.BLOOD_RAIN_DAY] on the day's blend) and twice as
- *   thick ([strokeFactor]); snow stays snow, in the theme's snow colours. The maintainer asked whether it rains blood under
- *   Live Weather too (2026-10-23): it does, by this one rule, and `BloodRainLiveWeatherTest` makes it rain from a forecast.
+ * - **The blood rain** ([blood], decision 78): rain -- the theme's or the forecast's alike -- while *Blood rain* is on,
+ *   red ([colour]: [PaperRenderer.BLOOD_RAIN_NIGHT] to [PaperRenderer.BLOOD_RAIN_DAY] on the day's blend) and twice as
+ *   thick ([strokeFactor]); snow stays snow, in the theme's snow colours. Under Live Weather it rains blood too, by this
+ *   one rule (`BloodRainLiveWeatherTest` makes it rain from a forecast).
  *
  * Integers and floats only: it runs on every frame and allocates nothing.
  */
@@ -44,7 +44,7 @@ internal object PrecipitationLook {
 
     /**
      * Its colour at [dayBlend], before the contrast rule: the blood rain's red, the theme's rain or the theme's snow -- the
-     * night's blended toward the day's, by the truncating arithmetic of `ColorUtils.blendARGB` the renderer used before.
+     * night's blended toward the day's by [SceneColour.blendArgb], the truncating arithmetic of `ColorUtils.blendARGB`.
      */
     fun colour(kind: Int, blood: Boolean, precip: PrecipitationConfig, dayBlend: Float): Int = when {
         blood -> SceneColour.blendArgb(PaperRenderer.BLOOD_RAIN_NIGHT, PaperRenderer.BLOOD_RAIN_DAY, dayBlend.coerceIn(0f, 1f))

@@ -82,7 +82,7 @@ sealed interface WeatherFetchResult {
      */
     data object MissingApiKey : WeatherFetchResult
 
-    data class Failed(val reason: WeatherFailure, val provider: WeatherProviderId) : WeatherFetchResult
+    data class Failed(val reason: WeatherFailure) : WeatherFetchResult
 }
 
 /** Why a fetch did not produce an observation. */
@@ -106,6 +106,9 @@ enum class WeatherFailure {
     /** Any other non-200: a server's error (5xx), a 408, a status no provider documents. Worth trying again soon. */
     HTTP_ERROR,
 
-    /** A 200 whose body was not the shape this provider's parser expects. */
+    /**
+     * A 200 whose body was not the shape this provider's parser expects, or longer than `MAX_HTTP_BODY_CHARS`
+     * ([WeatherHttp]).
+     */
     MALFORMED_RESPONSE,
 }

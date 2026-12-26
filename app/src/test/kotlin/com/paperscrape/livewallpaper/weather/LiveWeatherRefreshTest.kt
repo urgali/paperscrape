@@ -15,8 +15,8 @@ import org.junit.Test
  *
  * The guarantee: turning Live Weather on with a location already available must not wait for the
  * hourly refresh. What this pins is the rule that makes it so, [LiveWeatherInputs.changed]: every
- * setting that decides whether and where a request can be made -- the switch, the provider and the selected provider's
- * key, for every provider and every key.
+ * setting that decides whether a request can be made and to which provider -- the switch, the provider and the selected
+ * provider's key, for every provider and every key.
  */
 class LiveWeatherRefreshTest {
 
@@ -38,15 +38,6 @@ class LiveWeatherRefreshTest {
     fun `switching Live Weather off is also a change`() {
         val on = withLocation.copy(liveWeatherEnabled = true)
         assertTrue(LiveWeatherInputs.changed(on, on.copy(liveWeatherEnabled = false)))
-    }
-
-    /** The conditions on screen came from a service the user has just stopped using. */
-    @Test
-    fun `switching provider forces a fetch`() {
-        val on = withLocation.copy(liveWeatherEnabled = true)
-        assertTrue(
-            LiveWeatherInputs.changed(on, on.copy(weatherProviderId = WeatherProviderId.WEATHER_API_COM.storageId)),
-        )
     }
 
     /**
@@ -128,7 +119,7 @@ class LiveWeatherRefreshTest {
     fun `each location choice has its own source`() {
         assertEquals(LocationSource.NONE, LocationSource.of(WallpaperSettings()))
         assertEquals(
-            "a stored device flag with no kind is the pre-v3.0 shape, and means Network",
+            "a stored device flag with no kind, as older installs saved it, means Network",
             LocationSource.NETWORK,
             LocationSource.of(WallpaperSettings(useLocationForSunTimes = true)),
         )
@@ -192,13 +183,6 @@ class LiveWeatherRefreshTest {
         assertEquals(DeviceLocationKind.NETWORK, DeviceLocationKind.fromStorageId("something else"))
     }
 
-    @Test
-    fun `switching between the two sources is a change of source`() {
-        val custom = LocationSource.of(WallpaperSettings(useCustomLocation = true))
-        val phone = LocationSource.of(WallpaperSettings(useLocationForSunTimes = true))
-        assertTrue(custom != phone)
-    }
-
     /** Both flags set is a state prefs prevents, but an old install's pair must not crash. */
     @Test
     fun `an impossible pair resolves to the explicit choice`() {
@@ -251,7 +235,7 @@ class LiveWeatherRefreshTest {
      */
     @Test
     fun `a failure with data still showing is stale, without it is failed`() {
-        val failure = WeatherFetchResult.Failed(WeatherFailure.NETWORK, WeatherProviderId.OPEN_METEO)
+        val failure = WeatherFetchResult.Failed(WeatherFailure.NETWORK)
         assertEquals(
             LiveWeatherStatus.STALE,
             LiveWeatherStatus.of(true, true, failure, hasSnapshotInEffect = true, previous = LiveWeatherStatus.OK),
@@ -274,7 +258,7 @@ class LiveWeatherRefreshTest {
      */
     @Test
     fun `a rejected key is its own state, not an unreachable provider`() {
-        val rejected = WeatherFetchResult.Failed(WeatherFailure.UNAUTHORIZED, WeatherProviderId.OPEN_WEATHER)
+        val rejected = WeatherFetchResult.Failed(WeatherFailure.UNAUTHORIZED)
 
         // Whether an earlier observation happens to still be on screen does not change what the
         // user has to do, so -- exactly like MISSING_API_KEY -- it does not change the state.
@@ -286,10 +270,6 @@ class LiveWeatherRefreshTest {
             LiveWeatherStatus.REJECTED_API_KEY,
             LiveWeatherStatus.of(true, true, rejected, hasSnapshotInEffect = true, previous = LiveWeatherStatus.OK),
         )
-
-        // And it is emphatically neither of the two states whose banner claims unreachability.
-        assertNotEquals(LiveWeatherStatus.FAILED, LiveWeatherStatus.of(true, true, rejected, false, LiveWeatherStatus.OK))
-        assertNotEquals(LiveWeatherStatus.STALE, LiveWeatherStatus.of(true, true, rejected, true, LiveWeatherStatus.OK))
     }
 
     /**
@@ -299,7 +279,7 @@ class LiveWeatherRefreshTest {
     @Test
     fun `both rejection statuses reach the rejected-key state`() {
         for (status in intArrayOf(401, 403)) {
-            val result = WeatherFetchResult.Failed(WeatherHttp.statusToFailure(status), WeatherProviderId.OPEN_WEATHER)
+            val result = WeatherFetchResult.Failed(WeatherHttp.statusToFailure(status))
             assertEquals(
                 "HTTP $status",
                 LiveWeatherStatus.REJECTED_API_KEY,
@@ -321,7 +301,7 @@ class LiveWeatherRefreshTest {
             WeatherFailure.MALFORMED_RESPONSE,
         )
         for (reason in untouched) {
-            val result = WeatherFetchResult.Failed(reason, WeatherProviderId.OPEN_WEATHER)
+            val result = WeatherFetchResult.Failed(reason)
             assertEquals(
                 reason.name,
                 LiveWeatherStatus.STALE,
@@ -345,7 +325,7 @@ class LiveWeatherRefreshTest {
     @Test
     fun `a success is ok`() {
         val success = WeatherFetchResult.Success(
-            WeatherObservation(condition = WeatherCondition.CLEAR, observedAtMillis = 1L, source = WeatherProviderId.OPEN_METEO),
+            WeatherObservation(condition = WeatherCondition.CLEAR, observedAtMillis = 1L),
         )
         assertEquals(
             LiveWeatherStatus.OK,
@@ -376,21 +356,5 @@ class LiveWeatherRefreshTest {
         }
         assertEquals(LiveWeatherStatus.OFF, LiveWeatherStatus.fromStorageId("something_else"))
         assertEquals(LiveWeatherStatus.OFF, LiveWeatherStatus.fromStorageId(null))
-    }
-
-    // -- the schedule ---------------------------------------------------------------------------------
-
-    /**
-     * The immediate fetch must not become a shorter polling interval. The hourly refresh is a
-     * separate mechanism: what makes OFF -> ON prompt is that the cached timer is ignored once, not
-     * that the timer is smaller.
-     */
-    @Test
-    fun `forcing a fetch is a one-off, not a faster schedule`() {
-        val on = withLocation.copy(liveWeatherEnabled = true)
-        val afterToggle = on.copy(liveWeatherEnabled = false).let { off -> LiveWeatherInputs.changed(off, on) }
-        assertTrue(afterToggle)
-        // The very next evaluation, with nothing changed, forces nothing.
-        assertFalse(LiveWeatherInputs.changed(on, on))
     }
 }

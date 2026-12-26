@@ -6,10 +6,9 @@ import android.graphics.PorterDuffColorFilter
 /**
  * Reuses [PorterDuffColorFilter] instances instead of constructing one per sprite per frame.
  *
- * Before this cache, every tinted sprite blit allocated a fresh filter. With every house, tree,
- * building, cloud and decoration drawn three times per frame (one copy per wrap tile), that was
- * on the order of hundreds of short-lived native-backed objects per second, feeding a steady
- * stream of garbage into a loop that is supposed to be doing nothing but blitting.
+ * Without it every tinted sprite blit of the `Canvas` backend would allocate a fresh filter:
+ * hundreds of short-lived native-backed objects per second, feeding a steady stream of garbage
+ * into a loop that is supposed to be doing nothing but blitting.
  *
  * **Why this is bounded, and why a plain map would not be.** Tint colours are not the handful of
  * palette values the user picked: they are day/night blends
@@ -23,21 +22,18 @@ import android.graphics.PorterDuffColorFilter
  * middle of the day and exactly `0f` through the middle of the night (see
  * `SunPositionCalculator.smoothEdge`), so for most of the cycle every tint colour is stable
  * frame to frame and every lookup hits. Only during the dawn and dusk ramps does the blend move,
- * and even then the *quantised 8-bit result* changes only every few hundred frames per colour.
- * Misses are therefore rare and, when they happen, cost exactly what the old code paid on every
- * single call.
+ * and even then at most once a minute, with the scene's hour (`PaperWallpaperService.sceneHourNow`).
+ * Misses are therefore rare, and each one costs one filter.
  *
  * The mode is fixed to `MULTIPLY`, matching the single tint convention used throughout the
  * renderer (see [SpriteBlitter]'s own doc comment for why that mode was chosen over `SRC_IN`).
  * If a second mode is ever needed, it must become part of the cache key — a filter is defined by
  * colour *and* mode, and silently reusing one across modes would be a rendering bug.
  *
- * Thread-safe: every entry point below is `@Synchronized`. Today every caller is on the main
- * thread -- the `Canvas` backend (fallback loop and settings previews) and `onTrimMemory` --
- * because the GPU backend tints in the vertex colour and never reaches this; the lock is cheap
- * insurance for a process-wide object. ARC-12: this used to say "not thread-safe, used only from
- * the render thread", which was false in both halves -- [GradientShaderCache]'s own comment
- * already said so from the other side.
+ * Thread-safe: every entry point below is `@Synchronized`. Every caller is on the main thread --
+ * the `Canvas` backend (fallback loop and settings previews) and `onTrimMemory` -- because the GPU
+ * backend tints in the vertex colour and never reaches this; the lock is cheap insurance for a
+ * process-wide object.
  */
 object TintFilterCache {
 

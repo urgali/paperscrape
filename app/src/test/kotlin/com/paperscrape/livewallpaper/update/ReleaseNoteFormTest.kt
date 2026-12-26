@@ -14,6 +14,24 @@ import java.io.File
  */
 class ReleaseNoteFormTest {
 
+    /** The most lines and characters a short part holds: the rule for whoever writes a note. */
+    private val SHORT_MAX_LINES = 6
+    private val SHORT_MAX_CHARS = 500
+
+    /**
+     * Whether a note's file [text] is in the two-part form a release from the 5.22 on needs: the four markup lines, and a
+     * short part before them of at most [SHORT_MAX_LINES] lines with words and [SHORT_MAX_CHARS] characters. The release
+     * workflow checks the same before the signed build; the app only splits what it is given ([ReleaseNoteParts.split]).
+     */
+    private fun inTwoParts(text: String): Boolean {
+        if (listOf("<details>", "<summary>", "</summary>", "</details>").any { it !in text }) return false
+        val short = text.substringBefore("<details>")
+        return short.lines().count { it.isNotBlank() } <= SHORT_MAX_LINES && short.trimEnd('\n').length <= SHORT_MAX_CHARS
+    }
+
+    /** Whether the release [major].[minor] is one whose note must be in two parts: from the 5.22 on. */
+    private fun needsTwoParts(major: Int, minor: Int): Boolean = major > 5 || (major == 5 && minor >= 22)
+
     private val notes = File("../release-notes").listFiles { f -> f.name.matches(Regex("""v\d+\.\d+\.md""")) }.orEmpty()
 
     private val twoParts = """
@@ -34,28 +52,28 @@ class ReleaseNoteFormTest {
         assertTrue("the notes are read", notes.size > 10)
         for (f in notes) {
             val (major, minor) = f.name.removePrefix("v").removeSuffix(".md").split('.').map { it.toInt() }
-            if (ReleaseNoteParts.needsTwoParts(major, minor)) {
-                assertTrue("${f.name} is not in two parts", ReleaseNoteParts.inTwoParts(f.readText()))
+            if (needsTwoParts(major, minor)) {
+                assertTrue("${f.name} is not in two parts", inTwoParts(f.readText()))
             } else {
                 assertFalse("${f.name} was published before the form and is not changed", f.readText().contains("<details>"))
             }
         }
-        assertFalse(ReleaseNoteParts.needsTwoParts(5, 21))
-        assertFalse("the 5.2 of 2026 is not the 5.22", ReleaseNoteParts.needsTwoParts(5, 2))
-        assertTrue(ReleaseNoteParts.needsTwoParts(5, 22))
-        assertTrue(ReleaseNoteParts.needsTwoParts(6, 0))
+        assertFalse(needsTwoParts(5, 21))
+        assertFalse("the 5.2 of 2026 is not the 5.22", needsTwoParts(5, 2))
+        assertTrue(needsTwoParts(5, 22))
+        assertTrue(needsTwoParts(6, 0))
     }
 
     @Test
     fun `the short part holds six lines and 500 characters at most`() {
-        assertTrue(ReleaseNoteParts.inTwoParts(twoParts))
+        assertTrue(inTwoParts(twoParts))
         val sevenLines = (1..7).joinToString("\n") { "Line $it." } + "\n\n" + twoParts.substringAfter("\n\n")
-        assertFalse("seven lines", ReleaseNoteParts.inTwoParts(sevenLines))
+        assertFalse("seven lines", inTwoParts(sevenLines))
         val long = "x".repeat(501) + "\n\n" + twoParts.substringAfter("\n\n")
-        assertFalse("501 characters", ReleaseNoteParts.inTwoParts(long))
-        assertFalse("no details block", ReleaseNoteParts.inTwoParts("Just a note.\n"))
-        assertEquals(6, ReleaseNoteParts.SHORT_MAX_LINES)
-        assertEquals(500, ReleaseNoteParts.SHORT_MAX_CHARS)
+        assertFalse("501 characters", inTwoParts(long))
+        assertFalse("no details block", inTwoParts("Just a note.\n"))
+        assertEquals(6, SHORT_MAX_LINES)
+        assertEquals(500, SHORT_MAX_CHARS)
     }
 
     @Test

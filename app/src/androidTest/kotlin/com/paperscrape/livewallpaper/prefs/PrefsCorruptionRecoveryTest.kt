@@ -32,24 +32,18 @@ import java.io.File
  * **Why this cannot simply call `WallpaperPrefs(context).settingsFlow`.** `preferencesDataStore`
  * builds one `DataStore` per process and caches what it has read, so once the app's own store is
  * warm, overwriting the file underneath it changes nothing an in-process reader can observe -- a
- * test written that way would pass whether or not the fix existed. What actually exercises the
+ * test written that way would pass with or without the recovery handler. What actually exercises the
  * recovery is a *fresh* `DataStore` opened over the corrupt bytes, which is exactly what the next
  * process gets after this one dies. Every store below is therefore opened the way the production
  * declarations open theirs -- same file layout, same [PrefsRecovery.replacingCorruptFile] handler
- * -- and the remaining half of the claim ("kill the app, restart it, the wallpaper is still
- * there") is verified on a device and written up in `release-notes/v3.1.md`.
+ * -- and the rest of the claim ("kill the app, restart it, the wallpaper is still there") is the
+ * device's to show, not this test's.
  *
- * The corruption is the real one: non-proto bytes whose very first tag has an invalid wire type,
- * which is what the v3.0 assessment wrote into `paperscrape_prefs.preferences_pb` to bring the
- * process down, and DataStore rejects them with the same `CorruptionException` it produced then.
+ * The corruption is non-proto bytes whose very first tag has an invalid wire type, which DataStore
+ * rejects with `CorruptionException`.
  */
 @RunWith(AndroidJUnit4::class)
 class PrefsCorruptionRecoveryTest {
-
-    // Restores the real preference store around every test: these tests write the app's own
-    // DataStore on purpose, and without this the phone kept their last theme. See RealPrefsGuard.
-    @get:org.junit.Rule
-    val realPrefs = RealPrefsGuard()
 
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
@@ -62,12 +56,12 @@ class PrefsCorruptionRecoveryTest {
         WALLPAPER_PREFS_STORE_NAME,
         CUSTOM_THEME_STORE_NAME,
         UPDATE_PREFS_STORE_NAME,
-        // v5.10D: GitHub's last reply to an update check, in a file of its own.
+        // GitHub's last reply to an update check, in a file of its own.
         UPDATE_REPLY_STORE_NAME,
     )
 
     /**
-     * Scratch files carrying the four real store names, in the real DataStore directory, so the
+     * Scratch files carrying the real store names, in the real DataStore directory, so the
      * test corrupts the same shape of file at the same kind of path without destroying the
      * settings of whoever happens to be using the device.
      */
@@ -124,9 +118,9 @@ class PrefsCorruptionRecoveryTest {
         val target = WALLPAPER_PREFS_STORE_NAME
         storeFile(target).writeBytes(corruptBytes)
 
-        // The read that used to throw CorruptionException all the way out to the process's default
-        // handler. It must now simply produce an empty set of preferences, which is what every
-        // reader in the app already resolves to its declared default.
+        // A corrupt file must read as an empty set of preferences, which every reader in the app
+        // resolves to its declared default, rather than throw CorruptionException out to the
+        // process's default handler.
         val recovered = read(target)
 
         assertNull("the corrupt store must read as unset, not as its old value", recovered[marker])
@@ -161,7 +155,7 @@ class PrefsCorruptionRecoveryTest {
         val before = seedAllStores()
 
         // One at a time, each of them, because the property is that the blast radius is exactly one
-        // file -- and that is a claim about every declaration (four since v5.10D), not about one.
+        // file -- and that is a claim about every declaration, not about one.
         for (corrupted in allStores) {
             allStores.forEach { storeFile(it).writeBytes(before.getValue(it)) }
             storeFile(corrupted).writeBytes(corruptBytes)

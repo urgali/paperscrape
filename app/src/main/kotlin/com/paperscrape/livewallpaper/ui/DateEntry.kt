@@ -7,13 +7,13 @@ import java.time.MonthDay
  *
  * ### Why this exists rather than a slider
  *
- * v5.1's first round put the two ends of a calendar window on sliders over all 366 month-days.
- * Measured on the BV6600, that is **366 positions across a 632-pixel control — 1.7 pixels per day**.
- * A fingertip does not select a date on that; it selects a week. The control was not badly tuned,
- * it was the wrong control: a date is a value you know, and a value you know is typed.
+ * A slider over all 366 month-days, for each end of a calendar window, is on the BV6600 **366
+ * positions across a 632-pixel control — 1.7 pixels per day**. A fingertip does not select a date
+ * on that; it selects a week. No tuning helps: it is the wrong control, since a date is a value you
+ * know, and a value you know is typed.
  *
- * Easter's two sliders stay, and deliberately: those are **lengths of 0 to 7 days**, eight
- * positions across the same track, where a slider is hit first time.
+ * Easter's two sliders are deliberate: those are **lengths of 0 to 7 days**, eight positions across
+ * the same track, where a slider is hit first time.
  *
  * ### Day first, and said twice
  *
@@ -67,44 +67,48 @@ internal fun isDateEntryComplete(text: String): Boolean =
 private val COMPLETE_ENTRY = Regex("""\d{1,2}/\d{1,2}""")
 
 /**
- * True when [text] is not a date **and cannot become one** by typing more digits. This is the only
- * condition that turns the field red.
+ * True when [text] is not a date **and cannot become one** by typing more: digits or the slash. This is the
+ * only condition that turns the field red: `9` is not, because `9/9` is a date (decision 157).
  *
- * ### Why "complete" was the wrong test, and how it was caught
+ * ### Why "shaped like a date" is the wrong test
  *
- * The first version of this file reddened any entry that was *shaped* like a date and did not
- * parse. That looks right and is not: typing `09/09` passes through `09/0`, which is shaped like a
- * date, is not one — there is no month 0 — and is one keystroke from being perfectly valid. The
- * field would have flashed red in the middle of typing a correct date. `DateEntryTest`'s
- * every-prefix walk found it before the device did.
+ * Reddening any entry *shaped* like a date that does not parse looks right and is not: typing
+ * `09/09` passes through `09/0`, which is shaped like a date, is not one — there is no month 0 —
+ * and is one keystroke from being perfectly valid. The field would flash red in the middle of
+ * typing a correct date; `DateEntryTest` types every date of the year to hold it off.
  *
  * So the question is not "is this finished" but **"is this beyond saving"**. `30/02` is: both parts
  * are full and no further digit can help. `09/0` is not. `32` is beyond saving on its own, because
  * no month makes a 32nd day, and saying so immediately is help rather than noise.
  *
- * Answered by enumeration over what the filter can actually produce, rather than by reasoning about
- * which partial values are extendable — the reasoning is what got it wrong the first time.
+ * Answered by walking what the filter can actually produce ([canBecomeDate]), rather than by
+ * reasoning about which partial values are extendable.
  */
 internal fun isDateEntryRejected(text: String): Boolean {
     if (text.isEmpty()) return false
     if (parseDateEntry(text) != null) return false
-    return reachableEntries(text).none { parseDateEntry(it) != null }
+    return !canBecomeDate(text, 4, HashSet())
 }
 
 /**
- * Every entry reachable from [text] by typing more digits, [text] included.
+ * Whether [current] is a date or becomes one within [remaining] more keystrokes: depth first, the
+ * digits in order and then the slash, stopping at the first date.
  *
- * The filter caps an entry at four digits, so four more keystrokes reach everything, and the
- * visited set collapses the walk to a few dozen distinct strings.
+ * The filter caps an entry at four digits and one slash, so four more keystrokes reach every date; [seen] skips
+ * an entry already walked. From one digit the entries within reach are 1 232 distinct strings,
+ * from two 112, from three 11: all of them are walked only when the first date comes last or none
+ * comes. From `3` the walk ends at its fifth entry, `30/01`; from `9` at its 1 125th, `9/01`, once no day from 90 to 99
+ * has led to a date.
  */
-private fun reachableEntries(text: String): Set<String> {
-    val seen = LinkedHashSet<String>()
-    fun walk(current: String, remaining: Int) {
-        if (!seen.add(current) || remaining == 0) return
-        for (digit in '0'..'9') walk(sanitiseDateEntry(current + digit), remaining - 1)
+private fun canBecomeDate(current: String, remaining: Int, seen: MutableSet<String>): Boolean {
+    if (!seen.add(current)) return false
+    if (parseDateEntry(current) != null) return true
+    if (remaining == 0) return false
+    for (digit in '0'..'9') {
+        if (canBecomeDate(sanitiseDateEntry(current + digit), remaining - 1, seen)) return true
     }
-    walk(text, 4)
-    return seen
+    // A day typed without its zero is finished by the slash: `9` becomes `9/`, then `9/9`.
+    return canBecomeDate(sanitiseDateEntry("$current/"), remaining - 1, seen)
 }
 
 /**

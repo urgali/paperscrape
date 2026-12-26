@@ -7,7 +7,6 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.structuralEqualityPolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -109,7 +108,6 @@ class CustomThemeDataEqualityTest {
         assertNotEquals(one, CustomThemeData(customThemes = listOf(entry("custom:2", "ZZ"))))
         assertNotEquals(one, CustomThemeData(customThemes = listOf(entry("custom:1", "Renamed"))))
         assertNotEquals(one, CustomThemeData(customThemes = emptyList()))
-        assertTrue(CustomThemeData.EMPTY.customThemes.isEmpty())
     }
 
     // ------------------------------------------------------------------ the fix, as a contract

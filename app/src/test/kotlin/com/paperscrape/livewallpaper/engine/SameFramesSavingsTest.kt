@@ -19,7 +19,7 @@ class SameFramesSavingsTest {
     private fun bits(f: Float) = java.lang.Float.floatToRawIntBits(f)
 
     /** The plain remainder, `x % 1.0`, that [SceneTime.cycle] matches to the bit. */
-    private fun cycleAsItWas(seconds: Double, rate: Float, offset: Float): Float = ((seconds * rate + offset) % 1.0).toFloat()
+    private fun cycleByRemainder(seconds: Double, rate: Float, offset: Float): Float = ((seconds * rate + offset) % 1.0).toFloat()
 
     @Test
     fun `the cycle is the float the remainder gave, for three million moments and every edge`() {
@@ -29,7 +29,7 @@ class SameFramesSavingsTest {
             val seconds = r.nextDouble() * 4_000_000.0 // up to 46 days of time on screen
             val rate = r.nextFloat() * 4f
             val offset = r.nextFloat() * 6.3f
-            if (bits(SceneTime(seconds).cycle(rate, offset)) != bits(cycleAsItWas(seconds, rate, offset))) differing++
+            if (bits(SceneTime(seconds).cycle(rate, offset)) != bits(cycleByRemainder(seconds, rate, offset))) differing++
         }
         assertEquals("moments whose cycle differs from the remainder's", 0, differing)
         val edges = listOf(
@@ -39,7 +39,7 @@ class SameFramesSavingsTest {
         for (seconds in edges) for (rate in listOf(1f, -1f, 0f, 0.37f)) for (offset in listOf(0f, -0f, 0.25f, -0.25f)) {
             assertEquals(
                 "cycle($rate, $offset) at $seconds",
-                bits(cycleAsItWas(seconds, rate, offset)),
+                bits(cycleByRemainder(seconds, rate, offset)),
                 bits(SceneTime(seconds).cycle(rate, offset)),
             )
         }
@@ -48,7 +48,7 @@ class SameFramesSavingsTest {
     @Test
     fun `a drop skipped before the cover is read is absent under every cover`() {
         val offset = CandidateThreshold.offsetFor(EffectId.PRECIPITATION)
-        val pool = 240 // PaperRenderer.PRECIPITATION_POOL_SIZE, decision 10
+        val pool = PaperRenderer.PRECIPITATION_POOL_SIZE // decision 10
         // The covers a frame can give: none, full, the soft edge of a cloud (1 - t^2), and arbitrary ones.
         val covers = ArrayList<Float>()
         covers += listOf(0f, 1f, Float.MIN_VALUE, 0.5f, 0.9999999f)
@@ -90,7 +90,7 @@ class SameFramesSavingsTest {
     fun `the fallback drop of a light shower is not skipped`() {
         val offset = CandidateThreshold.offsetFor(EffectId.PRECIPITATION)
         val intensity = 0.001f
-        val fallback = CandidateThreshold.fallbackIndexFor(intensity, 240, offset)
+        val fallback = CandidateThreshold.fallbackIndexFor(intensity, PaperRenderer.PRECIPITATION_POOL_SIZE, offset)
         assertTrue("a fallback exists at $intensity", fallback >= 0)
         assertFalse(CandidateThreshold.absentUpTo(fallback, intensity, offset, fallback))
         assertTrue(CandidateThreshold.isPresent(fallback, intensity * 0.5f, offset, fallback))

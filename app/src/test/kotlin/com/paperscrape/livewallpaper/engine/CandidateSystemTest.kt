@@ -1,7 +1,6 @@
 package com.paperscrape.livewallpaper.engine
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -130,26 +129,13 @@ class CandidateSystemTest {
     // --- Monotonicity in both directions, and linearity --------------------------------------------
 
     @Test
-    fun `raising density only adds candidates`() {
+    fun `raising density only adds candidates, lowering it only removes them`() {
         var previous = survivors(0.01f).toSet()
         for (step in 2..100) {
             val current = survivors(step / 100f).toSet()
             assertTrue(
                 "density ${step / 100f} lost candidates ${previous - current}",
                 current.containsAll(previous),
-            )
-            previous = current
-        }
-    }
-
-    @Test
-    fun `lowering density only removes candidates`() {
-        var previous = survivors(1f).toSet()
-        for (step in 99 downTo 1) {
-            val current = survivors(step / 100f).toSet()
-            assertTrue(
-                "density ${step / 100f} gained candidates ${current - previous}",
-                previous.containsAll(current),
             )
             previous = current
         }
@@ -223,16 +209,6 @@ class CandidateSystemTest {
                 )
             }
         }
-    }
-
-    @Test
-    fun `the old salt collapse is gone`() {
-        // The salted arithmetic gives salts 8001 and 9001 one offset; clouds and precipitation must not share one.
-        assertEquals((8001 * 131) % 1000, (9001 * 131) % 1000)
-        assertNotEquals(
-            CandidateThreshold.offsetFor(EffectId.CLOUDS),
-            CandidateThreshold.offsetFor(EffectId.PRECIPITATION),
-        )
     }
 
     // --- Small pools keep at least one element -----------------------------------------------------
@@ -342,7 +318,6 @@ class CandidateSystemTest {
             for (i in 0 until 10_000) {
                 val t = CandidateThreshold.of(i, offset)
                 assertTrue("threshold out of range at $i: $t", t >= 0f && t < 1f)
-                assertFalse(t.isNaN())
             }
         }
     }

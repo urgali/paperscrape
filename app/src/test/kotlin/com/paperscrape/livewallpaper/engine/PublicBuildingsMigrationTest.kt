@@ -14,12 +14,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * **The public buildings' colours of a payload written before v5.13** -- a saved theme, a theme file, a
+ * **The public buildings' colours of a payload without them** -- a saved theme, a theme file, a
  * backup's theme or archive: whoever had changed the shops' colours by hand finds them on the school and
- * the two stations too, and whoever had not gets the new pair of the theme the payload belongs to (decision
- * 62). The rule is
- * [publicsCarriedOver]; the theme is the one the payload carries, or the catalogue's for its id. The
- * live edit and the archives in the preference store are `PublicBuildingsPreferenceStoreTest`'s.
+ * the two stations too, and whoever had not gets the pair of the theme the payload belongs to (decision
+ * 62). The rule is [publicsCarriedOver], against the starting customization of the theme the payload carries, or
+ * of the catalogue's for its id. The live edit and the archives in the preference store are
+ * `PublicBuildingsPreferenceStoreTest`'s.
  */
 class PublicBuildingsMigrationTest {
 
@@ -39,15 +39,21 @@ class PublicBuildingsMigrationTest {
     fun `the rule - shops changed by hand are carried, shops left as they started give the theme's new pair`() {
         for (theme in ThemeCatalog.ALL) {
             val d = defaultCustomizationFor(theme.id)
-            assertEquals(colours(d.publics), colours(publicsCarriedOver(d.shops, theme)))
-            assertEquals(mine.toList(), colours(publicsCarriedOver(withMyShops(d).shops, theme)))
+            val start = defaultCustomizationFor(theme.id, theme)
+            assertEquals(colours(d.publics), colours(publicsCarriedOver(d.shops, start)))
+            assertEquals(mine.toList(), colours(publicsCarriedOver(withMyShops(d).shops, start)))
             // One automatic mode changed is a change too.
             val moded = d.shops.copy(autoMode2 = AutoColorMode.FROM_DAY)
-            assertEquals(moded, publicsCarriedOver(moded, theme))
+            assertEquals(moded, publicsCarriedOver(moded, start))
         }
-        // No theme to compare against: the shops', the look the school had.
+        // No theme to compare against: the shops', the look the school had; read so whole, also where their colours are
+        // the defaults' own.
         val d = defaultCustomizationFor("autumn")
-        assertEquals(d.shops, publicsCarriedOver(d.shops, null as SceneTheme?))
+        assertEquals(d.shops, publicsCarriedOver(d.shops, null))
+        val plain = SceneCustomization.DEFAULT.let { it.copy(shops = it.shops.copy(density = 0.5f)) }
+        val read = sceneCustomizationFromJson(writtenBy512(plain), null)
+        assertEquals(0.5f, read.shops.density, 0f)
+        assertEquals(read.shops, read.publics)
     }
 
     @Test

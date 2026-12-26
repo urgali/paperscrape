@@ -3,6 +3,7 @@ package com.paperscrape.livewallpaper.ui
 import com.paperscrape.livewallpaper.location.DeviceLocationKind
 
 import com.paperscrape.livewallpaper.engine.SceneCustomization
+import com.paperscrape.livewallpaper.engine.TestFiles
 import com.paperscrape.livewallpaper.prefs.WallpaperSettings
 import com.paperscrape.livewallpaper.weather.LiveWeatherStatus
 import org.junit.Assert.assertEquals
@@ -14,8 +15,8 @@ import org.junit.Test
 /**
  * The settings UI presents two pairs of mutually exclusive booleans as one choice each --
  * location source and seasonal palette -- while the store keeps the two booleans of each pair, and
- * these tests are what says so: every flag combination reads back as exactly one mode, every mode
- * writes back exactly the pair of flags a store holds for it, and both round-trip.
+ * these tests are what says so: every flag combination reads back as exactly one mode, and the pair
+ * of flags each mode's tap stores reads back as that mode.
  *
  * The ordinal assertions are not decoration. The segmented controls index their options by
  * `enum.ordinal` and read the tap back through `entries[index]`, so reordering either enum would
@@ -25,37 +26,15 @@ class SettingsUiModelTest {
 
     // -- Location -----------------------------------------------------------------------------
 
-    @Test
-    fun `no location flag set reads as off`() {
-        assertEquals(
-            LocationMode.OFF,
-            SettingsUiModel.locationMode(useDeviceLocation = false, useCustomLocation = false),
-        )
-    }
-
     /**
-     * An install from before v3.0 stored the device flag and nothing about *which* system it
-     * meant. It must read as Network, not GPS: the old single mode asked the network provider
-     * first and only reached for GPS if it was disabled, so Network is the behaviour -- and the
-     * permission -- those users already had.
+     * A store with the device flag and no positioning kind -- an install that never chose one --
+     * reads as Network, not GPS: the kind `WallpaperSettings` reads when none is stored.
      */
     @Test
     fun `a device flag with no stored kind reads as network, not GPS`() {
         assertEquals(
             LocationMode.NETWORK,
             SettingsUiModel.locationMode(useDeviceLocation = true, useCustomLocation = false),
-        )
-    }
-
-    @Test
-    fun `each device kind reads as its own mode`() {
-        assertEquals(
-            LocationMode.GPS,
-            SettingsUiModel.locationMode(true, false, DeviceLocationKind.GPS),
-        )
-        assertEquals(
-            LocationMode.NETWORK,
-            SettingsUiModel.locationMode(true, false, DeviceLocationKind.NETWORK),
         )
     }
 
@@ -71,18 +50,10 @@ class SettingsUiModelTest {
         )
     }
 
-    @Test
-    fun `custom flag reads as custom`() {
-        assertEquals(
-            LocationMode.CUSTOM,
-            SettingsUiModel.locationMode(useDeviceLocation = false, useCustomLocation = true),
-        )
-    }
-
     /**
      * A state the preferences layer never produces -- both setters clear the other flag -- but a
-     * reader still has to resolve it to something rather than throw. The device fix wins because
-     * it is the one the wallpaper service actually resolves coordinates from.
+     * reader still has to resolve it to something rather than throw. The device wins, as the
+     * store and a backup read such a pair ([com.paperscrape.livewallpaper.prefs.WallpaperSettings.keptCustomLocation], decision 162).
      */
     @Test
     fun `both location flags set resolve to a device mode rather than throwing`() {
@@ -92,20 +63,25 @@ class SettingsUiModelTest {
         )
     }
 
-    @Test
-    fun `location modes write the same flag pairs the two switches wrote`() {
-        assertEquals(false to false, SettingsUiModel.locationFlags(LocationMode.OFF))
-        assertEquals(true to false, SettingsUiModel.locationFlags(LocationMode.GPS))
-        assertEquals(true to false, SettingsUiModel.locationFlags(LocationMode.NETWORK))
-        assertEquals(false to true, SettingsUiModel.locationFlags(LocationMode.CUSTOM))
-    }
-
+    /**
+     * Each mode as its tap stores it -- `(useDeviceLocation, useCustomLocation)`, the pair `WallpaperPrefs.setLocationOff`,
+     * `setDeviceLocation` and `setUseCustomLocation` leave, with [SettingsUiModel.deviceKindFor]'s kind -- reads back as
+     * that mode; with the device flag off, whichever kind is stored.
+     */
     @Test
     fun `every location mode round-trips through its flags and kind`() {
-        for (mode in LocationMode.entries) {
-            val (device, custom) = SettingsUiModel.locationFlags(mode)
-            val kind = SettingsUiModel.deviceKindFor(mode) ?: DeviceLocationKind.NETWORK
-            assertEquals(mode, SettingsUiModel.locationMode(device, custom, kind))
+        val stored = mapOf(
+            LocationMode.OFF to (false to false),
+            LocationMode.GPS to (true to false),
+            LocationMode.NETWORK to (true to false),
+            LocationMode.CUSTOM to (false to true),
+        )
+        assertEquals(LocationMode.entries.toSet(), stored.keys)
+        for ((mode, flags) in stored) {
+            val kinds = SettingsUiModel.deviceKindFor(mode)?.let { listOf(it) } ?: DeviceLocationKind.entries
+            for (kind in kinds) {
+                assertEquals("$mode $kind", mode, SettingsUiModel.locationMode(flags.first, flags.second, kind))
+            }
         }
     }
 
@@ -135,30 +111,6 @@ class SettingsUiModelTest {
     // -- Seasonal palette ---------------------------------------------------------------------
 
     @Test
-    fun `no palette flag set reads as none`() {
-        assertEquals(
-            SeasonalPalette.NONE,
-            SettingsUiModel.seasonalPalette(fallColorsEnabled = false, winterColorsEnabled = false),
-        )
-    }
-
-    @Test
-    fun `fall flag reads as autumn`() {
-        assertEquals(
-            SeasonalPalette.AUTUMN,
-            SettingsUiModel.seasonalPalette(fallColorsEnabled = true, winterColorsEnabled = false),
-        )
-    }
-
-    @Test
-    fun `winter flag reads as winter`() {
-        assertEquals(
-            SeasonalPalette.WINTER,
-            SettingsUiModel.seasonalPalette(fallColorsEnabled = false, winterColorsEnabled = true),
-        )
-    }
-
-    @Test
     fun `both palette flags set resolve to winter rather than throwing`() {
         assertEquals(
             SeasonalPalette.WINTER,
@@ -166,18 +118,20 @@ class SettingsUiModelTest {
         )
     }
 
-    @Test
-    fun `palettes write the same flag pairs the two switches wrote`() {
-        assertEquals(false to false, SettingsUiModel.seasonalPaletteFlags(SeasonalPalette.NONE))
-        assertEquals(true to false, SettingsUiModel.seasonalPaletteFlags(SeasonalPalette.AUTUMN))
-        assertEquals(false to true, SettingsUiModel.seasonalPaletteFlags(SeasonalPalette.WINTER))
-    }
-
+    /**
+     * Each palette as its tap stores it -- `(fallColorsEnabled, winterColorsEnabled)`, the pair
+     * `WallpaperPrefs.setFallColorsEnabled` and `setWinterColorsEnabled` leave -- reads back as that palette.
+     */
     @Test
     fun `every palette round-trips through its flags`() {
-        for (palette in SeasonalPalette.entries) {
-            val (fall, winter) = SettingsUiModel.seasonalPaletteFlags(palette)
-            assertEquals(palette, SettingsUiModel.seasonalPalette(fall, winter))
+        val stored = mapOf(
+            SeasonalPalette.NONE to (false to false),
+            SeasonalPalette.AUTUMN to (true to false),
+            SeasonalPalette.WINTER to (false to true),
+        )
+        assertEquals(SeasonalPalette.entries.toSet(), stored.keys)
+        for ((palette, flags) in stored) {
+            assertEquals("$palette", palette, SettingsUiModel.seasonalPalette(flags.first, flags.second))
         }
     }
 
@@ -218,7 +172,7 @@ class SettingsUiModelTest {
      * **No dead end.** The switch does not show the stored flag: it shows on only while real
      * weather can drive the scene now, so the stored "on" behind a switch drawn off is not
      * something the user can reach directly -- and that is safe only because nothing locks anything
-     * while it is drawn off: World & scene's clouds are read-only only while `drivingTheScene`. So:
+     * while it is drawn off: the pages hide their controls only while it reads on (`ForecastWeatherControlsTest`). So:
      * drawn on, a tap turns it off; drawn off, nothing is driving the scene. Every combination.
      */
     @Test
@@ -230,7 +184,7 @@ class SettingsUiModelTest {
                 if (state.shownOn) {
                     assertEquals(label, LiveWeatherTap.TURN_OFF, SettingsUiModel.liveWeatherTap(state))
                 } else {
-                    assertFalse("$label: drawn off but locking World & scene", state.drivingTheScene)
+                    assertFalse("$label: drawn off, and a forecast drives the scene", state.drivingTheScene)
                     assertNotEquals("$label: drawn off, and the tap would turn it off", LiveWeatherTap.TURN_OFF, SettingsUiModel.liveWeatherTap(state))
                 }
             }
@@ -240,8 +194,7 @@ class SettingsUiModelTest {
     fun `case A - location switched off with Live Weather on`() {
         val state = liveWeather(enabled = true, mode = LocationMode.OFF, status = LiveWeatherStatus.NO_LOCATION)
 
-        assertFalse("nothing to fetch for", state.canBeTurnedOn)
-        assertFalse("so the switch reads off", state.shownOn)
+        assertFalse("nothing to fetch for, so the switch reads off", state.shownOn)
         assertEquals(LiveWeatherBlocker.NO_LOCATION, state.blocker)
         assertEquals("and its tap goes to the location", LiveWeatherTap.SHOW_LOCATION, SettingsUiModel.liveWeatherTap(state))
         assertFalse("and the scene is on the theme's own weather", state.drivingTheScene)
@@ -253,8 +206,7 @@ class SettingsUiModelTest {
         // screen in front of it: it has not been on screen since to say otherwise.
         val state = liveWeather(enabled = true, followRealTime = false, status = LiveWeatherStatus.OK)
 
-        assertFalse(state.canBeTurnedOn)
-        assertFalse("the switch read on over a fixed hour until v5.10C", state.shownOn)
+        assertFalse("a fixed hour has no now to fetch for, so the switch reads off", state.shownOn)
         assertEquals(LiveWeatherBlocker.FIXED_HOUR, state.blocker)
         assertEquals(LiveWeatherTap.FOLLOW_REAL_TIME, SettingsUiModel.liveWeatherTap(state))
         assertFalse("an old OK must not lock World & scene", state.drivingTheScene)
@@ -391,16 +343,7 @@ class SettingsUiModelTest {
     @Test
     fun `no screen prints the fixed every-day line any more`() {
         for (screen in listOf("SettingsScreen.kt", "ThemeGalleryScreen.kt")) {
-            var dir: java.io.File? = java.io.File(".").absoluteFile
-            var code: String? = null
-            while (dir != null && code == null) {
-                for (prefix in listOf("", "app/")) {
-                    val f = java.io.File(dir, "${prefix}src/main/kotlin/com/paperscrape/livewallpaper/ui/$screen")
-                    if (f.isFile) code = f.readText()
-                }
-                dir = dir.parentFile
-            }
-            requireNotNull(code) { "could not locate $screen" }
+            val code = TestFiles.locate("src/main/kotlin/com/paperscrape/livewallpaper/ui/$screen").readText()
             assertFalse(screen, code.contains("\"The calendar picks a theme for every day of the year"))
             assertTrue(screen, code.contains("SettingsUiModel.autoThemeLine(settings.seasonalCalendar"))
         }

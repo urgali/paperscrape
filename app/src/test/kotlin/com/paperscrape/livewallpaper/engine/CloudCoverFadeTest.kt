@@ -233,8 +233,8 @@ class CloudCoverFadeTest {
     /**
      * **And the renderer asks it once a frame, before anything is drawn, and draws no drop from a cloudless sky**: the
      * frame's weather predicates set `cloudlessSkyNow` from [LiveWeatherSceneRules.cloudlessSky] with the clouds still
-     * showing, `drawPrecipitation` returns on it, and the umbrellas, the waves and the storm read it. Read off the sources,
-     * whole lines with the comments taken off.
+     * showing, `drawPrecipitation` returns on it, the umbrellas and the waves read it, and the storm the waves and the
+     * lightning read is set from it. Read off the sources, whole lines with the comments taken off.
      */
     @Test
     fun theRendererDrawsNothingFallingFromACloudlessSky() {
@@ -247,7 +247,7 @@ class CloudCoverFadeTest {
         )
         assertTrue(renderer.contains("if (cloudlessSkyNow) {"))
         assertEquals(1, renderer.count { it.startsWith("stormActiveNow = !cloudlessSkyNow && LiveWeatherSceneRules.stormActive(") })
-        assertEquals(1, renderer.count { it.startsWith("val stormActive = !cloudlessSkyNow && LiveWeatherSceneRules.stormActive(") })
+        assertEquals(listOf("updateLightning(deltaSeconds, stormActiveNow)"), renderer.filter { it.startsWith("updateLightning(") })
         assertTrue(mainSources().none { f -> codeLines(f.readText()).any { "rainEverywhere" in it || "RAIN_EVERYWHERE" in it } })
     }
 

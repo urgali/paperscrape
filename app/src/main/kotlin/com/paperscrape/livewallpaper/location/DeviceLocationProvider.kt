@@ -33,7 +33,16 @@ data class DeviceLocationFix(val latitude: Double, val longitude: Double)
  * (`WallpaperPrefs.setResolvedGpsLocation`). Negative only for a cached position "from the future" (a clock moved
  * back): the saving takes that as just taken.
  */
-data class DeviceFixAnswer(val fix: DeviceLocationFix?, val consulted: Boolean, val ageMillis: Long = 0L)
+data class DeviceFixAnswer(val fix: DeviceLocationFix?, val consulted: Boolean, val ageMillis: Long = 0L) {
+    companion object {
+        /**
+         * Whether the position saved, taken at [savedAtMillis] on the wall clock (0 when nothing says), is more recent than an
+         * answer [answerAgeMillis] old at [nowMillis]. A saved moment still to come (the clock moved back) says nothing.
+         */
+        fun savedIsNewer(savedAtMillis: Long, answerAgeMillis: Long, nowMillis: Long): Boolean =
+            savedAtMillis > 0L && nowMillis - savedAtMillis in 0 until answerAgeMillis
+    }
+}
 
 /** A position the phone already holds and how old it is, in ms ([DeviceLocationProvider.heldFix]). */
 data class HeldFix(val fix: DeviceLocationFix, val ageMillis: Long)
@@ -69,19 +78,20 @@ data class HeldFix(val fix: DeviceLocationFix, val ageMillis: Long)
  */
 class DeviceLocationProvider(private val context: Context) {
 
+    private fun granted(permission: String): Boolean =
+        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+
     /**
      * Whether a permission that serves [kind] has been granted: the precise location for GPS, either
      * for Network ([DeviceLocationAccess.of]'s rule: the network provider answers to the
-     * precise permission too, and the screen calls that working).
+     * precise permission too, and the screen calls that working). Written out here rather than
+     * through [DeviceLocationAccess.of], which takes both permissions already read, so that a
+     * permission is checked only while the answer still depends on it.
      */
-    fun hasPermission(kind: DeviceLocationKind): Boolean {
-        fun granted(permission: String) =
-            ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
-        return when (kind) {
-            DeviceLocationKind.GPS -> granted(Manifest.permission.ACCESS_FINE_LOCATION)
-            DeviceLocationKind.NETWORK ->
-                granted(Manifest.permission.ACCESS_COARSE_LOCATION) || granted(Manifest.permission.ACCESS_FINE_LOCATION)
-        }
+    private fun hasPermission(kind: DeviceLocationKind): Boolean = when (kind) {
+        DeviceLocationKind.GPS -> granted(Manifest.permission.ACCESS_FINE_LOCATION)
+        DeviceLocationKind.NETWORK ->
+            granted(Manifest.permission.ACCESS_COARSE_LOCATION) || granted(Manifest.permission.ACCESS_FINE_LOCATION)
     }
 
     /**
@@ -90,8 +100,6 @@ class DeviceLocationProvider(private val context: Context) {
      * so the wallpaper reads it on every pass and the settings screen every time it comes back.
      */
     fun access(kind: DeviceLocationKind): DeviceLocationAccess {
-        fun granted(permission: String) =
-            ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
         val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
         val locationOn = manager != null &&
             runCatching { LocationManagerCompat.isLocationEnabled(manager) }.getOrDefault(false)
@@ -220,7 +228,7 @@ class DeviceLocationProvider(private val context: Context) {
     /**
      * A single position, by whichever API this Android version offers.
      *
-     * API 30 gave [LocationManager.getCurrentLocation] exactly this shape -- one fix, a
+     * From API 30, [LocationManager.getCurrentLocation] has exactly this shape -- one fix, a
      * cancellation signal, done. Below that (the project's `minSdk` is 26) the same thing has to be
      * built out of an update subscription that removes itself, which is why the listener is
      * unregistered from three places: the fix, the timeout, and cancellation.
@@ -235,8 +243,24 @@ class DeviceLocationProvider(private val context: Context) {
     ): HeldFix? = suspendCancellableCoroutine { continuation ->
         val handler = Handler(Looper.getMainLooper())
         val settled = AtomicBoolean(false)
+        // The timeout is taken back with the answer, or it would hold the listener and the coroutine to its end.
+        var giveUp: Runnable? = null
         fun settle(fix: HeldFix?) {
+            giveUp?.let(handler::removeCallbacks)
             if (settled.compareAndSet(false, true) && continuation.isActive) continuation.resume(fix)
+        }
+        // Called once the request is made, so a coroutine cancelled meanwhile still stops it.
+        fun giveUpAfterTimeout(stop: () -> Unit) {
+            val timeout = Runnable {
+                stop()
+                settle(null)
+            }
+            giveUp = timeout
+            if (!settled.get()) handler.postDelayed(timeout, timeoutMillis)
+            continuation.invokeOnCancellation {
+                handler.removeCallbacks(timeout)
+                stop()
+            }
         }
 
         try {
@@ -246,11 +270,7 @@ class DeviceLocationProvider(private val context: Context) {
                 manager.getCurrentLocation(kind.providerName, signal, executor) { location ->
                     settle(location?.toLiveFix())
                 }
-                handler.postDelayed({
-                    signal.cancel()
-                    settle(null)
-                }, timeoutMillis)
-                continuation.invokeOnCancellation { signal.cancel() }
+                giveUpAfterTimeout { signal.cancel() }
             } else {
                 lateinit var listener: LocationListener
                 listener = oneFixListener { location ->
@@ -258,11 +278,7 @@ class DeviceLocationProvider(private val context: Context) {
                     settle(location.toLiveFix())
                 }
                 manager.requestLocationUpdates(kind.providerName, 0L, 0f, listener, Looper.getMainLooper())
-                handler.postDelayed({
-                    manager.safeRemove(listener)
-                    settle(null)
-                }, timeoutMillis)
-                continuation.invokeOnCancellation { manager.safeRemove(listener) }
+                giveUpAfterTimeout { manager.safeRemove(listener) }
             }
         } catch (_: SecurityException) {
             // Permission revoked between the check and the call.

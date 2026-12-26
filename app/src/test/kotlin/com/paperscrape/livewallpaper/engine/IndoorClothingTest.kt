@@ -23,8 +23,7 @@ import org.junit.Test
  * column must all go through one function, and a window must not be one of them. A coupling between
  * call sites is what the source states and what a unit test on any one of them cannot see -- the
  * same reasoning `SkyscraperWindowTest` and `InternetInventoryTest` are built on, and the same
- * reasoning `tools/assets`' `validate` uses for blit call sites. The `Exposure` enum is asserted
- * absent: indoors is not a column that exists.
+ * reasoning `tools/assets`' `validate` uses for blit call sites.
  */
 class IndoorClothingTest {
 
@@ -73,20 +72,6 @@ class IndoorClothingTest {
                 body.contains("outdoorSeasonIndex()"),
             )
         }
-    }
-
-    @Test
-    fun `there is exactly one place that turns the season into a column`() {
-        assertEquals(
-            "outdoorSeasonIndex must be declared once and only once",
-            1,
-            Regex("""private fun outdoorSeasonIndex\(""").findAll(source).count(),
-        )
-        assertEquals(
-            "and the Exposure enum must be gone: indoors is no longer a column that exists",
-            0,
-            Regex("""Exposure\.(INDOORS|OUTDOORS)""").findAll(source).count(),
-        )
     }
 
     /** The text of one function, from its declaration to the next one at the same indent. */

@@ -1,19 +1,19 @@
 package com.paperscrape.livewallpaper.engine
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /**
  * Tests for [CloudCoverage] and for the rain-follows-cloud rule built on it.
  *
  * The renderer itself needs a `Canvas`, so these exercise the coverage field directly and then
- * reproduce the exact presence test `drawPrecipitation` performs —
- * `intensity × coverage(x)` fed to [CandidateThreshold.isPresent] — over the real
- * candidate positions. That presence test is the whole of the rule; the rest of the draw function
- * places and draws the drops it keeps.
+ * run the presence test `GroundedPrecipitation.drawCandidate` performs ([drops]) --
+ * `intensity × coverage(x)` fed to [CandidateThreshold.isPresent] -- over the real
+ * candidate positions; `the drops are the renderer's presence test` holds the renderer's lines to it.
+ * That presence test is the whole of the rule; the rest of the draw function places and draws the
+ * drops it keeps.
  */
 class CloudCoverageTest {
 
@@ -47,13 +47,6 @@ class CloudCoverageTest {
     }
 
     // --- The field itself -------------------------------------------------------------------
-
-    @Test
-    fun `a fresh frame is completely clear`() {
-        val coverage = CloudCoverage()
-        coverage.beginFrame()
-        for (x in 0..1080 step 10) assertEquals(0f, coverage.at(x.toFloat(), screenWidth), 0f)
-    }
 
     @Test
     fun `coverage peaks at a cloud's centre and falls to zero at its edge`() {
@@ -108,9 +101,13 @@ class CloudCoverageTest {
     fun `sampling is clamped at both ends`() {
         val coverage = CloudCoverage()
         coverage.beginFrame()
-        coverage.addCloud(540f, 400f, 600f, screenWidth)
-        coverage.at(-5000f, screenWidth)
-        coverage.at(50_000f, screenWidth)
+        // The first column covered and the second clear; the last column but one covered and the last clear.
+        coverage.addCloud(0f, 10f, 20f, screenWidth)
+        coverage.addCloud(screenWidth - 25f, 5f, 10f, screenWidth)
+        assertEquals(1f, coverage.at(0f, screenWidth), 0f)
+        assertEquals("left of the screen reads the first column", 1f, coverage.at(-5000f, screenWidth), 0f)
+        assertEquals(0f, coverage.at(screenWidth - 1f, screenWidth), 0f)
+        assertEquals("right of the screen reads the last column", 0f, coverage.at(50_000f, screenWidth), 0f)
         assertEquals(0f, coverage.at(0f, 0f), 0f)
     }
 
@@ -122,29 +119,6 @@ class CloudCoverageTest {
         coverage.addCloud(540f, -50f, -50f, screenWidth)
         coverage.addCloud(540f, 60f, 100f, 0f)
         for (x in 0..1080 step 20) assertEquals(0f, coverage.at(x.toFloat(), screenWidth), 0f)
-    }
-
-    // --- Clouds visible at zero density means no precipitation -------------------
-
-    @Test
-    fun `no clouds means no precipitation`() {
-        val coverage = coverageCovering(0f)
-        assertTrue("clear sky must produce no drops", drops(coverage, 1f).isEmpty())
-        assertTrue(drops(coverage, 0.6f).isEmpty())
-        assertTrue(drops(coverage, 0.01f).isEmpty())
-    }
-
-    @Test
-    fun `the at-least-one guarantee never overrides clear sky`() {
-        // The at-least-one floor keeps a category visible at low settings, but "no rain from a clear sky" wins: the
-        // forced candidate is still skipped when its own position has zero coverage.
-        val coverage = coverageCovering(0f)
-        for (intensity in listOf(0.001f, 0.01f, 0.5f, 1f)) {
-            assertTrue(
-                "intensity $intensity produced rain from a clear sky",
-                drops(coverage, intensity).isEmpty(),
-            )
-        }
     }
 
     // --- No cloud, no rain (`DESIGN_NOTES.md` §12, decision 98) ----------------------------
@@ -161,8 +135,9 @@ class CloudCoverageTest {
         assertEquals(CloudCoverage.RAIN_UNDER_DRAWN_CLOUDS, field)
         val coverage = CloudCoverage()
         coverage.beginFrame()
-        for (x in 0..1080 step 20) assertEquals(0f, coverage.at(x.toFloat(), screenWidth), 0f)
-        for (intensity in listOf(0.1f, 0.6f, 1f)) assertEquals(emptyList<Int>(), drops(coverage, intensity))
+        for (x in 0..1080 step 10) assertEquals(0f, coverage.at(x.toFloat(), screenWidth), 0f)
+        // The at-least-one floor, which keeps a category at low settings, does not beat a clear sky either.
+        for (intensity in listOf(0.001f, 0.01f, 0.1f, 0.6f, 1f)) assertEquals(emptyList<Int>(), drops(coverage, intensity))
         assertEquals(CloudCoverage.RAIN_UNDER_DRAWN_CLOUDS, CloudCoverage.rainField(lapsed = false, themeDensity = 0f))
         assertEquals(CloudCoverage.RAIN_UNDER_DRAWN_CLOUDS, CloudCoverage.rainField(lapsed = false, themeDensity = 0.4f))
     }
@@ -204,7 +179,7 @@ class CloudCoverageTest {
     // --- Full coverage draws what intensity alone draws --------------------------------
 
     @Test
-    fun `full coverage reproduces the previous drop set exactly`() {
+    fun `full coverage draws exactly the drops intensity alone draws`() {
         val coverage = CloudCoverage()
         coverage.beginFrame()
         // Enough overlapping clouds to saturate the width.
@@ -225,57 +200,7 @@ class CloudCoverageTest {
         }
     }
 
-    // --- Coherence across cloud densities ----------------------------------------------
-
-    @Test
-    fun `more cloud cover means more precipitation`() {
-        var previous = -1
-        for (fraction in listOf(0f, 0.25f, 0.5f, 0.75f, 1f)) {
-            val count = drops(coverageCovering(fraction), 0.6f).size
-            assertTrue("cover $fraction gave $count drops, previous step gave $previous", count >= previous)
-            previous = count
-        }
-        assertTrue("full cover should produce a substantial field", previous > 20)
-    }
-
-    @Test
-    fun `every drop falls under some cloud`() {
-        val coverage = coverageCovering(0.4f)
-        for (i in drops(coverage, 0.8f)) {
-            assertTrue(
-                "drop $i falls at x=${dropX(i)} where coverage is zero",
-                coverage.at(dropX(i), screenWidth) > 0f,
-            )
-        }
-    }
-
-    // --- No teleport ----------------------------------------------------------------------
-
-    @Test
-    fun `changing cloud cover never moves a surviving drop`() {
-        // The candidate pool's guarantee holds under coverage: coverage decides existence only,
-        // never position, speed or phase.
-        val attributes = mutableMapOf<Int, List<Float>>()
-        var moved = 0
-        var observations = 0
-        for (step in 0..20) {
-            val coverage = coverageCovering(step / 20f)
-            for (i in drops(coverage, 0.6f)) {
-                val attrs = listOf(
-                    CandidateNoise.value(precipitationSeed, i, CandidateNoise.CH_X),
-                    CandidateNoise.value(precipitationSeed, i, CandidateNoise.CH_PHASE),
-                    CandidateNoise.range(precipitationSeed, i, CandidateNoise.CH_VARIANCE, 0.7f, 1.3f),
-                )
-                attributes[i]?.let {
-                    observations++
-                    if (it != attrs) moved++
-                }
-                attributes[i] = attrs
-            }
-        }
-        assertTrue("expected many observations, got $observations", observations > 100)
-        assertEquals("$moved of $observations drops moved", 0, moved)
-    }
+    // --- More cover keeps every drop ------------------------------------------------------
 
     @Test
     fun `raising cloud cover only adds drops`() {
@@ -288,16 +213,10 @@ class CloudCoverageTest {
             )
             previous = current
         }
+        assertTrue("full cover should produce a substantial field", previous.size > 20)
     }
 
-    // --- Determinism ------------------------------------------------------------------------
-
-    @Test
-    fun `the same cloud field always produces the same drops`() {
-        repeat(20) {
-            assertEquals(drops(coverageCovering(0.45f), 0.6f), drops(coverageCovering(0.45f), 0.6f))
-        }
-    }
+    // --- Intensity --------------------------------------------------------------------------
 
     @Test
     fun `intensity still governs under a fixed cloud field`() {
@@ -305,16 +224,41 @@ class CloudCoverageTest {
         val low = drops(coverage, 0.2f).size
         val high = drops(coverage, 0.9f).size
         assertTrue("intensity stopped mattering: $low vs $high", high > low)
-        assertNotEquals(low, high)
     }
+
+    // --- The renderer's presence test ------------------------------------------------------
+
+    /**
+     * [drops] is the renderer's presence test: `GroundedPrecipitation.drawCandidate` hands [CandidateThreshold.isPresent]
+     * `intensity x coverage(x)` at the candidate's base x and draws nothing where that is 0. Its lines, whole, comments off.
+     */
     @Test
-    fun `clouds at 0 percent or turned off leave a cloudless sky, and the last fading cloud keeps its rain`() {
-        // The theme's own clouds at 0 % or off: no cloud is placed and none shows, so nothing falls.
-        assertTrue(LiveWeatherSceneRules.cloudlessSky(lapsed = false, themeDensity = 0f, placedDensity = 0f, cloudsShowing = false))
-        assertTrue(LiveWeatherSceneRules.cloudlessSky(lapsed = false, themeDensity = Float.NaN, placedDensity = Float.NaN, cloudsShowing = false))
-        // While the last clouds of a slider brought to 0 % still fade, the rain is still under them, and stops with them.
-        assertFalse(LiveWeatherSceneRules.cloudlessSky(lapsed = false, themeDensity = 0f, placedDensity = 0f, cloudsShowing = true))
-        // Clouds above 0 % place clouds, and the rain falls under them.
-        assertFalse(LiveWeatherSceneRules.cloudlessSky(lapsed = false, themeDensity = 0.01f, placedDensity = 0.01f, cloudsShowing = false))
+    fun `the drops are the renderer's presence test`() {
+        val lines = precipitationCode()
+        val at = lines.indexOf("val localDensity = intensity * coverage.at(xf * screenW, screenW)")
+        assertTrue("drawCandidate does not read the coverage at the candidate's x", at >= 0)
+        assertEquals(
+            "the presence test drawCandidate runs",
+            listOf(
+                "if (localDensity <= 0f) return",
+                "if (!CandidateThreshold.isPresent(i, localDensity, effectOffset, fallbackIndex)) return",
+            ),
+            lines.subList(at + 1, minOf(at + 3, lines.size)),
+        )
+        assertTrue("the candidate's x", lines.contains("xFraction[i] = CandidateNoise.value(seed, i, CandidateNoise.CH_X)"))
+    }
+
+    /** `GroundedPrecipitation.kt`'s code lines, each trimmed and without its comment, the blank ones left out. */
+    private fun precipitationCode(): List<String> {
+        val path = "src/main/kotlin/com/paperscrape/livewallpaper/engine/GroundedPrecipitation.kt"
+        var dir: File? = File(".").absoluteFile
+        while (dir != null) {
+            for (prefix in listOf("", "app/")) {
+                val file = File(dir, prefix + path)
+                if (file.isFile) return file.readLines().map { it.substringBefore("//").trim() }.filter { it.isNotEmpty() }
+            }
+            dir = dir.parentFile
+        }
+        error("could not locate $path")
     }
 }

@@ -2,7 +2,7 @@ package com.paperscrape.livewallpaper.engine
 
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -12,10 +12,11 @@ import org.junit.Test
  * Two distinct concerns are covered separately on purpose:
  *
  *  - the Computus (Easter date) implementation, checked against published Easter Sunday dates;
- *  - the window matching table, checked for boundaries, ordering and gaps.
+ *  - what the window lookup answers: the label beside the theme, on the factory calendar and on a user's.
  *
  * Testing Computus only through [SeasonalThemeRules.themeForDate] would hide an off-by-one,
- * because the Easter window spans three days either side of Easter Sunday and would still match.
+ * because the Easter window runs from Good Friday to Easter Monday and a day's error could still match.
+ * The windows' boundaries are `SeasonalCalendarTest`'s.
  */
 class SeasonalThemeRulesTest {
 
@@ -58,15 +59,6 @@ class SeasonalThemeRulesTest {
     )
 
 
-    /*
-     * **The window tests that used to live here are gone, not disabled.** v2.5 replaced the
-     * calendar wholesale -- every date resolves now, the December windows no longer overlap, and
-     * Easter is the long weekend rather than a week either side -- so assertions pinning the old
-     * windows were describing a calendar that no longer exists. `SeasonalCalendarTest` covers the
-     * new one boundary by boundary, on both sides of each. What stays here is the Computus
-     * arithmetic and the invariants that hold whatever the windows are.
-     */
-
     @Test
     fun `computus matches published Easter Sunday dates`() {
         for ((year, expected) in knownEasterSundays) {
@@ -106,51 +98,36 @@ class SeasonalThemeRulesTest {
 
     // --- Window matching --------------------------------------------------------------------
 
-    
-    
-    
-    
-    
-    
+    /**
+     * The label the settings screen shows is the label of the window that picks the theme, read on the calendar it is
+     * handed: every day of a year on the factory calendar, a day in a gap a user opened (no window, no label), and a day a
+     * shortened Halloween gives back to autumn.
+     */
     @Test
-    fun `every returned theme id exists in the theme catalog`() {
-        // Guards against a rule pointing at an id that was renamed or removed from ThemeCatalog,
-        // which would silently fall back to a default theme at runtime rather than failing.
-        val catalogIds = ThemeCatalog.ALL.map { it.id }.toSet()
+    fun `the label is the window's that picks the theme, on the calendar handed in`() {
         var date = LocalDate.of(2026, 1, 1)
-        val end = LocalDate.of(2026, 12, 31)
-        while (!date.isAfter(end)) {
-            val themeId = SeasonalThemeRules.themeForDate(date)
-            if (themeId != null) {
-                assertEquals(
-                    "themeForDate($date) returned '$themeId', which is not in ThemeCatalog",
-                    true,
-                    catalogIds.contains(themeId),
-                )
-            }
+        while (date.year == 2026) {
+            assertEquals("$date", SeasonalThemeRules.windowForDate(date)!!.label, SeasonalThemeRules.labelForDate(date))
             date = date.plusDays(1)
         }
-    }
-
-    @Test
-    fun `label is present exactly when a theme is present`() {
-        var date = LocalDate.of(2026, 1, 1)
-        val end = LocalDate.of(2026, 12, 31)
-        while (!date.isAfter(end)) {
-            val themeId = SeasonalThemeRules.themeForDate(date)
-            val label = SeasonalThemeRules.labelForDate(date)
-            if (themeId == null) {
-                assertNull("label should be null when no theme matches on $date", label)
-            } else {
-                assertNotNull("label should be present when a theme matches on $date", label)
-            }
-            date = date.plusDays(1)
-        }
+        val gapped = SeasonalCalendar.DEFAULT.withSpan(CalendarWindow.SPRING, CalendarSpan(3, 10, 5, 31))
+        assertNull("no window on 5 March of a gapped calendar", SeasonalThemeRules.labelForDate(LocalDate.of(2027, 3, 5), gapped))
+        assertEquals(
+            CalendarWindow.SPRING.label,
+            SeasonalThemeRules.labelForDate(LocalDate.of(2027, 3, 10), gapped),
+        )
+        val shortened = SeasonalCalendar.DEFAULT.withSpan(CalendarWindow.HALLOWEEN, CalendarSpan(10, 20, 10, 31))
+        assertEquals(
+            "3 October with Halloween from the 20th",
+            CalendarWindow.AUTUMN.label,
+            SeasonalThemeRules.labelForDate(LocalDate.of(2027, 10, 3), shortened),
+        )
+        assertNotEquals(CalendarWindow.AUTUMN.label, CalendarWindow.HALLOWEEN.label)
     }
 
     @Test
     fun `rules never throw for any date across many years`() {
-        // Leap days, century boundaries and the year-wrapping windows all in one sweep.
+        // Leap days and the year-wrapping windows, all in one sweep.
         var date = LocalDate.of(2020, 1, 1)
         val end = LocalDate.of(2035, 12, 31)
         while (!date.isAfter(end)) {

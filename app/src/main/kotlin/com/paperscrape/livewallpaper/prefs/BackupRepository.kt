@@ -29,7 +29,7 @@ import kotlinx.coroutines.withContext
  * ### The staging only holds if nothing can interrupt it
  *
  * Steps 3 and 4 run inside `NonCancellable`. The caller's scope is the settings screen's
- * composition, so without it a rotation or a back press between the two writes would produce
+ * composition, so without it a back press, or the system taking the Activity back, between the two writes would produce
  * exactly the half-old, half-new state the staging exists to prevent, *and* skip the rollback. See
  * the comment at the call site; the format, the ordering and the number of stores do not depend
  * on it.
@@ -61,11 +61,11 @@ class BackupRepository(
         data class Applied(val backup: AppBackup) : ImportResult
         data class Refused(val error: BackupImportError) : ImportResult
 
-        /** A write failed and the previous state was put back. Nothing changed. */
-        data class RolledBack(val cause: Throwable) : ImportResult
+        /** A write failed, the first (nothing had been written) or a later one, and the previous state was put back. Nothing changed. */
+        data object RolledBack : ImportResult
 
         /** The rollback itself failed. The app is in a state the user must be told about. */
-        data class Broken(val cause: Throwable, val rollbackCause: Throwable) : ImportResult
+        data object Broken : ImportResult
     }
 
     /**
@@ -93,53 +93,48 @@ class BackupRepository(
         // them, and the only states worth being in are "both old" and "both new".
         //
         // The failure this closes is not a crash. `import` is called from the settings screen's
-        // `rememberCoroutineScope`, which the composition cancels when it goes away -- a rotation,
-        // a back press, the system reclaiming the Activity. Without this, a cancellation landing
+        // `rememberCoroutineScope`, which the composition cancels when it goes away -- a
+        // back press, the system reclaiming the Activity. Without this, a cancellation landing
         // between the two `replaceAll`s would leave the preferences new and the saved themes old,
         // and then make it worse: the `catch` below would catch the `CancellationException`, the
         // rollback would suspend on an already-cancelled job and throw again immediately, and the
         // result would be `Broken` -- reported to a UI that no longer exists. The window is
         // milliseconds wide and needs no crash to reach.
         //
-        // `NonCancellable` is all this needs. No journal, no write-ahead log, no third store: the
-        // pair is short, bounded and already ordered, and what it needs is only the guarantee
-        // that nothing can interrupt it half way.
         // **And a kill is not a cancellation.** `NonCancellable` above stops the coroutine being
         // interrupted; it cannot stop the process being killed, and between the two writes the
         // preferences would be new while the saved themes are still old.
         //
-        // The two stores have no transaction between them and are not going to get one. What each
-        // store *does* guarantee is that its own write is atomic, and that is enough to make the
-        // pair recoverable: the second store's whole payload rides inside the first store's atomic
-        // edit, is applied, and is then cleared. Whatever instant the process dies in, the next
-        // start finds either nothing pending or exactly the bytes the second store was owed, and
-        // re-applying them is the same write.
-        //
-        // This is deliberately not a journal. There is no sequence to replay, no ordering to
-        // reconstruct and nothing to undo: the pending document *is* the whole of the remaining
-        // work, and [finishPendingImport] is one call: write it, then clear it (`ImportStaging.finish`).
+        // [ImportStaging] closes that one: the second store's payload rides in the first store's edit, and
+        // [finishPendingImport] writes it at the next start.
         //
         // The phone's saved themes this build cannot read stay ([AppBackup.themesWrittenOver]): nothing can choose
         // them away, and the store keeps the only copy.
         val pendingJson = backup.themesWrittenOver(undo.customThemeData).toJsonString()
         return withContext(NonCancellable) {
+            var begun = false
             try {
                 ImportStaging.apply(
                     payload = pendingJson,
-                    stagePrefs = { prefs.replaceAllStagingThemes(backup.settings, backup.themeCustomizations, it) },
+                    stagePrefs = {
+                        prefs.replaceAllStagingThemes(backup.settings, backup.themeCustomizations, it)
+                        begun = true
+                    },
                     writeThemes = { store.replaceAllJson(it) },
                     clearPending = { prefs.clearPendingImportThemes() },
                 )
-            } catch (failure: Throwable) {
+            } catch (_: Throwable) {
+                // The first write is one file replaced whole or not at all: failed, there is nothing to put back.
+                if (!begun) return@withContext ImportResult.RolledBack
                 return@withContext try {
                     prefs.replaceAll(undo.settings, undo.themeCustomizations)
                     store.replaceAll(undo.customThemeData)
                     // `replaceAll` with no pending document clears the key in the same atomic edit,
                     // so a rollback cannot leave a completion step pointing at the import that was
                     // just undone.
-                    ImportResult.RolledBack(failure)
-                } catch (rollbackFailure: Throwable) {
-                    ImportResult.Broken(failure, rollbackFailure)
+                    ImportResult.RolledBack
+                } catch (_: Throwable) {
+                    ImportResult.Broken
                 }
             }
             ImportResult.Applied(backup)

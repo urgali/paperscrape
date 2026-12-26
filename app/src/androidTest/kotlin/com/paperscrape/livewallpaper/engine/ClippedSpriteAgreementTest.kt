@@ -4,14 +4,14 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
 
 /**
- * **A sprite cut to a box draws the same thing on both backends** (v5.12, [SceneCanvas.drawSpriteClipped]),
+ * **A sprite cut to a box draws the same thing on both backends** ([SceneCanvas.drawSpriteClipped]),
  * the way the scene's other agreement checks hold the two to one picture.
  *
  * The subject is the one the operation exists for: a window bust, every layer of it -- the fixed art
@@ -124,8 +124,13 @@ class ClippedSpriteAgreementTest {
                         if (abs(px - edge) < 1.5f) continue // the cut edge itself: a sub-pixel apart, accepted
                         val inside = if (keptBelowEdge) px < edge else px > edge
                         if (!inside) {
-                            assertEquals("facing $facing cut $cut: Canvas drew outside the box at $x,$y", 0xFF000000.toInt(), cutCanvas[i])
-                            assertEquals("facing $facing cut $cut: GL drew outside the box at $x,$y", 0xFF000000.toInt(), cutGl[i])
+                            // A message is built only for a pixel that fails: every pixel outside the box is checked, at every cut.
+                            if (cutCanvas[i] != BLACK) {
+                                fail("facing $facing cut $cut: Canvas drew outside the box at $x,$y: ${Integer.toHexString(cutCanvas[i])}")
+                            }
+                            if (cutGl[i] != BLACK) {
+                                fail("facing $facing cut $cut: GL drew outside the box at $x,$y: ${Integer.toHexString(cutGl[i])}")
+                            }
                         } else {
                             worstCanvasCut = maxOf(worstCanvasCut, channelDiff(wholeCanvas[i], cutCanvas[i]))
                             worstGlCut = maxOf(worstGlCut, channelDiff(wholeGl[i], cutGl[i]))
@@ -155,13 +160,16 @@ class ClippedSpriteAgreementTest {
     private companion object {
         /**
          * How far a pixel inside the box may move when the bust is cut, out of 255 a channel: measured
-         * first on the BV6600 (2026-10-09, twenty cuts, plain and mirrored) and set at what was seen. GL
+         * on the BV6600 (2026-10-09, twenty cuts, plain and mirrored) and set at what was seen. GL
          * reads the cut quad's texture coordinates through its interpolators, whose precision moves a
          * sample by a fraction of a texel: 2 to 3 levels. `Canvas` draws a cut bust to the bit, except
          * mirrored, where Skia's clipped blit rounds one channel 2 levels apart in a few pixels.
          */
         const val GL_CUT_LEVELS = 3
         const val CANVAS_CUT_LEVELS = 2
+
+        /** The opaque black both frames are cleared to: what a pixel nothing drew on holds. */
+        const val BLACK = 0xFF000000.toInt()
     }
 
     /** Nothing at all is drawn for a box beside the bust: not a quad, not a pixel. */

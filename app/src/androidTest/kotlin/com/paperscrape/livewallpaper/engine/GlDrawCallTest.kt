@@ -17,9 +17,9 @@ import org.junit.runner.RunWith
  *
  * [GlSceneTarget] accumulates vertices in one batch and empties it **only when the texture changes**.
  * Every sprite the scene draws lives in a single atlas (`GlAtlasOccupancyTest` keeps it so) and there
- * are no standalone textures, so
- * the texture never changes; a flat fill samples a white texel from that same atlas. A layer more is
- * therefore six vertices in the batch that was already open, and no draw call at all.
+ * are no standalone textures, so the texture never changes; a flat fill samples a white texel from
+ * that same atlas. A layer more is therefore six corners (four vertices) in the batch that was
+ * already open, and no draw call at all.
  *
  * Two things make that true rather than lucky, and both are deliberate:
  *
@@ -34,6 +34,11 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class GlDrawCallTest {
 
+    /**
+     * Each crowded scene is one draw, its triangles a whole number, and fewer vertices written than corners named: every
+     * sprite and disc of the frame is a quad of six corners and four vertices
+     * ([theBatchWritesASharedCornerOnceAndDrawsTheSameTriangles] counts the primitives one at a time).
+     */
     @Test
     fun aCrowdedFrameIsASingleDrawCall() {
         val worst = mutableListOf<String>()
@@ -48,10 +53,14 @@ class GlDrawCallTest {
                 1,
                 counted.drawCalls,
             )
+            assertEquals("${scene.name}: whole triangles", 0L, counted.vertices % 3)
+            assertTrue(
+                "${scene.name}: ${counted.written} vertices written for ${counted.vertices} corners",
+                counted.written < counted.vertices,
+            )
         }
-        // Printed once every scene has passed (a failing one names its own count in the assertion): the number is the measurement the release reports.
+        // Printed once every scene has passed: a failing one names its own count in the assertion.
         println("GlDrawCallTest: " + worst.joinToString(" | "))
-        java.io.File(GlGolden.outputDir(), "gl_draw_counts.txt").appendText("crowded: " + worst.joinToString(" | ") + "\n")
         assertTrue("no crowded scene was rendered", worst.isNotEmpty())
     }
 
@@ -59,13 +68,11 @@ class GlDrawCallTest {
      * **The batch is drawn with an index, and every shared corner is written once**: the triangles, their order and
      * their floats are the ones a vertex for every corner would draw -- a primitive names one corner for each vertex that
      * would write, and the batch is cut at the same places -- while a quad writes its four corners once and a fan its
-     * centre and each rim point once. One primitive at a time, then a crowded frame, where every sprite and disc is a
-     * quad: fewer vertices written than corners named, the triangles a whole number, one draw.
+     * centre and each rim point once. One primitive at a time; the crowded frames are [aCrowdedFrameIsASingleDrawCall]'s.
      */
     @Test
     fun theBatchWritesASharedCornerOnceAndDrawsTheSameTriangles() {
         val fill = android.graphics.Paint().apply { color = 0xFF336699.toInt(); style = android.graphics.Paint.Style.FILL }
-        val stroke = android.graphics.Paint().apply { color = 0xFF993366.toInt(); style = android.graphics.Paint.Style.STROKE; strokeWidth = 4f }
         val line = android.graphics.Paint().apply { color = 0xFF669933.toInt(); strokeWidth = 3f; strokeCap = android.graphics.Paint.Cap.SQUARE }
         val seen = ArrayList<String>()
         fun check(name: String, corners: Long, written: Long, draw: (SceneCanvas) -> Unit) {
@@ -76,10 +83,9 @@ class GlDrawCallTest {
             assertEquals("$name: draws", 1, c.drawCalls)
         }
         check("a filled rectangle", 6, 4) { it.drawRect(10f, 10f, 110f, 60f, fill) }
-        check("a stroked rectangle, four quads", 24, 16) { it.drawRect(10f, 10f, 110f, 60f, stroke) }
         check("a line with square ends", 6, 4) { it.drawLine(10f, 10f, 200f, 90f, line) }
-        // The sky's gradient rectangle, drawn once a frame, writes a vertex for each of its six corners.
-        check("a gradient rectangle", 6, 6) { it.drawVerticalGradientRect(0f, 0f, 360f, 200f, 0xFF000000.toInt(), 0xFFFFFFFF.toInt()) }
+        // The sky's gradient rectangle, drawn once a frame, is one quad: six corners, four vertices written.
+        check("a gradient rectangle", 6, 4) { it.drawVerticalGradientRect(0f, 0f, 360f, 200f, 0xFF000000.toInt(), 0xFFFFFFFF.toInt()) }
         // A shape of n points is a fan from its first point: 3(n - 2) corners, each point written once -- a five-pointed
         // star of the night sky (its centre and eleven points), a quad of a pane's frame, a mountain's arch.
         val star = SceneShape(16).apply {
@@ -110,15 +116,7 @@ class GlDrawCallTest {
             assertEquals("$name: whole triangles", 0L, c.vertices % 3)
             assertEquals("$name: the centre and the rim once each", c.vertices / 3 + 2, c.written)
         }
-        for (scene in crowded()) {
-            val c = GlGolden.countDrawCalls(scene)
-            seen += "${scene.name}: ${c.vertices} corners, ${c.written} written, ${c.drawCalls} draw(s)"
-            assertEquals("${scene.name}: whole triangles", 0L, c.vertices % 3)
-            assertTrue("${scene.name}: ${c.written} vertices written for ${c.vertices} corners", c.written < c.vertices)
-            assertEquals(1, c.drawCalls)
-        }
         println("GlDrawCallTest indexed: " + seen.joinToString(" | "))
-        java.io.File(GlGolden.outputDir(), "gl_draw_counts.txt").appendText("indexed: " + seen.joinToString(" | ") + "\n")
     }
 
     /**
@@ -215,11 +213,7 @@ class GlDrawCallTest {
      * no gift).
      *
      * Every bulb, every snowflake and every point star is a disc ([SceneCanvas.drawDisc]: a quad of the atlas sampling
-     * `deco_bulb`, 6 vertices) and every wreath a quad of `deco_wreath`, not drawn shapes (24 to 36). Drawn as shapes,
-     * the sill strings alone take Christmas at night past the batch's [GlSceneTarget.MAX_VERTICES] at 16 offsets
-     * of these 60, at the factory settings (13 956 vertices, measured on the BV6600); and with
-     * everything on, the theme's snow (2 592 vertices of a frame) and the stars (1 320) do at 4 to 6 (12 672) unless
-     * they are discs too. The most vertices a frame takes is printed, which is what this test is for.
+     * `deco_bulb`, 6 corners) and every wreath a quad of `deco_wreath`, not drawn shapes (24 to 36). The most vertices a frame takes is printed, which is what this test is for.
      */
     @Test
     fun aChristmasStreetIsStillASingleDrawCall() {
@@ -404,7 +398,6 @@ class GlDrawCallTest {
             assertTrue("${scene.name} through the finale: ${calls.toList()}", calls.all { it == 1 })
         }
         println("GlDrawCallTest fireworks: " + seen.joinToString(" | "))
-        java.io.File(GlGolden.outputDir(), "gl_draw_counts.txt").appendText("fireworks: " + seen.joinToString(" | ") + "\n")
     }
 
     private fun christmas(): List<GoldenScene> {
@@ -491,6 +484,8 @@ class GlDrawCallTest {
             name = "crowd-$theme",
             dayPhase = GoldenScene.day(),
             themeId = theme,
+            // The traffic starts off the screen: without the warm-up no moving car, and so no seated bust, is drawn.
+            warmUpFrames = SharedGoldenScenes.TRAFFIC_WARM_UP_FRAMES,
             customise = { base ->
                 base.copy(
                     people = base.people.copy(visible = true, density = 1f),

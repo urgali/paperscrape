@@ -94,7 +94,7 @@ internal object NeighbourhoodComposer {
     /**
      * The hash every per-instance choice in this engine is made from.
      *
-     * Identical to `SceneCustomization`'s own `stableFraction(StaticSceneObject, Float)` -- the
+     * Identical to `SceneCustomization`'s own `stableFraction(StaticSceneObject)` -- the
      * function that decides which objects a density keeps. (Which of a category's two colours an object
      * wears is a coin of its own, `SceneCustomization.variantIndexFor`.) Stated here as well, against
      * the two fields rather than the object, so the preview can ask the same question about a position

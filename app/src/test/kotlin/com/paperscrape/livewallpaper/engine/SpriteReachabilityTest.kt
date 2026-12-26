@@ -14,12 +14,9 @@ import org.junit.Test
  * Unreachable sprites are not a thing that happens once. They accumulate, they are invisible --
  * an APK is not smaller in any way a user notices and nothing fails -- and they cost the one
  * budget this project actually rations, the decoded-sprite ceiling
- * ([SpriteGeometryTest] holds the argument for where it sits). By v4.19 the shipped set carried
- * **twenty** of them: sixteen occupant busts and four `road_*`/`house_window` drawings that
- * nothing has ever blitted. v4.19 recovered eight, v4.20 recovered the rest, and the interesting
- * part is *how they survived*: a table listing them existed for the sole purpose of keeping them
- * referenced so lint would not report them unused. A one-off audit would have deleted the files
- * and left the mechanism that hid them.
+ * ([SpriteGeometryTest] holds the argument for where it sits). And they hide: a table that lists
+ * sprites only to keep them referenced keeps lint from reporting them unused, and a one-off audit
+ * that deleted the files would leave the mechanism that hid them.
  *
  * So there are two assertions here, and the second is the one that matters more.
  */
@@ -81,10 +78,9 @@ class SpriteReachabilityTest {
     /**
      * No sprite table is declared and never read.
      *
-     * This is the shape the defect actually took. `personCarHeadDrawables` listed eight busts,
-     * appeared exactly once in the whole module -- its own declaration -- and existed so that
-     * `UnusedResources` would stay quiet about files no draw path could reach. A sprite hidden
-     * behind a table like that passes the first test in this class and is still dead weight.
+     * A table that lists sprites, appears exactly once in the whole module -- its own declaration --
+     * and so keeps `UnusedResources` quiet about files no draw path can reach: a sprite hidden behind
+     * a table like that passes the first test in this class and is still dead weight.
      *
      * The check is deliberately blunt: a `val` whose initialiser mentions `R.drawable.` and whose
      * own name occurs exactly once across the main sources is a table nothing reads. Blunt is
@@ -98,18 +94,9 @@ class SpriteReachabilityTest {
         val text = sources.associateWith { it.readText() }
         val whole = text.values.joinToString("\n")
 
-        // **Counted with the comments stripped out.**
-        //
-        // The rule is "a name that occurs once occurs only in its own declaration". It counted
-        // occurrences in the raw text, so **a mention inside a KDoc block satisfied it** --
-        // `personWindowHeadDrawables` appeared twice, once as itself and once inside the doc comment
-        // of the table that replaced it, and eight window busts no draw path could reach passed as
-        // named by the code for three releases. `personWalkDrawables` had the same shelter.
-        //
-        // v4.30 deleted both tables, which removed the two mentions and would have made the rule
-        // fire on its own; the rule is tightened here anyway, because deleting the tables removes
-        // the instance and not the hole. Code is what counts now: a table cited in prose is still
-        // documented and is no longer alive.
+        // **Counted with the comments stripped out.** The rule is "a name that occurs once occurs
+        // only in its own declaration", and counted in the raw text a mention inside a KDoc block
+        // would satisfy it. Code is what counts: a table cited in prose is documented, not alive.
         val code = whole.stripComments()
         val declaration = Regex(
             """\bval\s+([A-Za-z][A-Za-z0-9_]*)\s*(?::[^=\n]+)?=\s*(?:array|intArray)Of\(""",
@@ -135,41 +122,31 @@ class SpriteReachabilityTest {
 
     // ------------------------------------------------------------------ plumbing
 
+    /** Every name after `R.drawable.` in the main sources' code, comments taken out: a sprite named only in prose is not reached. */
     private fun referencedDrawableNames(): Set<String> {
         val names = HashSet<String>()
         for (file in mainSources()) {
-            for (chunk in file.readText().split("R.drawable.").drop(1)) {
+            for (chunk in file.readText().stripComments().split("R.drawable.").drop(1)) {
                 names += chunk.takeWhile { it.isLetterOrDigit() || it == '_' }
             }
         }
         return names
     }
 
-    private fun mainSources(): List<File> =
-        File(repoRoot(), "app/src/main/kotlin").walkTopDown().filter { it.extension == "kt" }.toList()
+    private fun mainSources(): List<File> = TestFiles.mainSources()
 
-    private fun drawableDir() = File(repoRoot(), "app/src/main/res/drawable-nodpi")
+    private fun drawableDir() = TestFiles.drawableDir
 
     private fun registryDocument() =
-        JSONObject(File(repoRoot(), "tools/assets/sources/sprites.json").readText())
-
-    private fun repoRoot(): File {
-        // Walked to null rather than tested through `parentFile`, a platform type: the older shape
-        // compiled with "Java type mismatch: inferred type is 'File?'" (v5.9C, inventory I-10).
-        var dir: File? = File(".").absoluteFile
-        while (dir != null) {
-            if (File(dir, "app/src/main/res/drawable-nodpi").isDirectory) return dir
-            dir = dir.parentFile
-        }
-        error("repository root not found from ${File(".").absolutePath}")
-    }
+        JSONObject(TestFiles.locate("tools/assets/sources/sprites.json").readText())
 
     /**
      * The same text with block and line comments removed.
      *
-     * Deliberately crude -- it does not know about strings that contain `//` -- because the only
-     * thing it feeds is a count of identifier occurrences, and a sprite table's name appearing
-     * inside a string literal would be at least as suspicious as one appearing only in prose.
+     * Deliberately crude -- it does not know about strings that contain `//` -- because what it feeds
+     * is a count of identifier occurrences and the names after `R.drawable.`: a sprite table's name
+     * appearing inside a string literal would be at least as suspicious as one appearing only in
+     * prose, and a reference cut off after a `//` in a string fails the first test loudly.
      */
     private fun String.stripComments(): String =
         replace(Regex("""/\*.*?\*/""", RegexOption.DOT_MATCHES_ALL), " ")

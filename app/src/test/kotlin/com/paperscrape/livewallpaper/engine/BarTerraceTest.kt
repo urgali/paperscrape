@@ -49,11 +49,10 @@ class BarTerraceTest {
         for (seed in listOf(3, 77, 1201, -5)) {
             val weather = Weather(seed.toLong())
             val terrace = BarTerrace.Flips()
-            val hours = BarTerrace.Flips()
             val wasThere = BooleanArray(BarTerrace.CHAIRS)
             val lastX = FloatArray(BarTerrace.CHAIRS)
             val lastWho = IntArray(BarTerrace.CHAIRS)
-            val outOfUseFor = DoubleArray(1)
+            var outOfUseFor = 0.0
             var t = 0.0
             var frame = 0L
             while (t < 6 * 3600.0) {
@@ -61,9 +60,8 @@ class BarTerraceTest {
                 val w = weather.stateAt(t)
                 val open = w < 2
                 val dry = w % 2 == 0
-                hours.update(open, t, cut = false)
                 terrace.update(open && dry, t, cut = false)
-                outOfUseFor[0] = if (open && dry) 0.0 else outOfUseFor[0] + dt
+                outOfUseFor = if (open && dry) 0.0 else outOfUseFor + dt
                 for (c in 0 until BarTerrace.CHAIRS) {
                     val state = bar.chair(t, seed, c, door, doorW, terrace)
                     val there = state != BarTerrace.NOBODY
@@ -87,7 +85,7 @@ class BarTerraceTest {
                     }
                     if (there && !wasThere[c]) { sat++; families[bar.family]++ }
                     // Out of use for longer than any walk back: nobody out.
-                    if (outOfUseFor[0] > 8.0) assertFalse("seed $seed chair $c at $t: out while the terrace is not in use", there)
+                    if (outOfUseFor > 8.0) assertFalse("seed $seed chair $c at $t: out while the terrace is not in use", there)
                     wasThere[c] = there
                     lastX[c] = bar.x
                     lastWho[c] = bar.who
@@ -151,6 +149,70 @@ class BarTerraceTest {
         assertTrue("standing in the rain $rainStands of $rainFrames", rainFrames > 1000 && rainStands > rainFrames * 0.97)
     }
 
+    /** Who is at the glass, as [bar] has just read it. */
+    private class Seen(val there: Boolean, bar: BarTerrace.Reading) {
+        val x = bar.windowX
+        val look = bar.look
+        val standing = bar.standing
+        val facing = bar.windowFacing
+    }
+
+    /**
+     * Around every beginning and end of the rain and of the opening, at many bars: whoever is at the glass or walking along it
+     * goes on from where they were, the same person, and nobody comes or goes but at the door. In rain that comes back within
+     * the minute too, before anybody has come out, and in rain of a few seconds.
+     */
+    @Test
+    fun `at the shop window a change of weather or a closing moves nobody, brings nobody out of nothing and makes nobody another`() {
+        val spots = floatArrayOf(-8f, -26f)
+        var turnedBack = 0
+        var seen = 0
+        val wrong = ArrayList<String>()
+        for (seed in 0 until 600) {
+            val random = Random(seed.toLong() * 31 + 5)
+            val terrace = BarTerrace.Flips()
+            val hours = BarTerrace.Flips()
+            terrace.update(true, 0.0, cut = false)
+            hours.update(true, 0.0, cut = false)
+            var at = 600.0
+            var open = true
+            var dry = true
+            repeat(30) {
+                at += when {
+                    random.nextInt(4) == 0 -> 13.0 + random.nextDouble() * 40.0
+                    !dry && open && it % 5 == 0 -> 0.5 + random.nextDouble() * 4.0
+                    else -> 30.0 + random.nextDouble() * 900.0
+                }
+                if (random.nextInt(6) == 0) open = !open else dry = !dry
+                // The frame before the change, then twelve seconds from it.
+                val before = Array(2) { k -> Seen(bar.customer(k, at - dt, seed, spots[k], door, doorW, terrace, hours), bar) }
+                hours.update(open, at, cut = false)
+                terrace.update(open && dry, at, cut = false)
+                for (k in 0 until 2) {
+                    var there = before[k].there
+                    var x = before[k].x
+                    var look = before[k].look
+                    val leaving = there && !before[k].standing && before[k].facing == 1
+                    if (there) seen++
+                    for (f in 0 until 120) {
+                        val now = bar.customer(k, at + f * dt, seed, spots[k], door, doorW, terrace, hours)
+                        val where = "seed $seed window $k, change $it, ${f * dt} s after"
+                        if (now && !there && abs(bar.windowX - door) > 1.5f) wrong += "$where: came in at ${bar.windowX}"
+                        if (!now && there && abs(x - door) > 1.5f) wrong += "$where: gone at $x"
+                        if (now && there && abs(bar.windowX - x) > BarTerrace.PACE * dt * 1.6 + 0.01) wrong += "$where: jumped $x -> ${bar.windowX}"
+                        if (now && there && bar.look != look) wrong += "$where: another person"
+                        if (f == 60 && leaving && open && !dry && now && bar.standing) turnedBack++
+                        there = now
+                        x = bar.windowX
+                        look = bar.look
+                    }
+                }
+            }
+        }
+        assertEquals("${wrong.size} of $seen", emptyList<String>(), wrong.take(20))
+        assertTrue("seen at a change $seen, turned back $turnedBack", seen > 5000 && turnedBack > 20)
+    }
+
     @Test
     fun `a cut makes nobody walk - after an hour's jump the state is the new one at once`() {
         val terrace = BarTerrace.Flips()
@@ -158,6 +220,32 @@ class BarTerraceTest {
         terrace.update(false, 200.0, cut = true)
         assertEquals(Double.NEGATIVE_INFINITY, terrace.since, 0.0)
         for (c in 0 until BarTerrace.CHAIRS) assertEquals(BarTerrace.NOBODY, bar.chair(200.05, 9, c, door, doorW, terrace))
+    }
+
+    /** Rain that stops and starts again in one moment (two frames with no time between) is one rain: the walks back in go on. */
+    @Test
+    fun `a stretch of use that lasts no time is none`() {
+        var walking = 0
+        for (seed in 0 until 40) {
+            val once = BarTerrace.Flips()
+            val twice = BarTerrace.Flips()
+            for (f in listOf(once, twice)) {
+                f.update(true, 0.0, cut = false)
+                f.update(false, 1000.0, cut = false)
+            }
+            twice.update(true, 1000.0, cut = false)
+            twice.update(false, 1000.0, cut = false)
+            for (c in 0 until BarTerrace.CHAIRS) for (after in 0 until 10) {
+                val state = bar.chair(1000.0 + after, seed, c, door, doorW, once)
+                val x = bar.x
+                assertEquals("seed $seed, chair $c, $after s after", state, bar.chair(1000.0 + after, seed, c, door, doorW, twice))
+                if (state != BarTerrace.NOBODY) {
+                    assertEquals(x, bar.x, 0f)
+                    walking++
+                }
+            }
+        }
+        assertTrue("walking back in $walking", walking > 100)
     }
 
     @Test
@@ -207,9 +295,7 @@ class BarTerraceTest {
      */
     @Test
     fun `the renderer makes the bar's upper deal before it gives the buildings their rosters`() {
-        var dir: java.io.File? = java.io.File(".").absoluteFile
-        while (dir != null && !java.io.File(dir, "src/main").isDirectory) dir = dir.parentFile
-        val lines = java.io.File(dir, "src/main/kotlin/com/paperscrape/livewallpaper/engine/SceneObjectRenderer.kt").readLines().map { it.trim() }
+        val lines = engineLines("SceneObjectRenderer.kt")
         val deal = lines.indexOf("private val barUpperDeal = NeighbourhoodComposer.Deal()")
         val storefronts = lines.indexOfFirst { it.startsWith("private val storefronts: Array<StaticRuntime>? =") }
         assertTrue("no bar deal", deal >= 0)
@@ -223,10 +309,25 @@ class BarTerraceTest {
      */
     @Test
     fun `the customers go back in when it snows, as in the rain`() {
-        fun lines(name: String) = java.io.File("src/main/kotlin/com/paperscrape/livewallpaper/engine/$name").readLines().map { it.trim() }
-        assertTrue(lines("SceneObjectRenderer.kt").contains("terraceFlips.update(barIn && !rainingNow && !snowingNow, elapsed.seconds, settle)"))
-        val frame = lines("PaperRenderer.kt")
-        assertTrue(frame.contains("objectRenderer.rainingNow = rainingNow   // who has an umbrella up"))
-        assertTrue(frame.contains("objectRenderer.snowingNow = snowingNow   // the bar's tables empty, as in the rain"))
+        assertTrue(engineLines("SceneObjectRenderer.kt").contains("terraceFlips.update(barIn && !rainingNow && !snowingNow, elapsed.seconds, settle)"))
+        val frame = engineLines("PaperRenderer.kt")
+        assertTrue(frame.contains("rainingNow = falls == PrecipitationLook.RAIN && intensity > 0f"))
+        assertTrue(frame.contains("snowingNow = falls == PrecipitationLook.SNOW && intensity > 0f"))
+        assertTrue(frame.contains("objectRenderer.rainingNow = rainingNow"))
+        assertTrue(frame.contains("objectRenderer.snowingNow = snowingNow"))
+    }
+
+    /** The lines of the engine's source file [name], each trimmed and without its comment: the code, compared whole. */
+    private fun engineLines(name: String): List<String> {
+        val path = "src/main/kotlin/com/paperscrape/livewallpaper/engine/$name"
+        var dir: java.io.File? = java.io.File(".").absoluteFile
+        while (dir != null) {
+            for (prefix in listOf("", "app/")) {
+                val file = java.io.File(dir, prefix + path)
+                if (file.isFile) return file.readLines().map { it.substringBefore("//").trim() }
+            }
+            dir = dir.parentFile
+        }
+        error("could not locate $path")
     }
 }

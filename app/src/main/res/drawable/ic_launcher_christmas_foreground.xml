@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Adaptive-icon foreground for the Christmas alias: the same five buildings, tree and taxi as
      the shipped icon, in this season's dress. The geometry of the row is the shipped geometry;
-     what this season changes is the scene's fir in the oak's place - since v5.14 the fir A, drawn
-     by tools/assets/fir/build_fir.py, with its star as large as the icon's has always been and a
-     gold and two red baubles - snow everywhere winter has it, and lit windows on the towers and
-     the bar.
+     what this season changes is the scene's fir in the oak's place - the fir A (decision 66),
+     drawn by tools/assets/fir/build_fir.py from the drawing of tree_fir, with its star 3.8 dp
+     wide and a gold and two red baubles - snow everywhere winter has it, and lit windows on the
+     towers and the bar.
 
      Containment: the farthest point from the centre is the outer edge of the paper shadows, at
      32.67 dp against a safe radius of 33 dp, so 0.33 dp of margin: the shadow of the fir's lowest

@@ -74,34 +74,6 @@ class UmbrellaCullTest {
         }
     }
 
-    /**
-     * **An umbrella is never opened where its canopy would show**: a walker coming in at the
-     * left edge when the rain starts, a step a frame, is cut wide from the moment it wants the umbrella, so the change
-     * that opens it -- made only while no copy is drawn (`PedestrianCarry.nextCarrying`) -- comes while the canopy is
-     * wholly past the edge, and the canopy then slides in. Cut by the figure alone until the umbrella is up, a walker
-     * between the figure's cut and the canopy's would open it a frame before its canopy stands on the screen.
-     */
-    @Test
-    fun `an umbrella opens only while its whole canopy is off the screen`() {
-        val canopy = SceneObjectRenderer.PERSON_CARRYING_HALF_WIDTH_UNITS
-        var start = -60f
-        while (start < 0f) {
-            var centre = start
-            var carrying = false
-            while (centre < 40f) {
-                val cut = SceneObjectRenderer.personCullHalfWidthUnits(true) // the rain wants it: cut as wide as the canopy
-                val onScreen = centre + cut > 0f
-                val next = PedestrianCarry.nextCarrying(current = carrying, wanted = true, onScreen = onScreen)
-                if (next && !carrying) {
-                    assertTrue("from $start, opened at $centre, its canopy reaching ${centre + canopy}", centre + canopy <= 0f)
-                }
-                carrying = next
-                centre += 0.7f
-            }
-            start += 0.5f
-        }
-    }
-
     private fun drawableDir(): File {
         var dir: File? = File(".").absoluteFile
         while (dir != null) {

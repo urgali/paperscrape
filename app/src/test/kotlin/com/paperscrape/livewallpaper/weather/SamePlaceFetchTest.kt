@@ -7,8 +7,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * **A new weather request outside the hour only for another place: farther than 11 km from the last request's.** For a
- * nearer fix, new conditions can arrive up to an hour later.
+ * **A new weather request outside the hour only for another place: farther than 3 km from the last request's (a written
+ * place: farther than 10 m, decision 101).** For a nearer fix, new conditions can arrive up to an hour later.
  *
  * Compared bit for bit, any new fix -- a try after a search that found nothing, another app's newer cached position, the
  * saved position read back as a float -- would send a request for coordinates that, rounded to two decimals

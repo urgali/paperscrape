@@ -4,7 +4,7 @@ import android.graphics.Paint
 import kotlin.math.min
 
 /**
- * How large the Headless Horseman is drawn (v5.16): **in proportion to the people**, by the sleigh's rule
+ * How large the Headless Horseman is drawn (decision 79): **in proportion to the people**, by the sleigh's rule
  * ([SantaSleighScale]) -- the rider, what is seen of him from the top of his collar to the bottom of his boot,
  * [HorsemanTable.RIDER_TO_PEDESTRIAN] times an adult walking on the near row of the pavement, as Santa is. Never drawn
  * larger than its sprites' own detail, [SantaSleighScale.MAX_PX_PER_UNIT].
@@ -34,11 +34,11 @@ internal object HeadlessHorsemanScale {
 }
 
 /**
- * Draws the Headless Horseman (v5.16, the drawing B of v5.16A, "the rider of Sleepy Hollow") from its pieces: a
- * slate-black horse galloping in four poses, its legs drawn behind its body, the headless rider in a dark coat with a
- * high cream collar where his head should be, his black cape lined in red swinging about his shoulders, his near arm
- * holding the carved pumpkin lit and up high -- turned at the shoulder to throw it, v5.17 --, and the reins from his hand
- * to the horse's bit. The pieces and where they stand are [HorsemanTable], written by
+ * Draws the Headless Horseman (decision 79, "the rider of Sleepy Hollow") from its pieces: a slate-black horse
+ * galloping in four poses, its legs drawn behind its body, the headless rider in a dark coat with a high cream collar
+ * where his head should be, his black cape lined in red swinging about his shoulders, his near arm holding the carved
+ * pumpkin lit and up high -- turned at the shoulder to throw it (decision 84) --, and the reins from his hand to the
+ * horse's bit. The pieces and where they stand are [HorsemanTable], written by
  * `tools/assets/horseman/build_horseman.py`; the flight, the fade, the throw and the flaming pumpkins in the air are
  * [HeadlessHorsemanEffect]'s.
  *
@@ -46,7 +46,7 @@ internal object HeadlessHorsemanScale {
  *   its stride and the rider sits it the other way, half as far ([HORSE_BOB_UNITS], [RIDER_BOB_UNITS]); the cape swings
  *   [CAPE_SWING_DEGREES] either way about the shoulders on the same stride.
  * - **By night as by day**, as the sleigh (decision 73): no shade on the group.
- * - **The throw** (v5.17): the rider is three pieces -- his body, his near arm and the pumpkin it holds -- and the arm
+ * - **The throw** (decision 84): the rider is three pieces -- his body, his near arm and the pumpkin it holds -- and the arm
  *   with the pumpkin turns about its pivot at the shoulder by the effect's angle ([HorsemanFlight.armDegrees]); the
  *   pumpkin in his hand is drawn at the effect's scale of it ([HorsemanFlight.handPumpkinScale]): none just after a throw,
  *   then a new one growing.

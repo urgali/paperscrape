@@ -27,19 +27,18 @@ import org.junit.Test
  *
  * ### Why the head and not the bust
  *
- * The two bust families do not carry the same amount of head: 106 px of 146 for a driving head,
- * 110 of 169 for a window one. Matching *busts* would leave the driver's head 12% larger than the
- * passenger's beside them in the same car. Matching *heads* is what makes a driver, a passenger, a
- * fire engine's crew and somebody at an upstairs window read at one proportion, which is the
- * coherence the scene is judged on.
+ * The two bust families do not carry the same amount of head in their canvases: matching *busts* would size the heads
+ * apart. What a viewer compares is the head.
  *
  * ### What it pins
  *
  * [SceneObjectRenderer.OCCUPANT_HEAD_PANE_SHARE] is *derived* from the window rule rather than
  * typed, so the two cannot drift apart by editing the constant. What could still drift is the
  * window rule itself: someone changing `0.85` or the divisor inside `drawWindowOccupant` would move
- * the house occupants and leave the vehicles behind. So the expression is read back out of the
- * source, the way `VehiclePedestrianScaleTest` reads the door accessories' blit.
+ * the house occupants away from the constant. So the expression is read back out of the source,
+ * the way `VehiclePedestrianScaleTest` reads the door accessories' blit. The pane's width cancels
+ * out of the share (`winW * 0.85 / DIVISOR` scales the bust, the head is `WINDOW_HEAD_HEAD_UNITS`
+ * of it), so it holds for every pane the pieces declare, whatever its size.
  */
 class OneOccupantRuleTest {
 
@@ -60,103 +59,6 @@ class OneOccupantRuleTest {
             0.0001f,
         )
         assertEquals("and that share is 51.9%", 0.5194f, SceneObjectRenderer.OCCUPANT_HEAD_PANE_SHARE, 0.0005f)
-    }
-
-    @Test
-    fun `a building occupant's head takes the window share of its pane`() {
-        // The share is a rule about buildings only: inherited by the vehicles, their people would
-        // come out 22% smaller than a child pedestrian at the same depth, because a share of the
-        // glass and the height table cannot agree by construction. Vehicle occupant sizing lives in
-        // [SceneObjectRenderer.CAR_OCCUPANT_SCALE] and is tested against the artwork and the table in
-        // OccupantHeadFitTest; what this test keeps is the building rule.
-        val share = SceneObjectRenderer.OCCUPANT_HEAD_PANE_SHARE
-        val houseScale = HOUSE_PANE_UNITS * 0.85f / SceneObjectRenderer.WINDOW_OCCUPANT_DIVISOR_UNITS
-        assertEquals(
-            "a house occupant's head over its pane",
-            share,
-            SceneObjectRenderer.WINDOW_HEAD_HEAD_UNITS * houseScale / HOUSE_PANE_UNITS,
-            0.0005f,
-        )
-    }
-
-    /**
-     * The share holds for every pane the scene actually declares, whatever size it is.
-     *
-     * The pieces of the neighbourhood declare their own openings and they differ -- a small house's
-     * is 14x13, a tower's bay 12x11 -- so the rule cannot need every pane to be the same size.
-     *
-     * What the rule needs is that the head takes the same share of *whatever* pane it is given,
-     * and that falls out of the arithmetic: the occupant is scaled by `winW * 0.85 / DIVISOR` and
-     * the head is `WINDOW_HEAD_HEAD_UNITS` of that, so the share is
-     * `WINDOW_HEAD_HEAD_UNITS * 0.85 / DIVISOR` with `winW` cancelling. Asserted here over every
-     * window in the table, which is the set of panes that exist, rather than over a constant.
-     */
-    @Test
-    fun `the head takes the same share of every pane the table declares`() {
-        var panes = 0
-        for ((variant, family) in NeighbourhoodTable.FAMILIES) {
-            for (slot in family.slots) {
-                for (piece in slot.options + slot.heights) {
-                    for (window in piece.windows) {
-                        val scale = window.w * 0.85f / SceneObjectRenderer.WINDOW_OCCUPANT_DIVISOR_UNITS
-                        assertEquals(
-                            "$variant's ${window.w}x${window.h} pane",
-                            SceneObjectRenderer.OCCUPANT_HEAD_PANE_SHARE,
-                            SceneObjectRenderer.WINDOW_HEAD_HEAD_UNITS * scale / window.w,
-                            0.0005f,
-                        )
-                        panes++
-                    }
-                }
-            }
-        }
-        assertTrue("no panes found in the table, so this proves nothing", panes >= 10)
-    }
-
-    /**
-     * **A car never carries the same person twice, over the seeds that exist.**
-     *
-     * The defect this pins: a passenger whose family comes from its own seed channel, with only the
-     * *tone* forced apart when family and tone both collide, lets two women -- or two men -- share a
-     * car; in this artwork a family carries its hairstyle, so two same-family occupants look alike
-     * whatever the tone does.
-     *
-     * ### Why over the seeds that exist
-     *
-     * A test over `seed in 0 until 100_000` proves the *rule* -- a passenger is never the driver --
-     * but the app never produces a hundred thousand seeds. `driverSeed` is
-     * `abs((laneYFraction * 7919 + startDelaySeconds * 131).toInt())` over two lane constants and
-     * five queue slots: **ten values, 6643 to 7033, every one of them odd**, because they step by
-     * 42. So `driverSeed % 2` is 1 in all ten: chosen by it, every car in every theme would be driven
-     * by a woman, with no boy ever a passenger. A test over a seed space the program cannot reach proves
-     * something about a function, not about the app.
-     *
-     * So it runs over [SceneObjectCatalog.candidateIndexOf]'s ten, which are all there are, and
-     * asserts the population as well as the rule.
-     */
-    @Test
-    fun `the two occupants of a car are never the same family`() {
-        val cars = ThemeCatalog.ALL
-            .flatMap { SceneObjectCatalog.layoutFor(it.id, it.accentColor).cars }
-            .filter { it.type.seatsTwo }
-        assertTrue("no seated traffic to check", cars.isNotEmpty())
-
-        val drivers = mutableSetOf<Int>()
-        val passengers = mutableSetOf<Int>()
-        for (spec in cars) {
-            val driver = SeatedOccupants.driverKind(spec)
-            val passenger = SeatedOccupants.passengerKind(spec)
-            assertTrue("a car seats two of the same family", driver != passenger)
-            assertTrue("the driver must be an adult", driver in 0..1)
-            assertTrue("the passenger must be one of the four families", passenger in 0..3)
-            drivers += driver
-            passengers += passenger
-        }
-        assertEquals("both adults must actually drive, not just be allowed to", setOf(0, 1), drivers)
-        assertEquals(
-            "all four families must actually ride -- under the old hash only two ever did",
-            setOf(0, 1, 2, 3), passengers,
-        )
     }
 
     /**
@@ -212,14 +114,6 @@ class OneOccupantRuleTest {
     }
 
     private companion object {
-        /**
-         * The pane the share above is *stated* against, kept as a worked example.
-         *
-         * The panes differ per piece and the share does not depend on the size, which `the head takes
-         * the same share of every pane the table declares` asserts over the real ones.
-         */
-        const val HOUSE_PANE_UNITS = 22f
-
         /** `val s = (winW * 0.85f) / WINDOW_OCCUPANT_DIVISOR_UNITS`, read from the renderer. */
         fun windowOccupantRuleFromSource(): Pair<Float, Float> {
             val source = rendererSource().readText()

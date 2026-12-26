@@ -7,18 +7,20 @@ import com.paperscrape.livewallpaper.engine.SceneObjectType
 import com.paperscrape.livewallpaper.engine.standsAny
 import com.paperscrape.livewallpaper.engine.nightOverDayActive
 import com.paperscrape.livewallpaper.engine.coverage
+import com.paperscrape.livewallpaper.engine.fallColoursKept
 import com.paperscrape.livewallpaper.engine.StorefrontGroup
 import com.paperscrape.livewallpaper.engine.StorefrontStreet
 import com.paperscrape.livewallpaper.engine.keepsOnlyFirsUnderPalms
 import com.paperscrape.livewallpaper.engine.palmsShown
 import com.paperscrape.livewallpaper.location.DeviceLocationAccess
 import com.paperscrape.livewallpaper.location.DeviceLocationKind
+import com.paperscrape.livewallpaper.prefs.WallpaperSettings
 import com.paperscrape.livewallpaper.weather.LiveWeatherStatus
 import com.paperscrape.livewallpaper.weather.WeatherProviderId
 
 /**
  * Which location source is in use, as one choice instead of two switches. **Presentation only**: what is stored is the
- * pair `useLocationForSunTimes` / `useCustomLocation`, never both true (`WallpaperPrefs.setUseLocation` /
+ * pair `useLocationForSunTimes` / `useCustomLocation`, never both true (`WallpaperPrefs.setDeviceLocation` /
  * `setUseCustomLocation`), the stored positioning kind splitting the device state into GPS and NETWORK.
  */
 enum class LocationMode { OFF, GPS, NETWORK, CUSTOM }
@@ -29,7 +31,6 @@ enum class LocationMode { OFF, GPS, NETWORK, CUSTOM }
  * Christmas lights are not part of it: they hang on whatever the trees look like.
  */
 enum class SeasonalPalette { NONE, AUTUMN, WINTER }
-
 
 /**
  * Why Live Weather cannot drive the scene right now, though the user may have turned it on -- the
@@ -207,8 +208,6 @@ data class WinterLandscapeUiState(
  * always accepts a tap, and the stored choice is never written to make the switch look right.
  *
  * @property configuredOn what the user asked for -- the stored `liveWeatherEnabled` flag.
- * @property canBeTurnedOn the two prerequisites the engine checks first: the scene follows real time and a location is
- *   chosen (`LiveWeatherSchedule.runs`, the loop's `fix`). The status banner's "waiting" and "not running" are about it.
  * @property blocker the first reason real weather cannot drive the scene, or [LiveWeatherBlocker.NONE].
  * @property shownOn what the switch is drawn as: [configuredOn] with no [blocker].
  * @property drivingTheScene whether real conditions are what the scene draws: what "Driven by Live Weather" may claim
@@ -220,7 +219,6 @@ data class WinterLandscapeUiState(
  */
 data class LiveWeatherUiState(
     val configuredOn: Boolean,
-    val canBeTurnedOn: Boolean,
     val blocker: LiveWeatherBlocker,
     val shownOn: Boolean,
     val drivingTheScene: Boolean,
@@ -300,7 +298,7 @@ data class RainOrSnowUiState(
  * draws none of at 0 (`DESIGN_NOTES.md` §12, decision 40): at 0 % the switch reads off and says so, and the "decorations
  * on" counts follow it. The stored visibility is kept; raising the slider brings it back, and so does a tap ([amountTap]).
  * Not for the categories that keep something at 0 or read two amounts: the buildings (the places among the houses), the
- * cars ([cars], a day and a night amount), the people ([people]) and the mountains (at least one).
+ * cars ([cars], a day and a night amount) and the people ([people]).
  *
  * **Above 0 % a category of the street can keep nothing**: `keepCandidate` has no minimum fraction, so at a few per cent
  * a theme may keep none (trees at 4 %, towers at 10 %). Their switch is told whether one stands ([StandingObjects]) and
@@ -336,7 +334,7 @@ data class AmountSwitchUiState(
  * [themeHasPlaces] says whether it has a place among the houses, where the seven buildings -- the shops and the public
  * buildings -- are rolled by the dice. Every street the app lays has all four (decision 102); a street made by hand can
  * have none, and then no amount brings one. Whether the lake gives the parasols a shore is not the street's but the
- * lake's and the theme's hills' (`LakeParasols.shoreOf`, decision 137), which the World & scene screen asks itself. The
+ * lake's and the hills' variation's (`LakeParasols.shore`, decision 137), which the World & scene screen asks itself. The
  * seven decorations are not asked: every street the catalogue lays has all their candidates (`SceneObjectCatalog.layoutFor`).
  * [onlyFirsEvenAtFull]: with the Palms switch on, every tree the street keeps at 100 % would stand as a Christmas fir, so
  * no density puts a palm anywhere ([com.paperscrape.livewallpaper.engine.keepsOnlyFirsUnderPalms]).
@@ -451,9 +449,7 @@ data class ThemeResetUiState(
 
 /**
  * What the settings screens show and what their taps write, worked out from the stored preferences: free of Compose and
- * Android so `SettingsUiModelTest` runs it on the JVM. The write direction (`locationFlags`, `deviceKindFor`,
- * `seasonalPaletteFlags`) is tested but called by no screen: `WeatherTimeScreen` and `SeasonsScreen` write the
- * preferences directly.
+ * Android so `SettingsUiModelTest` runs it on the JVM.
  */
 object SettingsUiModel {
 
@@ -512,11 +508,11 @@ object SettingsUiModel {
         else -> names.dropLast(1).joinToString(", ") + " and " + names.last()
     }
 
-
     /**
      * Reads the stored flags and the stored positioning kind as one mode. The device flag wins the tie (both true) that
-     * neither setter produces. With no stored kind `WallpaperSettings` reads `NETWORK`, the positioning an install that
-     * never chose one uses.
+     * neither setter produces, as every read of the store and of a backup reads the pair
+     * ([WallpaperSettings.keptCustomLocation], extends decision 162). With no stored kind `WallpaperSettings` reads
+     * `NETWORK`, the positioning an install that never chose one uses.
      */
     fun locationMode(
         useDeviceLocation: Boolean,
@@ -527,18 +523,8 @@ object SettingsUiModel {
             DeviceLocationKind.GPS -> LocationMode.GPS
             DeviceLocationKind.NETWORK -> LocationMode.NETWORK
         }
-        useCustomLocation -> LocationMode.CUSTOM
+        WallpaperSettings.keptCustomLocation(useDeviceLocation, useCustomLocation) -> LocationMode.CUSTOM
         else -> LocationMode.OFF
-    }
-
-    /**
-     * The flag pair a mode means: `(useDeviceLocation, useCustomLocation)`. Both device modes set the device flag, the
-     * system being [deviceKindFor], stored alongside; `OFF`, a fresh install's state, clears both.
-     */
-    fun locationFlags(mode: LocationMode): Pair<Boolean, Boolean> = when (mode) {
-        LocationMode.OFF -> false to false
-        LocationMode.GPS, LocationMode.NETWORK -> true to false
-        LocationMode.CUSTOM -> false to true
     }
 
     /** The positioning system a mode means, or `null` for the two that use no device sensor. */
@@ -547,7 +533,6 @@ object SettingsUiModel {
         LocationMode.NETWORK -> DeviceLocationKind.NETWORK
         LocationMode.OFF, LocationMode.CUSTOM -> null
     }
-
 
     /**
      * The Live Weather switch's state ([LiveWeatherUiState]) from the stored flag, its prerequisites, the wallpaper and
@@ -574,7 +559,6 @@ object SettingsUiModel {
         isTheWallpaper: Boolean,
         status: LiveWeatherStatus,
     ): LiveWeatherUiState {
-        val canBeTurnedOn = followRealTime && locationMode != LocationMode.OFF
         val deviceMode = locationMode == LocationMode.GPS || locationMode == LocationMode.NETWORK
         val blocker = when {
             !followRealTime -> LiveWeatherBlocker.FIXED_HOUR
@@ -593,7 +577,6 @@ object SettingsUiModel {
         }
         return LiveWeatherUiState(
             configuredOn = liveWeatherEnabled,
-            canBeTurnedOn = canBeTurnedOn,
             blocker = blocker,
             shownOn = liveWeatherEnabled && blocker == LiveWeatherBlocker.NONE,
             drivingTheScene = liveWeatherEnabled && blocker == LiveWeatherBlocker.NONE && status.isDrivingTheScene,
@@ -749,8 +732,8 @@ object SettingsUiModel {
      * raised -- and, with *Show Towers* on where it has places, the buildings among the houses turned on; the houses on the mountains on every
      * street, by their own switch, or by
      * the mountains where they are on above 0 % and no mountain is shown to stand on. Without the street, the houses and
-     * the buildings both. Where every way is a switch it reads "Needs ... on" ([NEEDS_BUILDINGS_LINE]'s form), where one
-     * is an amount "No house stands ..." ([NO_HOUSE_FOR_LIGHTS_LINE]'s), which names what does not carry them: the
+     * the buildings both. Where every way is a switch it reads "Needs ... on", where one
+     * is an amount "No house stands ...", which names what does not carry them: the
      * distant houses, whichever of the two is the way.
      */
     internal fun buildingLightsLine(
@@ -882,10 +865,6 @@ object SettingsUiModel {
     const val NEEDS_HOUSES_LINE =
         "Needs the houses or the shops on in World & scene. Your choice is kept until then."
 
-    /** The line under *Lights on the buildings* while nothing stands to carry them ([christmasBuildingDecoration]). */
-    const val NEEDS_BUILDINGS_LINE =
-        "Needs the houses, the buildings or the distant houses on in World & scene. Your choice is kept until then."
-
     /** The line under *Lights on the trees* or *Christmas firs* while *Show Trees* is on and no tree stands at its density. */
     const val NO_TREE_AT_THIS_DENSITY_LINE =
         "No tree stands at this density on this theme. Raise Trees in World & scene; your choice is kept until then."
@@ -894,11 +873,6 @@ object SettingsUiModel {
     const val NO_HOUSE_FOR_HALLOWEEN_LINE =
         "No house stands at this density on this theme, and the shops are off. Raise Houses or turn the " +
             "shops on in World & scene; your choice is kept until then."
-
-    /** The line under *Lights on the buildings* while the houses are on and none stands, and nothing else carries them. */
-    const val NO_HOUSE_FOR_LIGHTS_LINE =
-        "No house stands at this density on this theme, and neither the buildings nor the distant houses carry them. " +
-            "Raise Houses or turn the buildings or the distant houses on in World & scene; your choice is kept until then."
 
     /** The line under *Halloween decorations* on a street with no house and no place among the houses ([halloweenDecorations]). */
     const val NO_HOUSE_OR_SHOP_ON_THIS_THEME_LINE = "This theme has no houses and no shops."
@@ -1146,39 +1120,21 @@ object SettingsUiModel {
     private const val SET_THEM_HERE = "Turn Live Weather off in Weather & time to set them here."
 
     /**
-     * **Under the winter palette the Hills and Mountains pages are read-only** (decision 117): `true`, the colours show
-     * the snow the scene draws them in, with [WINTER_LANDSCAPE_LINE] under them, and cannot be changed. The rules below
-     * take it as a parameter, so a test can hold the pages with it either way.
-     */
-    const val WINTER_LANDSCAPE_READ_ONLY = true
-
-    /**
      * The line under the Hills' and the Mountains' colours while the winter palette owns them ([winterLandscape]):
      * *Winter* is the seasonal palette's choice in Seasons & decorations.
      */
     const val WINTER_LANDSCAPE_LINE = "Snow while the Winter palette is on: your colours come back when you turn it off."
 
     /**
-     * Whether the Hills and the Mountains pages show the snow in place of the user's colours, read-only: while the winter
-     * palette is on for the theme being edited ([winterColorsEnabled]), and [readOnly] is the decided rule
-     * ([WINTER_LANDSCAPE_READ_ONLY]). The pattern of [forecastOwnsTheWeatherControls]: something else draws those
-     * colours, so they are not the user's to set while it does; nothing is written to the store either way, and with the
-     * palette off the stored colours are back as they were (decision 117).
-     */
-    fun winterOwnsLandscapeColours(winterColorsEnabled: Boolean, readOnly: Boolean = WINTER_LANDSCAPE_READ_ONLY): Boolean =
-        winterColorsEnabled && readOnly
-
-    /**
-     * What the Hills and the Mountains pages show in place of their colour pairs while the winter palette owns them
-     * ([winterOwnsLandscapeColours]), the scene's own rule asked ([com.paperscrape.livewallpaper.engine.GroundSnow]):
+     * What the Hills and the Mountains pages show, read-only, in place of their colour pairs while the winter palette is
+     * on for the theme being edited (decision 117), with [WINTER_LANDSCAPE_LINE] under them: something else draws those
+     * colours, so they are not the user's to set while it does (the pattern of [forecastOwnsTheWeatherControls]); nothing
+     * is written to the store, and with the palette off they are back as they were. The scene's own rule asked ([com.paperscrape.livewallpaper.engine.GroundSnow]):
      * the hills the snow's pair, the front mountains that pair a quarter of the way to white, the back ones darker
      * still, day and night. Null where the pages show the stored colours and edit them as always.
      */
-    fun winterLandscape(
-        c: com.paperscrape.livewallpaper.engine.SceneCustomization,
-        readOnly: Boolean = WINTER_LANDSCAPE_READ_ONLY,
-    ): WinterLandscapeUiState? {
-        if (!winterOwnsLandscapeColours(c.winterColorsEnabled, readOnly)) return null
+    fun winterLandscape(c: com.paperscrape.livewallpaper.engine.SceneCustomization): WinterLandscapeUiState? {
+        if (!c.winterColorsEnabled) return null
         val snow = com.paperscrape.livewallpaper.engine.GroundSnow
         val frontDay = snow.frontMountainsDay(c)
         val frontNight = snow.frontMountainsNight(c)
@@ -1364,7 +1320,7 @@ object SettingsUiModel {
     /**
      * The line under the phone's position: where it came from and, when known, how long ago the phone took it
      * ([positionAge]) -- "Resolved from the GPS receiver, 3 h ago". An old position is still used, a town does not move,
-     * but it says its age. [takenAtMillis] 0 is unknown (a position saved with its save time alone): no age is said.
+     * but it says its age. [takenAtMillis] 0 is unknown (a position a store written before holds without it): no age is said.
      */
     fun devicePositionLine(working: Boolean, mode: LocationMode, takenAtMillis: Long, nowMillis: Long): String {
         val from = when {
@@ -1402,7 +1358,7 @@ object SettingsUiModel {
             noneAtZero = noneAtZero,
             needsMountains = needsMountains,
             summary = when {
-                shownOn -> "On - ${(density * 100).toInt()}%"
+                shownOn -> "On - ${percentOf(density)}%"
                 noneAtZero -> "None at 0%"
                 visible && needsMountains -> "Off - needs Mountains"
                 else -> "Off"
@@ -1491,7 +1447,7 @@ object SettingsUiModel {
 
     /** The public buildings' hours, by [shopHours]' rule. */
     fun publicHours(stored: Boolean, placesOnTheme: Boolean, groupVisible: Boolean): DependentSwitchUiState =
-        dependentSwitch(stored, available = placesOnTheme && groupVisible)
+        shopHours(stored, placesOnTheme, groupVisible)
 
     /**
      * A group's hours as its row in *Landscape* says them: "always open", or "open 09:00-20:00".
@@ -1518,8 +1474,8 @@ object SettingsUiModel {
         !visible -> "Off"
         // At 0 % *Show Towers* reads off and says so (decision 40): no tower stands, and the places are not its.
         amount <= 0f -> "None at 0%"
-        amount > 0f && !towersStand -> "${(amount * 100).toInt()}%, no tower at this density on this theme"
-        else -> "${(amount * 100).toInt()}%, ${hoursSummary(hoursEnabled && amount > 0f, open, close)}"
+        !towersStand -> "${percentOf(amount)}%, no tower at this density on this theme"
+        else -> "${percentOf(amount)}%, ${hoursSummary(hoursEnabled, open, close)}"
     }
 
     /**
@@ -1607,8 +1563,8 @@ object SettingsUiModel {
     /**
      * What [layout] -- the street the theme draws -- would stand at the amounts [c] gives, category by category, each
      * switch on (`keepCandidate`, the wallpaper's rule, [com.paperscrape.livewallpaper.engine.standsAny]), and which of
-     * the houses, towers, trees and places it has at all ([themeHas], [hasPlaces]); and whether a parasol stands on the
-     * lake's shore at its amount and the lake has one (decision 137).
+     * the houses, towers, trees and places it has at all ([themeHas], [hasPlaces]); and whether a parasol stands at its
+     * amount (`LakeParasols.count`): whether the lake has a shore for it is the screen's question (decision 137).
      */
     fun standing(layout: SceneObjectLayout, c: com.paperscrape.livewallpaper.engine.SceneCustomization): StandingObjects {
         val on = c.copy(
@@ -1667,7 +1623,7 @@ object SettingsUiModel {
 
     /** The line under a *Show X* switch of the street at an amount that keeps none on this theme ([amountSwitch]). */
     fun noneAtThisAmountLine(amount: Float): String =
-        "None at ${(amount * 100).toInt()}% density on this theme - tap to bring them back"
+        "None at ${percentOf(amount)}% density on this theme - tap to bring them back"
 
     /**
      * *Show people*: the people walk by their day density by day and their night density at night
@@ -1880,18 +1836,14 @@ object SettingsUiModel {
                 "of the year."
         }
 
-    /** Reads the pair of stored palette flags as one choice. */
+    /**
+     * Reads the pair of stored palette flags as one choice: Winter where both are on, as every read of a customization reads
+     * the pair ([fallColoursKept], extends decision 162).
+     */
     fun seasonalPalette(fallColorsEnabled: Boolean, winterColorsEnabled: Boolean): SeasonalPalette = when {
         winterColorsEnabled -> SeasonalPalette.WINTER
-        fallColorsEnabled -> SeasonalPalette.AUTUMN
+        fallColoursKept(fallColorsEnabled, winterColorsEnabled) -> SeasonalPalette.AUTUMN
         else -> SeasonalPalette.NONE
-    }
-
-    /** The flag pair a given palette means: `(fallColorsEnabled, winterColorsEnabled)`. */
-    fun seasonalPaletteFlags(palette: SeasonalPalette): Pair<Boolean, Boolean> = when (palette) {
-        SeasonalPalette.NONE -> false to false
-        SeasonalPalette.AUTUMN -> true to false
-        SeasonalPalette.WINTER -> false to true
     }
 
     /**
@@ -1904,20 +1856,22 @@ object SettingsUiModel {
 
     /**
      * The question before "Reset this theme's scene to defaults" (`DESIGN_NOTES.md` §12, decision 42): what goes, and
-     * that **Motion**, every theme's, stays (`WallpaperPrefs.resetAllCategories` removes only this theme's keys).
+     * that **Motion**, every theme's, stays (`WallpaperPrefs.resetAllCategories` removes only this theme's keys). A theme
+     * of the user's own ([savedByUser]) goes back to the look it was saved with.
      */
-    fun sceneResetMessage(themeName: String): String =
+    fun sceneResetMessage(themeName: String, savedByUser: Boolean = false): String =
         "This puts the sky, the landscape, the life and the traffic on this screen back to how $themeName " +
-            "ships - and its Seasons & decorations too: every winter, Christmas, Halloween, Easter and " +
+            "${if (savedByUser) "was when it was saved" else "ships"} - and its Seasons & decorations too: every winter, Christmas, Halloween, Easter and " +
             "spring decoration, and the autumn and winter palettes. Motion stays as it is: it is shared by " +
             "every theme. Your other themes are not affected."
 
     /**
      * The question before "Reset decorations to defaults" (decision 42): what `WallpaperPrefs.resetDecorations`
-     * removes. Not the palms: "Reset Trees to default" takes them.
+     * removes. Not the palms: "Reset Trees to default" takes them. On a theme of the user's own ([savedByUser]) one page's
+     * reset gives the app's defaults, not what was saved (decision 43).
      */
-    fun decorationsResetMessage(themeName: String): String =
-        "This puts everything on this screen back to how $themeName ships: the seasonal palette and its " +
+    fun decorationsResetMessage(themeName: String, savedByUser: Boolean = false): String =
+        "This puts everything on this screen back to ${if (savedByUser) "the app's defaults on $themeName" else "how $themeName ships"}: the seasonal palette and its " +
             "snow or leaf piles, and every winter, Christmas, New Year's Eve, Halloween, Easter and spring decoration, " +
             "with its density and colours. The rest of the scene and your other themes are not affected."
 

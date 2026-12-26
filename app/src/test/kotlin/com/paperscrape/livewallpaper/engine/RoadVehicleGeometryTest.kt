@@ -33,12 +33,12 @@ import org.junit.Test
  * doc comment states the design target — the lanes *"about a vehicle"* apart, because wider *"the
  * carriageway reads as a dark band dominating the scene"* — and the measured ratio is 0.98 to 1.13. The carriageway is
  * **about two and a half small cars tall** (decision 121), and even the fire engine, the tallest thing that drives on it, fits
- * inside the band with room to spare.
+ * inside the band.
  *
  * What the eye is probably reading is the one asymmetry the measurements do show and which is
  * inherent rather than wrong: a vehicle rises from its own wheel line, so a **near**-lane car sits
- * entirely inside the tarmac while a **far**-lane car's roof clears the top edge by about two
- * fifths of its height. That is what standing on a surface looks like in this projection; closing it
+ * entirely inside the tarmac while a **far**-lane car's roof clears the top edge by about a
+ * third of its height. That is what standing on a surface looks like in this projection; closing it
  * would mean either sinking the far lane or widening the strip until it dominates the scene
  * vertically.
  *
@@ -141,35 +141,6 @@ class RoadVehicleGeometryTest {
     }
 
     /**
-     * The band is symmetric about the centre line by construction. Asserted because every ratio
-     * above is stated against one number for the band, and an asymmetric strip would make that a
-     * misleading summary.
-     */
-    @Test
-    fun `the road band is symmetric about the lane pair`() {
-        val aboveFar = SceneSpace.ROAD_LANE_FAR_Y_FRACTION - roadTop
-        val belowNear = roadBottom - SceneSpace.ROAD_LANE_NEAR_Y_FRACTION
-        assertEquals(aboveFar, belowNear, 1e-6f)
-    }
-
-    /**
-     * The road's width must not depend on how much traffic is on it: otherwise thinning the density
-     * would collapse the lane span and paint the strip as a hairline.
-     *
-     * Asserted here too because this class is about the road/vehicle relationship, and fewer cars
-     * narrowing the road is the one way the road can come out too narrow.
-     */
-    @Test
-    fun `a degenerate lane pair still paints a full-width road`() {
-        val collapsed = SceneSpace.roadEdgeMarginFraction(0.85f, 0.85f)
-        val canonical = SceneSpace.roadEdgeMarginFraction(
-            SceneSpace.ROAD_LANE_FAR_Y_FRACTION,
-            SceneSpace.ROAD_LANE_NEAR_Y_FRACTION,
-        )
-        assertEquals("a single-lane theme must fall back to the canonical strip", canonical, collapsed, 1e-6f)
-    }
-
-    /**
      * Where the perception most likely comes from, measured rather than argued: a far-lane car's
      * roof clears the top edge of the tarmac, a near-lane car's does not.
      *
@@ -185,8 +156,7 @@ class RoadVehicleGeometryTest {
         val roadTopPx = roadTop * h
 
         val farOverhang = roadTopPx - farRoofY
-        println("Filone B overhang: far lane roof clears the tarmac by ${"%.1f".format(farOverhang)}px")
-        assertTrue("the far car no longer clears the top edge", farOverhang > 0f)
+        assertTrue("the far car does not clear the top edge", farOverhang > 0f)
         assertTrue(
             "the far car clears the top edge by ${"%.1f".format(farOverhang)}px, more than its own height",
             farOverhang < farHeight,

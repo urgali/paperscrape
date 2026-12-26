@@ -3,7 +3,7 @@ package com.paperscrape.livewallpaper.engine
 /**
  * The arithmetic of a sprite blit cut to a box ([SceneCanvas.drawSpriteClipped]) on the GPU backend:
  * a textured quad, and the part of it inside the box, with the texture rectangle cut in the same
- * proportion (v5.12).
+ * proportion.
  *
  * Here rather than inside [GlSceneTarget] because it is pure, and a mistake in it is silent: a texture
  * coordinate taken from the wrong side squeezes or slides the picture inside the quad, and no frame

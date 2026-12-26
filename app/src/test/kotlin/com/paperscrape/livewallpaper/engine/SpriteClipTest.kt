@@ -6,8 +6,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * **A sprite cut to a box draws the part of the picture that is inside it, where it was** (v5.12,
- * [SpriteClip]; the GPU half of [SceneCanvas.drawSpriteClipped]). The quad is cut, and the texture
+ * **A sprite cut to a box draws the part of the picture that is inside it, where it was**
+ * ([SpriteClip]; the GPU half of [SceneCanvas.drawSpriteClipped]). The quad is cut, and the texture
  * rectangle in the same proportion, so a texel stays at the place on the screen it had in the whole
  * sprite: a walker cut at a window's edge is the same picture with part of it missing, not a squeezed
  * one.

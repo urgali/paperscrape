@@ -9,6 +9,7 @@ import com.paperscrape.livewallpaper.engine.SceneObjectType
 import com.paperscrape.livewallpaper.engine.SceneSpace
 import com.paperscrape.livewallpaper.engine.Storefront
 import com.paperscrape.livewallpaper.engine.SwipeReport
+import com.paperscrape.livewallpaper.engine.TestFiles
 import com.paperscrape.livewallpaper.engine.ThemeCatalog
 import com.paperscrape.livewallpaper.engine.defaultCustomizationFor
 import com.paperscrape.livewallpaper.engine.keepCandidate
@@ -16,10 +17,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
- * **Every line says what its control does** (`DESIGN_NOTES.md` §12, decision 45).
+ * **Every line says what its control does** (decision 45).
  *
  * Each line is held to the rule it describes, not to itself: the buildings' slider to
  * [keepCandidate], the cars' bottom to [CarSelection.countFor], the road's lines to the Cars page's *Keep the road* row
@@ -74,7 +74,12 @@ class LinesSayWhatTheyDoTest {
         assertFalse(world.contains("Off takes the cars and the road away"))
         assertTrue(world.contains("title = \"Keep the road\","))
         assertTrue(world.contains("subtitle = SettingsUiModel.keepRoadLine(customization),"))
-        assertTrue(world.contains("densityValue = ::carDensityValue,"))
+        // Both densities print the bare per cent, with no words of their own at 0 %: the day one through the section's label,
+        // the night one through carDensityValue. Whole lines, the comments taken off: a line commented out does not count.
+        val sectionsLines = source("ui/SceneCategorySections.kt").lines().map { it.substringBefore("//").trim() }
+        val worldLines = world.lines().map { it.substringBefore("//").trim() }
+        assertTrue(sectionsLines.contains("label = { shown -> Text(\"\$densityLabel: \${percentOf(shown)}%\", style = MaterialTheme.typography.bodyMedium) },"))
+        assertTrue(worldLines.contains("label = { shown -> Text(\"Night density: \${carDensityValue(shown)}\", style = MaterialTheme.typography.bodyMedium) },"))
         assertEquals("The road is always there while cars drive on it.", SettingsUiModel.ROAD_WITH_CARS_LINE)
         assertEquals("The road stays, with no cars on it.", SettingsUiModel.ROAD_KEPT_LINE)
         assertEquals("With no cars, the road is taken away and the meadow runs to the houses.", SettingsUiModel.ROAD_TAKEN_LINE)
@@ -109,7 +114,7 @@ class LinesSayWhatTheyDoTest {
         // And the screen prints the share, not the weight.
         val world = source("ui/WorldSceneScreen.kt")
         assertTrue(world.contains("""Text("Color ${'$'}{index + 1}: ${'$'}share% of the birds""""))
-        assertFalse(world.contains("""Text("Color ${'$'}{index + 1}: ${'$'}{(shown * 100).toInt()}""""))
+        assertFalse(world.contains("""Text("Color ${'$'}{index + 1}: ${'$'}{percentOf(shown)}""""))
     }
 
     // ---------------------------------------------------------------- the banner
@@ -178,7 +183,7 @@ class LinesSayWhatTheyDoTest {
     // ---------------------------------------------------------------- the Christmas switches
 
     /**
-     * **Three switches** (`DESIGN_NOTES.md` §12, decision 76): each line says everything its own switch draws, and each
+     * **Three switches** (decision 76): each line says everything its own switch draws, and each
      * switch is the one the renderer reads where it draws that.
      */
     @Test
@@ -228,7 +233,7 @@ class LinesSayWhatTheyDoTest {
     /**
      * *Halloween* does its four things under its own line; every other thing on the Halloween page -- the scarecrows with
      * their amount among them, and *Moon stays in place*, its row just under *Night sky by day* -- has a switch of its own,
-     * and each line says what the drawing does (`DESIGN_NOTES.md` §12, decisions 75 and 86).
+     * and each line says what the drawing does (decisions 75 and 86).
      */
     @Test
     fun `each Halloween switch says what its own switch draws`() {
@@ -240,7 +245,7 @@ class LinesSayWhatTheyDoTest {
         assertEquals("once a minute", 60.0, com.paperscrape.livewallpaper.engine.LaughingMoon.EVERY_SECONDS, 0.0)
         assertTrue(NIGHT_SKY_BY_DAY_LINE.contains("the Halloween moon takes the sun's place"))
         assertTrue(NIGHT_SKY_BY_DAY_LINE.contains("The shops keep their real opening hours"))
-        // One cobweb a roof and no bat (`DESIGN_NOTES.md` §12, decision 85).
+        // One cobweb a roof and no bat (decision 85).
         assertEquals(
             "A cobweb in a corner of every roof and a jack-o'-lantern by every front door, lit at night, on the houses and the shops, open or shut",
             HALLOWEEN_DECORATIONS_LINE,
@@ -252,12 +257,12 @@ class LinesSayWhatTheyDoTest {
         for (other in listOf(Storefront.SCHOOL, Storefront.FIRE_STATION, Storefront.POLICE_STATION)) assertFalse("$other", decorates(other.family.kind, other))
         assertFalse("no tower", decorates(com.paperscrape.livewallpaper.engine.WindowBuildingKind.SKYSCRAPER, null))
         assertTrue(SCARECROWS_LINE.contains("where the snowmen stand"))
-        // Thrown from his hand (`DESIGN_NOTES.md` §12, decisions 79 and 84).
+        // Thrown from his hand (decisions 79 and 84).
         assertEquals(
             "The Headless Horseman gallops across the sky about once a minute, throwing pumpkins on fire from his hand",
             HEADLESS_HORSEMAN_LINE,
         )
-        // The still moon, its row right under *Night sky by day*, its line all it does (`DESIGN_NOTES.md` §12, decision 86).
+        // The still moon, its row right under *Night sky by day*, its line all it does (decision 86).
         assertEquals(
             "The Halloween moon stays still, low over the roofs under the clouds, instead of crossing the sky. " +
                 "Without Night sky by day it comes out after sunset and fades before sunrise, where it stands.",
@@ -294,7 +299,7 @@ class LinesSayWhatTheyDoTest {
     // ---------------------------------------------------------------- the dry thunderstorm
 
     /**
-     * **Meant, and the comments say so** (`DESIGN_NOTES.md` §12, decision 44: in the real world a
+     * **Meant, and the comments say so** (decision 44: in the real world a
      * thunderstorm can come without rain). The theme's storm flashes with Rain chosen
      * whatever the intensity -- `stormActive` takes none -- and the comments of `LiveWeatherSceneRules` and
      * `WeatherSnapshotMapper` say so, not that it needs rain falling.
@@ -391,7 +396,7 @@ class LinesSayWhatTheyDoTest {
 
     @Test
     fun `Santa's line says about once a minute, the rhythm the sleigh keeps`() {
-        // The rhythm stays and the line says it (`DESIGN_NOTES.md` §12, decision 73). The next flight sets off 25 to 60 s
+        // The rhythm stays and the line says it (decision 73). The next flight sets off 25 to 60 s
         // after the last one ends and a flight lasts 9 to 13 s: a pass every 34 to 73 s, about once a minute.
         val effect = source("engine/SantaSleighEffect.kt")
         assertTrue(effect.contains("timeUntilNextFlight = 25f + SceneRandom.source.nextFloat() * 35f"))
@@ -402,7 +407,7 @@ class LinesSayWhatTheyDoTest {
 
     @Test
     fun `Halloween's line names the four things its switch does`() {
-        // One switch, four changes (`DESIGN_NOTES.md` §12, decision 75): the moon's carved face with its light,
+        // One switch, four changes (decision 75): the moon's carved face with its light,
         // the bare trees, the withered palms, the carved pumpkins.
         val objects = source("engine/SceneObjectRenderer.kt")
         for (sprite in listOf("tree_dead_branches", "palmtree_fronds_dead", "pumpkin_face")) {
@@ -419,16 +424,6 @@ class LinesSayWhatTheyDoTest {
         }
     }
 
-    private fun source(path: String): String {
-        val suffix = "src/main/kotlin/com/paperscrape/livewallpaper/$path"
-        var dir: File? = File(".").absoluteFile
-        while (dir != null) {
-            for (prefix in listOf("", "app/")) {
-                val f = File(dir, "$prefix$suffix")
-                if (f.isFile) return f.readText()
-            }
-            dir = dir.parentFile
-        }
-        error("source not found: $suffix")
-    }
+    private fun source(path: String): String =
+        TestFiles.locate("src/main/kotlin/com/paperscrape/livewallpaper/$path").readText()
 }

@@ -1,40 +1,31 @@
 package com.paperscrape.livewallpaper.location
 
 import com.paperscrape.livewallpaper.engine.SolarDaySchedule
+import com.paperscrape.livewallpaper.engine.TestFiles
 import com.paperscrape.livewallpaper.engine.WEATHER_CHECK_INTERVAL_MS
 import com.paperscrape.livewallpaper.engine.WEATHER_REFRESH_INTERVAL_MS
 import com.paperscrape.livewallpaper.weather.LiveWeatherSchedule
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * **How often the phone is searched for its position**, measured on a clock this test moves (decision 41):
  * one real request an hour, whoever asks, and after a search that finds nothing the tries at 5, 15 and 30
  * minutes, even with a position already held.
  *
- * Two rules are replayed beside it, to measure what it saves: [Rule.V5_9], which asked the phone on every
- * weather attempt -- every 2, 4, 8 minutes during a weather outage -- with a real request whenever the
- * system's cached position was older than fifteen minutes, and with no position ever received a search of
- * up to 20 s every two-minute pass; and [Rule.V5_10D], one an hour whoever asks, where a search that found
- * nothing waited the whole hour.
- *
  * [Loop] replays the wallpaper's loop pass by pass with the same pure parts the service calls, in the
  * service's order: [SolarDaySchedule.onTick], the provider's plan ([DeviceLocationProvider.plan]: cache
  * younger than [DeviceLocationProvider.FRESH_ENOUGH_MS] first, then a request only if
  * [LocationRequestThrottle] allows, and how it ended told back), the saved-position fallback, the
  * weather fetch and its retry ladder ([LiveWeatherSchedule]), and the wait before the next pass
- * ([SolarDaySchedule.nextPassDelayMillis]). [Rule] replays the three rules each test compares: [Rule.V5_9]
- * (asked only for a due weather refresh, no throttle), [Rule.V5_10D] (one an hour, a failure waits the hour)
- * and [Rule.NOW], the service's. That the service is wired this way is held on its source at the end.
+ * ([SolarDaySchedule.nextPassDelayMillis]). That the service is wired this way is held on its source at the end.
  */
 class LocationRequestRhythmTest {
 
     private val hour = 60 * 60 * 1000L
     private val minute = 60 * 1000L
-
-    private enum class Rule { V5_9, V5_10D, NOW }
 
     /**
      * One engine's loop. [radioAnswers]: whether a real request gets a position; [weatherFails]:
@@ -45,7 +36,6 @@ class LocationRequestRhythmTest {
     private class Loop(
         val clock: () -> Long,
         val throttle: LocationRequestThrottle,
-        val rule: Rule = Rule.NOW,
         val liveWeather: Boolean = true,
         val radioAnswers: (Long) -> Boolean = { true },
         val weatherFails: (Long) -> Boolean = { false },
@@ -63,44 +53,31 @@ class LocationRequestRhythmTest {
             val now = clock()
             val delay = LiveWeatherSchedule.nextAttemptDelayMillis(failures, WEATHER_REFRESH_INTERVAL_MS)
             val due = LiveWeatherSchedule.isAttemptDue(now - lastFetch, delay)
-            val ask = if (rule == Rule.V5_9) {
-                liveWeather && due // only for a due weather refresh
-            } else {
-                SolarDaySchedule.onTick(
-                    followRealTime = true, liveWeatherEnabled = liveWeather, deviceSource = true,
-                    devicePositionUsable = true, weatherAttemptDue = due, hasPosition = hasPosition,
-                    holdsDevicePosition = hasPosition, dayIsStale = false,
-                    userAskPending = forceNextAsk,
-                    deviceRetryDue = rule == Rule.NOW && throttle.retryDue(),
-                ) == SolarDaySchedule.Action.ASK_DEVICE
-            }
+            val ask = SolarDaySchedule.onTick(
+                followRealTime = true, liveWeatherEnabled = liveWeather, deviceSource = true,
+                devicePositionUsable = true, weatherAttemptDue = due, hasPosition = hasPosition,
+                holdsDevicePosition = hasPosition, dayIsStale = false,
+                userAskPending = forceNextAsk,
+                deviceRetryDue = throttle.retryDue(),
+            ) == SolarDaySchedule.Action.ASK_DEVICE
             if (ask) {
                 // DeviceLocationProvider.currentFix: the freshest cached position wins if young enough.
                 val cached = listOfNotNull(lastRealFix, cacheTouchedAt()).maxOrNull()
-                val step = if (rule == Rule.V5_9) {
-                    if (cached != null && now - cached <= DeviceLocationProvider.FRESH_ENOUGH_MS) {
-                        DeviceLocationProvider.FixStep.FRESH_CACHE
-                    } else {
-                        DeviceLocationProvider.FixStep.REQUEST
-                    }
-                } else {
-                    DeviceLocationProvider.plan(
-                        permitted = true,
-                        cachedAgeMillis = cached?.let { now - it },
-                        maxAgeMillis = DeviceLocationProvider.FRESH_ENOUGH_MS,
-                        providerOn = true,
-                        throttle = throttle,
-                        force = forceNextAsk,
-                    )
-                }
+                val step = DeviceLocationProvider.plan(
+                    permitted = true,
+                    cachedAgeMillis = cached?.let { now - it },
+                    maxAgeMillis = DeviceLocationProvider.FRESH_ENOUGH_MS,
+                    providerOn = true,
+                    throttle = throttle,
+                    force = forceNextAsk,
+                )
                 when (step) {
                     DeviceLocationProvider.FixStep.FRESH_CACHE -> hasPosition = true
                     DeviceLocationProvider.FixStep.REQUEST -> {
                         requestTimes += now
                         val got = radioAnswers(now)
                         if (got) { lastRealFix = now; hasPosition = true }
-                        // Rule.V5_10D counts the hour from the attempt and is told nothing more.
-                        if (rule == Rule.NOW) throttle.requestEnded(got)
+                        throttle.requestEnded(got)
                     }
                     else -> Unit // a stale cached position or the saved one answers -- no radio either way
                 }
@@ -112,11 +89,8 @@ class LocationRequestRhythmTest {
         }
 
         /** How long the service waits before the next pass. */
-        fun nextWait(): Long = if (rule == Rule.NOW) {
+        fun nextWait(): Long =
             SolarDaySchedule.nextPassDelayMillis(WEATHER_CHECK_INTERVAL_MS, deviceSource = true, throttle.passDelay(WEATHER_CHECK_INTERVAL_MS))
-        } else {
-            WEATHER_CHECK_INTERVAL_MS
-        }
     }
 
     private class FakeClock { var now = 0L; fun read() = now }
@@ -128,21 +102,19 @@ class LocationRequestRhythmTest {
         }
     }
 
-    private fun worstCase(rule: Rule, until: Long): Loop {
+    private fun worstCase(until: Long): Loop {
         // Indoors, GPS chosen, nothing ever answers: the worst case.
         val clock = FakeClock()
-        val loop = Loop(clock::read, LocationRequestThrottle(clock::read), rule = rule, radioAnswers = { false })
+        val loop = Loop(clock::read, LocationRequestThrottle(clock::read), radioAnswers = { false })
         run(loop, clock, until)
         return loop
     }
 
     @Test
-    fun `with no position ever arriving, 5_9 searched every two minutes, v5_10D once an hour, now 5, 15, 30 and the hour`() {
-        assertEquals("5.9: every pass of three hours", 90, worstCase(Rule.V5_9, 3 * hour).requests)
-        assertEquals("v5.10D: one an hour", 3, worstCase(Rule.V5_10D, 3 * hour).requests)
-        val now = worstCase(Rule.NOW, 3 * hour)
+    fun `with no position ever arriving the searches go out after 5, 15, 30 minutes and the hour`() {
+        val now = worstCase(3 * hour)
         assertEquals(
-            "now: at 0, 5, 20, 50 minutes, the hour at 110, then 5, 15, 30 again",
+            "at 0, 5, 20, 50 minutes, the hour at 110, then 5, 15, 30 again",
             listOf(0L, 5, 20, 50, 110, 115, 130, 160).map { it * minute },
             now.requestTimes,
         )
@@ -150,39 +122,28 @@ class LocationRequestRhythmTest {
 
     /**
      * **The most searches the wallpaper can make**, a GPS that never answers, on screen the whole
-     * time, in any hour and in a day -- against [Rule.V5_9] and [Rule.V5_10D].
+     * time, in any hour and in a day.
      */
     @Test
-    fun `the most searches in an hour and in a day, against 5_9 and v5_10D`() {
+    fun `the most searches in an hour and in a day`() {
         val day = 24 * hour
-        val now = worstCase(Rule.NOW, day)
-        val v510d = worstCase(Rule.V5_10D, day)
-        val v59 = worstCase(Rule.V5_9, day)
+        val now = worstCase(day)
         fun mostInAnyHour(times: List<Long>): Int = times.maxOf { start -> times.count { it in start until start + hour } }
-        assertEquals("now, in a day", 54, now.requests)
-        assertEquals("now, in any hour", 4, mostInAnyHour(now.requestTimes))
-        assertEquals("v5.10D, in a day", 24, v510d.requests)
-        assertEquals("v5.10D, in any hour", 1, mostInAnyHour(v510d.requestTimes))
-        assertEquals("5.9, in a day", 720, v59.requests)
-        assertEquals("5.9, in any hour", 30, mostInAnyHour(v59.requestTimes))
-        // Each search may hold the GPS for up to 20 s: 18 minutes a day, 8 under Rule.V5_10D, 4 hours under Rule.V5_9.
+        assertEquals("in a day", 54, now.requests)
+        assertEquals("in any hour", 4, mostInAnyHour(now.requestTimes))
+        // Each search may hold the GPS for up to 20 s: 18 minutes a day.
         assertEquals(18 * minute, now.requests * DeviceLocationProvider.REQUEST_TIMEOUT_MS)
     }
 
     @Test
-    fun `during a weather outage the phone was asked on the retries, now once an hour`() {
+    fun `during a weather outage the phone is asked once an hour`() {
         // The weather service down for three hours, the GPS working, nobody else on the phone asking
         // (no fresh system cache between our own fixes): no search fails, so no try is added.
         val outage = { t: Long -> t < 3 * hour }
         val clock = FakeClock()
-        val beforeLoop = Loop(clock::read, LocationRequestThrottle(clock::read), rule = Rule.V5_9, weatherFails = outage)
-        run(beforeLoop, clock, 3 * hour)
-        val clock2 = FakeClock()
-        val now = Loop(clock2::read, LocationRequestThrottle(clock2::read), weatherFails = outage)
-        run(now, clock2, 3 * hour)
-
-        assertTrue("before: more than one an hour (${beforeLoop.requests})", beforeLoop.requests > 3)
-        assertEquals("now: one an hour", 3, now.requests)
+        val now = Loop(clock::read, LocationRequestThrottle(clock::read), weatherFails = outage)
+        run(now, clock, 3 * hour)
+        assertEquals("one an hour", 3, now.requests)
     }
 
     @Test
@@ -321,6 +282,26 @@ class LocationRequestRhythmTest {
         assertTrue("and a try waiting reads as due", throttle.retryDue())
     }
 
+    /**
+     * **The more recent of the position saved and the phone's answer is where the phone is**: GPS chosen indoors answers with its
+     * last position, of five days ago in another town, and the network's of ten minutes ago is saved. A position with no moment,
+     * or one still to come, says nothing.
+     */
+    @Test
+    fun `an old answer does not take the place of a newer position saved`() {
+        val at = 1_800_000_000_000L
+        val minute = 60_000L
+        val days = 5 * 24 * hour
+        assertTrue(DeviceFixAnswer.savedIsNewer(at - 10 * minute, days, at))
+        assertFalse("a position just found", DeviceFixAnswer.savedIsNewer(at - 10 * minute, 0L, at))
+        assertFalse("the same moment", DeviceFixAnswer.savedIsNewer(at - days, days, at))
+        assertFalse(DeviceFixAnswer.savedIsNewer(0L, at + 1, at))
+        assertFalse(DeviceFixAnswer.savedIsNewer(at + minute, days, at))
+        val engine = source("engine/PaperWallpaperService.kt")
+        assertTrue(engine.contains("DeviceFixAnswer.savedIsNewer(settings.deviceFixTakenAtMillis, answer.ageMillis, System.currentTimeMillis())"))
+        assertTrue(engine.contains("if (newer != null) updateSunTimesFromLocation(newer) else updateSunTimesFromLocation(fix, deviceFixAgeMillis = answer.ageMillis)"))
+    }
+
     @Test
     fun `the service routes every ask through the provider, the provider through the throttle`() {
         val engine = source("engine/PaperWallpaperService.kt")
@@ -337,26 +318,14 @@ class LocationRequestRhythmTest {
         assertTrue(engine.contains("deviceRetryDue = source.deviceKind != null && LocationRequestThrottle.shared.retryDue(),"))
         assertTrue(engine.contains("retryPassDelayMillis = LocationRequestThrottle.shared.passDelay(WEATHER_CHECK_INTERVAL_MS),"))
         // The force: set only by a change after the engine's first settings, spent only when consulted.
-        assertTrue(engine.contains("userChoseDeviceSource = SolarDaySchedule.userChoseSource(settingsApplied, locationSource, requestedSource)"))
-        assertTrue(engine.contains("if (answer.consulted) userChoseDeviceSource = false"))
-        assertTrue(engine.contains("userAskPending = userChoseDeviceSource,"))
-        assertEquals("the declaration, the collector, the spend: set nowhere else", 3, Regex("""userChoseDeviceSource = """).findAll(engine).count())
-        // The loop's comment states the true bound, not one request per refresh interval.
-        assertTrue(!engine.contains("upper bound of one request per refresh interval in steady state;"))
-        assertTrue(engine.contains("A request that finds nothing is tried again after 5, 15 and"))
-        assertEquals(LocationRequestThrottle.MIN_INTERVAL_MILLIS, WEATHER_REFRESH_INTERVAL_MS)
+        assertTrue(engine.contains("DeviceSourceChoice.pending = SolarDaySchedule.userChoseSource(settingsApplied, locationSource, requestedSource)"))
+        assertTrue(engine.contains("if (answer.consulted) DeviceSourceChoice.pending = false"))
+        assertTrue(engine.contains("userAskPending = DeviceSourceChoice.pending,"))
+        assertEquals("the collector, the spend: set nowhere else", 2, Regex("""DeviceSourceChoice\.pending = """).findAll(engine).count())
+        // One for the process: an engine starting leaves a choice pending as it is.
+        assertTrue(engine.contains("if (settingsApplied) {\n                            DeviceSourceChoice.pending = "))
     }
 
-    private fun source(path: String): String {
-        val suffix = "src/main/kotlin/com/paperscrape/livewallpaper/$path"
-        var dir: File? = File(".").absoluteFile
-        while (dir != null) {
-            for (prefix in listOf("", "app/")) {
-                val f = File(dir, "$prefix$suffix")
-                if (f.isFile) return f.readText()
-            }
-            dir = dir.parentFile
-        }
-        error("source not found: $suffix")
-    }
+    private fun source(path: String): String =
+        TestFiles.locate("src/main/kotlin/com/paperscrape/livewallpaper/$path").readText()
 }

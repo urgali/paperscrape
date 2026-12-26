@@ -25,7 +25,7 @@ come after the shell and the ground bays, for the same reason: every card before
 index, and therefore the seed, it has without the sign. Only the upper floor's four windows
 ([upper_bays]) come after them.
 """
-from core import Group, Piece, W, WALL, CREAM, DARK, YELLOW, RED, rect, chamfered, disc
+from core import Group, Piece, WALL, CREAM, DARK, YELLOW, RED, rect, chamfered, disc
 import math
 import vocab
 from vocab import TRIM, steps, door, snow_cap, bay_window
@@ -77,9 +77,6 @@ def shell(name):
           WALL, relief=S["relief"], amp=S["amp"])
     g.face("tower", rect(-11, -72, 11, -H))
     g.add(chamfered(-W2 - 1, -H - 2.5, W2 + 1, -H + 0.5, 0.6), TRIM, relief=S["relief"], amp=S["amp"] * 0.6)
-    # The coping is declared as a face and carries no card of its own: it is the ledge a
-    # roof-standing plaque is measured against, and declaring it costs nothing in pixels.
-    g.face("coping", rect(-W2 - 1, -H - 2.5, W2 + 1, -H + 0.5))
     g.add([(-12, -66), (-7.5, -73.5), (7.5, -73.5), (12, -66), (12, -63.5), (7, -70.5), (-7, -70.5), (-12, -63.5)],
           TRIM, relief=S["relief"], amp=S["amp"] * 0.6)
     g.add(rect(-W2, -25, W2, 0), vocab.BASE_DARK, amp=S["amp"] * 0.5)

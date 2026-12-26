@@ -13,14 +13,14 @@ import org.junit.Test
  *
  * ### The defect
  *
- * Saving a theme used to write `rawLayout.cars.filter { keepCar(it) }` into the entry, freezing
+ * A save that writes only the cars the density keeps into the entry freezes
  * the *runtime density* into the *terrain*. Saved at 10%, or with Cars switched off, the stored
- * car list came out empty — and `SceneObjectRenderer.hasRoad` is `layout.cars.isNotEmpty()`, so
- * that theme lost its road and every vehicle **permanently**. Raising the density afterwards
- * filters a list with nothing left in it, while the settings screen still reads "On - 100%",
- * because the customization was never the thing that broke.
+ * car list comes out empty — and no road is drawn without cars in the layout
+ * ([SceneObjectRenderer.drawsRoad]), so that theme loses its road and every vehicle **permanently**.
+ * Raising the density afterwards filters a list with nothing left in it, while the settings screen
+ * still reads "On - 100%", because the customization was never the thing that broke.
  *
- * Reported on v4.2 against `beach`, with both the road and the traffic missing at 100%.
+ * The old save path wrote such entries, and [repairBuiltInOverrides] mends them; `beach` is the theme here.
  *
  * ### The rule these tests state
  *
@@ -39,7 +39,7 @@ class SavedThemeCarLayoutTest {
      *
      * `snapshotEntry` is a plain `internal fun` rather than a Composable, and everything it
      * touches is pure, so the test calls the shipped function. That is what makes the mutation
-     * check meaningful: putting `filter { keepCar(it) }` back into the source has to break these
+     * check meaningful: putting such a filter back into the source has to break these
      * tests, and it cannot if they build the entry themselves.
      *
      * Passing the customization as the *pending* one for `beach` is how the gallery has it when
@@ -173,8 +173,9 @@ class SavedThemeCarLayoutTest {
 
     /** A distinctive customization, so "it kept the defaults" cannot pass for "it kept mine". */
     private fun distinctiveCustomization() = defaults().copy(
-        cars = defaults().cars.copy(visible = true, density = 1f, colorDay1 = 0x11223344),
-        hillsColorDay = 0x55667788,
+        // Opaque, as the colour picker writes every colour (a colour that is not is read opaque).
+        cars = defaults().cars.copy(visible = true, density = 1f, colorDay1 = 0xFF223344.toInt()),
+        hillsColorDay = 0xFF667788.toInt(),
         houses = defaults().houses.copy(density = 0.37f),
         winterColorsEnabled = true,
     )

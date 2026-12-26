@@ -3,7 +3,6 @@ package com.paperscrape.livewallpaper.engine
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.os.Debug
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -35,7 +34,8 @@ import org.junit.runner.RunWith
  * of the same scenes drawn into a [GlSceneTarget] on a pbuffer of the device's GPU and into a
  * [CanvasSceneTarget] on a bitmap, where everything the scene hands a backend -- the sprites looked up
  * in its cache, the strokes, the fills -- is counted with the scene. A frame that allocates only
- * there would pass a count on a canvas that does nothing. Each writes its counts to
+ * there would pass a count on a canvas that does nothing. There the crumpled paper is on too, as the app starts: on the
+ * Canvas in the first scene alone, a whole screen of it being slow there. Each writes its counts to
  * `golden-output/frame_allocation_gpu.txt` and `frame_allocation_canvas.txt` ([GlGolden.outputDir])
  * before it asserts.
  *
@@ -328,17 +328,6 @@ class FrameAllocationTest {
         ),
     )
 
-    /** Objects this thread allocated while [block] ran. */
-    @Suppress("DEPRECATION")
-    private inline fun allocationsDuring(block: () -> Unit): Int {
-        Debug.startAllocCounting()
-        Debug.resetThreadAllocCount()
-        block()
-        val count = Debug.getThreadAllocCount()
-        Debug.stopAllocCounting()
-        return count
-    }
-
     @Test
     fun countingWorks() {
         val kept = arrayOfNulls<Any>(1_000)
@@ -353,14 +342,7 @@ class FrameAllocationTest {
         val report = StringBuilder()
         val failures = ArrayList<String>()
         for (scene in scenes) {
-            val renderer = PaperRenderer(WIDTH, HEIGHT, context)
-            renderer.theme = ThemeCatalog.byId(scene.themeId)
-            renderer.sceneCustomization = scene.customise(defaultCustomizationFor(scene.themeId))
-            renderer.liveWeatherOverride = scene.weather
-            renderer.lightningStrikesEnabled = false
-            renderer.scrollSpeed = 0.15f
-            renderer.holdSantaSleighForTest(scene.sleighHeld)
-            prepareFireworks(renderer, scene)
+            val renderer = configured(PaperRenderer(WIDTH, HEIGHT, context), scene)
             val dayPhase = SunPositionCalculator.compute(hour24 = scene.hour)
             var time = SceneTime(scene.startSeconds)
             repeat(WARM_UP_FRAMES) {
@@ -423,17 +405,24 @@ class FrameAllocationTest {
             val gl = canvas as GlSceneTarget
             for (scene in targetScenes) {
                 val dayPhase = SunPositionCalculator.compute(hour24 = scene.hour)
-                // The same frames twice, each by a renderer of its own: the first loads every drawing they show into the
-                // atlas once, as a wallpaper does the first time a drawing comes on screen; the second's are counted.
+                // The same frames twice, each by a renderer of its own. The first draws its warm-up on [NothingCanvas] and
+                // its counted frames into the atlas, which packs every drawing they show once, as a wallpaper does the first
+                // time a drawing comes on screen; the second draws its warm-up into the atlas too, and its frames are counted.
                 var objects = 0L
                 for (pass in 0..1) {
                     val renderer = configured(PaperRenderer(GlGolden.WIDTH, GlGolden.HEIGHT, context), scene)
+                    // The crumpled paper, on as the app starts: the program the wallpaper draws through.
+                    renderer.paperGrain = true
                     var time = SceneTime(scene.startSeconds)
                     repeat(WARM_UP_FRAMES) {
                         time += FRAME
-                        gl.beginFrame()
-                        renderer.draw(gl, dayPhase, time, FRAME)
-                        gl.endFrame()
+                        if (pass == 0) {
+                            renderer.draw(NothingCanvas, dayPhase, time, FRAME)
+                        } else {
+                            gl.beginFrame()
+                            renderer.draw(gl, dayPhase, time, FRAME)
+                            gl.endFrame()
+                        }
                     }
                     val counted = allocationsDuring {
                         repeat(COUNTED_FRAMES) {
@@ -473,15 +462,20 @@ class FrameAllocationTest {
         try {
             for (scene in targetScenes) {
                 val dayPhase = SunPositionCalculator.compute(hour24 = scene.hour)
-                // The same frames twice, each by a renderer of its own: the first decodes every drawing they show into the
-                // sprite cache once, as a wallpaper does the first time a drawing comes on screen; the second's are counted.
+                // The same frames twice, each by a renderer of its own. The first draws its warm-up on [NothingCanvas] and
+                // its counted frames on the bitmap, which decodes every drawing they show into the sprite cache once, as a
+                // wallpaper does the first time a drawing comes on screen; the second draws its warm-up on the bitmap too,
+                // and its frames are counted.
                 var objects = 0L
                 for (pass in 0..1) {
                     val renderer = configured(PaperRenderer(WIDTH, HEIGHT, context), scene)
                     var time = SceneTime(scene.startSeconds)
                     repeat(WARM_UP_FRAMES) {
                         time += FRAME
-                        renderer.draw(target, dayPhase, time, FRAME)
+                        // The crumpled paper, on as the app starts, in the first scene: from the last frame of the warm-up,
+                        // which builds its paint. A whole screen of it takes the processor a third of a second.
+                        if (scene === targetScenes.first() && pass == 1 && it == WARM_UP_FRAMES - 1) renderer.paperGrain = true
+                        renderer.draw(if (pass == 0) NothingCanvas else target, dayPhase, time, FRAME)
                     }
                     val counted = allocationsDuring {
                         repeat(COUNTED_FRAMES) {
@@ -506,7 +500,7 @@ class FrameAllocationTest {
         assertTrue("a steady frame on the Canvas allocated:\n${failures.joinToString("\n")}\n\nall scenes:\n$report", failures.isEmpty())
     }
 
-    /** A renderer set up as [scene] asks, as [aSteadyFrameAllocatesNothing] sets up its own. */
+    /** A renderer set up as [scene] asks: its theme, settings, forecast, sleigh and fireworks; no lightning, the street scrolling. */
     private fun configured(renderer: PaperRenderer, scene: Scene): PaperRenderer {
         renderer.theme = ThemeCatalog.byId(scene.themeId)
         renderer.sceneCustomization = scene.customise(defaultCustomizationFor(scene.themeId))
@@ -660,39 +654,117 @@ class FrameAllocationTest {
     }
 
     /**
-     * **And while the places among the houses come and go**: a place that leaves the screen comes
-     * back as another copy of the street, with the building the street deals that copy ([StorefrontStreet]).
-     * Autumn by day with the people at 100 %, swept by the swipe offset across three tiles of the street -- six
-     * screens, so each of the five places leaves the screen and comes back as another copy three times -- one
-     * frame of a fiftieth of a tile each. The sweep is drawn once uncounted over the three tiles before, for the
-     * first uses; the counted one meets copies the scene has not drawn yet.
+     * **And while a stretch of the endless street comes in** (decision 143): Autumn by day with the people at 100 %, swept by
+     * the swipe offset across three tiles of the street -- three new stretches, each with its own street, places, houses and
+     * row below the road, and each place leaving the screen and coming back as another copy -- one frame of a fiftieth of a
+     * tile each. Before each frame the stretches asked for ahead are left to be built ([EndlessStreet.awaitReadyForTest]), as
+     * on the phone, where the next stretch is asked for two screens before it shows; the wait is outside the count, each
+     * frame counted alone and the counts added. None was built on the drawing thread ([EndlessStreet.misses]). The sweep is
+     * drawn once uncounted over the three tiles before, for the first uses of the code; the counted one meets stretches the
+     * scene has not drawn yet. The scene's seed is the suite's ([FixedDeckListener]), so the stretches are the same each run.
      */
     @Test
-    fun aFrameAsThePlacesComeBackAllocatesNothing() {
+    fun aFrameAsAStretchComesInAllocatesNothing() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val renderer = PaperRenderer(WIDTH, HEIGHT, context).apply {
-            theme = ThemeCatalog.byId("autumn")
-            sceneCustomization = defaultCustomizationFor("autumn").let { it.copy(people = it.people.copy(visible = true, density = 1f)) }
-            lightningStrikesEnabled = false
-            scrollSpeed = 0f
-            swipeScrollEnabled = true
-        }
+        val renderer = sweepingRenderer(context, WIDTH, HEIGHT)
         val noon = SunPositionCalculator.compute(hour24 = 12f)
-        // X = U + (f + c) T, U = -s W p, T = 2W (BuildingRoofSnowTest): one tile of the street is 2 / s of the offset.
-        val tile = 2f / PaperRenderer.HILL_PARALLAX
         var time = SceneTime(120.0)
-        fun sweep(fromTile: Int) {
-            for (i in 0 until SWEEP_FRAMES) {
-                renderer.homeScreenOffset = (fromTile + 3f * i / SWEEP_FRAMES) * tile
-                time += FRAME
-                renderer.draw(NothingCanvas, noon, time, FRAME)
+        repeat(WARM_UP_FRAMES) { time += FRAME; renderer.draw(NothingCanvas, noon, time, FRAME) }
+        val street = checkNotNull(renderer.endlessStreetForTest()) { "the scene's renderer draws no endless street" }
+        sweep(renderer, street, NothingCanvas, noon, 0, time).let { time = it.time }
+        val builtBefore = street.built
+        val missesBefore = street.misses
+        val counted = sweep(renderer, street, NothingCanvas, noon, 3, time)
+        val line = "a stretch coming in: ${counted.objects} objects over $SWEEP_FRAMES frames, three tiles; " +
+            "${street.built - builtBefore} stretches built, ${street.misses - missesBefore} on the drawing thread"
+        Log.i(TAG, line)
+        assertTrue("$line: no stretch came in", street.built - builtBefore >= 3)
+        assertEquals("$line: a stretch built on the drawing thread", 0, street.misses - missesBefore)
+        assertEquals("a frame as a stretch came in allocated: $line", 0, counted.objects)
+    }
+
+    /**
+     * **The same on the GPU** ([GlSceneTarget] on a pbuffer of the device's own GPU, at [GlGolden.WIDTH] x [GlGolden.HEIGHT]):
+     * the batch, the atlas's lookups and the flush counted with the scene. The same frames twice, each by a renderer of its
+     * own: the first, its warm-up drawn on [NothingCanvas], packs every drawing the stretches show into the atlas with its two
+     * sweeps, as a wallpaper does the first time a drawing comes on the screen; the second's are counted. The seed is fixed so
+     * that the two passes draw the same stretches: with another seed each run, the counted frames would meet other buildings,
+     * and a first use the first pass did not pay would be counted -- a tolerance would hide a real allocation of the same size.
+     */
+    @Test
+    fun aFrameAsAStretchComesInOnTheGpuAllocatesNothing() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val noon = SunPositionCalculator.compute(hour24 = 12f)
+        var line = ""
+        var objects = 0L
+        var misses = 0
+        var built = 0
+        GlGolden.countPrimitive { canvas ->
+            val gl = canvas as GlSceneTarget
+            for (pass in 0..1) {
+                val renderer = sweepingRenderer(context, GlGolden.WIDTH, GlGolden.HEIGHT)
+                var time = SceneTime(120.0)
+                repeat(WARM_UP_FRAMES) {
+                    time += FRAME
+                    if (pass == 0) {
+                        renderer.draw(NothingCanvas, noon, time, FRAME)
+                    } else {
+                        gl.beginFrame(); renderer.draw(gl, noon, time, FRAME); gl.endFrame()
+                    }
+                }
+                val street = checkNotNull(renderer.endlessStreetForTest()) { "the scene's renderer draws no endless street" }
+                time = sweep(renderer, street, gl, noon, 0, time).time
+                val builtBefore = street.built
+                val missesBefore = street.misses
+                val counted = sweep(renderer, street, gl, noon, 3, time)
+                if (pass == 1) {
+                    objects = counted.objects
+                    misses = street.misses - missesBefore
+                    built = street.built - builtBefore
+                }
+            }
+            line = "a stretch coming in on the GPU target: $objects objects over $SWEEP_FRAMES frames, $built stretches built, " +
+                "$misses on the drawing thread, ${gl.drawCalls} draws in the last"
+        }
+        Log.i(TAG, line)
+        File(GlGolden.outputDir(), "frame_allocation_stretches_gpu.txt").writeText(line + "\n")
+        assertTrue("$line: no stretch came in", built >= 3)
+        assertEquals("$line: a stretch built on the drawing thread", 0, misses)
+        assertEquals("a frame as a stretch came in on the GPU allocated: $line", 0, objects)
+    }
+
+    /** Autumn by day, the people at 100 %, still unless swiped: the renderer [aFrameAsAStretchComesInAllocatesNothing] sweeps. */
+    private fun sweepingRenderer(context: android.content.Context, width: Int, height: Int) = PaperRenderer(width, height, context).apply {
+        theme = ThemeCatalog.byId("autumn")
+        sceneCustomization = defaultCustomizationFor("autumn").let { it.copy(people = it.people.copy(visible = true, density = 1f)) }
+        lightningStrikesEnabled = false
+        scrollSpeed = 0f
+        swipeScrollEnabled = true
+    }
+
+    private class Swept(val time: SceneTime, val objects: Long)
+
+    /**
+     * Three tiles of the street from tile [fromTile], a fiftieth of a tile a frame (X = U + (f + c) T, U = -s W p, T = 2W,
+     * `BuildingRoofSnowTest`: one tile is 2 / s of the offset), the stretches asked for ahead built before each frame, outside
+     * the count; each frame's objects counted alone and added.
+     */
+    private fun sweep(renderer: PaperRenderer, street: EndlessStreet, canvas: SceneCanvas, phase: SunPositionCalculator.DayPhase, fromTile: Int, start: SceneTime): Swept {
+        val tile = 2f / PaperRenderer.HILL_PARALLAX
+        var time = start
+        var objects = 0L
+        val gl = canvas as? GlSceneTarget
+        for (i in 0 until SWEEP_FRAMES) {
+            renderer.homeScreenOffset = (fromTile + 3f * i / SWEEP_FRAMES) * tile
+            assertTrue("the stretches asked for were not built in 10 s", street.awaitReadyForTest(10_000))
+            time += FRAME
+            objects += allocationsDuring {
+                gl?.beginFrame()
+                renderer.draw(canvas, phase, time, FRAME)
+                gl?.endFrame()
             }
         }
-        repeat(WARM_UP_FRAMES) { time += FRAME; renderer.draw(NothingCanvas, noon, time, FRAME) }
-        sweep(0)
-        val objects = allocationsDuring { sweep(3) }
-        Log.i(TAG, "places coming back: $objects objects over $SWEEP_FRAMES frames, three tiles of the street")
-        assertEquals("a frame as a place came back as another copy allocated", 0, objects)
+        return Swept(time, objects)
     }
 
     private companion object {

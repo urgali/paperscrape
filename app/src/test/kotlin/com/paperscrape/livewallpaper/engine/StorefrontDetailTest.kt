@@ -7,13 +7,13 @@ import org.junit.Test
 /**
  * **No part that says what a building is falls under two pixels, in any of the places.**
  *
- * Each of the six buildings among the houses can stand in each place of the street
+ * Each of the seven buildings among the houses can stand in each place of the street
  * ([StorefrontStreet]), drawn at the place's metre -- one metre a unit for every piece -- and its depth:
  * the far place, at 0.356, is the smallest (2.14 px for 2.4 units at the smallest, Spring's). The generator
- * draws every identity detail of the shop and the two
- * stations at 2.4 units or more (`tools/assets/buildings/civic.py`, `DETAIL`; the bag's handle and the gap
- * inside it, the doors' panel lines and the bars between their panes, the engine's lamps, bumper and light
- * bar, the light bar's base, the star's arms), and the school's eraser and the bar's red bar at 2.4 too.
+ * draws every identity detail of the shop, the two stations and the hospital at 2.4 units or more
+ * (`tools/assets/buildings/civic.py`, `DETAIL`; the bag's handle and the gap inside it, the doors' panel lines
+ * and the bars between their panes, the engine's lamps, bumper and light bar, the light bar's base, the star's
+ * arms, the hospital's crosses and the white around them), and the school's eraser and the bar's red bar at 2.4 too.
  * This is the other half: what a unit is worth on the BV6600's 1440-pixel-tall screen in every place of
  * every built-in street, by the renderer's own scale ([SceneObjectRenderer.effectiveScaleFor] -- the
  * place's size roll included -- times the place's metre), so that 2.4 units are 2 px or more.
@@ -29,10 +29,7 @@ import org.junit.Test
  */
 class StorefrontDetailTest {
 
-    private val themes = listOf(
-        "sunset", "autumn", "winter", "desert", "christmas", "new_year",
-        "beach", "city", "tundra", "easter", "halloween", "spring",
-    )
+    private val themes = ThemeCatalog.ALL.map { it.id }
 
     /** The generator's identity-detail floor, in piece units (`civic.DETAIL`). */
     private val detailUnits = 2.4f
@@ -84,9 +81,8 @@ class StorefrontDetailTest {
     }
 
     /**
-     * A random theme (`RandomSceneGenerator.generateLayout`, its static objects rebuilt here from the same
-     * random sequence: the cars' colours call the framework's `Color.HSVToColor`, which the JVM does not
-     * have): a tower in the band of the shops is a place, at any depth from 0.30, its size rolled 0.82 to
+     * A random theme's street as it is born ([RandomSceneGenerator.born], which reads no colour and so runs on
+     * the JVM): a tower in the band of the shops is a place, at any depth from 0.30, its size rolled 0.82 to
      * 1.18. Three thousand of them, and every depth and roll of that range on a grid.
      */
     @Test
@@ -95,16 +91,7 @@ class StorefrontDetailTest {
         var lifted = 0
         var smallestProjected = Float.MAX_VALUE
         for (k in 0 until 3000) {
-            val rnd = kotlin.random.Random(k xor 0x5EED)
-            val pool = listOf(
-                SceneObjectType.HOUSE, SceneObjectType.TREE,
-                SceneObjectType.SNOWMAN, SceneObjectType.GIFT, SceneObjectType.PALM_TREE, SceneObjectType.PARASOL,
-                SceneObjectType.SKYSCRAPER, SceneObjectType.PENGUIN,
-                SceneObjectType.BUNNY, SceneObjectType.EASTER_EGG,
-            )
-            val objects = (0 until rnd.nextInt(3, 7)).map {
-                StaticSceneObject(type = pool.random(rnd), depthFraction = rnd.nextFloat(), tileFractionX = rnd.nextFloat(), scale = 0.82f + rnd.nextFloat() * 0.36f)
-            }
+            val objects = RandomSceneGenerator.born("random:$k").staticObjects
             for (place in StorefrontStreet.places(SceneObjectLayout(staticObjects = objects, cars = emptyList()))) {
                 places++
                 val metre = pxPerUnit(place) / SceneObjectRenderer.effectiveScaleFor(place, screenHeight)

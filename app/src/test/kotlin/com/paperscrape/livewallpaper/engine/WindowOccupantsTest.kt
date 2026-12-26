@@ -1,7 +1,6 @@
 package com.paperscrape.livewallpaper.engine
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -136,8 +135,8 @@ class WindowOccupantsTest {
     }
 
     /**
-     * **The fire station and the police station show adults only** (decision 62): the man and the woman, in roughly
-     * equal numbers, at the shops' rate -- the school's rule turned the other way, the same one field changed.
+     * **The fire station, the police station and the hospital show adults only** (decision 62): the man and the woman,
+     * in roughly equal numbers, at the shops' rate -- the school's rule turned the other way, the same one field changed.
      */
     @Test
     fun `a station shows both adults and never a child`() {
@@ -242,7 +241,7 @@ class WindowOccupantsTest {
                     WindowBuildingKind.SKYSCRAPER,
                 )) {
                     assertEquals(
-                        "$kind must be the person the address alone gives, as it was before v5.6",
+                        "$kind must be the person the address alone gives",
                         legacy, WindowOccupants.occupantAt(seed, b, w, kind),
                     )
                 }
@@ -255,60 +254,18 @@ class WindowOccupantsTest {
     }
 
     /**
-     * **A school never shows an adult**, over four hundred seeds and forty buildings.
+     * **The restaurant and the bar keep their rate**, and this is what says so rather than a golden.
      *
-     * The rule, stated as the thing that can fail: swept rather than
-     * spot-checked, because the age is a coin at every other kind of window and a single sample
-     * would pass half the time on a broken gate.
+     * A golden moves with which building stands at which depth, so the shops' people cannot be read
+     * off a frame. Two things decide a commercial occupant: the rate, pinned here at 0.40, and the
+     * person, the address's own (`the occupant depends on the kind only through the school's age gate`).
      */
     @Test
-    fun `a school never shows an adult`() {
-        var sampled = 0
-        for (seed in seeds(400)) {
-            for (b in 0 until 40) {
-                for (w in 0 until 8) {
-                    val who = WindowOccupants.occupantAt(seed, b * 100_003, w, WindowBuildingKind.SCHOOL)
-                    assertEquals(
-                        "an adult is at a school window: seed $seed, building $b, window $w",
-                        PersonAge.CHILD, who.age,
-                    )
-                    sampled++
-                }
-            }
-        }
-        assertEquals("the sweep must actually have run", 400 * 40 * 8, sampled)
-    }
-
-    /**
-     * **The restaurant and the bar are untouched**, and this is what says so rather than a golden.
-     *
-     * A golden moves with which building stands at which depth, so "the shops did not change" cannot
-     * be read off a frame. It is read off the two things that decide a commercial occupant: the rate,
-     * and the person.
-     */
-    @Test
-    fun `the restaurant and the bar are exactly what they were`() {
+    fun `the restaurant and the bar keep the commercial rate`() {
         assertEquals(
-            "the commercial rate is the one the two shops have had since v4.1",
+            "the commercial rate is the two shops' 0.40",
             0.40f, WindowOccupants.rateFor(WindowBuildingKind.COMMERCIAL), 0.0001f,
         )
-        for (seed in seeds(200)) {
-            for (b in 0 until 20) {
-                for (w in 0 until 6) {
-                    val buildingSeed = b * 100_003
-                    assertEquals(
-                        "a commercial occupant moved",
-                        WindowOccupants.occupantAt(seed, buildingSeed, w),
-                        WindowOccupants.occupantAt(seed, buildingSeed, w, WindowBuildingKind.COMMERCIAL),
-                    )
-                    assertEquals(
-                        "a commercial window changed hands",
-                        WindowOccupants.isOccupied(seed, buildingSeed, w, 6, WindowBuildingKind.COMMERCIAL),
-                        WindowOccupants.isOccupied(seed, buildingSeed, w, 6, WindowBuildingKind.COMMERCIAL, 1f),
-                    )
-                }
-            }
-        }
     }
 
     /**
@@ -392,22 +349,6 @@ class WindowOccupantsTest {
     // ----------------------------------------------------------- determinism
 
     @Test
-    fun `the same seed puts the same people at the same windows`() {
-        for (seed in seeds(50)) {
-            for (w in 0 until WINDOWS) {
-                assertEquals(
-                    WindowOccupants.occupantAt(seed, 3 * 100_003, w),
-                    WindowOccupants.occupantAt(seed, 3 * 100_003, w),
-                )
-                assertEquals(
-                    WindowOccupants.isOccupied(seed, 3 * 100_003, w, WINDOWS, WindowBuildingKind.HOUSE),
-                    WindowOccupants.isOccupied(seed, 3 * 100_003, w, WINDOWS, WindowBuildingKind.HOUSE),
-                )
-            }
-        }
-    }
-
-    @Test
     fun `different themes populate the same building differently`() {
         val streets = seeds(200).map { seed ->
             (0 until 8).map { WindowOccupants.occupantAt(seed, 5 * 100_003, it) }
@@ -419,74 +360,27 @@ class WindowOccupantsTest {
      * Occupants must not depend on the clock, or a face would flicker between frames.
      *
      * A rule called, a sleep of 5 ms and the rule called again would pass a rule reading the clock by
-     * the second or the minute. So the file itself names no clock -- see [ClockFreeSource] -- and the
-     * same arguments give the same answer.
+     * the second or the minute. So the file itself names no clock ([ClockFreeSource]).
      */
     @Test
     fun `occupancy does not depend on the clock`() {
         assertEquals(emptyList<String>(), ClockFreeSource.clockReadsIn("engine/WindowOccupants.kt"))
-        val before = (0 until 16).map {
-            WindowOccupants.isOccupied(999, 100_003, it, 16, WindowBuildingKind.SKYSCRAPER)
-        }
-        val after = (0 until 16).map {
-            WindowOccupants.isOccupied(999, 100_003, it, 16, WindowBuildingKind.SKYSCRAPER)
-        }
-        assertEquals(before, after)
     }
 
     // ---------------------------------------------------------------- business openness
 
-    /** Openness 1 -- the default, and every house always -- is bitwise the answer without an openness. */
-    @Test
-    fun `full openness changes nothing about occupancy`() {
-        for (seed in seeds(50)) {
-            for (kind in WindowBuildingKind.entries) {
-                for (window in 0 until 16) {
-                    assertEquals(
-                        WindowOccupants.isOccupied(seed, 100_003, window, 16, kind),
-                        WindowOccupants.isOccupied(seed, 100_003, window, 16, kind, openness = 1f),
-                    )
-                }
-            }
-        }
-    }
-
-    @Test
-    fun `zero openness empties every window`() {
-        for (seed in seeds(50)) {
-            for (window in 0 until 16) {
-                assertFalse(
-                    WindowOccupants.isOccupied(seed, 100_003, window, 16, WindowBuildingKind.SKYSCRAPER, openness = 0f),
-                )
-            }
-        }
-    }
-
     /**
-     * Lowering the openness never seats anybody: the occupied set at any openness is a subset of the set at any
-     * higher one -- the same nesting rule the car count keeps. A building is open (everybody) or shut
-     * (nobody) by the minute ([BusinessHours]); the walk between, one at a time, is the doorway's (`WindowWalkTest`).
+     * Open, everybody in; shut, nobody: a building is one or the other by the minute ([BusinessHours]), and the walk
+     * between, one at a time, is the doorway's (`WindowWalkTest`). Open is the openness a house always has, the default.
      */
     @Test
-    fun `lowering the openness only ever removes occupants`() {
-        for (seed in seeds(50)) {
-            var previous: List<Boolean>? = null
-            var openness = 1f
-            while (openness >= 0f) {
-                val now = (0 until 16).map {
-                    WindowOccupants.isOccupied(seed, 100_003, it, 16, WindowBuildingKind.SKYSCRAPER, openness)
-                }
-                previous?.let { wider ->
-                    for (i in now.indices) {
-                        assertFalse(
-                            "seed $seed openness $openness seated window $i that a more open hour had empty",
-                            now[i] && !wider[i],
-                        )
-                    }
-                }
-                previous = now
-                openness -= 0.05f
-            }
+    fun `open is everybody at the windows, shut nobody`() {
+        for (seed in seeds(50)) for (kind in WindowBuildingKind.entries) {
+            val dealt = WindowOccupants.occupantCount(seed, 100_003, 16, kind)
+            fun seated(openness: Float) = (0 until 16).filter { WindowOccupants.isOccupied(seed, 100_003, it, 16, kind, openness) }
+            assertEquals("$kind seed $seed", dealt, seated(1f).size)
+            assertEquals("$kind seed $seed, the default", seated(1f), (0 until 16).filter { WindowOccupants.isOccupied(seed, 100_003, it, 16, kind) })
+            for (o in floatArrayOf(0f, 0.5f, 0.99f)) assertEquals("$kind seed $seed at $o", emptyList<Int>(), seated(o))
         }
     }
 

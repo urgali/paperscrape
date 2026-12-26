@@ -130,11 +130,11 @@ class EveryStreetHasEveryCategoryTest {
     }
 
     /**
-     * *Show Shops* and *Show Public buildings* hold the six buildings on the street and on the gallery card, stored and read
+     * *Show Shops* and *Show Public buildings* hold the buildings among the houses on the street and on the gallery card, stored and read
      * back (below the road: `NearRowTest`; each group alone and who updates: `PlaceSwitchesTest`).
      */
     @Test
-    fun `the six buildings' switches hold the places everywhere they stand`() {
+    fun `the switches of the buildings among the houses hold the places everywhere they stand`() {
         val autumn = SceneObjectCatalog.layoutFor("autumn", 0)
         val on = defaultCustomizationFor("autumn")
         val off = on.copy(shopsVisible = false, publicsVisible = false)

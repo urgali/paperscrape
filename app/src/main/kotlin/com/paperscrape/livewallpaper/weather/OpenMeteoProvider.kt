@@ -35,6 +35,8 @@ object OpenMeteoProvider : WeatherProvider {
         val apiKey = resolveApiKey(userApiKey)
         val host = if (apiKey != null) "customer-api.open-meteo.com" else "api.open-meteo.com"
         val keyParam = if (apiKey != null) "&apikey=${WeatherRequest.key(apiKey)}" else ""
+        // `temperature_2m` and `timezone=auto` are read by nothing drawn or shown: asked on purpose, for a later use
+        // (decision 164, [WeatherObservation.temperatureCelsius]).
         return "https://$host/v1/forecast" +
             "?latitude=${WeatherRequest.coordinate(latitude)}" +
             "&longitude=${WeatherRequest.coordinate(longitude)}" +
@@ -43,12 +45,7 @@ object OpenMeteoProvider : WeatherProvider {
     }
 
     override suspend fun fetch(latitude: Double, longitude: Double, apiKey: String): WeatherFetchResult =
-        when (val outcome = WeatherHttp.getJson(requestUrl(latitude, longitude, apiKey))) {
-            is HttpOutcome.Error -> WeatherFetchResult.Failed(outcome.failure, id)
-            is HttpOutcome.Body -> parse(outcome.json)
-                ?.let { WeatherFetchResult.Success(it) }
-                ?: WeatherFetchResult.Failed(WeatherFailure.MALFORMED_RESPONSE, id)
-        }
+        WeatherHttp.fetchObservation(requestUrl(latitude, longitude, apiKey)) { parse(it) }
 
     /**
      * Pure, so every field's handling is pinned by a test against a real response body rather than
@@ -76,7 +73,6 @@ object OpenMeteoProvider : WeatherProvider {
                     ?.let(::conditionForWmoCode)
                     ?: WeatherCondition.UNKNOWN,
                 observedAtMillis = System.currentTimeMillis(),
-                source = WeatherProviderId.OPEN_METEO,
             )
         }
     } catch (_: Exception) {
@@ -104,8 +100,8 @@ object OpenMeteoProvider : WeatherProvider {
     /**
      * WMO weather-interpretation codes (https://open-meteo.com/en/docs) to [WeatherCondition].
      *
-     * Written out as ranges rather than a table because the code space is contiguous by category,
-     * and a range says which category a new code would fall into. Note 56/57 (freezing drizzle)
+     * Written out as the WMO table's own lists of codes, so a code the table does not have is
+     * [WeatherCondition.UNKNOWN] rather than a guess at its category. Note 56/57 (freezing drizzle)
      * and 66/67 (freezing rain) map to [WeatherCondition.FREEZING_RAIN] rather than to rain: the
      * scene draws them as rain either way, but the observation is not the place to lose that.
      */

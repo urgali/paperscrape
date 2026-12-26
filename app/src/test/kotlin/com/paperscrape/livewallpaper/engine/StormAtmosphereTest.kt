@@ -50,9 +50,9 @@ class StormAtmosphereTest {
     }
 
     /**
-     * The correction a device run forced. With a linear rain term, light rain landed on 0.11
-     * against a dry overcast sky's 0.10 -- a difference nobody could see -- and an everyday
-     * 1.8 mm/h reading landed on 0.17. Both now clear the overcast sky by a visible margin.
+     * Ordinary rain reads as rain: an everyday 1.8 mm/h reading clears a dry overcast sky by a
+     * margin a device shows, and stays below a storm. A rain term linear in intensity would put it
+     * on 0.17 against the overcast sky's 0.10, and light rain on 0.11 -- a difference nobody sees.
      */
     @Test
     fun `everyday rain is visibly worse than a dry overcast sky`() {
@@ -103,8 +103,8 @@ class StormAtmosphereTest {
     }
 
     /**
-     * Snow keeps the presentation verified on a device earlier in this same release: it picks up
-     * the cloud term, because snow arrives under cloud, and nothing more.
+     * Snow picks up the cloud term, because snow arrives under cloud, and nothing more: the rain's
+     * darkening does not reach a snowfall.
      */
     @Test
     fun `snow is flattened by its cloud but not darkened as rain`() {

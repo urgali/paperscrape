@@ -8,20 +8,21 @@ import org.junit.Test
 /**
  * A car's body is a property of the car, not of the frame it is drawn in.
  *
- * The street carries three civilian cars and the bus, and a plain car picks its body. The requirement
- * is not that the pick is varied -- that is easy -- but that it is **stable**: a vehicle must not
- * change model while it crosses the screen, while the home screen is swiped, or when another vehicle
- * enters or leaves the frame.
+ * The civilian traffic wears three car bodies and the bus, and a plain car's slot has a body of its own.
+ * The requirement is not that the pick is varied -- that is easy -- but that it is **stable**: a
+ * vehicle must not change model while it crosses the screen, while the home screen is swiped, or when
+ * another vehicle enters or leaves the frame.
  *
  * That is exactly the class of defect a colour taken as `i % visibleCount` over a list the
  * visibility pass rebuilds every frame has: an object changes colour whenever a *different* one
- * appears. So the body is a pure function of the vehicle's own immutable identity and is resolved
- * once, at runtime construction, where no per-frame state can reach it.
+ * appears. So a slot's own body is a pure function of the vehicle's immutable identity
+ * ([CarShell.forCar]), resolved once, at runtime construction, where no per-frame state can reach it;
+ * on the road `drawCar` draws the body of the card the slot holds ([VehicleDeck], decision 123), dealt
+ * off screen, and the slot's own while it holds none.
  *
- * So this file attacks the property from three directions: the function is pure (same spec, same
- * body, every time), nothing per-frame is in the expression (read out of the renderer's own
- * source), and the membership of the runtime list -- the thing density actually changes -- cannot
- * move a body.
+ * So this file attacks the property from two directions: the function is pure (same spec, same
+ * body, every time), and nothing per-frame is in the expression (read out of the renderer's own
+ * source, with the runtime resolving the body once). The deck is `VehicleDeckTest`'s.
  */
 class VehicleShellRotationTest {
 
@@ -45,34 +46,11 @@ class VehicleShellRotationTest {
     }
 
     /**
-     * The membership of the drawn list is what a density change moves, and it must move nothing
-     * else. Simulated the way `SceneObjectRenderer.buildCarRuntimes` does it: filter, then sort.
-     */
-    @Test
-    fun `thinning the traffic never changes a surviving car's body`() {
-        for (theme in ThemeCatalog.ALL) {
-            val all = SceneObjectCatalog.layoutFor(theme.id, theme.accentColor).cars
-            val expected = all.associateWith { CarShell.forCar(it) }
-            // Every prefix of the candidate list stands in for a density setting, and the sort by
-            // lane reorders what survives -- both of which would move a choice read off the list's order.
-            for (keep in 1..all.size) {
-                val visible = all.take(keep).sortedBy { it.laneYFraction }
-                for (spec in visible) {
-                    assertEquals(
-                        "${theme.id}: a car changed body when the traffic was thinned to $keep",
-                        expected[spec], CarShell.forCar(spec),
-                    )
-                }
-            }
-        }
-    }
-
-    /**
      * Nothing per-frame may reach the choice.
      *
      * `drawCar` receives the scroll-dependent geometry (`progress`, `screenWidth`, `dayBlend`) and
-     * must not have the body anywhere near them: it reads what the runtime resolved once. Read out
-     * of the source because *where the call is* is the whole property.
+     * must not have the body anywhere near them: it reads the card the runtime holds, or the body the
+     * runtime resolved once. Read out of the source because *where the call is* is the whole property.
      */
     @Test
     fun `drawCar reads the body off the runtime and never picks one itself`() {
@@ -97,7 +75,7 @@ class VehicleShellRotationTest {
      * no one of them takes the whole road.
      */
     @Test
-    fun `all three bodies occur across the shipped themes, and none dominates`() {
+    fun `all four bodies occur across the shipped themes, and none dominates`() {
         val plain = everyShippedCar().filter { it.type == CarType.PLAIN }
         assertTrue("no plain cars to rotate", plain.isNotEmpty())
         val counts = plain.groupingBy { CarShell.forCar(it) }.eachCount()

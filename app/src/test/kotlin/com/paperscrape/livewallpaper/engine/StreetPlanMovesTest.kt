@@ -6,7 +6,7 @@ import org.junit.Test
 
 /**
  * **What the plan of the five places moves, and what it may not**: the places along the whole tile,
- * and where a place needed it a tree or a parasol out of its way, never their number. Every built-in street
+ * and where a place needed it a tree or a palm out of its way, never their number. Every built-in street
  * as the table lays it out against the street as generated, object by object.
  *
  * A moved tree is the tree it was: the same kind, depth, size and silhouette, standing at its theme's density
@@ -14,28 +14,18 @@ import org.junit.Test
  * sits right on it), the same one of its two colours, the same autumn tone with the fall colours on (Autumn's
  * default; [SceneObjectRenderer.fallToneOf], read from the position like the others), and a fir under the
  * Christmas layer exactly when it was.
- * A moved parasol stands on the other side of its own house, at the side offset give or take a few
- * thousandths, the same way. Nothing else moves: houses, towers and decorations stand where the generator put
- * them. And the number of each standing at every theme's defaults is the number it was.
+ * Nothing else moves: houses, parasols, towers and decorations stand where the generator put them. And the number of each standing at every theme's defaults is the number it was.
  */
 class StreetPlanMovesTest {
 
-    private val themes = listOf(
-        "sunset", "autumn", "winter", "desert", "christmas", "new_year",
-        "beach", "city", "tundra", "easter", "halloween", "spring",
-    )
-
     @Test
-    fun `only places, trees and parasols move, and a moved tree or parasol is the one it was`() {
+    fun `only places and trees move, and a moved tree is the one it was`() {
         val report = StringBuilder("STREET_MOVES theme: what moved, from -> to (share of the tile), in screens\n")
         var movedTrees = 0
-        var movedParasols = 0
         for ((id, tree) in SceneObjectCatalog.BUILT_IN_STREETS) {
             val c = defaultCustomizationFor(id)
             val generated = SceneObjectCatalog.streetBeforeShops(id, tree)
             val laidOut = SceneObjectCatalog.layoutFor(id, 0xFF8899AA.toInt()).staticObjects.subList(0, generated.size)
-            val houses = generated.filter { it.type == SceneObjectType.HOUSE }
-            val parasols = generated.filter { it.type == SceneObjectType.PARASOL }
             for (i in generated.indices) {
                 val a = generated[i]
                 val b = laidOut[i]
@@ -57,14 +47,6 @@ class StreetPlanMovesTest {
                             SceneObjectRenderer.fallToneOf(SceneObjectRenderer.idleSeedOf(a)), SceneObjectRenderer.fallToneOf(SceneObjectRenderer.idleSeedOf(b)),
                         )
                     }
-                    SceneObjectType.PARASOL -> {
-                        movedParasols++
-                        val house = houses[parasols.indexOf(a)]
-                        val before = (a.tileFractionX - house.tileFractionX).mod(1f).let { if (it > 0.5f) it - 1f else it }
-                        val after = (b.tileFractionX - house.tileFractionX).mod(1f).let { if (it > 0.5f) it - 1f else it }
-                        assertTrue("$id #$i: the parasol stands on the other side of its house", before * after < 0f)
-                        assertEquals("$id #$i: beside its house", SceneObjectCatalog.PARASOL_SIDE_OFFSET, kotlin.math.abs(after), 0.0041f)
-                    }
                     else -> throw AssertionError("$id #$i: a ${a.type} moved")
                 }
                 assertEquals("$id #$i: stands at its density as it did", c.keepCandidate(a), c.keepCandidate(b))
@@ -81,8 +63,8 @@ class StreetPlanMovesTest {
             }
         }
         println(report)
-        println("STREET_MOVES $movedTrees trees and $movedParasols parasols moved on the twelve streets")
-        assertTrue("the plan moved nothing: this test saw nothing", movedTrees + movedParasols > 0)
+        println("STREET_MOVES $movedTrees trees moved on the twelve streets")
+        assertTrue("the plan moved nothing: this test saw nothing", movedTrees > 0)
     }
 
     /**

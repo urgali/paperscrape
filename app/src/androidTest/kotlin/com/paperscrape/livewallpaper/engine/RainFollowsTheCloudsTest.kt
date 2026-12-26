@@ -8,7 +8,6 @@ import com.paperscrape.livewallpaper.weather.LiveWeatherSnapshot
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import kotlin.math.abs
 
 /**
  * **The rain falls only from the clouds drawn, comes and goes with them, and clouds come into a clear sky fading in.**
@@ -178,8 +177,7 @@ class RainFollowsTheCloudsTest {
         var drops = 0
         val cloudAlphas = ArrayList<Int>()
         override fun drawLine(startX: Float, startY: Float, stopX: Float, stopY: Float, paint: Paint) {
-            val fall = stopY - startY
-            if (fall > 0f && abs((stopX - startX) + 0.25f * fall) <= 0.01f) drops++
+            if (isRainDrop(startX, startY, stopX, stopY)) drops++
         }
         override fun save() = Unit
         override fun restore() = Unit

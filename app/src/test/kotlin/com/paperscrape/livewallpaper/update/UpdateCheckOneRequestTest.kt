@@ -15,11 +15,10 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * **One request for one moment** (v5.15C2, inventory I-956, I-967): the settings screen opening, the job the wallpaper
- * puts back, a run of the job and the button can each want GitHub at one instant, and until v5.15C2 each asked -- two
- * requests 2 ms apart on the BV6600 when the settings put the job back. [UpdateChecker.checkForUpdate] keeps one check
- * on the network at a time: one that finds another there takes its answer, and one nobody asked for
- * (`takeRecentAnswer`) takes an answer GitHub gave less than [UpdateChecker.RECENT_ANSWER_MILLIS] ago.
+ * **One request for one moment**: the settings screen opening, the job the wallpaper puts back, a run of the job and
+ * the button can each want GitHub at one instant. [UpdateChecker.checkForUpdate] keeps one check on the network at a
+ * time: one that finds another there takes its answer, and one nobody asked for (`takeRecentAnswer`) takes an answer
+ * GitHub gave less than [UpdateChecker.RECENT_ANSWER_MILLIS] ago.
  *
  * Against a real `HttpServer` on a loopback port, as `UpdateCheckRateLimitTest`, counting the requests that reach it.
  * Each test serves its list at a path of its own: the last answer is the checker's, kept across the tests of this JVM.
@@ -119,7 +118,7 @@ class UpdateCheckOneRequestTest {
             exchange.sendResponseHeaders(200, 2)
             exchange.responseBody.use { it.write("[]".toByteArray()) }
         }
-        // The same installed version as the last answer (3.2), so only the list differs (v5.15D: with 3.1 it differed twice).
+        // The same installed version as the last answer (3.2), so only the list differs: with 3.1 the version would too.
         check(other, recent = true, version = "3.2")
         assertEquals("another list asks", 3, requests.get())
     }

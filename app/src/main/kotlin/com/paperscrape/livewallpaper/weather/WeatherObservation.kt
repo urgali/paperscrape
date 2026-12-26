@@ -5,13 +5,16 @@ package com.paperscrape.livewallpaper.weather
  *
  * This is the normalisation boundary: Open-Meteo's WMO integers, WeatherAPI.com's numeric
  * condition codes and OpenWeather's condition ids all arrive here, and nothing downstream ever sees
- * any of them. Every field
+ * any of them. Every measurement
  * is nullable because "the provider did not report this" and "the provider reported zero" are
  * different facts and the mapping in [WeatherSnapshotMapper] depends on telling them apart -- a
  * provider that omits `showers` must not be read as one reporting no showers.
  */
 data class WeatherObservation(
-    /** Degrees Celsius. Null when the provider did not report it. */
+    /**
+     * Degrees Celsius. Null when the provider did not report it. Nothing drawn or shown reads it: it is asked, read and
+     * kept on purpose, for a later use (decision 164).
+     */
     val temperatureCelsius: Double? = null,
     /** 0..100. Null when not reported. */
     val cloudCoverPercent: Int? = null,
@@ -26,9 +29,9 @@ data class WeatherObservation(
     /**
      * The showers part, where the provider reports showers as a category of their own.
      *
-     * Open-Meteo does; WeatherAPI.com does not, and leaves this null rather than zero. A shower
-     * that reports `rain: 0.0` with the millimetres in `showers` is the exact case that made a
-     * Florence downpour render as a dry hour before v2.13, so the distinction is load-bearing.
+     * Open-Meteo does; WeatherAPI.com and OpenWeather do not, and leave this null rather than zero. A
+     * shower that reports `rain: 0.0` with the millimetres in `showers` draws as rain only because
+     * [WeatherSnapshotMapper] reads this field, so the distinction is load-bearing.
      */
     val showersMm: Double? = null,
     /** Snowfall in centimetres an hour. Null when not reported. */
@@ -40,14 +43,12 @@ data class WeatherObservation(
      * measured.
      *
      * All three providers stamp `System.currentTimeMillis()` at parse time; none of them parses an
-     * observation timestamp out of the response. The distinction matters now that
+     * observation timestamp out of the response. The distinction matters because
      * [com.paperscrape.livewallpaper.weather.LiveWeatherSchedule.SNAPSHOT_MAX_AGE_MILLIS] expires a
      * snapshot by this field: it measures how long the app has been holding the data, which is the
      * honest question it can answer, and is a lower bound on the data's true age.
      */
     val observedAtMillis: Long,
-    /** Which provider produced this. Carried so a failure or an oddity can be attributed. */
-    val source: WeatherProviderId,
 )
 
 /**

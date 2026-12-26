@@ -56,7 +56,7 @@ class LakeAtZeroTest {
 
     /**
      * **No golden draws a lake at 0 %**: every theme ships its lake either off or above 0, so the
-     * rule changes no frame of the built-in themes' wallpaper (the 33 goldens stand).
+     * rule changes no frame of the built-in themes' wallpaper.
      */
     @Test
     fun `no theme ships a lake switched on at zero, so no theme's scene changes`() {

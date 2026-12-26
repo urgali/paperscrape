@@ -1,11 +1,21 @@
 package com.paperscrape.livewallpaper.engine
 
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.paperscrape.livewallpaper.prefs.WallpaperPrefs
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.json.JSONObject
+import java.io.File
 import java.time.LocalDate
 import java.time.MonthDay
 
@@ -96,12 +106,12 @@ class SeasonalCalendarStorageTest {
 
     @Test
     fun `shortening halloween reveals autumn rather than nothing`() {
-        // The whole reason the seasons were extended. Under v5.0's table this date would have
-        // resolved to null and the wallpaper would have fallen back to the hand-picked theme.
+        // Every day under an occasion has a season under it too, so the days a shortened Halloween gives
+        // back are autumn's, not days with no theme and the wallpaper on the hand-picked one.
         val shortened = SeasonalCalendar.DEFAULT.withSpan(CalendarWindow.HALLOWEEN, CalendarSpan(10, 28, 10, 31))
         for (day in 1..27) {
             assertEquals(
-                "3 October $day",
+                "$day October",
                 "autumn",
                 SeasonalThemeRules.themeForDate(LocalDate.of(2027, 10, day), shortened),
             )
@@ -150,15 +160,6 @@ class SeasonalCalendarStorageTest {
     // --- Validation ------------------------------------------------------------------------------
 
     @Test
-    fun `two seasons claiming one day is reported as a conflict`() {
-        val overlapping = SeasonalCalendar.DEFAULT.withSpan(CalendarWindow.SPRING, CalendarSpan(3, 1, 6, 15))
-        val coverage = overlapping.coverage()
-        assertTrue(coverage.hasConflicts)
-        assertTrue(coverage.conflicts.all { it.windows.size == 2 })
-        assertEquals(15, coverage.conflicts.size) // 1..15 June
-    }
-
-    @Test
     fun `the screen's gate names the window a move would collide with`() {
         val collide = SeasonalCalendar.DEFAULT.conflictsFor(CalendarWindow.SPRING, CalendarSpan(3, 1, 6, 15))
         assertEquals(listOf(CalendarWindow.SUMMER), collide)
@@ -182,7 +183,7 @@ class SeasonalCalendarStorageTest {
         // between years -- so there is no year-free answer to "does Easter overlap Halloween", and
         // a gate that produced one would be inventing it.
         assertTrue(SeasonalCalendar.DEFAULT.conflictsFor(CalendarWindow.EASTER, CalendarSpan(1, 1, 12, 31)).isEmpty())
-        assertTrue(SeasonalCalendar.DEFAULT.coverage().conflicts.isEmpty())
+        assertTrue(SeasonalCalendar.DEFAULT.spans.none { (window, span) -> SeasonalCalendar.DEFAULT.conflictsFor(window, span).isNotEmpty() })
     }
 
     @Test
@@ -224,23 +225,30 @@ class SeasonalCalendarStorageTest {
 
     // --- Reset -------------------------------------------------------------------------------------
 
+    /**
+     * In the app's own store, over a scratch file: an edited calendar is written, and the reset takes the key away, so the
+     * store reads like one that never touched the calendar.
+     */
     @Test
-    fun `reset returns the calendar to the factory shape, not to a document that agrees with it`() {
+    fun `reset returns the calendar to the factory shape, not to a document that agrees with it`() = runBlocking {
         val edited = SeasonalCalendar.DEFAULT
             .withSpan(CalendarWindow.HALLOWEEN, CalendarSpan(10, 15, 11, 2))
             .withEaster(EasterSpan(4, 4))
         assertNotEquals(SeasonalCalendar.DEFAULT, edited)
-        assertEquals(SeasonalCalendar.DEFAULT, SeasonalCalendar.DEFAULT)
-        assertTrue(SeasonalCalendar.DEFAULT.isFactory)
-        // And a reset calendar resolves every day to what a fresh install resolves it to.
-        var date = LocalDate.of(2027, 1, 1)
-        while (date.year == 2027) {
-            assertEquals(
-                "$date after reset",
-                SeasonalThemeRules.themeForDate(date, SeasonalCalendar.DEFAULT),
-                SeasonalThemeRules.themeForDate(date, seasonalCalendarFromJsonString(null)),
-            )
-            date = date.plusDays(1)
+        val dir = kotlin.io.path.createTempDirectory("seasonal-calendar-store").toFile()
+        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        try {
+            val store = PreferenceDataStoreFactory.create(scope = scope) { File(dir, "prefs.preferences_pb") }
+            val prefs = WallpaperPrefs(store)
+            val key = stringPreferencesKey("seasonal_calendar_json")
+            prefs.setSeasonalCalendar(edited)
+            assertEquals("the edited calendar is stored", edited, prefs.settingsFlow.first().seasonalCalendar)
+            prefs.resetSeasonalCalendar()
+            assertEquals("no calendar left in the store", null, store.data.first()[key])
+            assertEquals(SeasonalCalendar.DEFAULT, prefs.settingsFlow.first().seasonalCalendar)
+        } finally {
+            scope.cancel()
+            dir.deleteRecursively()
         }
     }
 

@@ -10,13 +10,13 @@ import kotlin.coroutines.resume
  * that is guaranteed to finish.
  *
  * Pure Kotlin with no Android imports, deliberately, because the failure it exists to prevent is
- * not visible in the Android call site. [LocationLabelResolver] passed a *lambda* to
+ * not visible in the Android call site. [LocationLabelResolver] passes a listener to
  * `Geocoder.getFromLocation(..., GeocodeListener)`, and that interface has two methods:
- * `onGeocode` and `onError`. A lambda is a SAM conversion of the first one only. Every error the
- * platform reported therefore arrived at a method nobody had implemented, the continuation was
- * never resumed, and the coroutine waited for a callback that was never coming — forever, since
- * there was no timeout either. Upstream, that was a settings row stuck on "Locating..." for the
- * lifetime of the screen.
+ * `onGeocode` and `onError`. A lambda is a SAM conversion of the first one only: every error the
+ * platform reported would arrive at a method nobody implemented, the continuation would never be
+ * resumed, and the coroutine would wait for a callback that never comes — forever, without a
+ * timeout. Upstream, the place-name row would wait for its name for the lifetime of the
+ * screen.
  *
  * Three guarantees, and each of them is a separate way that call could hang:
  *

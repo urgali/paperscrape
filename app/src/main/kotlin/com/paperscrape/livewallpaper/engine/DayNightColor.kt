@@ -325,31 +325,34 @@ object DayNightColor {
  * them. It is also why archiving a pending edit (`WallpaperPrefs.readFlatCustomization`, which
  * `ensureFreshPendingTheme` archives) must stay upstream of this call, and does.
  */
-fun SceneCustomization.withResolvedDayNightColors(): SceneCustomization = copy(
-    houses = houses.resolved(),
-    buildings = buildings.resolved(),
-    shops = shops.resolved(),
-    publics = publics.resolved(),
-    cars = cars.resolved(),
-    parasols = parasols.resolved(),
-    people = people.resolved(),
-    trees = trees.resolved(),
-    snowmen = snowmen.resolved(),
-    gifts = gifts.resolved(),
-    penguins = penguins.resolved(),
-    bunnies = bunnies.resolved(),
-    easterEggs = easterEggs.resolved(),
-    pumpkins = pumpkins.resolved(),
-    mountainsFront = mountainsFront.resolved(),
-    mountainsBack = mountainsBack.resolved(),
-    lake = lake.resolved(),
-    clouds = clouds.resolved(),
-    sky = sky.resolved(),
-    precipitation = precipitation.resolved(),
-    distantHouses = distantHouses.copy(colours = distantHouses.colours.resolved()),
-    hillsColorDay = DayNightColor.resolve(hillsColorDay, hillsColorNight, hillsAutoMode).first,
-    hillsColorNight = DayNightColor.resolve(hillsColorDay, hillsColorNight, hillsAutoMode).second,
-)
+fun SceneCustomization.withResolvedDayNightColors(): SceneCustomization {
+    val (hillsDay, hillsNight) = DayNightColor.resolve(hillsColorDay, hillsColorNight, hillsAutoMode)
+    return copy(
+        houses = houses.resolved(),
+        buildings = buildings.resolved(),
+        shops = shops.resolved(),
+        publics = publics.resolved(),
+        cars = cars.resolved(),
+        parasols = parasols.resolved(),
+        people = people.resolved(),
+        trees = trees.resolved(),
+        snowmen = snowmen.resolved(),
+        gifts = gifts.resolved(),
+        penguins = penguins.resolved(),
+        bunnies = bunnies.resolved(),
+        easterEggs = easterEggs.resolved(),
+        pumpkins = pumpkins.resolved(),
+        mountainsFront = mountainsFront.resolved(),
+        mountainsBack = mountainsBack.resolved(),
+        lake = lake.resolved(),
+        clouds = clouds.resolved(),
+        sky = sky.resolved(),
+        precipitation = precipitation.resolved(),
+        distantHouses = distantHouses.copy(colours = distantHouses.colours.resolved()),
+        hillsColorDay = hillsDay,
+        hillsColorNight = hillsNight,
+    )
+}
 
 private fun ObjectVariantConfig.resolved(): ObjectVariantConfig {
     if (autoMode1 == AutoColorMode.MANUAL && autoMode2 == AutoColorMode.MANUAL) return this

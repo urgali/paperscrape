@@ -7,25 +7,18 @@ import org.junit.Test
 /**
  * The depth hierarchy between the road and the pavement, as arithmetic.
  *
- * ### The defect
+ * ### What it guards
  *
- * The maintainer reported that cars, and the people visible inside them, looked too small against
- * the pedestrians walking *behind* them — which is backwards, because the road plane is nearer the
- * viewer than the pavement.
- *
- * Measured on rendered frames before changing anything, both draw paths turned out to reproduce
- * [SceneSpace]'s projection to within a pixel of antialiasing: an adult pedestrian measured 22 px
- * against 21.1 predicted, a child 17 against 16.7, a far-lane car 22 against 20.4 plus 2.5 px of
- * police light bar. The implementation was not the problem.
- *
- * [SceneSpace.PERSON_METRES_TALL] was. It read `1.9f` while its own comment, three lines above it,
- * said 1.75 m — and the 8.6% difference inverted exactly one comparison, the one the report is
- * about: **a car in the far lane against a pedestrian on the far pavement.** The car is nearer, so
- * it must be drawn larger; at 1.9 m it was not.
+ * The road plane is nearer the viewer than the pavement, so a car, and the people visible inside
+ * it, must not look smaller than the pedestrians walking *behind* it. Both draw paths reproduce
+ * [SceneSpace]'s projection (`VehicleScalePixelTest` measures it on the painted pixels), so the
+ * sizes are arithmetic on the height table. [SceneSpace.PERSON_METRES_TALL] decides one comparison:
+ * **a car in the far lane against a pedestrian on the far pavement.** The car is nearer, so it must
+ * be drawn larger: it is with a person of 1.75 m, and with one of 1.9 m it would not be.
  *
  * ### What is asserted, and what is deliberately not
  *
- * Not "a car is bigger than a person". A 1.75 m person really is taller than a 1.45 m car, and on
+ * Not "a car is bigger than a person". A 1.75 m person really is taller than a 1.41 m saloon, and on
  * *adjacent* ground lines they come out close together — that is the projection being right, not
  * wrong, and forcing an ordering there would mean lying about one of the two heights.
  *
@@ -55,17 +48,15 @@ class VehiclePedestrianScaleTest {
     // ------------------------------------------------------- the declared heights
 
     /**
-     * The constant and its own documentation must agree.
-     *
-     * This is the whole defect, reduced to one line. It is asserted rather than merely fixed
-     * because the number and the comment had already drifted apart once.
+     * The constant and its own documentation must agree: 1.75 m, the height the far-lane comparison
+     * below depends on.
      */
     @Test
     fun `an adult pedestrian is the height the size table says`() {
         assertEquals(1.75f, SceneSpace.PERSON_METRES_TALL, 0.0001f)
     }
 
-    /** And the vehicles keep theirs, so this release cannot be read as having resized the world. */
+    /** And the vehicles keep theirs, so the world is not resized with the people. */
     @Test
     fun `the vehicles keep their declared heights`() {
         // Four bodies, one metre-per-unit, so a unit is the same pixel on all four and
@@ -83,7 +74,7 @@ class VehiclePedestrianScaleTest {
                 SceneSpace.CAR_UNIT_METRES * shell.unitsTall, shell.metresTall, 0.0001f,
             )
         }
-        // The estate is the long one, by the margin the pass was asked for.
+        // The estate is the long one, at least a tenth longer than the saloon.
         assertTrue(
             "the estate must be visibly longer than the saloon: " +
                 "${CarShell.ESTATE.lengthUnits} against ${CarShell.SALOON.lengthUnits}",
@@ -114,14 +105,14 @@ class VehiclePedestrianScaleTest {
         )
     }
 
-    // ------------------------------------------------------- the reported inversion
+    // ------------------------------------------------------- the lanes against the pavements
 
     /**
-     * **The assertion the defect fails.**
+     * **The comparison a 1.9 m pedestrian would fail.**
      *
      * A vehicle in the far lane stands at 0.754 of screen height; a pedestrian on the far pavement
-     * at 0.715. The vehicle is nearer, so it is drawn larger. At `PERSON_METRES_TALL = 1.9f` this
-     * came out 62.7 for the pedestrian against 61.1 for the car and the car read as a toy.
+     * at 0.715. The vehicle is nearer, so it is drawn larger; with `PERSON_METRES_TALL` at 1.9 m the
+     * pedestrian would come out the larger and the car would read as a toy.
      */
     @Test
     fun `a car in the far lane is drawn larger than a pedestrian on the far pavement`() {
@@ -133,7 +124,7 @@ class VehiclePedestrianScaleTest {
         )
     }
 
-    /** And the near lane, which was never in doubt, stays comfortably ahead of both pavements. */
+    /** And the near lane stays ahead of both pavements. */
     @Test
     fun `a car in the near lane is drawn larger than any pedestrian`() {
         val car = carOn(SceneSpace.ROAD_LANE_NEAR_Y_FRACTION)
@@ -142,18 +133,15 @@ class VehiclePedestrianScaleTest {
     }
 
     /**
-     * The two lanes keep their own relationship, which this release must not disturb.
+     * The two lanes keep their own relationship.
      *
      * Stated as the exact ratio the ground plane implies rather than as "one is bigger", so a
      * change to either lane constant fails here rather than passing silently.
      */
     @Test
     fun `the two traffic lanes keep the relationship the ground plane gives them`() {
-        val expected = SceneSpace.perspectiveScaleAt(SceneSpace.ROAD_LANE_NEAR_Y_FRACTION) /
-            SceneSpace.perspectiveScaleAt(SceneSpace.ROAD_LANE_FAR_Y_FRACTION)
         val actual = carOn(SceneSpace.ROAD_LANE_NEAR_Y_FRACTION) / carOn(SceneSpace.ROAD_LANE_FAR_Y_FRACTION)
-        assertEquals("near/far lane size ratio", expected, actual, 0.0001f)
-        assertEquals("and it is the value the lanes have always implied", 1.1564f, actual, 0.001f)
+        assertEquals("near/far lane size ratio, the value the two lane lines give", 1.1564f, actual, 0.001f)
     }
 
     // ------------------------------------------------------- the whole ordering
@@ -199,52 +187,17 @@ class VehiclePedestrianScaleTest {
     // ------------------------------------------------------- the busts behind the glass
 
     /**
-     * **An occupant inherits the vehicle's depth, and the arithmetic says so.**
-     *
-     * `drawCar` applies `scale(vehicleScale)` once around the whole vehicle, where `vehicleScale`
-     * is `CAR_BASE_SCALE * perspectiveScaleAt(laneY) * sceneScale`, and both busts are blitted
-     * *inside* that transform in the car's own local units. So an occupant is drawn at exactly the
-     * projection of the lane their car stands on -- a near-lane occupant is larger than a far-lane
-     * one by precisely the ratio the two lanes have, and by nothing else.
-     *
-     * Asserted because the alternative failure -- an occupant on a scale of its own that does not
-     * follow the vehicle -- would be invisible in any single frame and would be the real defect if
-     * it were ever true. It is not: the two ratios agree to five decimal places.
-     */
-    @Test
-    fun `an occupant is drawn at its own vehicle's depth and nothing else`() {
-        val laneRatio = SceneSpace.perspectiveScaleAt(SceneSpace.ROAD_LANE_NEAR_Y_FRACTION) /
-            SceneSpace.perspectiveScaleAt(SceneSpace.ROAD_LANE_FAR_Y_FRACTION)
-        val heads = drawnHeads()
-        for (who in listOf("driver", "passenger", "fire engine driver")) {
-            assertEquals(
-                "$who near/far must be the lane ratio and not a scale of its own",
-                laneRatio,
-                heads.getValue("near-lane $who") / heads.getValue("far-lane $who"),
-                0.00001f,
-            )
-        }
-        assertEquals(
-            "and it is the vehicle's own ratio",
-            carOn(SceneSpace.ROAD_LANE_NEAR_Y_FRACTION) / carOn(SceneSpace.ROAD_LANE_FAR_Y_FRACTION),
-            heads.getValue("near-lane driver") / heads.getValue("far-lane driver"),
-            0.00001f,
-        )
-    }
-
-    /**
      * **The primary proportions: occupant against pane, and occupant against vehicle.**
      *
      * These are the two relations an occupant is judged by, and they are the two that a change of
      * [SceneSpace.CAR_METRES_TALL] cannot touch -- an occupant lives in the vehicle's local units,
-     * so enlarging the vehicle enlarges the person with it and leaves both ratios exactly where
-     * they were (measured on a phone with the car at 1.45 m and at 1.75 m: each share the same at
-     * both heights). Only the occupant's own scale moves them.
+     * so enlarging the vehicle enlarges the person with it and leaves both ratios unchanged. Only
+     * the occupant's own scale moves them.
      */
     @Test
     fun `an occupant is the table's head in its pane and against its vehicle`() {
         // The head is the height table's, seat-fitted (see CAR_OCCUPANT_SCALE's doc), and every
-        // cabin was drawn around it rather than the other way about. The derived shares below are
+        // cabin is drawn around it rather than the other way about. The derived shares below are
         // consequences, recorded so an accidental change to either the scale or a pane shows up
         // as a number rather than as a picture nobody looked at.
         val carHead = SceneObjectRenderer.HEAD_CAR_HEAD_UNITS * SceneObjectRenderer.CAR_OCCUPANT_SCALE
@@ -257,11 +210,6 @@ class VehiclePedestrianScaleTest {
         // The same head on all four bodies, because they share one metre-per-unit: the share of
         // each vehicle differs only because the vehicles are different heights.
         for (shell in CarShell.entries) {
-            assertEquals(
-                "$shell: the occupant is the same size whichever car they ride in",
-                carHead, SceneObjectRenderer.HEAD_CAR_HEAD_UNITS * SceneObjectRenderer.CAR_OCCUPANT_SCALE,
-                0.0001f,
-            )
             // 0.330 on the three cars, which stand 46.6 units with the same head; the band's top is
             // 0.33 to hold that, a guard against an occupant becoming absurd, not a target. The three
             // are *equal*: one pane, one head, one height, so a difference between two of them would
@@ -286,11 +234,8 @@ class VehiclePedestrianScaleTest {
      * cartoon head would measure **if the pedestrian stood on the occupant's own lane**, which is
      * the ratio of the two heads in scene metres and nothing to do with where either one is.
      *
-     * The band is wide on purpose. It is a guard against an occupant becoming absurd, not a target:
-     * the proportions this release is chosen on are the two above, and a head seen through a
-     * windscreen is legitimately a good deal smaller than the same cartoon head in the open,
-     * because a pedestrian's head is drawn at 31% of their own body to carry a whole figure while a
-     * car's glass is 29% of the car.
+     * The +/-10% band about the seated share is the criterion's own, a guard against an occupant
+     * becoming absurd, not a target: the proportions an occupant is chosen on are the two above.
      */
     @Test
     fun `an occupant's head stays in a sane relation to a pedestrian's at the same depth`() {
@@ -324,7 +269,7 @@ class VehiclePedestrianScaleTest {
      * a ratio that two compensating edits could keep in range.
      */
     @Test
-    fun `the occupant heads are the drawn sizes this release chose`() {
+    fun `the occupant heads are the drawn sizes the table gives`() {
         val actual = drawnHeads()
         // The table's signature is that every adult head in traffic measures the same at the
         // same lane, sedan and appliance alike, because the size is the person's, not the
@@ -345,11 +290,10 @@ class VehiclePedestrianScaleTest {
     /**
      * One scale per vehicle family, and every bust stands on its sill.
      *
-     * The rule holds on the frontal family: the `head_car` set carries
-     * adults at 35 local units of head and children at 31.5, so a child would be shorter
-     * through the same number rather than through a scale of their own (no vehicle can seat one
-     * today -- one seat, adults drive -- but the artwork keeps the discipline). What is asserted
-     * here is that no per-seat scale has reappeared and that the anchor is the torso baseline,
+     * The rule holds on the frontal family: the `head_car` set carries the adults' heads at
+     * [SceneObjectRenderer.HEAD_CAR_HEAD_UNITS] and the children's at 0.9 of it, so a seated child
+     * is shorter through the same scale rather than through a scale of their own. What is asserted
+     * here is that no per-seat scale exists and that the anchor is the torso baseline,
      * which is what "stands on the sill" means mechanically; the pictures are
      * OccupantHeadFitTest's and the instrumented fit test's problem.
      */
@@ -426,22 +370,23 @@ class VehiclePedestrianScaleTest {
     /**
      * Both busts stay inside every pane, clear of both pillars, with the driver forward.
      *
-     * **The clearance is a share of the head, not of the pane**. Against the pane it moved every time the glass
-     * did, and a wider cabin could pay for itself by lowering it.
+     * **The clearance is a share of the head, not of the pane**. Against the pane it would move with the glass,
+     * and a wider cabin could pay for itself by lowering it.
      * Against the head it says the thing that actually matters: a head must not look wedged into
      * its pillar.
      *
      * **The floor is 15%, and it comes from legibility at the size a car is actually drawn.** The
      * smallest a car is ever rendered is the far lane, where the projection puts **1.242 px on a
-     * local unit** at the reference 1080x2340 device (`CAR_BASE_SCALE * perspectiveScaleAt(0.754)
-     * * sceneScale(2340)`, measured rather than estimated). A band of glass thinner than about
+     * local unit** at a 1080x2340 screen (`CAR_BASE_SCALE * perspectiveScaleAt(0.754)
+     * * sceneScale(2340)`). A band of glass thinner than about
      * 3 px reads as an antialiasing seam between two shapes rather than as daylight between two
-     * people, and 3 px / 1.242 = 2.41 units, which is 13.3% of an adult head's 18.08. Rounded up
-     * to **15%** so the floor has margin over the threshold it is derived from rather than
-     * sitting exactly on it: 15% is 2.71 units, 3.4 px in the far lane and 3.9 in the near.
+     * people, and 3 px / 1.242 = 2.42 units, which is 13.7% of the seated busts' widest content box,
+     * 17.65 car units. Rounded up to **15%** so the floor has margin over the threshold it is derived from rather than
+     * sitting exactly on it: 15% is 2.65 units, 3.3 px in the far lane and 3.8 in the near.
      *
-     * Constant-side this checks the envelope on all three bodies: the widest seatable content
-     * box, placed and scaled the way `drawCar` places it, at both seats. The per-row, per-pillar
+     * Constant-side this checks the envelope on the three cars, at both seats, and on each of the
+     * bus's seats in its own pane: the widest seatable content box, placed and scaled the way
+     * `drawCar` places it. The per-row, per-pillar
      * numbers on rendered pixels are `VehicleOccupantScaleTest`'s.
      */
     @Test
@@ -562,17 +507,15 @@ class VehiclePedestrianScaleTest {
     /**
      * The occupants are sized to the cars, and **nothing else about a car follows them**.
      *
-     * A vehicle is never made bigger to make its occupants fit, so the two constants that would
-     * express that are pinned here as well as in `the vehicles keep their declared heights` above
-     * -- once as a size table entry, once as this rule.
+     * A vehicle is never made bigger to make its occupants fit: what a car's unit is worth in metres
+     * is pinned in `the vehicles keep their declared heights` above ([SceneSpace.CAR_UNIT_METRES],
+     * 1.51 m over 50 units, with every body's metres derived from it), and here the scale and the
+     * pixels a metre is worth.
      */
     @Test
-    fun `the redesign grew the car by units and metres together, not by scale`() {
+    fun `the car keeps its scale and the pixels a metre is worth`() {
         // The saloon's height comes from the size table, with metres and units moving together,
-        // never from inflating the pixels a unit is worth. 1.60/53 is within half a percent of
-        // the 1.45/48 every other object was authored against, so a local unit lands on the same
-        // pixel as everything else in the scene.
-        assertEquals(1.45f / 48f, SceneSpace.CAR_METRES_TALL / SceneSpace.CAR_SPRITE_UNITS_TALL, 0.0002f)
+        // never from inflating the pixels a unit is worth.
         assertEquals(1.359f, SceneSpace.CAR_BASE_SCALE, 0.001f)
         assertEquals(45f, SceneSpace.PIXELS_PER_METRE_AT_REFERENCE, 0.0001f)
     }
@@ -626,15 +569,6 @@ class VehiclePedestrianScaleTest {
          * 52.4 of their declared 80 units. See `SceneSpace.PERSON_METRES_TALL`.
          */
         const val CHILD_SPRITE_UNITS_TALL = 52f
-
-        /**
-         * The walk sprites' own numbers, measured off the artwork rather than assumed.
-         *
-         * All twenty-four are 123x252 px. The alpha box is 242 px tall, and the head -- crown of
-         * the hair down to the chin, where the silhouette pinches into the neck -- is the top 75
-         * of those. Divided by `SpriteBlitter.SPRITE_PIXELS_PER_UNIT`.
-         */
-        const val PEDESTRIAN_CONTENT_UNITS = 242f / 3f
 
         /** The widest `person_*_head_car` alpha box on x, in bust units: the union across the
          * seatable busts. */

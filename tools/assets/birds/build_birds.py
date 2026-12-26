@@ -97,9 +97,9 @@ def side_wing(shoulder, length, chord, angle, seed, fill):
     n0 = math.hypot(tx, ty)
     d = (tx / n0, ty / n0)
     n = (-d[1], d[0])
-    if n[0] < -1e-6 or (abs(n[0]) < 0.2 and n[1] > 0):
+    if n[0] < -1e-6:
         n = (-n[0], -n[1])
-    L = length * max(n0, 0.42)
+    L = length * n0
     pts = [(shoulder[0] + d[0] * u * L + n[0] * v * chord, shoulder[1] + d[1] * u * L + n[1] * v * chord) for u, v in WING_SICKLE]
     return poly(pts, fill, seed)
 
@@ -152,8 +152,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 
 /**
  * *Birds*' icon in the settings: the scene's own swallow, seen from the side with its wings half raised
- * (`tools/assets/sources/svg/bird_swallow_{ICON_POSE}.svg`), the one icon of the settings that is not Material's
- * (`DESIGN_NOTES.md` §9, "Icons", decision 107). Its {len(papers)} papers -- the far wing, the tail, the body, the near wing --
+ * (`tools/assets/sources/svg/bird_swallow_{ICON_POSE}.svg`), one of the settings' two icons that are not Material's, *Hills*' the
+ * other: each is the thing of its row (decision 107). Its {len(papers)} papers -- the far wing, the tail, the body, the near wing --
  * in one colour, as an icon is drawn, level, [SWALLOW_SPAN] wide from x = 1 and centred on y = 12 in the 24 x 24 of a
  * Material icon, so it stands as wide as its neighbours. **Generated** by `tools/assets/birds/build_birds.py` from the
  * drawing's points (`SwallowIconTest` works them out again): a redraw of the bird is a redraw of the icon.

@@ -31,25 +31,7 @@ class TwinAxleSpacingTest {
         val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
         val target = CanvasSceneTarget()
         target.bind(Canvas(bitmap))
-        val defaults = defaultCustomizationFor("sunset")
-        val customization = defaults.copy(
-            cars = defaults.cars.copy(visible = true, density = 1f),
-            people = defaults.people.copy(visible = false),
-        )
-        val layout = SceneObjectLayout(
-            staticObjects = emptyList(),
-            cars = listOf(
-                CarObject(
-                    laneYFraction = lane,
-                    speedFraction = 0f,
-                    startDelaySeconds = -0.5f,
-                    color = 0xFFB4513C.toInt(),
-                    reverse = true,
-                    type = CarType.FIRE_TRUCK,
-                ),
-            ),
-        )
-        val renderer = OneCarDeck.around(layout) { SceneObjectRenderer(layout, customization, context, "sunset") }
+        val renderer = OneCarDeck.stoppedCarRenderer(CarType.FIRE_TRUCK, context, lane)
         renderer.draw(
             target, GroundGeometry(0f, WIDTH.toFloat()), dayBlend = 1f,
             elapsedSeconds = SceneTime(120.0), screenWidth = WIDTH.toFloat(), screenHeight = HEIGHT.toFloat(),

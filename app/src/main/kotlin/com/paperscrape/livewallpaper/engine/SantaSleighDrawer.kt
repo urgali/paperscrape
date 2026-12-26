@@ -67,23 +67,19 @@ internal class SantaSleighDrawer(private val sprites: SpriteBlitter) {
         color = SantaSleighTable.TRACE_COLOUR
     }
 
-    /** The group's middle, in its units: the flight point is drawn there. */
-    val middle: Float get() = MIDDLE
-
     /** Half the group's width in px at [pxPerUnit], for the effect's margins off the screen's edges. */
     fun halfWidthPx(pxPerUnit: Float): Float = (SantaSleighTable.RIGHT - SantaSleighTable.LEFT) * 0.5f * pxPerUnit
 
     /** Where a gift leaves the presents behind Santa, from the flight point, in px, for a group flying left. */
-    fun sackDxPx(pxPerUnit: Float): Float = (SantaSleighTable.SACK_X - middle) * pxPerUnit
+    fun sackDxPx(pxPerUnit: Float): Float = (SantaSleighTable.SACK_X - MIDDLE) * pxPerUnit
     fun sackDyPx(pxPerUnit: Float): Float = SantaSleighTable.SACK_Y * pxPerUnit
 
     /**
      * The group with its middle at ([x], [y]), facing [dir] (+1 to the left, the drawings' own way; -1 mirrored, to
-     * the right), at [alpha] (1: the sleigh is never faded), at [pxPerUnit] ([SantaSleighScale.pxPerUnit]).
+     * the right), at [pxPerUnit] ([SantaSleighScale.pxPerUnit]). The group is always opaque, never faded.
      */
-    fun draw(canvas: SceneCanvas, x: Float, y: Float, dir: Float, alpha: Float, t: SceneTime, pxPerUnit: Float, pathDegrees: Float = 0f) {
+    fun draw(canvas: SceneCanvas, x: Float, y: Float, dir: Float, t: SceneTime, pxPerUnit: Float, pathDegrees: Float = 0f) {
         val sc = pxPerUnit
-        val a = (alpha * 255).toInt().coerceIn(0, 255)
         val sleighBob = t.sinAt(SLEIGH_BOB_RATE) * SANTA_SLEIGH_BOB_UNITS
         // Santa's swings: the sleigh's rock round its front, the arm's wave round the shoulder, the head's nod round the neck.
         val rock = t.sinAt(ROCK_RATE) * SantaSleighTable.ROCK_SWING_DEGREES
@@ -102,7 +98,6 @@ internal class SantaSleighDrawer(private val sprites: SpriteBlitter) {
         val nearBob = deerBob(NEAR, t)
         // 1. the traces, behind the reindeer: Rudolph's girth to the second's collar, the second's girth to the sleigh
         trace.strokeWidth = SantaSleighTable.SANTA_TRACE_UNITS * sc
-        trace.setAlphaWithoutAllocating(a)
         line(
             canvas, x, y, dir, sc, trace,
             SantaSleighTable.LEAD_X + SantaSleighTable.GIRTH_X[leadPose], SantaSleighTable.LEAD_Y + SantaSleighTable.GIRTH_Y[leadPose] + leadBob,
@@ -119,20 +114,19 @@ internal class SantaSleighDrawer(private val sprites: SpriteBlitter) {
         canvas.translate(px(x, 0f, dir, sc), y + sleighBob * sc)
         canvas.scale(dirScale(dir) * sc, sc)
         turn(canvas, SantaSleighTable.FRONT_X, SantaSleighTable.FRONT_Y, rock)
-        sprites.draw(canvas, SantaSleighTable.SLEIGH_RES, SantaSleighTable.SLEIGH_X, SantaSleighTable.SLEIGH_Y, SpriteScale.SCENE_UNITS, a)
+        sprites.draw(canvas, SantaSleighTable.SLEIGH_RES, SantaSleighTable.SLEIGH_X, SantaSleighTable.SLEIGH_Y, SpriteScale.SCENE_UNITS, 255)
         canvas.save()
         turn(canvas, SantaSleighTable.SHOULDER_X, SantaSleighTable.SHOULDER_Y, arm)
-        sprites.draw(canvas, SantaSleighTable.ARM_RES, SantaSleighTable.ARM_X, SantaSleighTable.ARM_Y, SpriteScale.SCENE_UNITS, a)
+        sprites.draw(canvas, SantaSleighTable.ARM_RES, SantaSleighTable.ARM_X, SantaSleighTable.ARM_Y, SpriteScale.SCENE_UNITS, 255)
         canvas.restore()
         canvas.save()
         turn(canvas, SantaSleighTable.NECK_X, SantaSleighTable.NECK_Y, head)
-        sprites.draw(canvas, SantaSleighTable.HEAD_RES, SantaSleighTable.HEAD_X, SantaSleighTable.HEAD_Y, SpriteScale.SCENE_UNITS, a)
+        sprites.draw(canvas, SantaSleighTable.HEAD_RES, SantaSleighTable.HEAD_X, SantaSleighTable.HEAD_Y, SpriteScale.SCENE_UNITS, 255)
         canvas.restore()
         canvas.restore()
         // 3. the reins, from the top of Santa's fist (rocking with the sleigh) to the front of each collar: over the
         // sleigh, behind the reindeer
         rein.strokeWidth = SantaSleighTable.SANTA_REIN_UNITS * sc
-        rein.setAlphaWithoutAllocating(a)
         val r = Math.toRadians(rock.toDouble())
         val c = Math.cos(r).toFloat()
         val s = Math.sin(r).toFloat()
@@ -145,14 +139,14 @@ internal class SantaSleighDrawer(private val sprites: SpriteBlitter) {
         line(canvas, x, y, dir, sc, rein, hx, hy,
             SantaSleighTable.NEAR_X + SantaSleighTable.REIN_X[nearPose], SantaSleighTable.NEAR_Y + SantaSleighTable.REIN_Y[nearPose] + nearBob)
         // 4. the reindeer
-        drawDeer(canvas, x, y, dir, sc, a, SantaSleighTable.LEAD_X, SantaSleighTable.LEAD_Y + leadBob, leadPose)
-        drawDeer(canvas, x, y, dir, sc, a, SantaSleighTable.NEAR_X, SantaSleighTable.NEAR_Y + nearBob, nearPose)
+        drawDeer(canvas, x, y, dir, sc, SantaSleighTable.LEAD_X, SantaSleighTable.LEAD_Y + leadBob, leadPose)
+        drawDeer(canvas, x, y, dir, sc, SantaSleighTable.NEAR_X, SantaSleighTable.NEAR_Y + nearBob, nearPose)
         // 5. Rudolph's nose, over his own
         sprites.drawDisc(
             canvas,
             px(x, SantaSleighTable.LEAD_X + SantaSleighTable.NOSE_X[leadPose], dir, sc),
             y + (SantaSleighTable.LEAD_Y + SantaSleighTable.NOSE_Y[leadPose] + leadBob) * sc,
-            SantaSleighTable.RUDOLPH_NOSE_RADIUS * sc, SantaSleighTable.RUDOLPH_NOSE_COLOUR, a,
+            SantaSleighTable.RUDOLPH_NOSE_RADIUS * sc, SantaSleighTable.RUDOLPH_NOSE_COLOUR, 255,
         )
         canvas.restore()
     }
@@ -164,11 +158,11 @@ internal class SantaSleighDrawer(private val sprites: SpriteBlitter) {
         canvas.translate(-u, -v)
     }
 
-    private fun drawDeer(canvas: SceneCanvas, x: Float, y: Float, dir: Float, sc: Float, a: Int, dx: Float, dy: Float, pose: Int) {
+    private fun drawDeer(canvas: SceneCanvas, x: Float, y: Float, dir: Float, sc: Float, dx: Float, dy: Float, pose: Int) {
         canvas.save()
         canvas.translate(px(x, dx, dir, sc), y + dy * sc)
         canvas.scale(dirScale(dir) * sc, sc)
-        sprites.draw(canvas, SantaSleighTable.DEER_RES[pose], SantaSleighTable.DEER_X[pose], SantaSleighTable.DEER_Y[pose], SpriteScale.SCENE_UNITS, a)
+        sprites.draw(canvas, SantaSleighTable.DEER_RES[pose], SantaSleighTable.DEER_X[pose], SantaSleighTable.DEER_Y[pose], SpriteScale.SCENE_UNITS, 255)
         canvas.restore()
     }
 
@@ -190,7 +184,7 @@ internal class SantaSleighDrawer(private val sprites: SpriteBlitter) {
         const val LEAD = 0
         const val NEAR = 1
 
-        /** The group's middle, in its units. */
+        /** The group's middle, in its units: the flight point is drawn there. */
         val MIDDLE: Float = (SantaSleighTable.LEFT + SantaSleighTable.RIGHT) * 0.5f
 
         /** A group unit [u]'s x on the screen at [sc] px a unit: the group's middle on [x], mirrored when [dir] is -1 (flying right). */

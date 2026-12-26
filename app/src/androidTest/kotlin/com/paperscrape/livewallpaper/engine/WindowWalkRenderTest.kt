@@ -51,8 +51,9 @@ class WindowWalkRenderTest {
         val smallestBust = doubleArrayOf(Double.MAX_VALUE, Double.MAX_VALUE)
         var cut = 0
         /**
-         * Each bust in sight this frame, row by row: the centre of its whole quad on the screen and the area of it in sight.
-         * One person in a room is one blit a window, each cut to its pane (or uncut, inside one), all about one centre.
+         * Each bust in sight this frame, row by row: the centre of its whole quad on the screen, the area of it in sight, its
+         * drawing and the box it is cut to, on the screen (NaN, uncut). One person in a room is one blit a window of one
+         * drawing, each cut to its pane (or uncut, inside one), all about one centre.
          */
         val busts = arrayOf(ArrayList<DoubleArray>(), ArrayList<DoubleArray>())
 
@@ -70,15 +71,15 @@ class WindowWalkRenderTest {
         private fun x(px: Float, py: Float) = m[0] * px + m[2] * py + m[4]
         private fun y(px: Float, py: Float) = m[1] * px + m[3] * py + m[5]
 
-        private fun size(res: Int, source: SpriteSource): IntArray = sizes.getOrPut(res) {
+        private fun size(res: Int): IntArray = sizes.getOrPut(res) {
             val options = BitmapFactory.Options().apply { inScaled = false }
             val b = BitmapFactory.decodeResource(context.resources, res, options)
             intArrayOf(b.width, b.height).also { b.recycle() }
         }
 
-        private fun add(res: Int, source: SpriteSource, left: Float, top: Float, box: FloatArray?) {
+        private fun add(res: Int, left: Float, top: Float, box: FloatArray?) {
             if (res !in bustFixed) return
-            val (w, h) = size(res, source).let { it[0] to it[1] }
+            val (w, h) = size(res).let { it[0] to it[1] }
             var l = left; var t = top; var r = left + w; var b = top + h
             if (box != null) { l = max(l, box[0]); t = max(t, box[1]); r = min(r, box[2]); b = min(b, box[3]) }
             if (l >= r || t >= b) return
@@ -87,7 +88,13 @@ class WindowWalkRenderTest {
             val row = if (max(y0, y1) > SceneSpace.OBJECT_BAND_BOTTOM_Y_FRACTION * HEIGHT) 1 else 0
             area[row] += a
             val cx = x(left + w / 2f, top + h / 2f).toDouble(); val cy = y(left + w / 2f, top + h / 2f).toDouble()
-            busts[row] += doubleArrayOf(cx, cy, a)
+            // The box on the screen, as the pane is: two people cut to one pane share it, one person's two panes do not.
+            busts[row] += if (box == null) doubleArrayOf(cx, cy, a, res.toDouble(), Double.NaN, Double.NaN, Double.NaN, Double.NaN)
+            else doubleArrayOf(
+                cx, cy, a, res.toDouble(),
+                min(x(box[0], box[1]), x(box[2], box[3])).toDouble(), min(y(box[0], box[1]), y(box[2], box[3])).toDouble(),
+                max(x(box[0], box[1]), x(box[2], box[3])).toDouble(), max(y(box[0], box[1]), y(box[2], box[3])).toDouble(),
+            )
             if (box == null) smallestBust[row] = min(smallestBust[row], a)
         }
 
@@ -102,13 +109,13 @@ class WindowWalkRenderTest {
         override fun drawVerticalGradientRect(left: Float, top: Float, right: Float, bottom: Float, topColor: Int, bottomColor: Int) = Unit
         override fun drawRadialGlow(cx: Float, cy: Float, radius: Float, color: Int, centerAlpha: Int) = Unit
         override fun drawSprite(resId: Int, source: SpriteSource, left: Float, top: Float, tintColor: Int, alpha: Int, additive: Boolean) =
-            add(resId, source, left, top, null)
+            add(resId, left, top, null)
         override fun drawSpriteClipped(
             resId: Int, source: SpriteSource, left: Float, top: Float, tintColor: Int, alpha: Int, additive: Boolean,
             clipLeft: Float, clipTop: Float, clipRight: Float, clipBottom: Float,
         ) {
             if (resId in bustFixed) cut++
-            add(resId, source, left, top, floatArrayOf(clipLeft, clipTop, clipRight, clipBottom))
+            add(resId, left, top, floatArrayOf(clipLeft, clipTop, clipRight, clipBottom))
         }
     }
 
@@ -123,17 +130,27 @@ class WindowWalkRenderTest {
     private var nearRowSeen = false
 
     /**
-     * The people of one frame: the blits about one centre (within [SAME_PERSON_PX]) are one person, their areas in sight added
-     * up, whatever panes they are cut to.
+     * The people of one frame: the blits of one drawing about one centre (within [SAME_PERSON_PX]), each cut to a pane of its
+     * own, are one person, their areas in sight added up. Two drawings are two people, though their centres meet: a person
+     * walking along a row of windows passes one who stands at hers. So are two blits of one drawing cut to one pane, its box
+     * on the screen, and an uncut blit and any other: one person is seen through a pane once, and one drawn uncut is wholly
+     * inside one pane.
      */
     private fun people(busts: List<DoubleArray>): List<DoubleArray> {
         val out = ArrayList<DoubleArray>()
+        val members = ArrayList<MutableList<DoubleArray>>()
         for (b in busts) {
-            val p = out.firstOrNull { abs(it[0] - b[0]) <= SAME_PERSON_PX && abs(it[1] - b[1]) <= SAME_PERSON_PX }
-            if (p == null) out += doubleArrayOf(b[0], b[1], b[2]) else p[2] += b[2]
+            val k = out.indices.firstOrNull { i ->
+                abs(out[i][0] - b[0]) <= SAME_PERSON_PX && abs(out[i][1] - b[1]) <= SAME_PERSON_PX &&
+                    members[i].all { it[3] == b[3] && !it[4].isNaN() && !b[4].isNaN() && !sameBox(it, b) }
+            }
+            if (k == null) { out += doubleArrayOf(b[0], b[1], b[2]); members += mutableListOf(b) } else { out[k][2] += b[2]; members[k] += b }
         }
         return out
     }
+
+    /** Whether two cut blits are cut to the same box on the screen, within a tenth of a pixel. */
+    private fun sameBox(a: DoubleArray, b: DoubleArray): Boolean = (4..7).all { i -> abs(a[i] - b[i]) < 0.1 }
 
     /**
      * The most one person's area in sight changed between two frames: each person of [now] taken with the unclaimed person of

@@ -54,19 +54,15 @@ internal object TreeSpriteLayout {
     const val CANOPY_Y = -80f
 
     /**
-     * The oak's snow and the bare Halloween branches, both in the lifted space and both sharing the
-     * oak's origin so they cannot slide against it.
+     * The bare Halloween branches, in the lifted space, sharing the oak's origin so they cannot slide against it (the
+     * snow is drawn at its crown's own offsets).
      */
-    const val SNOWCAP_X = CANOPY_X
-    const val SNOWCAP_Y = CANOPY_Y
     const val DEAD_BRANCHES_X = CANOPY_X
     const val DEAD_BRANCHES_Y = CANOPY_Y
 
     /** The crown's offsets with the lift folded in, as the card's bare branches and the tests read them. */
     const val FLAT_CANOPY_X = CANOPY_X
     const val FLAT_CANOPY_Y = CANOPY_Y + CANOPY_LIFT_Y
-    const val FLAT_SNOWCAP_X = SNOWCAP_X
-    const val FLAT_SNOWCAP_Y = SNOWCAP_Y + CANOPY_LIFT_Y
     const val FLAT_DEAD_BRANCHES_X = DEAD_BRANCHES_X
     const val FLAT_DEAD_BRANCHES_Y = DEAD_BRANCHES_Y + CANOPY_LIFT_Y
 
@@ -101,11 +97,12 @@ internal object TreeSpecies {
 
     /**
      * Each kind's crown measured off its drawing, in the tree's units over the ground (after the lift): its bottom edge,
-     * where its leaves detach in autumn, and its half-width (the oak -114..-47 by 49, the poplar -116..-34 by 27, the drop
-     * -112..-42 by 31).
+     * where its leaves detach in autumn, and its half-width (the oak -114..-47 by 49, the poplar -116..-34 by 23, the drop
+     * -112..-42 by 31): the leaves fall over that width either side of the trunk, inside the ink's reach
+     * ([SpriteOccluderTable.TREE_CROWN], decision 156).
      */
     val CROWN_BOTTOM_Y = floatArrayOf(-47f, -34f, -42f)
-    val CROWN_HALF_WIDTH = floatArrayOf(49f, 27f, 31f)
+    val CROWN_HALF_WIDTH = floatArrayOf(49f, 23f, 31f)
 
     /** Where *Lights on the trees* hang in each kind's crown, in the lifted space: an ellipse's centre and radii. */
     val LIGHTS_CENTRE_Y = floatArrayOf(-41f, -36f, -40f)

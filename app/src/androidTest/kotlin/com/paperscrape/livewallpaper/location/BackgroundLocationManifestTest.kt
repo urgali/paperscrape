@@ -5,7 +5,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -95,7 +94,7 @@ class BackgroundLocationManifestTest {
         val requested = requestedPermissions()
         for (permission in requested) {
             assertFalse(
-                "$permission implies a foreground service, which v4.6 established is not needed",
+                "$permission implies a foreground service, which the app does not need",
                 permission.startsWith("android.permission.FOREGROUND_SERVICE"),
             )
         }
@@ -137,7 +136,6 @@ class BackgroundLocationManifestTest {
             context.packageName,
             PackageManager.GET_SERVICES,
         ).services.orEmpty().single { it.name == WALLPAPER_SERVICE }
-        assertNotNull("the wallpaper service is not exported to the system", service.permission)
         assertEquals("android.permission.BIND_WALLPAPER", service.permission)
         assertTrue("the wallpaper service must be exported for the system to bind it", service.exported)
     }

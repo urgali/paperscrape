@@ -102,7 +102,8 @@ internal object WaveCrests {
     /**
      * Lays this frame's crests into the lake pass's slots from [from], far to near as the boats are ([LakeLanes]), and
      * returns the slot after the last. [top] and [bandHeight] are the water band, [laneMax] the share of it down to the
-     * shore the rows spread over, [base] a crest's scale at the canvas's size; [rise] receives each crest's height.
+     * shore the rows spread over, [base] a crest's scale at the canvas's size; [rises] receives each crest's height
+     * ([rise] at its point of life).
      */
     fun gather(
         from: Int, xs: FloatArray, ys: FloatArray, scales: FloatArray, rises: FloatArray, isDolphin: BooleanArray,

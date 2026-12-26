@@ -6,7 +6,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * The Headless Horseman's flight (`DESIGN_NOTES.md` §12, decision 79): about once a minute of wallpaper on screen he
+ * The Headless Horseman's flight (decision 79): about once a minute of wallpaper on screen he
  * gallops across the upper sky, as Santa's sleigh does ([SantaSleighEffect]), and throws the carved pumpkin lit in his
  * hand, which falls in flames to the pavement and goes out there (decision 84).
  *
@@ -24,7 +24,7 @@ import kotlin.random.Random
  * its own and does not wait for him. The one way left for them to meet: *Santa* turned on while he is in flight, when the
  * sleigh's countdown is whatever it was left at.
  *
- * **He throws them from his hand, with the arm's gesture** (`DESIGN_NOTES.md` §12, decision 84): for each pumpkin his
+ * **He throws them from his hand, with the arm's gesture** (decision 84): for each pumpkin his
  * near arm winds back, swings forward and lets the carved pumpkin it holds go ([HorsemanFlight.armDegrees]); thrown, it
  * is the pumpkin he held, whole and lit from the moment it leaves his hand, which goes on with the group's speed and a
  * push forward, rises a few pixels and falls to the pavement, turning, its three flames upright on it, and goes out
@@ -94,7 +94,7 @@ class HeadlessHorsemanEffect {
 
     /**
      * One pumpkin in the air: its three flames first, upright whatever its turn and flickering (it falls in flames:
-     * `DESIGN_NOTES.md` §12, decision 79), orange round a yellow core, standing on its top; then the pumpkin,
+     * decision 79), orange round a yellow core, standing on its top; then the pumpkin,
      * turning. Whole as it leaves his hand, it fades out over the last part of its fall.
      */
     private fun drawDrop(canvas: SceneCanvas, i: Int, lanternDraw: LanternBlit) {
@@ -112,15 +112,13 @@ class HeadlessHorsemanEffect {
         for (k in 0 until 3) {
             val fx = (k - 1) * h * 0.5f
             val tall = h * (1.25f + 0.45f * sin(age * 17f + k * 2.1f)) * (if (k == 1) 1.3f else 1f)
-            fillPaint.color = FLAME_OUTER
-            fillPaint.setAlphaWithoutAllocating(a)
+            fillPaint.setColourWithAlpha(FLAME_OUTER, a)
             flameShape.moveTo(fx - h * 0.42f, base)
             flameShape.lineTo(fx + h * 0.42f, base)
             flameShape.lineTo(fx + h * 0.08f * sin(age * 11f + k), base - tall)
             flameShape.close()
             canvas.drawShape(flameShape, fillPaint)
-            fillPaint.color = FLAME_INNER
-            fillPaint.setAlphaWithoutAllocating(a)
+            fillPaint.setColourWithAlpha(FLAME_INNER, a)
             flameShape.moveTo(fx - h * 0.22f, base)
             flameShape.lineTo(fx + h * 0.22f, base)
             flameShape.lineTo(fx, base - tall * 0.55f)
@@ -220,13 +218,6 @@ internal class HorsemanFlight(private val random: Random = SceneRandom.source) {
     val lanternRadiusPx: Float get() = HorsemanTable.RIDER_PUMPKIN_RADIUS_UNITS * pxPerUnit
 
     /**
-     * For `HorsemanFlightTest`: from 0 to 1, the flight held at that point of its crossing at every update; negative, he
-     * flies as he does on the wallpaper. Held, he throws nothing. Nothing in the app sets it; the instrumented tests
-     * start a flight instead ([startForTest]).
-     */
-    var heldProgress = -1f
-
-    /**
      * The group's size on this screen, from the renderer whenever the screen's size changes: half the width of the flames
      * a thrown pumpkin carries ([flameHalf] px), the group's half width ([groupHalfWidth] px), which keeps a flight starting
      * and ending out of sight, and its scale ([pxPerUnit]).
@@ -255,11 +246,6 @@ internal class HorsemanFlight(private val random: Random = SceneRandom.source) {
             timeUntilNextFlight = FIRST_FLIGHT_SECONDS
             return
         }
-        if (heldProgress >= 0f) {
-            if (!flying) startFlight(screenHeight)
-            flightProgress = heldProgress
-            return
-        }
         if (flying) {
             flightProgress += deltaSeconds / flightDuration
             dropTimer -= deltaSeconds
@@ -284,11 +270,11 @@ internal class HorsemanFlight(private val random: Random = SceneRandom.source) {
     }
 
     /**
-     * For the tests that count a frame of the Horseman throwing his pumpkins: a flight set off now, already at the
-     * part of its crossing pumpkins are thrown in, its first throw due at once. Nothing in the app calls it.
+     * For the tests of the Horseman throwing his pumpkins: a flight set off now, already at the part of its crossing
+     * pumpkins are thrown in, its first throw due at once. No path of the wallpaper calls it: `HorsemanFlightTest` does, and
+     * the instrumented tests and the probes through [PaperRenderer.startHeadlessHorsemanFlightForTest].
      */
     fun startForTest(screenHeight: Float) {
-        heldProgress = -1f
         startFlight(screenHeight)
         flightProgress = DROP_FROM
         dropTimer = 0f
@@ -310,7 +296,7 @@ internal class HorsemanFlight(private val random: Random = SceneRandom.source) {
      * when none is coming. The arm winds up for it ([armDegrees]).
      */
     fun secondsToThrow(): Float {
-        if (!flying || heldProgress >= 0f) return -1f
+        if (!flying) return -1f
         val toWindow = (DROP_FROM - flightProgress) * flightDuration
         val ahead = maxOf(dropTimer, toWindow)
         return if (flightProgress + ahead / flightDuration <= DROP_UNTIL) ahead else -1f
@@ -417,7 +403,7 @@ internal class HorsemanFlight(private val random: Random = SceneRandom.source) {
         return dropStartY[i] - vy * t + 0.5f * g * t * t
     }
 
-    /** Fades in over the first 8 % of the crossing and out over the last 8 %, as the sleigh. */
+    /** Fades in over the first 8 % of the crossing and out over the last 8 %. */
     fun edgeFadeAlpha(): Float {
         val fadeZone = 0.08f
         return when {
@@ -484,7 +470,7 @@ internal class HorsemanFlight(private val random: Random = SceneRandom.source) {
         const val THROW_UP_UNITS_PER_SECOND = 89.0f
 
         /**
-         * The arm's throw (`DESIGN_NOTES.md` §12, decision 84): [WIND_SECONDS] before the pumpkin leaves, the
+         * The arm's throw (decision 84): [WIND_SECONDS] before the pumpkin leaves, the
          * arm starts winding back, to [WIND_BACK_DEGREES] (towards the tail) over [WIND_SECONDS] less [SWING_SECONDS]; it
          * swings forward to [RELEASE_DEGREES] in the last [SWING_SECONDS], where it lets the pumpkin go, and comes back to
          * rest in [ARM_BACK_SECONDS].

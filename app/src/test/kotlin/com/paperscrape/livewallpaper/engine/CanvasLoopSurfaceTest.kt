@@ -82,6 +82,39 @@ class CanvasLoopSurfaceTest {
         assertEquals("the four starts, and no other", 4, starts)
     }
 
+    /**
+     * **What the render thread leaves in its queue is run before the `Canvas` draws.** The switch keeps the same renderer, so a
+     * setting or a forecast queued for the render thread and not run yet would be lost to it, while the engine holds it as
+     * applied. After [GlRenderThread.shutdown], from which that thread takes no more of them, and before the engine lets the
+     * thread go: until then a redraw one of them asks for does nothing ([PaperWallpaperService]'s `requestRedraw`), so no
+     * frame is drawn with only some of them applied, or at the old size.
+     */
+    @Test
+    fun `the switch to Canvas runs what the render thread had left`() {
+        val lines = body("private fun switchToCanvasFallback()").lines().map { it.trim() }
+        val first = lines.indexOf("val gl = glThread")
+        assertTrue("the thread is kept to be asked", first > 0)
+        assertEquals(listOf("val gl = glThread", "gl?.shutdown()", "gl?.runWhatIsLeft()", "glThread = null"), lines.subList(first, first + 6).filter { !it.startsWith("//") })
+        val thread = File("src/main/kotlin/com/paperscrape/livewallpaper/engine/GlRenderThread.kt").readText()
+        assertTrue("the loop goes on taking events after the exit", thread.contains("while (leftBehind || !exitRequested) {"))
+        assertTrue("what is left is not taken after the exit", thread.contains("fun runWhatIsLeft() = drainEvents(leftBehind = true)"))
+    }
+
+    /**
+     * The platform hides and destroys an engine in one go when the wallpaper is taken away: the render thread, told to exit
+     * before it came to the save the first queued, saves the scene's place and buildings on its way out. Only an engine
+     * destroyed asks it: on a switch to `Canvas` the renderer goes on, on another thread.
+     */
+    @Test
+    fun `an engine destroyed saves its scene as the render thread ends`() {
+        assertTrue(engine.contains("glThread?.shutdown(last = { renderer?.saveScenePosition() })"))
+        val thread = File("src/main/kotlin/com/paperscrape/livewallpaper/engine/GlRenderThread.kt").readLines().map { it.trim() }
+        val loop = thread.indexOf("loop()")
+        assertEquals("after the loop, before the context goes", listOf("try {", "loop()", "last?.run()", "} finally {"), thread.subList(loop - 1, loop + 3))
+        val stop = thread.indexOf("fun shutdown(last: Runnable? = null) {")
+        assertEquals("set before the exit is asked", listOf("this.last = last", "exitRequested = true", "wake()"), thread.subList(stop + 1, stop + 4))
+    }
+
     @Test
     fun `a Canvas frame without a surface locks nothing and schedules no next one`() {
         val draw = body("private fun drawFrame()")

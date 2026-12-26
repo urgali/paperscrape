@@ -17,11 +17,13 @@ class DoorShutterTest {
 
     private class Door(val name: String, val door: BuildingDoor, val k: Float)
 
+    /** Every family with its name. */
+    private val families = NeighbourhoodTable.FAMILIES.entries.map { it.key.name to it.value } +
+        NeighbourhoodTable.STOREFRONTS.entries.map { it.key.name to it.value }
+
     /** Every piece of every family with a front door, a tower's with the tower's scale. */
     private val doors: List<Door> = buildList {
         val seen = HashSet<BuildingPiece>()
-        val families = NeighbourhoodTable.FAMILIES.entries.map { it.key.name to it.value } +
-            NeighbourhoodTable.STOREFRONTS.entries.map { it.key.name to it.value }
         for ((name, family) in families) {
             val k = if (family.kind == WindowBuildingKind.SKYSCRAPER) SceneObjectRenderer.TOWER_DECORATION_SCALE else 1f
             for (slot in family.slots) for (piece in slot.options + slot.heights) {
@@ -50,8 +52,7 @@ class DoorShutterTest {
 
     @Test
     fun `every building that keeps hours, and every house, has a front door`() {
-        for ((name, family) in NeighbourhoodTable.FAMILIES.entries.map { it.key.name to it.value } +
-            NeighbourhoodTable.STOREFRONTS.entries.map { it.key.name to it.value }) {
+        for ((name, family) in families) {
             for (piece in family.slots[0].options + family.slots[0].heights) {
                 assertTrue("$name has no front door on its ground piece", piece.door != null)
             }

@@ -12,7 +12,7 @@ import kotlin.math.abs
 import kotlin.math.sqrt
 
 /**
- * **A disc is the same disc on both backends** (v5.14, [SceneCanvas.drawDisc]): the quad of the atlas the GPU draws
+ * **A disc is the same disc on both backends** ([SceneCanvas.drawDisc]): the quad of the atlas the GPU draws
  * and the circle a Canvas draws are one dot -- as large, as bright, in the same place, with the same soft edge.
  *
  * The subjects are the dots the scene draws by the hundred, at the sizes it draws them, through [SpriteBlitter.drawDisc]
@@ -33,11 +33,11 @@ import kotlin.math.sqrt
  * precision (`GlSpriteProgram`), which on this GPU moves a sample by a fraction of a texel -- a fraction of the whole disc
  * at these sizes. So a dot of 1.3 to 4 px puts up to 13.5 % less light than the Canvas circle on average over its phases,
  * up to 19 % at one phase; from 5 px up it is within 1.6 %. The Canvas circle is itself not the ideal disc (Skia's is
- * up to 4 % off pi r^2 at these sizes). And the GPU's fan, printed beside each -- what the dots were until v5.14 -- is an
+ * up to 4 % off pi r^2 at these sizes). And the GPU's fan, printed beside each -- its `drawCircle` of the same dot -- is an
  * inscribed polygon of 8 sides at these sizes, 0.90 of the circle's area: under the circle by 6 to 16 % from 1.6 px up,
  * where the disc is nearer it, but within 1 % at 1.32 px, where the disc is 13 % under -- the smallest stars are dimmer by
- * that. In a frame of the wallpaper (720x1440, Winter at night, the same moment on both builds) the median flake or star
- * puts 3.5 to 4.7 % more light than the fan did, 0.04 px wider, the tenth dimmest 3 to 4 % less (the round's report).
+ * that. In a frame of the wallpaper (720x1440, Winter at night) the median flake or star drawn as a disc puts 3.5 to 4.7 %
+ * more light than drawn as a fan, 0.04 px wider, the tenth dimmest 3 to 4 % less.
  */
 @RunWith(AndroidJUnit4::class)
 class DiscAgreementTest {
@@ -159,7 +159,7 @@ class DiscAgreementTest {
         assertTrue("a GPU disc of %.0f px or more is %.2f %% off the circle's".format(LARGE_PX, 100 * worstLarge), worstLarge <= LARGE_SHARE)
         assertTrue("a GPU disc's light, over its phases, is %.2f %% off the circle's".format(100 * worstMean), worstMean <= SMALL_MEAN_SHARE)
         // Under 5 px the quad was measured darker than the circle, never brighter by more than 1 %: a disc drawn larger
-        // than it should be there brings more light than any phase does, and fails (v5.14C).
+        // than it should be there brings more light than any phase does, and fails.
         assertTrue("a GPU disc under %.0f px carries %.2f %% more light than the circle".format(LARGE_PX, 100 * brightest), brightest <= SMALL_BRIGHTER)
         assertTrue("a GPU disc under %.0f px carries, over its phases, %.2f %% more light than the circle".format(LARGE_PX, 100 * brightestMean), brightestMean <= SMALL_MEAN_BRIGHTER)
         assertTrue("a GPU disc's centre is %.3f px off the circle's".format(worstCentre), worstCentre <= CENTRE_PX)
@@ -201,10 +201,10 @@ class DiscAgreementTest {
 
     /**
      * **And the snow, the stars and the lights are discs**: Winter at one in the morning with its snow, its stars, the
-     * three Christmas switches (*Christmas lights* until v5.16) and the distant houses on (with their three bulbs each), then with each of the four off in turn --
+     * three Christmas switches and the distant houses on (with their three bulbs each), then with each of the four off in turn --
      * each one off takes discs out of the frame and not a single circle, so none of them is drawn as a circle any more (a
-     * fan of 24 vertices or more on the GPU), and each draws some (v5.14C: the distant houses, off as Winter ships, were
-     * not in it).
+     * fan of 24 vertices or more on the GPU), and each draws some (the distant houses, off as Winter ships, are turned
+     * on here).
      */
     @Test
     fun theSnowTheStarsAndTheLightsAreDiscs() {
@@ -239,7 +239,7 @@ class DiscAgreementTest {
          * four, the centres 0.16 px apart at most, a pixel 86 levels; see the class comment for why the small ones differ.
          * A disc drawn 5 % too wide or half a pixel aside fails all the same: under 5 px it is never more than 0.9 % brighter
          * than the circle at a phase and is darker on average over the four, so it may be 5 % brighter at a phase and
-         * 3 % on average and no more (v5.14C: until then a small disc could be some 20 % larger than today's and pass).
+         * 3 % on average and no more.
          */
         const val LARGE_PX = 5f
         const val LARGE_SHARE = 0.03

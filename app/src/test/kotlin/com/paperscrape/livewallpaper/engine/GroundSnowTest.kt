@@ -175,7 +175,5 @@ class GroundSnowTest {
         com.paperscrape.livewallpaper.R.drawable.tree_canopy_drop,
     )
 
-    private fun nameOf(res: Int): String =
-        com.paperscrape.livewallpaper.R.drawable::class.java.fields
-            .first { it.type == Int::class.javaPrimitiveType && it.getInt(null) == res }.name
+    private fun nameOf(res: Int): String = TestFiles.drawableNames.getValue(res)
 }

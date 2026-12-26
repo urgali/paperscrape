@@ -11,8 +11,8 @@ internal const val NO_FRAMES_DRAWING = 0
  *
  * ### Why there are three cars and a bus
  *
- * The road reads better with variety than with one model repeated, so a plain car picks its body from this enum, and one
- * of the ten plain candidates is the bus ([forCar]).
+ * The road reads better with variety than with one model repeated, so the deck's plain cards wear the three cars and one
+ * card is the bus ([VehicleDeck.shellOf], decision 123). A slot's own body ([forCar]) is drawn only while it holds no card.
  *
  * ### What they share, and why that is the point
  *
@@ -77,7 +77,7 @@ internal enum class CarShell(
     val glassSpriteXUnits: Float get() = VehicleShapeTable.GLASS_X_UNITS[ordinal]
     val glassSpriteYUnits: Float get() = VehicleShapeTable.GLASS_Y_UNITS[ordinal]
 
-    /** The cabin's two panes, front and side, the hole a seated person is seen through: left edge and width. */
+    /** The cabin's two panes, front and side, the hole a seated person is seen through: left edge and width. The tests' measure. */
     val paneXUnits: Float get() = paneMinX(0)
     val paneWidthUnits: Float get() = paneMaxX(1) - paneMinX(0)
 
@@ -120,7 +120,7 @@ internal enum class CarShell(
     /** The panes, each an outline of (x, y) pairs: framed in cream by [framesRes], the bus's by the renderer. */
     val panes: Array<FloatArray> get() = VehicleShapeTable.PANES[ordinal]
 
-    /** This body's real-world height, from the one metre-per-unit the family shares. */
+    /** This body's real-world height, from the one metre-per-unit the family shares. The tests' measure. */
     val metresTall: Float get() = SceneSpace.CAR_UNIT_METRES * unitsTall
 
     /** The ground shadow's half-length: it is the vehicle's own footprint, not a shared 40. */
@@ -143,8 +143,10 @@ internal enum class CarShell(
     companion object {
 
         /**
-         * The body a given vehicle carries -- **a pure function of the vehicle's own identity**,
-         * and that is the whole requirement.
+         * The body of a slot's own vehicle -- **a pure function of the vehicle's own identity**,
+         * and that is the whole requirement. The renderer keeps it on the slot's runtime and draws
+         * it only while the slot holds no card; a slot on the road holds one, and wears the card's
+         * body ([VehicleDeck.shellOf], decision 123). The tests read it as the slots' own deal.
          *
          * A car must not change model while it crosses the screen, while the home screen is
          * swiped, or when another car enters or leaves the frame. The way to fail that is to
@@ -172,10 +174,10 @@ internal enum class CarShell(
          * ### Why the bus takes the first slot of the near lane
          *
          * Because the liveried types do not rotate. A taxi is always a [COMPACT] and a police car
-         * always a [SALOON], so on a road that carries one of each the compact and the saloon
+         * always a [SALOON], so among slots that carry one of each the compact and the saloon
          * arrive with a body already spoken for; the slot the bus takes would be the estate's fourth,
-         * so the three cars stay roughly equal *on the road*. A special vehicle dealt to that slot
-         * keeps its own body, and that street has no bus.
+         * so the three cars stay roughly equal across the slots. A special vehicle in that slot
+         * keeps its own body here.
          *
          * ### Why the order inside the table is not a cycle
          *
@@ -191,7 +193,8 @@ internal enum class CarShell(
             // The fire engine has its own body and never reads this; SALOON is returned only so
             // the function is total.
             CarType.FIRE_TRUCK -> SALOON
-            // The ambulance is drawn from shapes and never reads a body either (it comes only from the deck).
+            // The ambulance is drawn from shapes and never reads a body either: a random theme can store one
+            // ([RandomSceneGenerator.generateLayout]), and its slot on the road drives the deck's card.
             CarType.AMBULANCE -> ESTATE
             CarType.PLAIN -> DEAL[SceneObjectCatalog.candidateIndexOf(spec)]
         }

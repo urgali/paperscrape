@@ -15,109 +15,87 @@ class LakeParasolsTest {
     private val visitor = LakeParasols.Visitor()
     private fun lake(visible: Boolean, height: Float) = SceneCustomization.DEFAULT.lake.copy(visible = visible, height = height)
 
+    /**
+     * A shore is the water standing a parasol above the lowest point any stretch's crest can reach (decisions 137 and 143,
+     * [LakeParasols.valleyFraction]): the same on every stretch and every theme, so the switch's line is true wherever the
+     * scene has got to. The bound is the crest's: no stretch's crest goes below it, and stretches come within a hair of it.
+     */
     @Test
-    fun `a shore is the water standing a parasol above the valley of the theme's own crest`() {
-        val anyCrest = SceneSpace.hillCrestShape(0f)
-        assertEquals(LakeParasols.Shore.NO_LAKE, LakeParasols.shore(lake(false, 0.9f), 1f, anyCrest))
-        assertEquals(LakeParasols.Shore.NO_LAKE, LakeParasols.shore(lake(true, 0f), 1f, anyCrest))
-        assertEquals(LakeParasols.Shore.SHORE, LakeParasols.shore(lake(true, 0.9f), 1f, anyCrest))
-        assertEquals(LakeParasols.Shore.TOO_LOW, LakeParasols.shore(lake(true, 0.1f), 1f, anyCrest))
-        // The threshold, worked out from the crest of each phase: its own lowest point (decision 139).
-        for (phase in listOf(-6.27f, -4.3f, -1.93f, 0f, 1.3f, 2.9f, 3.33f, 5.1f, 6.27f)) {
-            val crest = SceneSpace.hillCrestShape(phase)
-            for (variation in listOf(0f, 0.5f, 1f)) {
-                var lowest = 0f
-                for (i in 0..4000) lowest = maxOf(lowest, SceneSpace.hillCrestYFraction(i / 4000f, variation, phase))
-                assertEquals("phase $phase, variation $variation: the valley", lowest, LakeParasols.valleyFraction(variation, crest), 1e-4f)
-                val need = lowest - LakeParasols.WATER_ABOVE_METRES * LakeParasols.METRE_FRACTION
-                // The lowest height whose water reaches it, and a hair under it.
-                val h = (SceneSpace.GROUND_SOLID_TOP_Y_FRACTION - need) / LakeParasols.LAKE_BAND_MAX_HEIGHT_FRACTION
-                if (h in 0.001f..0.999f) {
-                    assertEquals(LakeParasols.Shore.SHORE, LakeParasols.shore(lake(true, h + 0.001f), variation, crest))
-                    assertEquals(LakeParasols.Shore.TOO_LOW, LakeParasols.shore(lake(true, h - 0.001f), variation, crest))
-                }
+    fun `a shore is the water standing a parasol above the lowest any stretch's crest can reach`() {
+        assertEquals(LakeParasols.Shore.NO_LAKE, LakeParasols.shore(lake(false, 0.9f), 1f))
+        assertEquals(LakeParasols.Shore.NO_LAKE, LakeParasols.shore(lake(true, 0f), 1f))
+        assertEquals(LakeParasols.Shore.SHORE, LakeParasols.shore(lake(true, 0.9f), 1f))
+        assertEquals(LakeParasols.Shore.TOO_LOW, LakeParasols.shore(lake(true, 0.1f), 1f))
+        var edgesHeld = 0
+        for (variation in listOf(0f, 0.5f, 1f)) {
+            var lowest = 0f
+            for (seed in listOf(1, 0x6A1B, -77)) for (h in -300 until 300) for (i in 0..200) {
+                lowest = maxOf(lowest, EndlessHills.crestYFraction(seed, h, i / 200f, variation))
+            }
+            val bound = LakeParasols.valleyFraction(variation)
+            assertTrue("variation $variation: a crest at $lowest below the bound $bound", lowest <= bound + 1e-6f)
+            assertTrue("variation $variation: the bound $bound far from every crest ($lowest)", bound - lowest < 0.004f)
+            val need = bound - LakeParasols.WATER_ABOVE_METRES * LakeParasols.METRE_FRACTION
+            // The lowest height whose water reaches it, and a hair under it.
+            val h = (SceneSpace.GROUND_SOLID_TOP_Y_FRACTION - need) / LakeParasols.LAKE_BAND_MAX_HEIGHT_FRACTION
+            if (h in 0.001f..0.999f) {
+                assertEquals(LakeParasols.Shore.SHORE, LakeParasols.shore(lake(true, h + 0.001f), variation))
+                assertEquals(LakeParasols.Shore.TOO_LOW, LakeParasols.shore(lake(true, h - 0.001f), variation))
+                edgesHeld++
             }
         }
+        // The edge is measured where a lake can stand: for at least one of the hills' variations it falls inside the band.
+        assertTrue("variations whose shore edge falls inside the lake's band: $edgesHeld", edgesHeld > 0)
     }
 
     /**
-     * The crest's two high points a tile are its two big humps (decision 137 on decision 139's hills): the two highest of its
-     * humps, the left one first, each standing higher than any other hump of the tile, on every built-in theme and on every
-     * phase a random theme can have.
+     * **A group of parasols at every hump of every stretch** (decisions 137 and 143): [EndlessHills.Humps] finds each hump of a
+     * stretch -- where the crest stands highest between its neighbours, the seams with the next stretches included: every one
+     * it finds is a hump of a dense reading, every hump the paper shows is among them, and never more than [EndlessHills.MAX_HUMPS].
      */
     @Test
-    fun `the parasols' two high points a tile are the crest's two big humps`() {
-        val phases = (-627..627 step 7).map { it / 100f } + ThemeCatalog.ALL.map { SceneSpace.hillCrestPhase(it.id) }
-        for (phase in phases) {
-            val crest = SceneSpace.hillCrestShape(phase)
-            val n = 4000
-            val wave = FloatArray(n) { SceneSpace.hillCrestWave(it / n.toFloat(), phase) }
-            val humps = (0 until n).filter { wave[it] < wave[(it + n - 1) % n] && wave[it] <= wave[(it + 1) % n] }
-                .sortedBy { wave[it] }
-            assertTrue("phase $phase: ${humps.size} humps", humps.size >= 2)
-            val big = humps.take(2).map { (it / n.toFloat() - 0.25f).let { x -> x - kotlin.math.floor(x) } }.sorted()
-            fun near(a: Float, b: Float) = kotlin.math.abs(a - b).let { minOf(it, 1f - it) } < 2f / SceneSpace.HILL_SHAPE_SAMPLES
-            assertTrue("phase $phase: ${crest.highTileX0} for ${big[0]}", near(crest.highTileX0, big[0]))
-            assertTrue("phase $phase: ${crest.highTileX1} for ${big[1]}", near(crest.highTileX1, big[1]))
-            assertTrue(crest.highTileX0 < crest.highTileX1)
-            // The crest stands at its highest there: the wave at either is under every third hump's.
-            val third = humps.getOrNull(2)?.let { wave[it] } ?: 1f
-            for (x in listOf(crest.highTileX0, crest.highTileX1)) {
-                assertTrue("phase $phase", SceneSpace.hillCrestWave(x + 0.25f, phase) < third + 1e-3f)
+    fun `a group at every hump of every stretch`() {
+        val humps = EndlessHills.Humps()
+        val n = 4096
+        for (seed in listOf(5, 0x6A1B)) for (h in -100 until 100) {
+            fun wave(i: Int): Float = when {
+                i < 0 -> EndlessHills.waveAt(seed, h - 1, (n + i) / n.toFloat())
+                i >= n -> EndlessHills.waveAt(seed, h + 1, (i - n) / n.toFloat())
+                else -> EndlessHills.waveAt(seed, h, i / n.toFloat())
             }
-            // Every hump, left to right, the two big ones the same floats.
-            val all = humps.map { (it / n.toFloat() - 0.25f).let { x -> x - kotlin.math.floor(x) } }.sorted()
-            assertEquals("phase $phase: every hump", all.size, crest.humpTileX.size)
-            all.zip(crest.humpTileX.toList()).forEach { (a, b) -> assertTrue("phase $phase: $b for $a", near(a, b)) }
-            assertEquals(crest.humpTileX.toList(), crest.humpTileX.sorted())
-            assertTrue(crest.humpTileX.any { it == crest.highTileX0 } && crest.humpTileX.any { it == crest.highTileX1 })
+            // Every minimum of a dense reading, and those of them a hump the paper shows: the crest between one and the next
+            // rises a 512th of the wave or more (two minima with less between are one hump with a ripple in its top).
+            val minima = (0 until n).filter { wave(it) < wave(it - 1) && wave(it) <= wave(it + 1) }
+            val shown = ArrayList<Int>()
+            for (i in minima) {
+                val prev = shown.lastOrNull()
+                if (prev != null && (prev..i).maxOf { wave(it) } - maxOf(wave(prev), wave(i)) < 1f / 512f) continue
+                shown.add(i)
+            }
+            val all = minima.map { it / n.toFloat() - 0.25f }
+            val dense = shown.map { it / n.toFloat() - 0.25f }
+            val slot = humps.slotOf(seed, h)
+            val found = (0 until humps.count(slot)).map { humps.x(slot, it) }
+            assertTrue("seed $seed stretch $h: ${found.size} humps", found.size in 1..EndlessHills.MAX_HUMPS)
+            // Each group stands on a hump of the crest, and no hump the paper shows goes without one.
+            for (x in found) assertTrue("seed $seed stretch $h: $x is no hump of $all", all.any { kotlin.math.abs(it - x) <= 2f / 512f })
+            for (x in dense) assertTrue("seed $seed stretch $h: the hump at $x has no group in $found", found.any { kotlin.math.abs(it - x) <= 2f / 512f })
         }
     }
 
     /**
-     * **A group of parasols at every hump** (decision 137): the twelve themes' crests have three
-     * humps a tile, City four, so as many groups; on Beach as it ships every group stands on its hump's top, the water a
-     * parasol above each, on the BV6600's screen.
+     * The groups' numbers seed who sits under their parasols: no two alike over [LakeParasols.GROUP_STRETCHES] stretches in a row,
+     * far more than the four copies the renderer draws, whatever the scene's seed; nor their parasols' seeds, five a group.
      */
     @Test
-    fun `a group at every hump, three a tile and four on City`() {
-        val expected = ThemeCatalog.ALL.associate { it.id to if (it.id == "city") 4 else 3 }
-        assertEquals(12, expected.size)
-        for (theme in ThemeCatalog.ALL) {
-            val crest = SceneSpace.hillCrestShape(SceneSpace.hillCrestPhase(theme.id))
-            assertEquals("${theme.id}: groups a tile", expected.getValue(theme.id), crest.humpTileX.size)
-        }
-        val beach = defaultCustomizationFor("beach")
-        val screenH = 1440f
-        val m = SceneSpace.LAKE_PIXELS_PER_METRE * SceneSpace.sceneScale(screenH)
-        val top = screenH * LakeParasols.lakeTopFraction(beach.lake.height)
-        val crest = SceneSpace.hillCrestShape(SceneSpace.hillCrestPhase("beach"))
-        for (hump in crest.humpTileX) {
-            assertEquals("Beach: the group on the hump at $hump", hump,
-                LakeParasols.groupTileX(hump, top, screenH, 1440f, m, beach.hillsVariation, crest.phase))
-        }
-    }
-
-    /**
-     * The groups' numbers seed who sits under their parasols: the big humps' `copy * 2` and `copy * 2 + 1`, the small humps'
-     * their own, no two alike over the four copies the renderer draws, on every phase a random theme can have.
-     */
-    @Test
-    fun `every group has a number of its own, the big humps' as before`() {
-        val phases = (-627..627 step 7).map { it / 100f } + ThemeCatalog.ALL.map { SceneSpace.hillCrestPhase(it.id) }
-        for (phase in phases) {
-            val crest = SceneSpace.hillCrestShape(phase)
+    fun `every group has a number of its own`() {
+        for (seed in listOf(0, 1, 0x6A1B, -1)) {
             val seen = HashSet<Int>()
-            for (copy in -1..2) for (hump in crest.humpTileX.indices) {
-                val g = LakeParasols.groupNumber(copy, hump, crest)
-                assertTrue("phase $phase: group $g twice", seen.add(g))
-                when (crest.humpTileX[hump]) {
-                    crest.highTileX0 -> assertEquals(copy * 2, g)
-                    crest.highTileX1 -> assertEquals(copy * 2 + 1, g)
-                    else -> assertTrue("phase $phase: a small hump's group past the big ones'", g >= LakeParasols.SMALL_HUMP_GROUPS)
-                }
+            for (h in -1000 until -1000 + LakeParasols.GROUP_STRETCHES) for (hump in 0 until EndlessHills.MAX_HUMPS) {
+                val g = LakeParasols.groupNumber(seed, h, hump)
+                assertTrue("seed $seed: group $g twice", seen.add(g))
+                assertTrue(g >= 0)
             }
-            // The parasols' seeds too: five a group.
             val seeds = seen.flatMap { g -> (0 until LakeParasols.MOST).map { g * 17 + it } }
             assertEquals(seeds.size, seeds.toSet().size)
         }
@@ -126,18 +104,19 @@ class LakeParasolsTest {
     @Test
     fun `the lake's band is laid out by the same share as the renderer's`() {
         val source = java.io.File("src/main/kotlin/com/paperscrape/livewallpaper/engine/PaperRenderer.kt").readText()
+        // The function's lines, whole and with the comments taken off: a line lengthened or commented out does not pass.
+        val body = source.substringAfter("private fun updateLakeBandY()", "").substringBefore("\n    }\n")
+            .lines().map { it.substringBefore("//").trim() }
         assertTrue(
             "updateLakeBandY sizes the band by LakeParasols.LAKE_BAND_MAX_HEIGHT_FRACTION",
-            source.substringAfter("private fun updateLakeBandY()").substringBefore("\n    }\n")
-                .lines().map { it.trim() }.filter { !it.startsWith("*") && !it.startsWith("/*") }
-                .any { it.substringBefore("//").contains("LakeParasols.LAKE_BAND_MAX_HEIGHT_FRACTION") },
+            "val bandHeight = screenHeight * LakeParasols.LAKE_BAND_MAX_HEIGHT_FRACTION * lake.height.coerceIn(0f, 1f)" in body,
         )
     }
 
     /**
      * A group stands at its high point if the water stands a parasol above it, else down the right-hand slope to the first spot
-     * where it does, never past the valley after it ([LakeParasols.groupTileX]): swept over phases and lake tops on the
-     * BV6600's screen, at every hump, and the renderer draws the group where it says.
+     * where it does, never past the valley after it ([LakeParasols.groupX]): swept over stretches and lake tops on the BV6600's
+     * screen, at every hump, and the renderer draws the group where it says, numbered by [LakeParasols.groupNumber].
      */
     @Test
     fun `a group stands at its high point or down the slope after it, never past the valley`() {
@@ -145,61 +124,62 @@ class LakeParasolsTest {
         val tile = 1440f
         val m = SceneSpace.LAKE_PIXELS_PER_METRE * SceneSpace.sceneScale(screenH)
         val water = LakeParasols.WATER_ABOVE_METRES * m
-        fun crestY(x: Float, phase: Float) = screenH * SceneSpace.hillCrestYFraction(x - kotlin.math.floor(x), 1f, phase) + 1f
+        val seed = 0x6A1B
+        fun crestY(h: Int, x: Float) = screenH * EndlessHills.crestYFraction(seed, h, x, 1f) + 1f
         var atTheTop = 0
         var down = 0
         var none = 0
-        val phases = (-627..627 step 19).map { it / 100f } + SceneSpace.hillCrestPhase("beach")
-        for (phase in phases) {
-            val crest = SceneSpace.hillCrestShape(phase)
-            for (high in crest.humpTileX) {
+        val humps = EndlessHills.Humps()
+        for (h in -40 until 40) {
+            val slot = humps.slotOf(seed, h)
+            for (i in 0 until humps.count(slot)) {
+                val high = humps.x(slot, i)
                 for (top in (700..860 step 4).map { it.toFloat() }) {
-                    val g = LakeParasols.groupTileX(high, top, screenH, tile, m, 1f, phase)
+                    val g = LakeParasols.groupX(seed, h, high, top, screenH, tile, m, 1f)
                     if (g.isNaN()) {
                         none++
                         continue
                     }
-                    assertTrue("phase $phase, top $top: water behind the group", top <= crestY(g, phase) - water)
+                    assertTrue("stretch $h, top $top: water behind the group", top <= crestY(h, g) - water)
                     // From the high point to the group the crest only goes down: never past the valley after it.
-                    var y = crestY(high, phase)
+                    var y = crestY(h, high)
                     var x = high
                     while (x < g - 1e-6f) {
                         x += 0.5f * m / tile
-                        val next = crestY(minOf(x, g), phase)
-                        assertTrue("phase $phase, top $top: climbs at $x before the group at $g", next >= y - 0.01f)
+                        val next = crestY(h, minOf(x, g))
+                        assertTrue("stretch $h, top $top: climbs at $x before the group at $g", next >= y - 0.01f)
                         y = next
                     }
                     if (g == high) atTheTop++ else down++
                 }
             }
         }
-        println("groups at the high point $atTheTop, down the slope $down, none $none")
-        assertTrue(atTheTop > 0 && down > 0 && none > 0)
-        // The renderer stands each group where the function says, at every hump, numbered by [LakeParasols.groupNumber].
+        assertTrue("at the top $atTheTop, down $down, none $none", atTheTop > 0 && down > 0 && none > 0)
+        // The renderer stands each group where the function says, at every hump of each copy's stretch.
         val sor = java.io.File("src/main/kotlin/com/paperscrape/livewallpaper/engine/SceneObjectRenderer.kt").readLines().map { it.trim() }
-        // The loop over the humps whole, comments taken off: no hump skipped on the way to its group.
-        val from = sor.indexOf("val humps = crest.humpTileX")
-        val block = sor.subList(from, sor.indexOf("val peak = LakeParasols.groupNumber(LakeParasols.groupCopy(copy, tileBias), hump, crest)") + 1).filterNot { it.startsWith("//") }
+        val from = sor.indexOf("for (copy in -1..2) {")
+        val block = sor.subList(from, sor.indexOf("val peak = LakeParasols.groupNumber(seed, h, hump)") + 1).filterNot { it.startsWith("//") }
         assertEquals(listOf(
-            "val humps = crest.humpTileX",
-            "for (copy in -1..2) for (hump in humps.indices) {",
-            "val high = humps[hump]",
+            "for (copy in -1..2) {",
+            "val h = copy - tileBias",
+            "val slot = humps.slotOf(seed, h)",
+            "for (hump in 0 until humps.count(slot)) {",
+            "val high = humps.x(slot, hump)",
             "val peakX = shift + (high + copy) * tileWidth",
             "if (peakX < -tileWidth * 0.5f - 12f * m || peakX > screenW + 12f * m) continue",
-            "val cx = shift + (LakeParasols.groupTileX(high, lakeTop, screenH, tileWidth, m, variation, phase) + copy) * tileWidth",
-            "if (cx.isNaN() || cx < -12f * m || cx > screenW + 12f * m) continue",
-            "val peak = LakeParasols.groupNumber(LakeParasols.groupCopy(copy, tileBias), hump, crest)",
+            "val gx = LakeParasols.groupX(seed, h, high, lakeTop, screenH, tileWidth, m, variation)",
+            "if (gx.isNaN()) continue",
+            "val cx = shift + (gx + copy) * tileWidth",
+            "if (cx < -12f * m || cx > screenW + 12f * m) continue",
+            "val peak = LakeParasols.groupNumber(seed, h, hump)",
         ), block)
-        assertTrue(sor.contains("val seed = peak * 17 + k"))
-        assertTrue(sor.contains("val cx = shift + (LakeParasols.groupTileX(high, lakeTop, screenH, tileWidth, m, variation, phase) + copy) * tileWidth"))
-        assertTrue(sor.contains("val crest = crestShapeAt(phase)"))
+        assertTrue(sor.contains("val spot = peak * 17 + k"))
     }
 
     /**
-     * **A group keeps its number when the hills' scroll wraps** ([LakeParasols.groupCopy]): the renderer draws the copies -1 to
-     * 2 of the hills from a shift wrapped into one tile, so the copy an index names changes at each wrap; numbered by the copy
-     * on the unwrapped scroll, one copy of the hills keeps its groups' cloths and people whatever the scroll, and four copies
-     * side by side keep four numbers.
+     * **A group keeps its number when the hills' scroll wraps**: the renderer draws the copies -1 to 2 of the hills from a shift
+     * wrapped into one tile, and numbers each by its stretch on the unwrapped scroll (`copy - tileBias`), so one stretch keeps
+     * its groups' cloths and people whatever the scroll, and four copies side by side are four stretches.
      */
     @Test
     fun `a group keeps its number when the hills' scroll wraps`() {
@@ -217,11 +197,12 @@ class LakeParasolsTest {
             lastBias = bias
             val here = HashSet<Int>()
             for (copy in -1..2) {
-                val group = LakeParasols.groupCopy(copy, bias)
-                assertTrue("copy $copy at $raw: $group", group in -1..2)
+                val h = copy - bias
+                val group = LakeParasols.groupNumber(7, h, 0)
                 here += group
-                val absolute = copy - bias
-                assertEquals("the hills' copy $absolute at $raw", numberOf.getOrPut(absolute) { group }, group)
+                // The copy drawn at `shift + copy * tileWidth` is the stretch that stands there on the unwrapped scroll.
+                assertEquals("copy $copy at $raw", raw + h * tileWidth.toDouble(), shift + copy * tileWidth.toDouble(), 1e-3)
+                assertEquals("stretch $h at $raw", numberOf.getOrPut(h) { group }, group)
             }
             assertEquals("four copies, four numbers at $raw", 4, here.size)
             raw -= tileWidth / 7.0
@@ -230,23 +211,15 @@ class LakeParasolsTest {
         val renderer = java.io.File("src/main/kotlin/com/paperscrape/livewallpaper/engine/PaperRenderer.kt").readLines()
             .map { it.substringBefore("//").trim() }
         assertTrue(renderer.contains("val shift = wrappedScrollShift(parallax, tileWidth)"))
-        assertTrue(renderer.contains("val tileBias = Math.round((-scrollProgress * screenWidth * parallax - shift) / tileWidth).toInt()"))
+        assertTrue(renderer.contains("val bias = tileBias(parallax, shift, tileWidth)"))
     }
 
     @Test
-    fun `only Beach ships the parasols on, and Beach has a shore`() {
+    fun `only Beach ships the parasols on`() {
         for (theme in ThemeCatalog.ALL) {
             val c = defaultCustomizationFor(theme.id)
             assertEquals(theme.id, theme.id == "beach", c.parasols.visible)
         }
-        val beach = defaultCustomizationFor("beach")
-        assertEquals(LakeParasols.Shore.SHORE, LakeParasols.shoreOf(beach.lake, beach.hillsVariation, "beach"))
-        // The two other lakes on as the themes ship, on decision 139's hills: Spring's water stands above its valley, Tundra's
-        // meltwater (at 0.25) does not, about 8 px short on the BV6600, so Show Parasols there says the lake is too low.
-        val spring = defaultCustomizationFor("spring")
-        assertEquals(LakeParasols.Shore.SHORE, LakeParasols.shoreOf(spring.lake, spring.hillsVariation, "spring"))
-        val tundra = defaultCustomizationFor("tundra")
-        assertEquals(LakeParasols.Shore.TOO_LOW, LakeParasols.shoreOf(tundra.lake, tundra.hillsVariation, "tundra"))
     }
 
     @Test
@@ -348,7 +321,7 @@ class LakeParasolsTest {
             ThemePreviewScenes.forTheme(beach, x, forceNight = false).water.sumOf { item -> item.parts.count { it.shore } }
         assertTrue("Beach as it ships: parasols on its shore", shoreParts(c) > 0)
         val low = c.copy(lake = c.lake.copy(height = 0.1f))
-        assertEquals(LakeParasols.Shore.TOO_LOW, LakeParasols.shoreOf(low.lake, low.hillsVariation, "beach"))
+        assertEquals(LakeParasols.Shore.TOO_LOW, LakeParasols.shore(low.lake, low.hillsVariation))
         assertEquals("a lake too low for a shore: none on the card", 0, shoreParts(low))
         assertEquals("the parasols off: none", 0, shoreParts(c.copy(parasols = c.parasols.copy(visible = false))))
         assertEquals("under 10 %: none", 0, shoreParts(c.copy(parasols = c.parasols.copy(density = 0.05f))))
@@ -360,11 +333,18 @@ class LakeParasolsTest {
 
     /** Nobody on the shore while rain or snow falls: the renderer hands the parasols both, and the people read it. */
     @Test
+    fun `the parasol's first stripe is Color 1 and its second Color 2, by day and by night`() {
+        val c = SceneCustomization.DEFAULT
+        assertEquals(listOf(c.parasols.colorDay1, c.parasols.colorDay2), listOf(c.parasolStripeColor(0, 1f), c.parasolStripeColor(1, 1f)))
+        assertEquals(listOf(c.parasols.colorNight1, c.parasols.colorNight2), listOf(c.parasolStripeColor(0, 0f), c.parasolStripeColor(1, 0f)))
+    }
+
+    @Test
     fun `nobody on the shore while rain or snow falls`() {
         val renderer = java.io.File("src/main/kotlin/com/paperscrape/livewallpaper/engine/PaperRenderer.kt").readLines().map { it.trim() }
-        assertTrue(renderer.contains("tileBias, SceneSpace.hillCrestPhase(theme.id, 0), dayPhase.dayBlend, rainingNow || snowingNow,"))
+        assertTrue(renderer.contains("bias, SceneState.seed, endlessHumps, dayPhase.dayBlend, rainingNow || snowingNow,"))
         val sor = java.io.File("src/main/kotlin/com/paperscrape/livewallpaper/engine/SceneObjectRenderer.kt").readLines().map { it.trim() }
         assertTrue(sor.contains("val people = dayBlend > 0.5f && !falling && outdoorSeasonIndex() == 0"))
-        assertTrue(sor.contains("if (people) drawShoreVisitor(canvas, x, y, m, t, seed)"))
+        assertTrue(sor.contains("if (people) drawShoreVisitor(canvas, x, y, m, t, spot)"))
     }
 }

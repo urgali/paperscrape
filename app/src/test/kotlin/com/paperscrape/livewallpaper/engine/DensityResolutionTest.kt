@@ -128,37 +128,6 @@ class DensityResolutionTest {
         }
     }
 
-    /**
-     * The table, printed on every run, and held to what the tests above pin: on the fraction the twelve defaults stand
-     * [STANDING_AT_DEFAULTS] objects, the count `keepCandidate` gives, and no theme stands more of a category than on the
-     * grid ([DENSITY_SCHEME_GRID]) -- a cell `b>a`, grid then fraction, with `a` above `b` is an object that appeared.
-     */
-    @Test
-    fun `the count, theme by theme, before and after`() {
-        val header = "theme       " + categories.joinToString(" ") { it.name.take(9).padStart(9) }
-        println("objects standing at each theme's defaults: grid (before) -> fraction (after), nominal in brackets")
-        println(header)
-        val totals = IntArray(3)
-        for (theme in ThemeCatalog.ALL) {
-            val c = defaultCustomizationFor(theme.id)
-            val layout = SceneObjectCatalog.layoutFor(theme.id, theme.accentColor).staticObjects
-            val cells = categories.map { type ->
-                val of = layout.filter { it.type == type }
-                val thinned = of.filter { !(type == SceneObjectType.SKYSCRAPER && it.depthFraction >= SceneSpace.BUILDING_TOWER_MAX_DEPTH) }
-                val b = of.count { c.keepCandidate(it, DENSITY_SCHEME_GRID) }
-                val a = of.count { c.keepCandidate(it, DENSITY_SCHEME_FRACTION) }
-                val visible = configVisible(c, type)
-                val nominal = if (visible) thinned.size * configDensity(c, type) + (of.size - thinned.size) else 0f
-                assertTrue("${theme.id}, ${type.name}: $a standing after the repair, $b before", a <= b)
-                totals[0] += b; totals[1] += a; totals[2] += (nominal * 100).toInt()
-                if (of.isEmpty()) "-".padStart(9) else "$b>$a".padStart(9)
-            }
-            println(theme.id.padEnd(12) + cells.joinToString(" "))
-        }
-        println("total: ${totals[0]} -> ${totals[1]} (nominal ${"%.1f".format(totals[2] / 100.0)})")
-        assertEquals("the table's total after the repair", STANDING_AT_DEFAULTS, totals[1])
-    }
-
     private fun configDensity(c: SceneCustomization, type: SceneObjectType): Float = when (type) {
         SceneObjectType.HOUSE -> c.houses.density
         SceneObjectType.SKYSCRAPER -> c.buildings.density

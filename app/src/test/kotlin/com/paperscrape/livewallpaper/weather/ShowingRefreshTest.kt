@@ -17,9 +17,41 @@ class ShowingRefreshTest {
 
     private val hour = WEATHER_REFRESH_INTERVAL_MS
     private val minute = 60_000L
-    private val ok = WeatherFetchResult.Success(WeatherObservation(cloudCoverPercent = 50, observedAtMillis = 0L, source = WeatherProviderId.OPEN_METEO))
-    private fun failed(reason: WeatherFailure) = WeatherFetchResult.Failed(reason, WeatherProviderId.OPEN_METEO)
+    private val ok = WeatherFetchResult.Success(WeatherObservation(cloudCoverPercent = 50, observedAtMillis = 0L))
+    private fun failed(reason: WeatherFailure) = WeatherFetchResult.Failed(reason)
     private val network = failed(WeatherFailure.NETWORK)
+
+    /**
+     * **An answer kept counts from when it came**: one 55 minutes old, taken by a showing, is an hour old ten minutes later, so
+     * the next showing asks, and with no network yet is tried again within seconds.
+     */
+    @Test
+    fun `an answer kept is a success of when it came`() {
+        val s = ShowingRefresh()
+        assertTrue(s.asks(10 * hour, 1, hour))
+        assertEquals(0, s.answered(10 * hour, ok, forShowing = true, transientFailures = 0, heldAgeMillis = 55 * minute))
+        assertFalse("under the hour", s.asks(10 * hour + 4 * minute, 2, hour))
+        val t = 10 * hour + 10 * minute
+        assertTrue("65 minutes old", s.asks(t, 3, hour))
+        s.answered(t, network, forShowing = true, transientFailures = 0)
+        assertEquals(5_000L, s.quickRetryInMillis(t))
+    }
+
+    /** A showing after a refusal asks nothing, and is told apart, for the look at an answer kept since; once a showing. */
+    @Test
+    fun `a showing after a refusal is told apart`() {
+        val s = ShowingRefresh()
+        assertTrue(s.asks(0L, 1, hour))
+        assertFalse(s.shownAfterRefusal)
+        s.answered(0L, failed(WeatherFailure.UNAUTHORIZED), forShowing = true, transientFailures = 0)
+        assertFalse(s.asks(minute, 1, hour))
+        assertFalse("the same showing", s.shownAfterRefusal)
+        assertFalse("nothing asked", s.asks(2 * minute, 2, hour))
+        assertTrue(s.shownAfterRefusal)
+        s.answered(2 * minute, ok, forShowing = false, transientFailures = 0, heldAgeMillis = minute)
+        assertFalse(s.asks(3 * minute, 3, hour))
+        assertFalse("an answer came", s.shownAfterRefusal)
+    }
 
     @Test
     fun `a showing asks when the last success is an hour old, and only then`() {
@@ -80,7 +112,7 @@ class ShowingRefreshTest {
         }
         assertEquals(5, failures)
         assertTrue("the backoff waits 32 minutes, the showing does not", s.asks(t, 2, hour))
-        assertTrue(LiveWeatherSchedule.nextAttemptDelayMillis(failures, hour) > 0L)
+        assertEquals(32 * minute, LiveWeatherSchedule.nextAttemptDelayMillis(failures, hour))
     }
 
     /** A refusal waits the hour from its attempt, as the backoff has it; a success after it lets showings ask again. */
@@ -187,9 +219,9 @@ class ShowingRefreshTest {
     /**
      * **Every order**: random runs of showings, hidings, passes and answers of every kind, the loop's own use of the class
      * modelled -- asks once a pass on screen and never off it, a request when it asks or the hour is up, its answer handed
-     * back. Held: at most four requests a showing for the rule (one and three quick retries); a request past the hour at
-     * every showing unless the last answer was a refusal; a quick retry never more than 20 s away and never pending in the
-     * past, where the loop would ask at every pass.
+     * back; whether a showing is new the model counts itself, not reading the class. Held: at most four requests a showing
+     * for the rule (one and three quick retries); a request past the hour at every showing unless the last answer was a
+     * refusal; a quick retry never more than 20 s away and never pending in the past, where the loop would ask at every pass.
      */
     @Test
     fun `every order of showings, hidings, passes and answers keeps the rule`() {
@@ -200,6 +232,7 @@ class ShowingRefreshTest {
             val s = ShowingRefresh()
             var t = 0L
             var showings = 0
+            var seen = 0
             var onScreen = false
             var lastAttempt = Long.MIN_VALUE / 4
             var failures = 0
@@ -214,9 +247,10 @@ class ShowingRefreshTest {
                 }
                 t += listOf(100L, 3_000L, 5_000L, 20_000L, minute, 10 * minute, hour, 3 * hour)[rnd.nextInt(8)]
                 if (!onScreen) return@repeat
-                val newly = showings != showingsSeenBy(s)
+                val newly = showings != seen
                 val wantedByRule = newly && lastAnswer?.let { LiveWeatherSchedule.isRefusal(it) } != true && t - lastSuccess >= hour
                 val forShowing = s.asks(t, showings, hour)
+                seen = showings
                 if (wantedByRule) assertTrue("seed $seed: a showing past the hour did not ask", forShowing)
                 val timer = LiveWeatherSchedule.isAttemptDue(t - lastAttempt, LiveWeatherSchedule.nextAttemptDelayMillis(failures, hour))
                 if (forShowing || timer) {
@@ -235,8 +269,4 @@ class ShowingRefreshTest {
             }
         }
     }
-
-    /** The count of showings [s] has answered, read by reflection: the model above checks a showing is new as the class does. */
-    private fun showingsSeenBy(s: ShowingRefresh): Int =
-        ShowingRefresh::class.java.getDeclaredField("showingsSeen").apply { isAccessible = true }.getInt(s)
 }

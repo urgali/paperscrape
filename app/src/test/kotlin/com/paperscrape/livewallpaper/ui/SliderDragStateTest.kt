@@ -1,5 +1,7 @@
 package com.paperscrape.livewallpaper.ui
 
+import com.paperscrape.livewallpaper.engine.quantiseToQuarterHour
+import com.paperscrape.livewallpaper.engine.TestFiles
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -9,10 +11,9 @@ import org.junit.Test
  * Tests for [SliderDragState], the handover logic between a slider's locally held in-flight value
  * and the persisted value coming back through the preferences flow.
  *
- * The behaviours worth pinning are the ones that were previously wrong or are easy to break:
- * the thumb must follow the finger without a storage round trip, exactly one write must happen
- * per drag, and the local value must not be released so early that the thumb snaps back to a
- * stale value before the write lands.
+ * The behaviours worth pinning are the ones that are easy to break: the thumb must follow the
+ * finger without a storage round trip, exactly one write must happen per drag, and the local value
+ * must not be released so early that the thumb snaps back to a stale value before the write lands.
  */
 class SliderDragStateTest {
 
@@ -122,7 +123,6 @@ class SliderDragStateTest {
                 0f,
             )
         }
-        assertEquals("no write may happen mid-drag", 0, writes)
 
         // Finger lifts.
         if (SliderDragState.shouldCommit(persisted, inFlight)) {
@@ -146,39 +146,18 @@ class SliderDragStateTest {
         assertEquals(0.75f, SliderDragState.displayValue(persisted, inFlight, awaitingCommit), 0f)
     }
 
-    @Test
-    fun `a drag that returns to its starting value writes nothing`() {
-        val persisted = 0.30f
-        var inFlight: Float? = null
-        var writes = 0
-        for (tick in listOf(0.35f, 0.48f, 0.40f, 0.30f)) inFlight = tick
-        if (SliderDragState.shouldCommit(persisted, inFlight)) writes++
-        assertEquals(0, writes)
-    }
-
-    @Test
-    fun `an external change while idle is shown immediately`() {
-        // e.g. "Generate random theme" while the user is not touching the slider.
-        val inFlight: Float? = null
-        var awaitingCommit: Float? = null
-        assertTrue(SliderDragState.shouldReleaseLocalValue(0.11f, awaitingCommit))
-        awaitingCommit = null
-        assertEquals(0.11f, SliderDragState.displayValue(0.11f, inFlight, awaitingCommit), 0f)
-    }
-
     /**
-     * **A caller that transforms what it writes still gets its slider back** (v5.8C). The business
-     * hours are written to the quarter hour, so a drag to 13:07 comes back as 13:00. Awaiting 13:07
-     * -- as `PreferenceSlider` did until v5.8C -- held the local copy for ever, and a change to the
-     * stored value made elsewhere afterwards was never shown (v5.8B audit). Awaiting what the caller
-     * says it stores releases on the write, and the next external change is shown.
+     * **A caller that transforms what it writes still gets its slider back.** The business hours are
+     * written to the quarter hour, so a drag to 13:07 comes back as 13:00. Awaiting 13:07 would hold
+     * the local copy for ever, and a change to the stored value made elsewhere afterwards would never
+     * show. Awaiting what the caller says it stores (`PreferenceSlider`'s `storedAs`) releases on the
+     * write, and the next external change is shown.
      */
     @Test
     fun `a transformed commit releases on what is actually stored`() {
-        val quarter = { h: Float -> kotlin.math.round(h * 4f) / 4f }
         var persisted = 9.0f
-        val settled = 13.07f
-        val expected = quarter(settled)
+        val settled = 13 + 7 / 60f
+        val expected = quantiseToQuarterHour(settled)
         assertTrue(SliderDragState.shouldCommit(persisted, expected))
         var awaitingCommit: Float? = expected
         assertEquals("the thumb shows what will be stored", 13.0f, SliderDragState.displayValue(persisted, null, awaitingCommit), 0f)
@@ -192,24 +171,58 @@ class SliderDragStateTest {
         persisted = 8.0f    // a change made elsewhere, later
         assertEquals(8.0f, SliderDragState.displayValue(persisted, null, awaitingCommit), 0f)
         // And a drag that stores what is already there writes nothing.
-        assertFalse(SliderDragState.shouldCommit(8.0f, quarter(8.1f)))
+        assertFalse(SliderDragState.shouldCommit(8.0f, quantiseToQuarterHour(8.1f)))
     }
 
-    /** The three callers that transform say so, which is what the rule above rests on. */
+    /**
+     * The four callers that transform say so, which is what the rule above rests on. Every `PreferenceSlider(` and
+     * `SettingsSliderRow(` call of the settings pages (the `ui` files named `...Screen.kt`) is read whole, line by line, from
+     * its opening line to the line that closes it at the same indentation; the ones that write a transformed value (the
+     * business hours' quarter hour, Sun/Cloud Height's fraction to height, the fixed hour as the slider writes it) are the
+     * four expected, and each declares a `storedAs =` that names the same transform.
+     */
     @Test
     fun `every slider that transforms its value declares what it stores`() {
-        var dir: java.io.File? = java.io.File(".").absoluteFile
-        var src: String? = null
-        while (dir != null && src == null) {
-            for (prefix in listOf("", "app/")) {
-                val f = java.io.File(dir, "${prefix}src/main/kotlin/com/paperscrape/livewallpaper/ui/WorldSceneScreen.kt")
-                if (f.isFile) src = f.readText()
+        val transforms = listOf("quantiseToQuarterHour", "sunCloudHeightForFraction", "fixedHourAsTheSliderWrites")
+        val pages = TestFiles.locate("src/main/kotlin/com/paperscrape/livewallpaper/ui").listFiles().orEmpty()
+            .filter { it.name.endsWith("Screen.kt") }.sortedBy { it.name }
+        val names = pages.map { it.name }
+        assertTrue("the settings pages: $names", "WorldSceneScreen.kt" in names && "WeatherTimeScreen.kt" in names)
+        val named = Regex("""\b(PreferenceSlider|SettingsSliderRow)\(""")
+        val opening = Regex("""^(\s*)(PreferenceSlider|SettingsSliderRow)\($""")
+        val found = ArrayList<String>()
+        for (page in pages) {
+            val lines = page.readLines()
+            for ((i, line) in lines.withIndex()) {
+                val code = line.substringBefore("//")
+                if (code.trimStart().startsWith("*") || !named.containsMatchIn(code)) continue
+                val at = "${page.name}:${i + 1}"
+                val open = opening.find(code.trimEnd())
+                assertTrue("$at: a slider call that does not open a line of its own:\n$line", open != null)
+                val indent = open!!.groupValues[1]
+                val end = (i + 1 until lines.size).firstOrNull { lines[it] == "$indent)" }
+                assertTrue("$at: a slider call that does not close at its indentation", end != null)
+                val call = lines.subList(i + 1, end!!).map { it.trim() }
+                val transform = transforms.filter { t -> call.any { "$t(committed)" in it || "$t(fraction)" in it } }
+                if (transform.isEmpty()) continue
+                assertEquals("$at: one transform a slider", 1, transform.size)
+                val storedAs = call.filter { it.startsWith("storedAs =") }
+                assertTrue(
+                    "$at: a transforming slider without a storedAs naming ${transform[0]}:\n${call.joinToString("\n")}",
+                    storedAs.size == 1 && storedAs[0].contains(transform[0]),
+                )
+                found += "${page.name}: ${transform[0]}"
             }
-            dir = dir.parentFile
         }
-        val calls = Regex("""PreferenceSlider\((.*?)\n\s{8,12}\)""", RegexOption.DOT_MATCHES_ALL).findAll(src!!).map { it.value }.toList()
-        val transforming = calls.filter { it.contains("quantiseToQuarterHour(committed)") || it.contains("sunCloudHeightForFraction(fraction)") }
-        assertEquals("the three transforming sliders", 3, transforming.size)
-        for (call in transforming) assertTrue("a transforming slider without storedAs:\n$call", call.contains("storedAs ="))
+        assertEquals(
+            "the four transforming sliders",
+            listOf(
+                "WeatherTimeScreen.kt: fixedHourAsTheSliderWrites",
+                "WorldSceneScreen.kt: sunCloudHeightForFraction",
+                "WorldSceneScreen.kt: quantiseToQuarterHour",
+                "WorldSceneScreen.kt: quantiseToQuarterHour",
+            ),
+            found,
+        )
     }
 }

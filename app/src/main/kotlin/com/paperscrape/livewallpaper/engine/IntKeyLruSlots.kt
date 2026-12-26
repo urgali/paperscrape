@@ -87,10 +87,6 @@ internal class IntKeyLruSlots(val capacity: Int) {
         return slot
     }
 
-    fun clear() {
-        size = 0
-    }
-
     private fun moveToFront(position: Int) {
         if (position == 0) return
         val slot = order[position]

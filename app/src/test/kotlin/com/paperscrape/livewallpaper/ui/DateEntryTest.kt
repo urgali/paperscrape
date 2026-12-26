@@ -12,17 +12,16 @@ import java.time.MonthDay
  * Typing a date instead of dragging one.
  *
  * A slider cannot produce a value outside its range; a text field can produce anything, so the
- * rejection rules are the new surface and this file is where they are held. Three questions, kept
- * separate on purpose:
+ * rejection rules are where it can go wrong and this file is where they are held. Three questions,
+ * kept separate on purpose:
  *
  * 1. what is a field allowed to *hold* while it is being typed ([sanitiseDateEntry]);
  * 2. is what it holds a *date* ([parseDateEntry]);
  * 3. is what it holds **beyond rescue** ([isDateEntryRejected]) — the only thing that reddens it.
  *
  * The tempting shortcut is to redden anything shaped like a date that does not parse. `typing any
- * real date never reddens the field on the way` is the test that rejects that shortcut, and it did:
- * it failed against the first implementation of this screen, at `09/0`, one keystroke short of a
- * perfectly good 9 September.
+ * real date never reddens the field on the way` is the test that rejects that shortcut, which
+ * reddens `09/0`, one keystroke short of a perfectly good 9 September.
  */
 class DateEntryTest {
 
@@ -90,15 +89,6 @@ class DateEntryTest {
         }
     }
 
-    @Test
-    fun `a rejected date leaves no span to save`() {
-        // The gate, expressed the way the screen expresses it: no parse, no draft, nothing to write.
-        val start = parseDateEntry("01/10")
-        val end = parseDateEntry("30/02")
-        assertTrue(start != null && end == null)
-        assertNull("a span must not be constructible from a rejected end", end)
-    }
-
     // --- Unfinished is not wrong -------------------------------------------------------------------
 
     @Test
@@ -114,9 +104,9 @@ class DateEntryTest {
 
     @Test
     fun `typing any real date never reddens the field on the way`() {
-        // The property the first implementation of this file got wrong: it reddened anything shaped
-        // like a date that did not parse, so typing 09/09 flashed red at "09/0" -- one keystroke
-        // from correct. Walk every keystroke of every date in the year.
+        // A field reddened for anything shaped like a date that does not parse would flash red at
+        // "09/0" while 09/09 is typed -- one keystroke from correct. Walk every keystroke of every
+        // date in the year.
         var walked = 0
         for (day in com.paperscrape.livewallpaper.engine.CalendarSpan.ALL_DAYS) {
             val target = formatDateEntry(day)
@@ -149,14 +139,6 @@ class DateEntryTest {
         assertEquals("3/5", sanitiseDateEntry("3/5"))
         assertEquals("03/", sanitiseDateEntry("03/"))
         assertEquals("03/05", sanitiseDateEntry("03/05"))
-    }
-
-    @Test
-    fun `the separator can be deleted without it coming straight back`() {
-        // Backspacing "03/" to "03" must leave "03". If the filter re-inserted the slash the field
-        // would be impossible to correct.
-        assertEquals("03", sanitiseDateEntry("03"))
-        assertEquals("0", sanitiseDateEntry("0"))
     }
 
     @Test

@@ -33,22 +33,24 @@ class SwitchesTellTheTruthTest {
         devicePositionUsable: Boolean = true,
     ) = SettingsUiModel.liveWeather(enabled, followRealTime, mode, devicePositionUsable, keyMissing, isTheWallpaper, status)
 
+    /** Each reason Live Weather is held off, with the state that has it. */
+    private val held = mapOf(
+        LiveWeatherBlocker.FIXED_HOUR to weather(followRealTime = false),
+        LiveWeatherBlocker.NO_LOCATION to weather(mode = LocationMode.OFF),
+        LiveWeatherBlocker.MISSING_KEY to weather(keyMissing = true),
+        LiveWeatherBlocker.NOT_THE_WALLPAPER to weather(isTheWallpaper = false),
+        LiveWeatherBlocker.REJECTED_KEY to weather(status = LiveWeatherStatus.REJECTED_API_KEY),
+        LiveWeatherBlocker.LOCATION_UNAVAILABLE to weather(mode = LocationMode.GPS, status = LiveWeatherStatus.NO_LOCATION),
+        // Read from the phone by the screen (`DeviceLocationRowTest`).
+        LiveWeatherBlocker.LOCATION_NOT_ALLOWED to weather(mode = LocationMode.GPS, devicePositionUsable = false),
+    )
+
     @Test
     fun `Live Weather reads on only while real weather can drive the scene`() {
         assertTrue(weather().shownOn)
         assertTrue("a forecast still showing after a failure is real weather", weather(status = LiveWeatherStatus.STALE).shownOn)
         assertTrue("waiting for the first answer is not something to put right", weather(status = LiveWeatherStatus.OFF).shownOn)
         assertTrue("nor is a network that did not answer: the app retries", weather(status = LiveWeatherStatus.FAILED).shownOn)
-        val held = mapOf(
-            LiveWeatherBlocker.FIXED_HOUR to weather(followRealTime = false),
-            LiveWeatherBlocker.NO_LOCATION to weather(mode = LocationMode.OFF),
-            LiveWeatherBlocker.MISSING_KEY to weather(keyMissing = true),
-            LiveWeatherBlocker.NOT_THE_WALLPAPER to weather(isTheWallpaper = false),
-            LiveWeatherBlocker.REJECTED_KEY to weather(status = LiveWeatherStatus.REJECTED_API_KEY),
-            LiveWeatherBlocker.LOCATION_UNAVAILABLE to weather(mode = LocationMode.GPS, status = LiveWeatherStatus.NO_LOCATION),
-            // Read from the phone by the screen (`DeviceLocationRowTest`).
-            LiveWeatherBlocker.LOCATION_NOT_ALLOWED to weather(mode = LocationMode.GPS, devicePositionUsable = false),
-        )
         assertEquals("every reason is covered", LiveWeatherBlocker.entries.toSet() - LiveWeatherBlocker.NONE, held.keys)
         for ((blocker, state) in held) {
             assertFalse("$blocker: the switch read on", state.shownOn)
@@ -105,17 +107,7 @@ class SwitchesTellTheTruthTest {
             "Live Weather off: the scene is at a fixed hour",
             SettingsUiModel.homeLiveWeatherLine(weather(followRealTime = false)),
         )
-        for (blocker in LiveWeatherBlocker.entries - LiveWeatherBlocker.NONE) {
-            val state = when (blocker) {
-                LiveWeatherBlocker.FIXED_HOUR -> weather(followRealTime = false)
-                LiveWeatherBlocker.NO_LOCATION -> weather(mode = LocationMode.OFF)
-                LiveWeatherBlocker.MISSING_KEY -> weather(keyMissing = true)
-                LiveWeatherBlocker.NOT_THE_WALLPAPER -> weather(isTheWallpaper = false)
-                LiveWeatherBlocker.REJECTED_KEY -> weather(status = LiveWeatherStatus.REJECTED_API_KEY)
-                LiveWeatherBlocker.LOCATION_UNAVAILABLE -> weather(mode = LocationMode.GPS, status = LiveWeatherStatus.NO_LOCATION)
-                LiveWeatherBlocker.LOCATION_NOT_ALLOWED -> weather(mode = LocationMode.GPS, devicePositionUsable = false)
-                LiveWeatherBlocker.NONE -> error("unreachable")
-            }
+        for ((blocker, state) in held) {
             val line = SettingsUiModel.homeLiveWeatherLine(state)
             assertTrue("$blocker: $line", line.startsWith("Live Weather off: "))
             assertFalse("$blocker: $line", line.contains("starting"))
@@ -387,13 +379,9 @@ class SwitchesTellTheTruthTest {
         // height too.
         assertEquals(8, world.count { it.startsWith("SettingsUiModel.amountTap(") })
         assertTrue(codeLines("ui/SeasonsScreen.kt").contains("checked = shown.shownOn,"))
-        val worldCode = world.joinToString("\n")
-        for (noneAtZero in listOf("ObjectCategory.HOUSES", "ObjectCategory.TREES", "ObjectCategory.PARASOLS")) {
-            assertTrue("$noneAtZero is not marked none-at-zero", Regex("""category = $noneAtZero,[^)]*noneAtZero = true""").containsMatchIn(worldCode))
-        }
         assertTrue(
             codeLines("ui/SceneCategorySections.kt")
-                .contains("checked = if (noneOnTheme) false else if (noneAtZero) shown.shownOn else config.visible,"),
+                .contains("checked = shown.shownOn,"),
         )
     }
 

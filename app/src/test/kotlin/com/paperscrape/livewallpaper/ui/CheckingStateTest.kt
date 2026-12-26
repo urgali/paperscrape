@@ -1,5 +1,6 @@
 package com.paperscrape.livewallpaper.ui
 
+import com.paperscrape.livewallpaper.engine.TestFiles
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -7,13 +8,13 @@ import org.junit.Test
 import java.io.File
 
 /**
- * **"Checking..." while the button checks, and no second tap** (v5.15C2, inventory I-969). [UpdateUiState.Checking] was
- * declared and, since v5.14 at least, never set: the row never said "Checking...", stayed enabled, and every tap during a
- * check was another request to GitHub, inside GitHub's limit too (the button asks anyway). Now *Check for updates* and
- * *Try again* go through `startCheck`, which sets it before the check starts and refuses a tap while it holds.
+ * **"Checking..." while the button checks, and no second tap.** *Check for updates* and *Try again* go through
+ * `startCheck`, which sets [UpdateUiState.Checking] before the check starts and refuses a tap while it holds: the row
+ * says "Checking...", takes no tap, and a tap during a check is not a second request to GitHub (the button asks even
+ * inside GitHub's limit).
  *
  * The rule is [UpdateUiState.allowsChecking]; the wiring is held on `AdvancedScreen`'s source (no Compose UI test runs
- * here), and the row's look is the round's photograph on the BV6600.
+ * here), whole lines with the comments taken off where a line's place matters; the row's look is seen on the phone.
  */
 class CheckingStateTest {
 
@@ -29,7 +30,6 @@ class CheckingStateTest {
             UpdateUiState.Available(
                 com.paperscrape.livewallpaper.update.UpdateInfo(
                     tagName = "v5.16",
-                    version = com.paperscrape.livewallpaper.update.AppVersion.parse("5.16")!!,
                     releasePageUrl = "https://github.com/urgali/paperscrape/releases/tag/v5.16",
                     releaseNotes = null,
                 ),
@@ -48,7 +48,9 @@ class CheckingStateTest {
         assertTrue("a tap while checking is refused", guard >= 0)
         assertTrue("Checking is set, before the coroutine starts", set > guard && launch > set)
         assertTrue(start.substring(launch).contains("finished = checkForUpdate(updateReplyStore, onUpdateFound)"))
-        assertTrue("the check's outcome replaces it, a cut short check too", start.contains("} finally {\n                // A check cut short (the screen gone) leaves no \"Checking...\" behind.\n                updateState = finished"))
+        val startLines = codeLines(start)
+        val cleanup = startLines.indexOf("} finally {")
+        assertTrue("the check's outcome replaces it, a cut short check too", cleanup >= 0 && startLines.getOrNull(cleanup + 1) == "updateState = finished")
         // Both doors go through it; no other line starts a check of the button's.
         assertTrue(screen.contains("onClick = { startCheck() },"))
         assertTrue(screen.contains("onRetry = { startCheck() },"))
@@ -58,16 +60,13 @@ class CheckingStateTest {
         assertTrue(row.contains("enabled = updateState.allowsChecking,"))
     }
 
-    private fun source(path: String): String {
-        val suffix = "src/main/kotlin/com/paperscrape/livewallpaper/$path"
-        var dir: File? = File(".").absoluteFile
-        while (dir != null) {
-            for (prefix in listOf("", "app/")) {
-                val f = File(dir, "$prefix$suffix")
-                if (f.isFile) return f.readText()
-            }
-            dir = dir.parentFile
-        }
-        error("source not found: $suffix")
-    }
+    /** [text]'s lines, trimmed, with comment lines, trailing `//` comments and blank lines left out. */
+    private fun codeLines(text: String): List<String> =
+        text.lines().map { it.trim() }
+            .filterNot { it.startsWith("*") || it.startsWith("/*") || it.startsWith("//") }
+            .map { it.substringBefore(" //").trim() }
+            .filter { it.isNotEmpty() }
+
+    private fun source(path: String): String =
+        TestFiles.locate("src/main/kotlin/com/paperscrape/livewallpaper/$path").readText()
 }

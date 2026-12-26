@@ -6,7 +6,7 @@ import org.json.JSONObject
  * OpenWeather's **Current Weather Data** API
  * (https://docs.openweather.co.uk/current, `/data/2.5/weather`).
  *
- * The third provider, added in v3.8 alongside [WeatherApiComProvider]. Like it, it **requires an API
+ * The third provider. Like [WeatherApiComProvider], it **requires an API
  * key** — there is no anonymous tier — so without one it reports [WeatherFetchResult.MissingApiKey]
  * and no request is made. **No key is compiled into the app**: it is per-account and metered, so it
  * is the user's to enter and lives in their own DataStore (and in a settings backup, if they
@@ -19,8 +19,8 @@ import org.json.JSONObject
  * email address and no payment card. **One Call requires a payment card on file** even to use its
  * free daily allowance, which is not a reasonable thing to ask of a wallpaper's users, and
  * everything it adds over this endpoint (minutely, hourly, daily, alerts, history) is data this
- * scene has no use for. That was the reason OpenWeather was rejected outright in v3.7; using the
- * simpler endpoint is what makes it viable now.
+ * scene has no use for. The simpler endpoint is what makes OpenWeather a provider this app can
+ * offer at all.
  *
  * ### Why its condition ids are the easiest of the three to map
  *
@@ -35,7 +35,8 @@ import org.json.JSONObject
  *
  *  - **511** is `freezing rain` and lives in the 5xx *Rain* group, not with the frozen codes.
  *  - **611–613** are sleet and **615–616** are rain-and-snow, all inside the 6xx *Snow* group;
- *    collapsing them to snow would lose the mix the scene can draw.
+ *    collapsing them to snow would lose the observation's mix (the scene draws rain or snow, as the
+ *    measurements say).
  *  - **520–531** and **620–622** are the shower forms of rain and snow, which this project keeps
  *    apart from steady precipitation exactly as Open-Meteo's own codes do.
  *
@@ -62,14 +63,9 @@ object OpenWeatherProvider : WeatherProvider {
     override suspend fun fetch(latitude: Double, longitude: Double, apiKey: String): WeatherFetchResult {
         val key = apiKey.trim()
         // Nothing is attempted without a key. A request that is known to be rejected is worse than
-        // no request: it costs a round trip and reports back as a network problem.
+        // no request: it costs a round trip, and the settings screen could not say the key is missing.
         if (key.isEmpty()) return WeatherFetchResult.MissingApiKey
-        return when (val outcome = WeatherHttp.getJson(requestUrl(latitude, longitude, key))) {
-            is HttpOutcome.Error -> WeatherFetchResult.Failed(outcome.failure, id)
-            is HttpOutcome.Body -> parse(outcome.json)
-                ?.let { WeatherFetchResult.Success(it) }
-                ?: WeatherFetchResult.Failed(WeatherFailure.MALFORMED_RESPONSE, id)
-        }
+        return WeatherHttp.fetchObservation(requestUrl(latitude, longitude, key)) { parse(it) }
     }
 
     /**
@@ -107,7 +103,6 @@ object OpenWeatherProvider : WeatherProvider {
                 snowfallCm = snowMm?.let { it / 10.0 },
                 condition = resolved,
                 observedAtMillis = System.currentTimeMillis(),
-                source = WeatherProviderId.OPEN_WEATHER,
             )
         }
     } catch (_: Exception) {

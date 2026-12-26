@@ -8,20 +8,19 @@ package com.paperscrape.livewallpaper.engine
  * It is arithmetically that function, channel for channel and cast for cast -- and
  * `SceneColourBlendTest` (instrumented) proves it over a sweep rather than asserting it here.
  * What it is not is a call into `android.graphics.Color`, and that is the whole point: the JVM
- * suite has no Android framework, so every rule that reached `blendARGB` was a rule the host
- * could not evaluate. `ThemePreviewScene` had already worked around it by keeping a private copy
- * of this arithmetic, which is a second definition of "what a colour between two colours is" --
- * exactly the kind of copy `PreviewRendererAgreementTest` exists because of.
+ * suite has no Android framework, so a rule that called `blendARGB` would be a rule the host
+ * could not evaluate, and a private copy of this arithmetic would be a second definition of "what
+ * a colour between two colours is" -- the kind of copy `PreviewRendererAgreementTest` exists
+ * because of. `ThemePreviewScene` calls this one.
  *
- * With the blend here instead, `SceneCustomization.colorFor` and
+ * With the blend here, `SceneCustomization.colorFor` and
  * `SceneObjectRenderer.windowGlassColor` both run on the host, so the gallery preview can ask the
  * *real* functions what a building's colour is rather than reimplementing them, and the tests can
  * check the answer. That is this project's own rule -- measure on the host, confirm on the phone
- * -- applied to the one place that was exempt from it.
+ * -- applied to the scene's colours.
  *
- * **No pixel moves.** The cast is the same truncating `(int)` on the same float sum, so a colour
- * that came out of `blendARGB` comes out of this identically, which is what the instrumented test
- * is for.
+ * **The same pixels.** The cast is the same truncating `(int)` on the same float sum, so a colour
+ * out of `blendARGB` comes out of this identically, which is what the instrumented test is for.
  */
 internal object SceneColour {
 
@@ -32,9 +31,8 @@ internal object SceneColour {
      * **This exists because fixed art cannot dim.** Everything the scene tints dims at dusk as a
      * side effect of the tint: its colour is interpolated between the user's day and night values
      * and multiplied over a mask. A sprite that carries its own colours has no tint to
-     * interpolate, and until v5.1 nothing supplied it one, so the palms stood at full midday
-     * green under a midnight sky -- measured at (107,168,79) at 13:00 and the same at 23:00,
-     * while the house wall beside them fell to 0.40 of its own daytime value.
+     * interpolate: without this grey a palm stands at full midday green under a midnight sky,
+     * while the house wall beside it falls to 0.40 of its own daytime value.
      *
      * **The factor is derived, not chosen.** The pair itself says how much light that category
      * loses between noon and midnight: the ratio of the two colours' luminances. Taking that and
@@ -67,8 +65,7 @@ internal object SceneColour {
     /**
      * [from] at `ratio` 0, [to] at 1, each channel interpolated and truncated independently -- the alpha too, so two opaque
      * colours can come out at 254 between the ends (255 x (1 - ratio) + 255 x ratio is 254.99... at about one ratio in 26):
-     * one level, which the GL backend ignores and the Canvas one draws (`GlSceneTarget.drawSprite`; left so, the seal of
-     * v5.17).
+     * one level, which the GL backend ignores and the Canvas one draws (`GlSceneTarget.drawSprite`).
      */
     fun blendArgb(from: Int, to: Int, ratio: Float): Int {
         val inverse = 1f - ratio

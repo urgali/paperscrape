@@ -16,16 +16,17 @@ import java.util.concurrent.atomic.AtomicBoolean
  * them, and asks again a second later. The render thread never waits on this thread: it reads the last
  * measurement ([current]) and sleeps to the next predicted tick ([FramePacing.nextTick]).
  *
- * **Why not a callback on every frame.** That was the first version, and on the BV6600 it cost
- * **4 % of a core** by itself -- a wake-up for the delayed request and another for the callback,
- * about 94 a second -- which is more than the frames it paced. Three callbacks a second cost
+ * **Why not a callback on every frame.** On the BV6600 one a frame costs **4 % of a core** by
+ * itself -- a wake-up for the delayed request and another for the callback, about 94 a second --
+ * which is more than the frames it paces. Three callbacks a second cost
  * nothing measurable, and a period re-measured every second cannot drift: the render thread snaps its
  * own schedule back onto the latest grid every frame.
  *
  * It measures only while somebody reads it: a grid nobody has asked for in [IDLE_AFTER_NANOS]
  * stops being re-measured, so a wallpaper that is not drawing costs no callbacks, and the next
  * [current] starts it again. A grid older than [STALE_AFTER_NANOS] is not returned at all -- after
- * the loop has been parked, the first frames pace the old way until a fresh one arrives.
+ * the loop has been parked, the first frames pace with no grid ([FramePacing.nextAnchorTick]) until a
+ * fresh one arrives.
  */
 internal class VsyncGrid : Choreographer.FrameCallback {
 

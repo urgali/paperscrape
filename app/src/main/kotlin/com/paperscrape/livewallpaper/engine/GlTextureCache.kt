@@ -55,7 +55,7 @@ import androidx.core.graphics.set
  * draws it at, and [find] reaches an entry through [SpriteEntryIndex], an open-addressing hash over
  * the same `(resId, level)` keys, in primitive arrays too. A scan of the table from the start on
  * every blit is not an option: the table only grows, so the sprites registered last -- the people
- * and the cars -- would pay the longest scans, which with the blit itself came to 8.5 % of the
+ * and the cars -- would pay the longest scans, measured with the blit itself at 8.5 % of the
  * render thread on the BV6600.
  *
  * Every method runs on the render thread; [register], [registerWhitePixel], [clear] and [clearStandalone] touch GL and
@@ -103,10 +103,8 @@ internal class GlTextureCache {
     var standaloneCount = 0
         private set
 
-    /** Rows the atlas has reached into, and entries packed into it. Diagnostics only. */
+    /** Rows the atlas has reached into. Diagnostics only. */
     val atlasRowsUsed: Int get() = atlas.rowsUsed
-
-    val atlasPackedCount: Int get() = atlas.packedCount
 
     /** Whether [resId] is uploaded at some level. Diagnostics only: a scan of the table, never on the draw path. */
     fun holds(resId: Int): Boolean = (0 until count).any { resIds[it] == resId }
@@ -210,9 +208,9 @@ internal class GlTextureCache {
      * this takes away is restored before any sampler sees it.
      *
      * **The exception is [uploadStandalone]**, which has no atlas and no border and is bound
-     * `GL_CLAMP_TO_EDGE` with `GL_LINEAR`. The atlas's packer leaves nothing for it -- the
-     * twelve-theme census counts zero standalone entries at full density -- and the day something
-     * reaches it, its edge is the clamped one. `ARCHITECTURE.md` §5 "The transparent margin is part of
+     * `GL_CLAMP_TO_EDGE` with `GL_LINEAR`. The tall page leaves nothing for it --
+     * `GlAtlasOccupancyTest` counts zero standalone entries, after a long use too -- but where the
+     * device keeps the square page something reaches it, and its edge is the clamped one. `ARCHITECTURE.md` §5 "The transparent margin is part of
      * the drawing" has the general rule, the measurement behind it, and where each of the four
      * draw paths stands.
      */
@@ -351,14 +349,16 @@ internal class GlTextureCache {
         atlas.clear()
         count = 0
         index.clear()
+        standaloneCount = 0
+        pixelScratch = IntArray(0)
         generation++
     }
 
     /**
      * Deletes the textures of the entries the atlas would not take, and forgets those entries; the atlas and every entry
      * packed into it stay, numbered again in their order. What a memory trim takes from an engine that is drawing
-     * (`GlSceneTarget.trimTextures`): the atlas page is what its next frame draws from. With no such entry -- the BV6600,
-     * whose twelve themes need none -- nothing changes and no GL call is made.
+     * (`GlSceneTarget.trimTextures`): the atlas page is what its next frame draws from. With no such entry nothing
+     * changes and no GL call is made.
      */
     fun clearStandalone() {
         val atlasHandle = atlas.textureHandle
@@ -387,6 +387,7 @@ internal class GlTextureCache {
         count = kept
         index.clear()
         for (i in 0 until count) index.add(resIds[i], levels[i], i)
+        standaloneCount = 0
         generation++
     }
 
@@ -400,6 +401,8 @@ internal class GlTextureCache {
         atlas.invalidate()
         count = 0
         index.clear()
+        standaloneCount = 0
+        pixelScratch = IntArray(0)
         generation++
     }
 

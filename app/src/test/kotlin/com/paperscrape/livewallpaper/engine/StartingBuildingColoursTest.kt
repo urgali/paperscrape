@@ -218,6 +218,21 @@ class StartingBuildingColoursTest {
         assertArrayEquals(BuildingColourDice.pair(id, BuildingColourDice.SHOPS, moved), BuildingColourDice.rerolledOver(started, byHand, id).shops.pair())
     }
 
+    /** A pair the releases to 6.0 rolled, on the ground as stored, is still the die's: it is rolled again, not kept as chosen. */
+    @Test
+    fun `a pair rolled on the stored ground is still the die's`() {
+        val id = "random:77"
+        val start = SceneCustomization.DEFAULT.copy(hillsColorDay = 0xFF6A8F4E.toInt(), hillsColorNight = 0xFF1C2A18.toInt())
+        // The stored night is the first roll's own wall, and is not drawn: the two readings of this ground roll two pairs.
+        val ground = start.copy(hillsColorNight = BuildingColourDice.pair(id, BuildingColourDice.TOWERS, start)[1], hillsAutoMode = AutoColorMode.FROM_DAY)
+        val asStored = BuildingColourDice.pair(id, BuildingColourDice.TOWERS, ground.copy(hillsAutoMode = AutoColorMode.MANUAL))
+        assertTrue(!asStored.contentEquals(BuildingColourDice.pair(id, BuildingColourDice.TOWERS, ground)))
+        val old = ground.copy(buildings = ground.buildings.copy(colorDay1 = asStored[0], colorNight1 = asStored[1], colorDay2 = asStored[2], colorNight2 = asStored[3]))
+        val moved = old.copy(hillsColorDay = 0xFFB0B8C0.toInt())
+        val after = BuildingColourDice.rerolledOver(old, moved, id)
+        assertArrayEquals(BuildingColourDice.pair(id, BuildingColourDice.TOWERS, moved), after.buildings.pair())
+    }
+
     /** Which themes roll: not a built-in, not a copy of one. */
     @Test
     fun `the built-ins and their copies do not roll, a theme of its own does`() {

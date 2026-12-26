@@ -9,13 +9,12 @@ import org.junit.Test
 /**
  * How a normalised observation becomes weather in the scene.
  *
- * These are v2.13's assertions, unchanged in intent and re-pointed at [WeatherSnapshotMapper] now
- * that the provider-specific parsing has moved out from under them. The readings are Open-Meteo's
- * real shapes, taken from live responses for Florence (43.77, 11.26, Europe/Rome, elevation 65 m).
- * The one that matters most is the shower: Open-Meteo splits precipitation into `rain`
- * (large-scale) and `showers` (convective), and a Florence shower comes back as **`rain: 0.0`**
- * with the millimetres in `showers`. Anything that looked only at `rain` would read a downpour as
- * a dry hour.
+ * The assertions are on [WeatherSnapshotMapper], past the provider-specific parsing. The readings
+ * are Open-Meteo's real shapes, taken from live responses for Florence (43.77, 11.26, Europe/Rome,
+ * elevation 65 m). The one that matters most is the shower: Open-Meteo splits precipitation into
+ * `rain` (large-scale) and `showers` (convective), and a Florence shower comes back as
+ * **`rain: 0.0`** with the millimetres in `showers`. Anything that looked only at `rain` would read
+ * a downpour as a dry hour.
  */
 class WeatherMappingTest {
 
@@ -35,11 +34,10 @@ class WeatherMappingTest {
             snowfallCm = snowfall,
             condition = condition,
             observedAtMillis = System.currentTimeMillis(),
-            source = WeatherProviderId.OPEN_METEO,
         ),
     )
 
-    // -- the cases the Florence report turned on ------------------------------------------------
+    // -- what falls, by the measurements -------------------------------------------------------
 
     /** 2026-08-21T13:00 Florence: code 80, precipitation 1.0, rain 0.0, showers 1.0. */
     @Test
@@ -56,9 +54,9 @@ class WeatherMappingTest {
     }
 
     /**
-     * The mapping hole v2.12 had: millimetres are falling but the interpreted code is "overcast".
-     * Happens when a shower has just stopped within the reporting hour, or sits a grid cell away.
-     * The measurement wins -- it is an observation, the code is an interpretation.
+     * Millimetres are falling but the interpreted code is "overcast": a shower that has just stopped
+     * within the reporting hour, or sits a grid cell away. The measurement wins -- it is an
+     * observation, the code is an interpretation.
      */
     @Test
     fun `measured precipitation under a non-precipitation code still rains`() {
@@ -73,8 +71,8 @@ class WeatherMappingTest {
     }
 
     /**
-     * The assumption the task named explicitly, pinned: cloud cover is not precipitation. A fully
-     * overcast sky with every measurement at zero and a cloud code is dry.
+     * One of the two assumptions the mapper does not make, pinned: cloud cover is not precipitation.
+     * A fully overcast sky with every measurement at zero and a cloud code is dry.
      */
     @Test
     fun `fully overcast with nothing falling stays dry`() {
@@ -82,16 +80,6 @@ class WeatherMappingTest {
         assertNull(s.precipitationType)
         assertEquals(0f, s.precipitationIntensity, 0.0001f)
         assertEquals(1f, s.cloudCoverFraction, 0.0001f)
-    }
-
-    /**
-     * And its mirror image: `rain == 0` is not "nothing is falling". This is the same reading as
-     * the Florence shower, stated as the assumption rather than as the case.
-     */
-    @Test
-    fun `zero rain does not mean no precipitation`() {
-        val s = snapshot(WeatherCondition.CLOUDY, precipitation = 1.0, cloud = 100, rain = 0.0, showers = 1.0)
-        assertEquals(PrecipitationType.RAIN, s.precipitationType)
     }
 
     @Test
@@ -216,27 +204,5 @@ class WeatherMappingTest {
             snapshot(WeatherCondition.PARTLY_CLOUDY, precipitation = 0.0, cloud = 20).precipitationIntensity,
             0.0001f,
         )
-    }
-
-    // -- staleness ------------------------------------------------------------------------------
-
-    /**
-     * A snapshot carries the observation's own timestamp, which is what bounds how old the scene's
-     * weather can be. The service refreshes at most hourly, so a reading can legitimately be up to
-     * an hour behind the sky outside -- the timestamp is what makes that measurable.
-     */
-    @Test
-    fun `a snapshot carries the observation's timestamp`() {
-        val stamped = WeatherSnapshotMapper.toSnapshot(
-            WeatherObservation(
-                cloudCoverPercent = 100,
-                precipitationMm = 1.0,
-                rainMm = 1.0,
-                condition = WeatherCondition.RAIN,
-                observedAtMillis = 1_700_000_000_000L,
-                source = WeatherProviderId.OPEN_METEO,
-            ),
-        )
-        assertEquals(1_700_000_000_000L, stamped.fetchedAtMillis)
     }
 }

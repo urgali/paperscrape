@@ -1,7 +1,6 @@
 package com.paperscrape.livewallpaper.engine
 
 import android.graphics.Bitmap
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -22,11 +21,10 @@ import org.junit.Test
  * By **density**, never by visibility: `drawRoad` returns early when the Cars category is switched
  * off, so a `visible = false` baseline would take the tarmac away with the traffic and the
  * difference between two frames would be the road. Rendering the same scene at density 0 and at
- * density 1 and differencing gives the pixels that category paints, minus one car:
- * the bottom of the density range keeps a single car (see `CarSelection`), and by the nesting
- * property it is also in the full-density set at the identical phase, so it cancels out of the
- * diff. What is measured is therefore the other nine slots' traffic, which still puts vehicles
- * on both lanes of this frame — the assertions below check that rather than assume it.
+ * density 1 and differencing gives the pixels that category paints: density 0 keeps no car and
+ * still paints the road, the night's density being above 0 (`SceneObjectRenderer.drawsRoad`). What
+ * is measured is therefore the whole of the traffic at density 1, which puts vehicles on both lanes
+ * of this frame — the assertions below check that rather than assume it.
  */
 class VehicleScalePixelTest {
 
@@ -88,8 +86,8 @@ class VehicleScalePixelTest {
      * The tallest **car** the road can put on a lane, in local units: a body plus whatever it
      * carries on its roof. Derived so that adding a body or a roof accessory moves it.
      *
-     * **It is not the tallest vehicle.** The fire engine
-     * is 2.9 m against a car's 1.69, it is not a [CarShell] at all -- `CarShell.forCar` returns
+     * **It is not the tallest vehicle.** The fire engine is [SceneSpace.FIRE_TRUCK_METRES_TALL]
+     * against a car's [SceneSpace.CAR_METRES_TALL], it is not a [CarShell] at all -- `CarShell.forCar` returns
      * `SALOON` for it only so the function is total, and it draws from its own body at its own
      * [SceneSpace.FIRE_TRUCK_BASE_SCALE] -- so nothing in this expression can reach it. See
      * [fireEngineHeight].
@@ -104,9 +102,10 @@ class VehicleScalePixelTest {
      * The drawn height of the fire engine on [lane], in this frame's pixels.
      *
      * Its own sprite units through its own base scale, because it shares neither with the cars:
-     * `FIRE_TRUCK_SPRITE_UNITS_TALL` is 68 against the car's 56, and `FIRE_TRUCK_METRES_TALL` is
-     * 2.9 against 1.69. On the far lane that is **40.8 px** where the car fleet spans 23.8..26.7,
-     * so the two do not overlap and a blob's height alone says which it is.
+     * [SceneSpace.FIRE_TRUCK_SPRITE_UNITS_TALL] against [SceneSpace.CAR_SPRITE_UNITS_TALL], and
+     * [SceneSpace.FIRE_TRUCK_METRES_TALL] against [SceneSpace.CAR_METRES_TALL]. On either lane it stands
+     * well above the tallest car riding at the top of its bounce, so the two do not overlap and a
+     * blob's height alone says which it is.
      */
     private fun fireEngineHeight(lane: Float): Float =
         predicted(SceneSpace.FIRE_TRUCK_SPRITE_UNITS_TALL, SceneSpace.FIRE_TRUCK_BASE_SCALE, lane)
@@ -131,7 +130,7 @@ class VehicleScalePixelTest {
     // ------------------------------------------------------------------ vehicles
 
     /**
-     * Every vehicle on the road is drawn at the height its lane implies.
+     * Every vehicle stands on a lane, and is drawn at the height its lane implies.
      *
      * Objects are matched to a lane by where they stand — the bottom of a vehicle's own pixels is
      * its wheel contact, which is the lane's ground line.
@@ -158,17 +157,17 @@ class VehicleScalePixelTest {
             val lane = when {
                 kotlin.math.abs(bottom - farGround) <= 3f -> { farSeen++; SceneSpace.ROAD_LANE_FAR_Y_FRACTION }
                 kotlin.math.abs(bottom - nearGround) <= 3f -> { nearSeen++; SceneSpace.ROAD_LANE_NEAR_Y_FRACTION }
-                else -> continue
+                else -> throw AssertionError("a vehicle at x=${v[0]}..${v[1]} has its wheels at $bottom, on neither lane ($farGround, $nearGround)")
             }
             val shortest = predicted(
                 CarShell.entries.minOf { it.unitsTall }, SceneSpace.CAR_BASE_SCALE, lane,
             )
             // The tallest car, riding at the top of its bounce (decision 121: the body up to CAR_BOUNCE_UNITS off its wheels).
             val tallest = predicted(TALLEST_CAR_UNITS + SceneObjectRenderer.CAR_BOUNCE_UNITS, SceneSpace.CAR_BASE_SCALE, lane)
-            // Three windows, not one wide band. Widening the car band to swallow the fire engine
-            // would have made it 23.8..42.3 on the far lane and stopped catching the wrong-lane
-            // scale this test exists for; the fire engine and the bus get their own windows, tighter
-            // than the cars' because there is exactly one of each.
+            // Three windows, not one wide band. A car band wide enough to swallow the fire engine
+            // would swallow a car drawn at the wrong lane's scale too, which this test exists to
+            // catch; the fire engine and the bus get their own windows, tighter than the cars'
+            // because there is exactly one of each.
             val inCarBand = height >= shortest - 1.5f && height <= tallest + 1.5f
             assertTrue(
                 "a vehicle at x=${v[0]}..${v[1]} is ${height}px, which is neither the car fleet's " +
@@ -179,23 +178,6 @@ class VehicleScalePixelTest {
         }
         assertTrue("no vehicle was found on the far lane", farSeen > 0)
         assertTrue("no vehicle was found on the near lane", nearSeen > 0)
-    }
-
-    /** And they stay on the road: a wheel contact is a lane, never the pavement or the verge. */
-    @Test
-    fun everyVehicleStandsOnTheRoadPlane() {
-        val found = objects(columnExtents(SceneGolden.render(scene(1f, 0f)), empty))
-        val lanes = listOf(
-            SceneSpace.ROAD_LANE_FAR_Y_FRACTION * SceneGolden.HEIGHT,
-            SceneSpace.ROAD_LANE_NEAR_Y_FRACTION * SceneGolden.HEIGHT,
-        )
-        for (v in found) {
-            val bottom = v[3].toFloat()
-            assertTrue(
-                "a vehicle at x=${v[0]}..${v[1]} has its wheels at $bottom, on neither lane ($lanes)",
-                lanes.any { kotlin.math.abs(bottom - it) <= 3f },
-            )
-        }
     }
 
     // ------------------------------------------------------------------ pedestrians
@@ -239,8 +221,8 @@ class VehicleScalePixelTest {
      * A car in the far lane stands nearer the viewer than a pedestrian on the far pavement, so a metre of it must be drawn
      * larger: pixels a metre, the shortest far-lane car's over its height in the size table ([CarShell.metresTall], 1.41 m
      * for every car, decision 123) against the tallest far-pavement adult's over [SceneSpace.PERSON_METRES_TALL]. A car is
-     * lower than an adult, so the car can be the fewer pixels and still the nearer: 19 px of car against 20 of adult here,
-     * 13.5 against 11.4 a metre. Drawn at one scale, the person behind reads as in front.
+     * lower than an adult, so the car can be the fewer pixels and still the nearer. Drawn at one scale, the person behind
+     * reads as in front.
      *
      * The car is found by its wheel line and the pedestrian by its feet, so neither height comes from the projection this
      * test is checking; the metres are the size table's.
@@ -278,23 +260,24 @@ class VehicleScalePixelTest {
     // ------------------------------------------------------------------ the busts
 
     /**
-     * The occupants stay behind the glass (one driver per vehicle).
+     * The occupants stay inside their vehicle: above its wheel line and below its roof. That they stay within the
+     * glass is `VehicleOccupantScaleTest`'s, which measures the pane.
      *
      * Their skin is the only thing in a vehicle painted in the shipped person tones, so the busts
-     * can be found by colour and checked against the window their vehicle draws — measured in that
-     * vehicle's own local units through the lane's scale, so the check holds on either lane.
+     * can be found by colour — and the roof is in that vehicle's own local units through the lane's
+     * scale, so the check holds on either lane.
      *
-     * **Whose roof is the whole question.** The fire engine stands 40.8 px on the far lane where a
-     * car stands 25, and its driver sits inside its own cab about 17 px above a car's roofline:
-     * checked against a car's roof, a correctly drawn fire engine would fail. The vehicle is
-     * classified by its measured height first -- on the far lane 40.8 px against the fleet's
-     * 23.8..26.7, which cannot be confused -- and then checked against the roof **it** has.
+     * **Whose roof is the whole question.** The fire engine stands far taller than a car on either
+     * lane, and its driver sits inside its own cab above a car's roofline: checked against a car's
+     * roof, a correctly drawn fire engine would fail. The vehicle is classified by its measured height
+     * first -- [isFireEngine], a window clear of the car fleet's heights -- and then checked against
+     * the roof **it** has.
      */
     @Test
-    fun theBustsStayInsideTheGlass() {
+    fun theBustsStayInsideTheirVehicle() {
         val withCars = SceneGolden.render(scene(1f, 0f))
         val extents = columnExtents(withCars, empty)
-        val skin = listOf(intArrayOf(240, 201, 166), intArrayOf(220, 169, 124), intArrayOf(169, 113, 75))
+        val skin = PeopleColours.SKIN.map { intArrayOf(it shr 16 and 0xFF, it shr 8 and 0xFF, it and 0xFF) }
 
         var busts = 0
         for (vehicle in objects(extents)) {

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Adaptive-icon background: the sky, the ringed sun, the hill, the ground and the road of the
      town the user sees when the wallpaper opens. The colours are the scene's own
-     (SceneTheme.SUNSET.skyDay for the sky ramp, Paper Orange for the ground, road surface day
+     (ThemeCatalog.SUNSET.skyDay for the sky ramp, Paper Orange for the ground, road surface day
      for the asphalt), not tints invented for the icon.
 
      Containment: the only drawing that has to stay inside the safe zone is the sun, at 29.79 dp
@@ -15,7 +15,7 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Sky: the SceneTheme.SUNSET.skyDay ramp (#6EC6FF -> #CDEFFF). It stops at y=66, as -->
+    <!-- Sky: the ThemeCatalog.SUNSET.skyDay ramp (#6EC6FF -> #CDEFFF). It stops at y=66, as -->
     <!-- it does in the scene, so the gradient is not squashed under the ground. -->
     <path
         android:pathData="M0,0 H108 V108 H0 Z">

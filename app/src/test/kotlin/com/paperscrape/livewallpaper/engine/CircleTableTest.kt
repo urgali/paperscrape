@@ -6,13 +6,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * [CircleTable] holds, for every segment count, the very floats the tessellation loop used to
- * compute -- not values close to them. A vertex built from the table is then the vertex the loop
- * built, which is what keeps every circle, ring, oval and glow of the GL frame the same pixels.
+ * [CircleTable] holds, for every segment count, the very floats the per-slice trigonometry below
+ * computes -- not values close to them. A vertex built from the table is then the vertex that
+ * trigonometry builds, which is what keeps every circle, ring, oval and glow of the GL frame the same pixels.
  */
 class CircleTableTest {
 
-    /** The expression `GlSceneTarget`'s loops evaluated per slice until v5.10B, verbatim. */
+    /** The per-slice expression a tessellation loop without the table evaluates, verbatim. */
     private fun loopCos(segments: Int, i: Int): Float {
         val step = (2.0 * Math.PI).toFloat() / segments
         val angle = step * i

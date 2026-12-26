@@ -157,15 +157,6 @@ class IntKeyLruSlotsTest {
     }
 
     @Test
-    fun `clear empties the table`() {
-        val slots = IntKeyLruSlots(4)
-        slots.reserve(1, 2, 3, 4, 5)
-        slots.clear()
-        assertEquals(0, slots.size)
-        assertEquals(-1, slots.find(1, 2, 3, 4, 5))
-    }
-
-    @Test
     fun `capacity must be positive`() {
         val error = runCatching { IntKeyLruSlots(0) }.exceptionOrNull()
         assertTrue("expected IllegalArgumentException, got $error", error is IllegalArgumentException)

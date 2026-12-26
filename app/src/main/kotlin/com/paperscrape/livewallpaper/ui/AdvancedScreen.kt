@@ -56,6 +56,7 @@ import com.paperscrape.livewallpaper.prefs.CustomThemeStore
 import com.paperscrape.livewallpaper.prefs.WallpaperPrefs
 import com.paperscrape.livewallpaper.prefs.WallpaperSettings
 import com.paperscrape.livewallpaper.prefs.BoundedImport
+import com.paperscrape.livewallpaper.prefs.WholeFileExport
 import com.paperscrape.livewallpaper.update.ApkDownloader
 import com.paperscrape.livewallpaper.update.ApkInstaller
 import com.paperscrape.livewallpaper.update.DownloadPhase
@@ -104,10 +105,9 @@ internal fun AdvancedScreen(
      * also says whether the system would show the dialog again; where it would not, the row's tap goes to
      * the phone's page.
      */
-    onRequestNotificationPermission: (onResult: (granted: Boolean, canAskAgain: Boolean) -> Unit) -> Unit =
-        { it(true, true) },
-    startInstallFor: UpdateInfo? = null,
-    onInstallStarted: () -> Unit = {},
+    onRequestNotificationPermission: (onResult: (granted: Boolean, canAskAgain: Boolean) -> Unit) -> Unit,
+    startInstallFor: UpdateInfo?,
+    onInstallStarted: () -> Unit,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -136,6 +136,7 @@ internal fun AdvancedScreen(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
+    DisposableEffect(updateState) { onDispose { updateState.value = updateState.value.onceLeft() } }
     var showSaveDialog by remember { mutableStateOf(false) }
     var confirmResetSaved by remember { mutableStateOf(false) }
     var confirmResetEdits by remember { mutableStateOf(false) }
@@ -189,8 +190,7 @@ internal fun AdvancedScreen(
                     val text = backupRepository.export()
                         ?: return@withContext "Your settings or your saved themes could not be read just now, so no " +
                             "backup was saved. Try again in a moment."
-                    context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) }
-                        ?: error("could not open the chosen file for writing")
+                    WholeFileExport.write(context, uri, text)
                     "Backup saved."
                 }
             }.getOrElse { "Could not save the backup: ${it.message}" }
@@ -223,26 +223,23 @@ internal fun AdvancedScreen(
         }
     }
 
-    /** Downloads, verifies, and moves to whatever the verdict allows. */
+    /** Downloads, verifies, and moves to whatever the verdict allows; the state already says "Downloading..." (`startDownload`). */
     suspend fun runDownload(info: UpdateInfo) {
-        updateState = UpdateUiState.Downloading(-1)
         try {
             val result = ApkDownloader.downloadAndVerify(context, info) { phase ->
                 // The download runs on an IO dispatcher; the state it reports is read on the UI
-                // thread, and Compose's snapshot state is safe to write from either.
+                // thread, and Compose's snapshot state is safe to write from either. `Verifying` comes
+                // after the last byte and stays through the package parse inside `verifiedOrError`.
                 updateState = when (phase) {
                     is DownloadPhase.Downloading -> UpdateUiState.Downloading(phase.percent)
                     DownloadPhase.Verifying -> UpdateUiState.Verifying
                 }
             }
-            // The package parse inside `verifiedOrError` reads a whole APK through PackageManager,
-            // so it belongs under "Verifying" rather than under a progress bar that has stopped.
-            updateState = UpdateUiState.Verifying
             updateState = verifiedOrError(context, result)
         } catch (cancellation: CancellationException) {
-            // Only leaving the settings for real cancels `scope` -- a user who backs out of an update has
-            // abandoned it -- since `SettingsActivity` handles rotation, light/dark and font scale itself
-            // (`UpdateDownloadLifetimeTest`). **Never left saying "Downloading..." with nothing running**:
+            // Only the Activity's end cancels `scope` -- Back up to Android 11, or the system; from Android 12 Back leaves
+            // it in the background and the download goes on -- since `SettingsActivity` handles rotation, light/dark and font scale itself
+            // (`SettingsActivityConfigChangesTest`). **Never left saying "Downloading..." with nothing running**:
             // `Downloading` and `Verifying` disable the check row, so that would be a dead end.
             updateState = UpdateUiState.Available(info)
             throw cancellation
@@ -253,19 +250,13 @@ internal fun AdvancedScreen(
      * Sends the user to **PaperScrape's own** "install unknown apps" page (`ACTION_MANAGE_UNKNOWN_APP_SOURCES`
      * with a package URI), not the general list. Launched for a result only for the callback on return: the
      * result code means nothing here, so the permission is read again. Granted, the interrupted install
-     * resumes; declined, the screen says what is missing.
+     * resumes; declined, the state stays: it says what is missing, with the file ready behind *Install*.
      */
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         val pending = updateState as? UpdateUiState.NeedsPermission ?: return@rememberLauncherForActivityResult
         if (ApkInstaller.canRequestInstalls(context)) {
             updateState = UpdateUiState.ReadyToInstall(pending.apk)
             ApkInstaller.launchInstall(context, pending.apk)
-        } else {
-            updateState = UpdateUiState.Error(
-                "PaperScrape still isn't allowed to install app packages, so the update is ready " +
-                    "but can't be handed to Android. Turn on \"Allow from this source\" and tap " +
-                    "Install again.",
-            )
         }
     }
 
@@ -275,16 +266,19 @@ internal fun AdvancedScreen(
     // `onInstallStarted()` clears the caller's `pendingInstall`, which changes the key to null and
     // restarts this effect: harmless, because the restarted effect finds nothing to start, and the
     // download runs in `scope`, which outlives this effect, so no key change cuts a transfer in half.
-    // The guard ([mayStartDownload]), not the key, stops a second run for a tag, and only while the
-    // first is under way or done, so after a failed download "Install update" starts again.
+    // The guard ([mayStartDownload]), not the key, stops a second run, and only while the first is under
+    // way or done, so after a failed download "Install update" starts again. The button's download asks it
+    // too: every download writes the same file.
     var startedTag by remember { mutableStateOf<String?>(null) }
+    fun startDownload(info: UpdateInfo) {
+        if (!mayStartDownload(updateState, startedTag, info.tagName)) return
+        startedTag = info.tagName
+        updateState = UpdateUiState.Downloading(-1)
+        scope.launch { runDownload(info) }
+    }
     LaunchedEffect(startInstallFor?.tagName) {
         val info = startInstallFor ?: return@LaunchedEffect
-        if (mayStartDownload(updateState, startedTag, info.tagName)) {
-            startedTag = info.tagName
-            updateState = UpdateUiState.Available(info)
-            scope.launch { runDownload(info) }
-        }
+        startDownload(info)
         onInstallStarted()
     }
 
@@ -349,7 +343,7 @@ internal fun AdvancedScreen(
             // **A row of its own, under the switch it depends on, and greyed while that one is off**:
             // whoever turned that on asked for a prompt inside the app, not for notifications.
             //
-            // **On only if a notification can really arrive** (`DESIGN_NOTES.md` §12, decision 40): the
+            // **On only if a notification can really arrive** (decision 40): the
             // phone must let PaperScrape post. Otherwise the switch is off, the line says what is missing,
             // and the tap goes to the phone's notification page or the permission dialog; the saved choice
             // is not rewritten. The rule is `UpdateNotificationPolicy.notifyRow`. PaperScrape need not be
@@ -457,7 +451,7 @@ internal fun AdvancedScreen(
 
         UpdateProgressSection(
             state = updateState,
-            onDownload = { info -> scope.launch { runDownload(info) } },
+            onDownload = { info -> startDownload(info) },
             onInstall = { apk ->
                 if (!ApkInstaller.canRequestInstalls(context)) {
                     updateState = UpdateUiState.NeedsPermission(apk)
@@ -578,9 +572,9 @@ internal fun AdvancedScreen(
                         backupMessage = when (val result = withContext(Dispatchers.Default) { backupRepository.import(raw) }) {
                             is BackupRepository.ImportResult.Applied -> "Backup restored."
                             is BackupRepository.ImportResult.Refused -> describe(result.error)
-                            is BackupRepository.ImportResult.RolledBack ->
-                                "The restore failed and your previous settings were put back. Nothing changed."
-                            is BackupRepository.ImportResult.Broken ->
+                            BackupRepository.ImportResult.RolledBack ->
+                                "The restore failed. Nothing changed: your settings and themes are as they were."
+                            BackupRepository.ImportResult.Broken ->
                                 "The restore failed and could not be undone. Import your backup file again."
                         }
                     }
@@ -653,7 +647,6 @@ internal fun AdvancedScreen(
     }
 }
 
-
 /**
  * Where the update flow is: CHECK -> DOWNLOAD -> VERIFY -> INSTALL, every failure with its own message
  * ("no APK in that release", "checksum missing", "checksum did not match" have different answers, and
@@ -687,11 +680,17 @@ internal sealed interface UpdateUiState {
     data object Verifying : UpdateUiState
     data class ReadyToInstall(val apk: java.io.File) : UpdateUiState
     data class NeedsPermission(val apk: java.io.File) : UpdateUiState
-    data class Error(val message: String, val releasePageUrl: String? = null) : UpdateUiState
+    data class Error(val message: String) : UpdateUiState
 
     /** A check may be started from any state except one already in flight: checking, downloading or verifying. */
     val allowsChecking: Boolean
         get() = this !is Checking && this !is Downloading && this !is Verifying
+
+    /**
+     * The state once the page is left, or the settings are: a finished check's answer ("You're up to date", "could not
+     * check") was true when it was given and is not kept for another day. An update found, coming down or ready stays.
+     */
+    fun onceLeft(): UpdateUiState = if (this is UpToDate || this is CheckFailed) Idle else this
 }
 
 /**
@@ -716,16 +715,15 @@ internal fun updateStateFor(result: UpdateCheckResult): UpdateUiState = when (re
 }
 
 /**
- * Whether "Install update" for [tag] may start a download now: always for a release not started
- * yet, and for the one [startedTag] names only if its download is no longer under way or done --
- * after a failure (an error, or a fresh check that found it again) it starts again.
+ * Whether a download of [tag] may start now. **Never beside another, of any release**: there is one file, and two would
+ * write it together. Nor again for the release [startedTag] names once it is down and ready; after a failure (an error,
+ * or a fresh check that found it again) it starts again.
  */
-internal fun mayStartDownload(state: UpdateUiState, startedTag: String?, tag: String): Boolean =
-    startedTag != tag || when (state) {
-        is UpdateUiState.Downloading, UpdateUiState.Verifying,
-        is UpdateUiState.ReadyToInstall, is UpdateUiState.NeedsPermission -> false
-        else -> true
-    }
+internal fun mayStartDownload(state: UpdateUiState, startedTag: String?, tag: String): Boolean = when (state) {
+    is UpdateUiState.Downloading, UpdateUiState.Verifying -> false
+    is UpdateUiState.ReadyToInstall, is UpdateUiState.NeedsPermission -> startedTag != tag
+    else -> true
+}
 
 /**
  * Turns a finished download into the next state, with the last safety check: the offer compared release

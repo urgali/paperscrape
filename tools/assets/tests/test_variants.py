@@ -15,6 +15,7 @@ the one thing Phase 3.4 must not let back in.
 from __future__ import annotations
 
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -26,6 +27,7 @@ sys.path.insert(0, str(TOOL_ROOT))
 from paperscrape_assets import registry  # noqa: E402
 
 REGISTRY_PATH = TOOL_ROOT / "sources/sprites.json"
+PEOPLE_TABLE = TOOL_ROOT.parent.parent / "app/src/main/kotlin/com/paperscrape/livewallpaper/engine/PeopleLayerTable.kt"
 
 
 def group(**overrides) -> dict:
@@ -119,6 +121,14 @@ class VariantAgainstBytesTest(unittest.TestCase):
         self.assertEqual(len(problems), 1)
         self.assertIn("declared DISTINCT", problems[0])
 
+    def test_a_distinct_group_with_two_of_three_members_identical_names_the_two(self):
+        problems = self.check(
+            [group(members=["sprite_summer", "sprite_autumn", "sprite_winter"])],
+            {"sprite_summer": "a", "sprite_autumn": "b", "sprite_winter": "a"},
+        )
+        self.assertEqual(len(problems), 1)
+        self.assertIn("sprite_summer, sprite_winter are", problems[0])
+
     def test_a_declared_gap_that_is_still_a_gap_passes(self):
         self.assertEqual(
             self.check(
@@ -157,15 +167,21 @@ class VariantAgainstBytesTest(unittest.TestCase):
         self.assertEqual(self.check([group()], {"sprite_summer": "a"}), [])
 
 
+#: Every row of `PeopleLayerTable`: the drawables of one person in one pose.
+PEOPLE_ROWS = [
+    re.findall(r"R\.drawable\.(\w+)", row)
+    for row in re.findall(r"intArrayOf\(([^)]*)\)", PEOPLE_TABLE.read_text(encoding="utf-8"))
+]
+
 #: Why a seasonal sprite may have no partner in the other season.
 #:
 #: The rule this file is built on -- *a sprite whose name carries a season is a variant by
-#: construction* -- assumes both seasons ship. Since v4.30 four things can make that untrue, and
+#: construction* -- assumes both seasons ship. Four things can make that untrue, and
 #: every one of them is a statement about the drawing rather than an omission:
 #:
-#:  - `head_window`: the winter window busts were **retired**. Indoors the season index was always
-#:    0 -- the hat belongs to the street, not to the room behind the pane -- so twelve recolours
-#:    shipped that no draw path could select;
+#:  - `head_window`: the winter window busts ship but are not split into layers. Indoors the season
+#:    index is always 0 -- the hat belongs to the street, not to the room behind the pane -- so no
+#:    draw path selects one;
 #:  - `_mh` on the boy: in winter what he has on his head is his own coat's hood, drawn in the
 #:    coat's paint, so it belongs to the shirt region and he has no head region at all;
 #:  - `_mb` on the woman and the girl: in summer they have no lower garment -- their legs are
@@ -178,18 +194,21 @@ class VariantAgainstBytesTest(unittest.TestCase):
 #: Stated as reasons and checked as a rule below, rather than kept as a list of names: a list would
 #: go stale the first time a region appears or disappears, which is exactly the class of change this
 #: file exists to catch.
-def unpaired_reason(name: str, shipped: set[str]) -> str | None:
+def unpaired_reason(name: str) -> str | None:
     """Why [name] has no partner in the other season, or `None` if it should have one."""
     if "head_window" in name:
-        return "the winter window busts were retired in v4.30"
+        return "a winter window bust is not split into layers: no draw path selects one"
     if name.endswith("_mh") and "_boy_" in name:
         return "the winter boy's hood is his coat, so he has no head region"
     if name.endswith("_mb") and ("_woman_" in name or "_girl_" in name):
         return "a summer dress has no trousers; those legs are the skin region"
     other = (name.replace("_summer_", "_winter_") if "_summer_" in name
              else name.replace("_winter_", "_summer_"))
-    if other not in shipped:
-        # The remaining case: the partner's bytes are another shape's, so it was not written twice.
+    # The remaining case: the partner's bytes are another shape's, so it was not written twice, and the partner's row of
+    # `PeopleLayerTable` names that shape's layer.
+    shape, layer = other.rsplit("_", 1)
+    rows = [row for row in PEOPLE_ROWS if f"{shape}_fx" in row]
+    if rows and all(other not in row and any(n.endswith(f"_{layer}") for n in row) for row in rows):
         return "the partner layer is byte-identical to another shape's and is shared with it"
     return None
 
@@ -201,30 +220,11 @@ class ShippedVariantsTest(unittest.TestCase):
         self.specs = registry.load(REGISTRY_PATH)
         self.groups = registry.load_variants(REGISTRY_PATH, {s.name for s in self.specs})
 
-    def test_every_seasonal_sprite_belongs_to_a_variant_group(self):
-        """Coverage stated as a rule, not as a count.
-
-        A sprite whose name carries a season is a variant by construction, so
-        leaving one out of the table would be exactly the omission that let the
-        head sprites go unchecked. Naming the rule means a new seasonal sprite is
-        caught rather than counted.
-        """
-        claimed = {member for g in self.groups for member in g.members}
-        seasonal = {
-            s.name
-            for s in self.specs
-            if "_summer_" in s.name or "_winter_" in s.name
-        }
-        names = {s.name for s in self.specs}
-        undeclared = sorted(
-            n for n in seasonal - claimed if unpaired_reason(n, names) is None
-        )
-        self.assertEqual(undeclared, [])
-
     def test_every_unpaired_seasonal_sprite_has_a_reason_and_really_is_unpaired(self):
-        """The exception is checked, not trusted.
+        """Coverage stated as a rule, not as a count, and the exception is checked, not trusted.
 
-        Two ways round: a sprite excused from the rule above must have **no** partner shipping in
+        A sprite whose name carries a season is a variant by construction: it belongs to a variant group, or the missing
+        partner has a reason. Two ways round: a sprite excused from the rule above must have **no** partner shipping in
         the other season -- otherwise the excuse is hiding a pair somebody forgot to declare -- and
         the absence must fall into one of the four documented classes. If a winter window bust is
         ever drawn again, or the boy ever takes his hood off, this fails and the reason has to go.
@@ -234,7 +234,7 @@ class ShippedVariantsTest(unittest.TestCase):
         for name in sorted(n for n in names if "_summer_" in n or "_winter_" in n):
             if name in claimed:
                 continue
-            reason = unpaired_reason(name, names)
+            reason = unpaired_reason(name)
             self.assertIsNotNone(reason, f"{name} is neither paired nor explained")
             other = (name.replace("_summer_", "_winter_") if "_summer_" in name
                      else name.replace("_winter_", "_summer_"))
@@ -246,56 +246,26 @@ class ShippedVariantsTest(unittest.TestCase):
     def test_no_variant_group_is_still_an_open_gap(self):
         """Every seasonal pair is really drawn, so nothing may be declared identical.
 
-        This used to pin six open gaps by name -- the person heads, which had summer
-        and winter entries pointing at the same artwork because no winter head had
-        ever been drawn (decision D2). The V2 asset library draws all six, so the
-        gaps closed and the assertion inverted: the file it was pinning is now the
-        file that must stay empty.
+        An open gap is a seasonal pair whose two entries point at the same artwork
+        because the other season was never drawn. The asset library draws both
+        seasons of every person's head, so the list of open gaps stays empty.
         """
-        # Keyed on the state rather than on ``not must_differ``: since v4.15 there is a third
-        # state, ``IDENTICAL_BY_CONSTRUCTION``, and those groups are also "not must_differ" while
-        # being the opposite of an open gap -- they are identities that are correct and permanent.
-        # Reading them as gaps would have turned twenty-four pieces of arithmetic into twenty-four
-        # bugs.
+        # Keyed on the state rather than on ``not must_differ``: there is a third state,
+        # ``IDENTICAL_BY_CONSTRUCTION``, and such a group is also "not must_differ" while being
+        # the opposite of an open gap -- an identity that is correct and permanent. Reading it as
+        # a gap would turn arithmetic into a bug.
         self.assertEqual([], sorted(g.id for g in self.groups if g.state == "IDENTICAL_GAP"))
 
-    def test_every_gap_member_is_recorded_as_having_no_source(self):
-        """A guard for a gap declared later: none is declared today.
-
-        The test above requires zero `IDENTICAL_GAP` groups, so this loop has nothing to
-        read. It stays so that a gap declared again may only name sprites with no SVG
-        source: a sprite that has one can be regenerated, and a gap for it would be
-        undone work rather than missing artwork.
-        """
-        by_name = {s.name: s for s in self.specs}
-        for group_ in self.groups:
-            if group_.state != "IDENTICAL_GAP":
-                continue
-            for member in group_.members:
-                self.assertFalse(
-                    by_name[member].has_svg_source,
-                    f"{member} now has a source, so {group_.id} is no longer blocked on redesign",
-                )
-
-
 class ByConstructionIdentityTest(unittest.TestCase):
-    """The twenty-four identities the pixel-based duplicate check made visible, **and their end**.
+    """No identity by construction is declared, and no per-skin-tone copy ships.
 
-    Every skin tone was a shipped PaperScrape colour -- the woman's, the man's and the boy's own --
-    so each of those three characters was pixel-identical to one of their own tone variants by
-    definition. The byte-based check could not see any of them, because the files were encoded
-    separately; the pixel-based one saw all twenty-four, and they were declared rather than removed
-    because deleting the duplicate would have meant a special case in the hottest lookup in the
-    renderer.
+    A character tinted to a shipped PaperScrape colour in a copy of its own would be pixel-identical
+    to that copy by definition, an identity only the pixel-based duplicate check sees. There is no
+    such copy: a person is drawn as fixed art plus one weight mask per colourable region and the tone
+    arrives at the blit.
 
-    **v4.30 removed the tone variants entirely.** A person is drawn as fixed art plus one weight
-    mask per colourable region and the tone arrives at the blit, so there is no copy of a character
-    in its own colour to be identical to. The identities did not become wrong; their subject stopped
-    existing.
-
-    The class is kept, inverted, for the reason v4.15 wrote it in the first place: an identity that
-    comes back is either a real duplicate or a declaration nobody pruned, and both are worth failing
-    on. `tools/assets/sources/sprites.json` is generated for the people by
+    An identity that comes back is either a real duplicate or a declaration nobody pruned, and both
+    are worth failing on. `tools/assets/sources/sprites.json` is generated for the people by
     `tools/update_people_registry.py`, so a stale declaration is a script defect and this is what
     would report it.
     """
@@ -303,12 +273,6 @@ class ByConstructionIdentityTest(unittest.TestCase):
     def setUp(self):
         specs = registry.load(REGISTRY_PATH)
         self.groups = registry.load_variants(REGISTRY_PATH, {s.name for s in specs})
-
-    def test_the_declared_identities_are_all_on_the_skin_axis(self):
-        for group_ in self.groups:
-            if group_.state != "IDENTICAL_BY_CONSTRUCTION":
-                continue
-            self.assertEqual("skin", group_.axis, group_.id)
 
     def test_no_identity_survives_the_tone_variants_that_produced_them(self):
         declared = [g for g in self.groups if g.state == "IDENTICAL_BY_CONSTRUCTION"]

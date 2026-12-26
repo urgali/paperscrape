@@ -32,14 +32,11 @@ import kotlin.math.roundToInt
  *
  * ### Where the seed may come from, and where it must not
  *
- * Which lane carries the first car, and which slot in it, comes from the **theme id's** hash —
- * the same seed every other per-theme effect already uses — never from the candidate's own
- * fields. A candidate's identity spans exactly ten values (see
- * [SceneObjectCatalog.candidateIndexOf]), so anything derived from it is one fixed hand for
- * every theme the app ships; the theme id ranges over every string a theme can be called, which
- * is what makes "the same street on every device, a different street on another theme" possible
- * at all. One theme therefore always shows the same sporadic car, and different themes show it
- * in different lanes.
+ * Which lane carries the first car, and which slot in it, comes from the seed the caller passes:
+ * the renderer its **deck's** ([VehicleDeck.newSeed]), drawn for each renderer and not the theme's
+ * (nothing fixed by theme), and a test its own. Never from the candidate's own fields: a
+ * candidate's identity spans exactly ten values (see [SceneObjectCatalog.candidateIndexOf]), so
+ * anything derived from it is one fixed hand for every theme the app ships.
  */
 object CarSelection {
 
@@ -57,29 +54,22 @@ object CarSelection {
     internal val LANE_SLOT_ORDER = intArrayOf(0, 2, 4, 1, 3)
 
     /**
-     * How the 0..1 density above 0 maps onto the way from 1 car to all of them.
-     *
-     * Linear — the slider's midpoint puts half the possible traffic on the road. It is the **one
-     * judgement in this feature that belongs to the eye**: the maintainer chose linear over 1.5 and
-     * 2.0 (progressively sparser mid-range) on the device's captures at 35%. The exponent is the
-     * whole difference between those curves, so the choice lands here and nowhere else.
-     */
-    internal const val COUNT_CURVE_EXPONENT = 1.0f
-
-    /**
      * How many of [available] candidates render at [density].
      *
-     * 0 at d=0 (decision 104), and above it `1 + round(curve(d) · (available − 1))`: at least 1
+     * 0 at d=0 (decision 104), and above it `1 + round(d · (available − 1))`: at least 1
      * just above 0 and exactly [available] at d=1, by arithmetic rather than by clamping.
      * [available] is the theme's own inventory — ten for every built-in, possibly fewer for a custom
      * theme saved by an older build — so the endpoints mean the same thing on any layout.
+     *
+     * Linear — the slider's midpoint puts half the possible traffic on the road. It is the **one
+     * judgement in this feature that belongs to the eye**: the maintainer chose linear over an
+     * exponent of 1.5 or 2.0 (progressively sparser mid-range), on the device's captures at 35%.
      */
     fun countFor(density: Float, available: Int): Int {
         if (available <= 0) return 0
         val d = density.coerceIn(0f, 1f)
         if (d <= 0f) return 0
-        val curved = if (COUNT_CURVE_EXPONENT == 1.0f) d else Math.pow(d.toDouble(), COUNT_CURVE_EXPONENT.toDouble()).toFloat()
-        return 1 + (curved * (available - 1)).roundToInt()
+        return 1 + (d * (available - 1)).roundToInt()
     }
 
     /**
@@ -87,10 +77,11 @@ object CarSelection {
      * (see [SceneObjectCatalog.candidateIndexOf]: `queue slot * 2 + (near ? 0 : 1)`).
      *
      * Lanes alternate from the first entry on, so the two counts never differ by more than one
-     * and neither lane drains before the other. The seed decides three things, read as digits so
-     * each decision is one factor and they cannot collapse into each other: bit 0 picks the lane
-     * of the very first car, and the next two base-5 digits rotate each lane's fill order around
-     * its loop. A rotation preserves every circular gap, so the spacing property survives it.
+     * and neither lane drains before the other. The seed ([themeSeed]: the renderer passes its
+     * deck's, see [CarSelection]) decides three things, read as digits so each decision is one
+     * factor and they cannot collapse into each other: bit 0 picks the lane of the very first car,
+     * and the next two base-5 digits rotate each lane's fill order around its loop. A rotation
+     * preserves every circular gap, so the spacing property survives it.
      */
     fun selectionOrder(themeSeed: Int): IntArray {
         val firstLaneNear = Math.floorMod(themeSeed, 2) == 0
@@ -132,7 +123,7 @@ object CarSelection {
     }
 
     /**
-     * Which entries of [cars] render at [density], as a mask over the list's own indices.
+     * Which entries of [cars] render at [density], as a mask over the list's own indices. Only the tests call it, by [keptCars].
      *
      * A mask rather than a filtered list because the renderer keeps a runtime per *inventory*
      * entry and only toggles whether it draws — see `SceneObjectRenderer`'s car membership sync.
@@ -186,9 +177,8 @@ object CarSelection {
  * order. Only the tests call it; the renderer applies the same [CarSelection.isKept] per runtime,
  * per frame, on the day/night blend.
  *
- * The set-level replacement for the per-candidate `keepCar` threshold — see [CarSelection] for
- * why membership cannot be decided one candidate at a time. [themeSeed] is the theme id's hash,
- * the same seed the renderer's other per-theme effects use.
+ * Membership decided for the whole set, not one candidate at a time — see [CarSelection] for why.
+ * [themeSeed] is the seed of [CarSelection.selectionOrder] (the renderer's is its deck's).
  */
 fun SceneCustomization.keptCars(cars: List<CarObject>, themeSeed: Int): List<CarObject> {
     if (!this.cars.visible) return emptyList()

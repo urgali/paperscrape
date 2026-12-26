@@ -5,18 +5,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The deal the street's colours come from, and the defect it was built to cure.
+ * The deal the street's colours come from, and the defect it prevents.
  *
  * ### The defect, in one line
  *
- * The colour was `CandidateNoise.value(themeId.hashCode(), address, channel)` — a **constant per
- * theme**. Nothing about the deal was unfair; what was wrong is that it was dealt once and never
- * re-dealt, so on `city` the three men were all fair-skinned and the three children all dark for as
- * long as the theme was on. Three figures over three tones agree by chance one time in nine, and
- * one time in nine *forever* is not the same thing as one time in nine.
+ * A colour taken as `CandidateNoise.value(themeId.hashCode(), address, channel)` is a **constant per
+ * theme**: a fair deal, but dealt once and never re-dealt, so on `city` the three men could be all
+ * fair-skinned and the three children all dark for as long as the theme is on. Three figures over
+ * three tones agree by chance one time in nine, and one time in nine *forever* is not the same thing
+ * as one time in nine.
  *
- * So what these assertions are about is not "is the deal uniform" — it was — but **does it move,
- * and does it move to the right distribution**.
+ * So what these assertions are about is not "is the deal uniform" — such a deal is too — but **does
+ * it move, and does it move to the right distribution**.
  */
 class PeopleColoursTest {
 
@@ -49,9 +49,9 @@ class PeopleColoursTest {
     /**
      * **Three figures of one family agree about one crossing in nine, and then stop agreeing.**
      *
-     * This is the whole cure, stated as the thing the maintainer actually reported. Before, a
-     * family that happened to come out all one tone stayed that way; now the same event has the
-     * frequency chance gives it, which means the street un-collapses by itself.
+     * This is the whole cure, stated as the thing a viewer sees: a family that happens to come out
+     * all one tone has the frequency chance gives it and no more, which means the street
+     * un-collapses by itself.
      */
     @Test
     fun `a family of three stops being one colour after a crossing or so`() {
@@ -177,14 +177,12 @@ class PeopleColoursTest {
 
     /** At a given instant a given figure is a given colour -- which is what the goldens rest on. */
     @Test
-    fun `the deal is a pure function of theme, person and crossing`() {
+    fun `the deal is a function of theme, person and crossing, and reads no clock`() {
+        assertEquals(emptyList<String>(), ClockFreeSource.clockReadsIn("engine/PeopleColours.kt"))
         for (seed in seeds) {
             for (address in 0 until 12) {
                 for (crossing in listOf(0, 1, 17, -3, 5_000)) {
-                    val once = PeopleColours.toneIndex(address % 3, seed, address, crossing)
-                    val twice = PeopleColours.toneIndex(address % 3, seed, address, crossing)
-                    assertEquals(once, twice)
-                    assertTrue("a tone index must index the palette", once in PeopleColours.SKIN.indices)
+                    assertTrue("a tone index must index the palette", PeopleColours.toneIndex(address % 3, seed, address, crossing) in PeopleColours.SKIN.indices)
                 }
             }
         }
@@ -208,18 +206,18 @@ class PeopleColoursTest {
     }
 
     /**
-     * **The stratified deal reaches the street** (v5.8C): after every deal, the walkers of a
-     * stratum wear as many distinct tones as they can.
+     * **The stratified deal reaches the street**: after every deal, the walkers of a stratum wear
+     * as many distinct tones as they can.
      *
      * `PedestrianPopulation` deals the base tones so that the m-th members of the groups carry all
-     * three between them; v4.30's per-walker rotation threw that away on the street (the v5.8B
-     * audit measured the four group leaders missing a tone 57 % of the time, the rate of
-     * independent rolls). Simulated here the way the renderer deals: walkers are re-dealt one at a
+     * three between them; a per-walker rotation alone throws that away on the street (the four
+     * group leaders then miss a tone as often as independent rolls would). Simulated here the way
+     * the renderer deals: walkers are re-dealt one at a
      * time, on their own crossings, in an order the test does not control, through
      * [PeopleColours.keepingSpread] -- after a first sight in each walker's arrival tone
      * ([PeopleColours.firstSightTone]), as in the renderer. The spread must hold at first sight and
-     * after every deal, at every density `PeopleOcclusionTest` steps through. The old rule is run
-     * beside it on the same events, to show that this test would have caught the defect.
+     * after every deal, at every density `PeopleOcclusionTest` steps through. The bare per-walker
+     * rotation is run beside it on the same events, to show that this test catches the defect.
      */
     @Test
     fun `a stratum keeps its tones spread while each walker changes colour on its own crossing`() {
@@ -274,7 +272,7 @@ class PeopleColoursTest {
                 }
             }
         }
-        assertTrue("the old per-walker rotation must break the spread here, or this test proves nothing", oldRuleBreaks > deals / 10)
+        assertTrue("the bare per-walker rotation must break the spread here, or this test proves nothing", oldRuleBreaks > deals / 10)
         assertEquals("walkers that almost never change colour", 0, frozen)
         assertTrue("walkers must still change colour on a good share of crossings: $changed of $deals", changed > deals / 3)
         for ((tone, n) in tally.withIndex()) {
@@ -321,16 +319,27 @@ class PeopleColoursTest {
         assertTrue("$theme, $what: a stratum lost a tone it could carry", spreadHolds(people, held))
     }
 
-    /** And the renderer deals through it, holding the tone with the crossing. */
+    /**
+     * And the renderer deals through it, holding the tone with the crossing. Read as whole lines with
+     * the comments taken off, so a line commented out or lengthened does not pass, and a block is cut
+     * at its own closing line whatever its indentation.
+     */
     @Test
     fun `the renderer passes every tone through keepingSpread`() {
-        val src = rendererSource()
-        assertTrue(src.contains("PeopleColours.keepingSpread("))
+        val code = rendererSource().lines().map { it.substringBefore("//").trim() }
+        assertTrue("the deal does not go through keepingSpread", "PeopleColours.keepingSpread(" in code)
         // ...except the first sight, which is the walker's own arrival tone (PeopleOcclusionTest).
-        val firstSight = src.substringAfter("if (personCrossing[walkStagger] == PeopleColours.UNDEALT) {").substringBefore("\n            }")
-        assertTrue("first sight must not read the street: $firstSight", firstSight.contains("PeopleColours.firstSightTone(person)") && !firstSight.contains("dealTone("))
-        val drawn = src.substringAfter("val colours = coloursFor(\n                walkStagger").substringBefore(")\n")
-        assertTrue("the walker must be drawn in its held tone: $drawn", drawn.contains("personTone[walkStagger]"))
+        val sightAt = code.indexOf("if (personCrossing[walkStagger] == PeopleColours.UNDEALT) {")
+        assertTrue("the first sight's branch is missing", sightAt >= 0)
+        val firstSight = code.drop(sightAt + 1).takeWhile { it != "}" }
+        assertTrue(
+            "first sight must not read the street: $firstSight",
+            "personTone[walkStagger] = PeopleColours.firstSightTone(person)" in firstSight && firstSight.none { "dealTone(" in it },
+        )
+        val callAt = code.indices.firstOrNull { code[it] == "val colours = coloursFor(" && code.getOrNull(it + 1)?.startsWith("walkStagger, ") == true }
+        assertTrue("the walker's coloursFor call is missing", callAt != null)
+        val drawn = code.drop(callAt!! + 1).takeWhile { it != ")" }
+        assertTrue("the walker must be drawn in its held tone: $drawn", "personTone[walkStagger]," in drawn)
     }
 
     private fun rendererSource(): String {

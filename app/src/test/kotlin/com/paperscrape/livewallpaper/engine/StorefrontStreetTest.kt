@@ -18,10 +18,7 @@ import org.junit.Test
  */
 class StorefrontStreetTest {
 
-    private val themes = listOf(
-        "sunset", "autumn", "winter", "desert", "christmas", "new_year",
-        "beach", "city", "tundra", "easter", "halloween", "spring",
-    )
+    private val themes = ThemeCatalog.ALL.map { it.id }
 
     /** Every theme's seed, some that are no theme's -- a saved theme's or a random one's is any -- and the extremes. */
     private val seeds = themes.map { it.hashCode() } + listOf(0, 1, -1, 12345, Int.MIN_VALUE, Int.MAX_VALUE) +
@@ -111,7 +108,7 @@ class StorefrontStreetTest {
     }
 
     /**
-     * How wide a place among the houses is on screen: the widest of the six, its ink, at the place's metre
+     * How wide a place among the houses is on screen: the widest of the seven, its ink, at the place's metre
      * and size (`Storefront.halfWidthUnits`, which `StorefrontFrontVisibilityTest` re-measures off the PNGs).
      * Not the renderer's cull ([SceneObjectRenderer.MAX_OBJECT_HALF_WIDTH_UNITS], 96 units for every object
      * whatever it is), which reaches half as far again into transparent air: a building is on the screen when
@@ -240,8 +237,8 @@ class StorefrontStreetTest {
     }
 
     /**
-     * **On the random themes too, at most four places on the screen**: a random theme's layout (`RandomSceneGenerator`,
-     * its static objects rebuilt here from the same random sequence, as `StorefrontDetailTest` does) puts its places where
+     * **On the random themes too, at most four places on the screen**: a random theme's street as it is born
+     * ([RandomSceneGenerator.born], which reads no colour, as `StorefrontDetailTest` reads it) puts its places where
      * its candidates fell, from none to as many as it has building candidates in the shop band, four at most; twenty
      * thousand random themes scrolled across their tile on the BV6600: how many places a tile and the most on one screen.
      * With the near row's two, a screen shows fewer places than the seven buildings the dice deals them from, so it never
@@ -255,18 +252,7 @@ class StorefrontStreetTest {
         val perTile = IntArray(8)
         var most = 0
         for (k in 0 until 20000) {
-            val rnd = kotlin.random.Random(k xor 0x5EED)
-            val pool = listOf(
-                SceneObjectType.HOUSE, SceneObjectType.TREE,
-                SceneObjectType.SNOWMAN, SceneObjectType.GIFT, SceneObjectType.PALM_TREE, SceneObjectType.PARASOL,
-                SceneObjectType.SKYSCRAPER, SceneObjectType.PENGUIN,
-                SceneObjectType.BUNNY, SceneObjectType.EASTER_EGG,
-            )
-            val objects = RandomSceneGenerator.atMostFourPlaces(
-                (0 until rnd.nextInt(3, 7)).map {
-                    StaticSceneObject(type = pool.random(rnd), depthFraction = rnd.nextFloat(), tileFractionX = rnd.nextFloat(), scale = 0.82f + rnd.nextFloat() * 0.36f)
-                },
-            )
+            val objects = RandomSceneGenerator.born("random:$k").staticObjects
             val places = StorefrontStreet.places(SceneObjectLayout(staticObjects = objects, cars = emptyList()))
             perTile[places.size.coerceAtMost(7)]++
             if (places.size < 2) continue
@@ -365,8 +351,7 @@ class StorefrontStreetTest {
      * only when it comes in from the edge. The dice rolls a copy when it was not drawn in the frame before
      * ([BuildingDice]), and a hidden wallpaper draws no frame, so the frame after the return finds every copy drawn in
      * the last one -- read in the sources, the engine and the renderer needing a phone: `onVisibilityChanged` hands the
-     * renderer nothing about the street, no round of the street is counted anywhere in the app, the dice's frame starts
-     * only in the draw (`BuildingDiceTest`). And what numbers the copies -- the scroll -- moves only by the frame's time
+     * renderer nothing about the street, the dice's frame starts only in the draw (`BuildingDiceTest`). And what numbers the copies -- the scroll -- moves only by the frame's time
      * times the scroll speed, a frame's time capped at half a second, in the one renderer an engine builds.
      */
     @Test
@@ -377,15 +362,9 @@ class StorefrontStreetTest {
         for (word in listOf("Street", "street", "Round", "storefront", "Storefront")) {
             assertTrue("onVisibilityChanged names \"$word\" in code", service.lines().none { it.trim().let { l -> !l.startsWith("//") && l.contains(word) } })
         }
-        val main = mainSources().walk().filter { it.isFile && it.extension == "kt" }.toList()
-        assertTrue("the app's sources were not found", main.size > 50)
-        for (file in main) {
-            val text = file.readText()
-            assertTrue("${file.name} counts a round of the street", !text.contains("streetRound") && !text.contains("nextStreetRound"))
-        }
         assertEquals("one dice a renderer", 1, Regex("""BuildingDice\(""").findAll(source("SceneObjectRenderer.kt")).count())
-        // Nothing renumbers the copies but the scroll itself: the accumulator a copy is counted from is set once,
-        // to 0, and only ever grows by a frame's time times the scroll speed -- at *Scroll speed* 0 % it never moves -- and
+        // Nothing renumbers the copies but the scroll itself: the accumulator a copy is counted from starts where the scene
+        // was, moves with the parallax's strength so that the same stretch stays on the screen, and else only grows by a frame's time times the scroll speed -- at *Scroll speed* 0 % it never moves -- and
         // a frame's time is capped at half a second on both paths, so a wallpaper that comes back after an hour moves on by
         // half a second's scroll; and the engine builds its renderer once, keeping it over a new surface.
         val writes = source("PaperRenderer.kt").lines().map { it.trim() }
@@ -393,7 +372,12 @@ class StorefrontStreetTest {
             .map { it.substringBefore(" //") }
         assertEquals(
             "what writes the scroll a copy is counted from",
-            listOf("private var continuousScrollAccum = 0.0", "continuousScrollAccum += deltaSeconds * scrollSpeed * 0.04"),
+            listOf(
+                "private var continuousScrollAccum = 0.0",
+                "continuousScrollAccum = SceneState.position",
+                "continuousScrollAccum = driftKeptAcross(continuousScrollAccum, swipe, field, value)",
+                "continuousScrollAccum += deltaSeconds * scrollSpeed * 0.04",
+            ),
             writes,
         )
         assertEquals("the engine builds its renderer more than once", 1, Regex("""renderer = PaperRenderer\(""").findAll(source("PaperWallpaperService.kt")).count())
@@ -427,47 +411,50 @@ class StorefrontStreetTest {
     }
 
     /**
-     * **The buildings' identity is the day's** (decision 139): on day 0 each building
-     * keeps the identity recorded for it; on each of the other 29 days of every built-in street its identity is moved, so its colour coin,
-     * its pieces and its people's seed are that day's, the same at every call of the day; its depth and figure stay (it is
-     * as tall every day), the seven stay seven, and over the thirty days every building wears both colours of its pair.
-     * The renderer takes the street's and the near row's identities through it, with its own day.
+     * **The buildings' identity is the stretch's** (decisions 139, 143): with salt 0 each building keeps the identity
+     * recorded for it; with any other stretch salt its identity is moved, so its colour coin, its pieces and its people's
+     * seed are that stretch's, the same at every call; its depth and figure stay, the seven stay seven, and over a few
+     * stretches every building wears both colours of its pair. The renderer takes the street's and the near row's
+     * identities through it, with its own stretch salt. Salts 1 to 29 stand for any stretch's: [StorefrontStreet.ofStretch]
+     * mixes the salt it is given ([SceneSalt.streetSalt]) before it uses it.
      */
     @Test
-    fun `each building's identity is the day's - the 5,23's on day 0, another on every other day`() {
+    fun `each building's identity is the stretch's - the recorded one for salt 0, another for every other salt`() {
+        val salts = 1 until 30
         for (themeId in themes) {
             val ids = StorefrontStreet.identities(StorefrontStreet.places(SceneObjectCatalog.layoutFor(themeId, 0xFF8899AA.toInt())), themeId)!!
-            assertTrue("$themeId: day 0 keeps the 5.23's identities", StorefrontStreet.ofDay(ids, 0) === ids)
+            assertTrue("$themeId: salt 0 keeps the recorded identities", StorefrontStreet.ofStretch(ids, 0) === ids)
             val coins = Array(Storefront.ALL.size) { HashSet<Int>() }
             for (k in ids.indices) coins[k] += colourCoinOf(ids[k])
-            for (day in 1 until SceneDay.STREETS) {
-                val dayIds = StorefrontStreet.ofDay(ids, day)
-                assertTrue("$themeId day $day: the same all day", dayIds.contentEquals(StorefrontStreet.ofDay(ids, day)))
-                assertEquals("$themeId day $day: seven identities, all different", Storefront.ALL.size, dayIds.map { SceneObjectRenderer.buildingSeedOf(it) }.toSet().size)
+            for (salt in salts) {
+                val stretchIds = StorefrontStreet.ofStretch(ids, salt)
+                assertTrue("$themeId salt $salt: the same at every call", stretchIds.contentEquals(StorefrontStreet.ofStretch(ids, salt)))
+                assertEquals("$themeId salt $salt: seven identities, all different", Storefront.ALL.size, stretchIds.map { SceneObjectRenderer.buildingSeedOf(it) }.toSet().size)
                 for (k in ids.indices) {
-                    assertNotEquals("$themeId day $day: ${Storefront.ALL[k]} wears another identity", SceneObjectRenderer.buildingSeedOf(ids[k]), SceneObjectRenderer.buildingSeedOf(dayIds[k]))
-                    assertEquals("$themeId day $day: ${Storefront.ALL[k]}'s depth stays", ids[k].depthFraction, dayIds[k].depthFraction, 0f)
-                    assertEquals("$themeId day $day: ${Storefront.ALL[k]}'s figure stays", ids[k].silhouette, dayIds[k].silhouette)
-                    assertEquals("$themeId day $day: ${Storefront.ALL[k]} stays in its row", SceneObjectRenderer.variantFor(ids[k]), SceneObjectRenderer.variantFor(dayIds[k]))
-                    coins[k] += colourCoinOf(dayIds[k])
+                    assertNotEquals("$themeId salt $salt: ${Storefront.ALL[k]} wears another identity", SceneObjectRenderer.buildingSeedOf(ids[k]), SceneObjectRenderer.buildingSeedOf(stretchIds[k]))
+                    assertEquals("$themeId salt $salt: ${Storefront.ALL[k]}'s depth stays", ids[k].depthFraction, stretchIds[k].depthFraction, 0f)
+                    assertEquals("$themeId salt $salt: ${Storefront.ALL[k]}'s figure stays", ids[k].silhouette, stretchIds[k].silhouette)
+                    assertEquals("$themeId salt $salt: ${Storefront.ALL[k]} stays in its row", SceneObjectRenderer.variantFor(ids[k]), SceneObjectRenderer.variantFor(stretchIds[k]))
+                    coins[k] += colourCoinOf(stretchIds[k])
                 }
             }
-            for (k in ids.indices) assertEquals("$themeId: ${Storefront.ALL[k]} wears both colours over the thirty days", 2, coins[k].size)
+            for (k in ids.indices) assertEquals("$themeId: ${Storefront.ALL[k]} wears both colours over the stretches", 2, coins[k].size)
         }
-        // A made-up street whose second identity the day moves onto the first's: still two of their own.
-        for (day in 1 until SceneDay.STREETS) {
+        // A made-up street whose second identity the stretch moves onto the first's: still two of their own.
+        for (salt in salts) {
             val probe = Array(Storefront.ALL.size) { StaticSceneObject(SceneObjectType.SKYSCRAPER, 0.55f, 0f) }
-            val share = StorefrontStreet.ofDay(probe, day).map { it.tileFractionX }
+            val share = StorefrontStreet.ofStretch(probe, salt).map { it.tileFractionX }
             val twins = arrayOf(
                 StaticSceneObject(SceneObjectType.SKYSCRAPER, 0.55f, 0.3f),
                 StaticSceneObject(SceneObjectType.SKYSCRAPER, 0.55f, (0.3f + share[0] - share[1]).mod(1f)),
             )
-            val moved = StorefrontStreet.ofDay(twins, day)
-            assertNotEquals("day $day: two identities the day would make twins stay two", SceneObjectRenderer.buildingSeedOf(moved[0]), SceneObjectRenderer.buildingSeedOf(moved[1]))
+            val moved = StorefrontStreet.ofStretch(twins, salt)
+            assertNotEquals("salt $salt: two identities the stretch would make twins stay two", SceneObjectRenderer.buildingSeedOf(moved[0]), SceneObjectRenderer.buildingSeedOf(moved[1]))
         }
         val renderer = source("SceneObjectRenderer.kt").lines().map { it.trim() }
-        assertEquals("the street's and the near row's identities are the day's", 2,
-            renderer.count { it == ")?.let { StorefrontStreet.ofDay(it, day) }?.let { identities ->" })
+        // Dealt once, by the stretch, and read by the street's places and the near row's.
+        assertEquals("the identities are the stretch's", 1, renderer.count { it == ")?.let { StorefrontStreet.ofStretch(it, stretchSalt) }" })
+        assertEquals("the street and the near row read them", 2, renderer.count { it.endsWith("placeIdentities?.let { identities ->") })
     }
 
     /**
@@ -494,15 +481,5 @@ class StorefrontStreetTest {
     private fun source(name: String): String = java.io.File(mainSources(), "engine/$name").readText()
 
     /** The app's Kotlin sources, `src/main/kotlin/com/paperscrape/livewallpaper`. */
-    private fun mainSources(): java.io.File {
-        var dir: java.io.File? = java.io.File(".").absoluteFile
-        while (dir != null) {
-            for (prefix in listOf("", "app/")) {
-                val f = java.io.File(dir, "${prefix}src/main/kotlin/com/paperscrape/livewallpaper")
-                if (java.io.File(f, "engine").isDirectory) return f
-            }
-            dir = dir.parentFile
-        }
-        error("src/main/kotlin")
-    }
+    private fun mainSources(): java.io.File = TestFiles.locate("src/main/kotlin/com/paperscrape/livewallpaper")
 }

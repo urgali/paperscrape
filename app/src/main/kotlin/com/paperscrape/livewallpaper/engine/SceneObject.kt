@@ -31,6 +31,10 @@ enum class SceneObjectType {
  * [silhouette] is **which of its category's drawings this slot was dealt** ([SilhouetteDeal] says why it is
  * recorded). [UNDEALT] -- a random-theme layout, a theme saved without deals, a bare test candidate -- hashes the
  * drawing from the position.
+ *
+ * [savedTileX] is where the object stands in the street its theme saved, for one a stretch of that theme moves
+ * ([EndlessStreets]): whether it stands at an amount is read there ([keepCandidate]), or an object saved because it stood
+ * would be thinned a second time at each new place. [UNMOVED] for every other: it is read where it stands.
  */
 data class StaticSceneObject(
     val type: SceneObjectType,
@@ -38,10 +42,17 @@ data class StaticSceneObject(
     val tileFractionX: Float,
     val scale: Float = 1f,
     val silhouette: Int = UNDEALT,
+    val savedTileX: Float = UNMOVED,
 ) {
+    /** The x the amounts read: the saved one, or its own. */
+    val coinTileX: Float get() = if (savedTileX.isNaN()) tileFractionX else savedTileX
+
     companion object {
         /** No deal recorded: the drawing is hashed from the position. */
         const val UNDEALT = -1
+
+        /** [savedTileX] of an object that stands where its street has it. */
+        const val UNMOVED = Float.NaN
     }
 }
 
@@ -55,7 +66,9 @@ data class StaticSceneObject(
  * seats one because its cab glass is 19 units and holds one head, the ambulance one in its cab (decision 121).
  *
  * Which type drives in a slot is the fleet's deck's ([VehicleDeck], decision 123); a slot's own [CarObject.type], the
- * one a theme stores, is not what is drawn. [AMBULANCE] comes only from the deck: no theme stores it.
+ * one a theme stores, is not what is drawn: it picks the plain cars that lend the parked cars their colours. No built-in
+ * theme stores an [AMBULANCE]; a random theme's roll can store one ([RandomSceneGenerator.generateLayout]), and what is
+ * drawn is the deck's card either way.
  */
 enum class CarType(val seatsTwo: Boolean) {
     PLAIN(true),
@@ -90,7 +103,7 @@ data class SceneObjectLayout(
     val densityScheme: Int = DENSITY_SCHEME_FRACTION,
     /**
      * A saved street's places among the houses that the loader moved, each to the place as the theme stores it
-     * ([SceneObjectCatalog.placesClearedOnSavedStreet]); empty where nothing moved. The six buildings take their
+     * ([SceneObjectCatalog.placesClearedOnSavedStreet]); empty where nothing moved. The seven buildings take their
      * colours and people from the places as stored ([StorefrontStreet.identities]) and a save writes them back as
      * stored ([toJson]), so moving a place changes where it stands and nothing else.
      */
@@ -158,11 +171,11 @@ object SceneObjectCatalog {
         (SceneSpace.ROAD_LANE_NEAR_Y_FRACTION + SceneSpace.ROAD_LANE_FAR_Y_FRACTION) / 2f
 
     /**
-     * **A car's lane as its identity reads it**: the near lane's and the far lane's heights before the ground was lifted
-     * (`DESIGN_NOTES.md` §12, decision 96), 0.862 and 0.834, whatever height the lane is drawn at. A car's colour coin and
-     * the frozen selection an older save path filtered with hash its lane's height with its start delay
-     * (`SceneCustomization.kt`); hashed at the drawn height, lifting the road would have changed every car's colour and
-     * the repair's proof of authorship. Moving the lanes moves where the cars drive, never which car is which.
+     * **A car's lane as its identity reads it**: one of two fixed heights, 0.862 for the near lane and 0.834 for the far one,
+     * whatever height the lanes are drawn at ([SceneSpace.ROAD_LANE_NEAR_Y_FRACTION] and [SceneSpace.ROAD_LANE_FAR_Y_FRACTION],
+     * above the near row of decision 96). A car's colour coin and the frozen selection of `legacyKeepCar`, the repair's proof
+     * of authorship, hash it with the car's start delay (`SceneCustomization.kt`): moving the lanes moves where the cars
+     * drive, never which car is which, its colour or that proof.
      */
     fun identityLaneOf(spec: CarObject): Float =
         if (spec.laneYFraction >= LANE_MIDPOINT) IDENTITY_LANE_NEAR else IDENTITY_LANE_FAR
@@ -183,14 +196,6 @@ object SceneObjectCatalog {
     const val PARASOL_SIDE_OFFSET = 0.055f
 
     /**
-     * The two lanes cars drive in, as fractions of screen height at the wheels' ground line: [SceneSpace]'s, since the
-     * road, its lanes, the houses' ground and the pavement are one geometry with one owner. They sit about a car's
-     * drawn height apart ([SceneSpace.CANONICAL_LANE_SPACING_FRACTION]), so the road reads as a road.
-     */
-    const val CAR_LANE_FAR_Y_FRACTION = SceneSpace.ROAD_LANE_FAR_Y_FRACTION
-    const val CAR_LANE_NEAR_Y_FRACTION = SceneSpace.ROAD_LANE_NEAR_Y_FRACTION
-
-    /**
      * How the cars of one lane are spaced around their loop. `progress` runs from -0.3 to 1.3 and wraps by subtracting
      * that 1.6 span, so a head start survives the wrap; the nth of a lane's [CAR_SLOTS_PER_LANE] cars starts one nth of
      * the span behind the one ahead, several car lengths at any screen size. `startDelaySeconds`, despite its name, is
@@ -201,57 +206,31 @@ object SceneObjectCatalog {
     const val CAR_SLOTS_PER_LANE = CANDIDATES_PER_CATEGORY / 2
 
     /**
-     * The layout of [themeId] on the scene's day [day] ([SceneDay]): a built-in theme's street is the day's of its
-     * [SceneDay.STREETS] ([SceneDay.street]), its seasonal decorations the same street's; day 0 is street 0.
-     *  - **Saved from a built-in** ([builtInSourceOf], an override of a built-in's id too) follows its built-in's thirty
-     *    streets (decision 60): on day 0 the street as it was saved,
-     *    on any other day its built-in's street of the day ([followedStreet]).
-     *  - **Random**: its street is made again in each of the scene's months [month] (decision 139, from the first
-     *    day of each month), from the month's salt ([SceneDay.monthSalt]): what it is born with, the trees, the buildings,
-     *    the houses and parasols it is given and its seasonal decorations; its cars stay those it was born with. Month 0 is
-     *    the street it was born with.
+     * The layout of [themeId] as a theme of it is saved and recognised: a built-in theme's street 0 (its plan,
+     * [ShopPlanTable]) with its seasonal decorations. The wallpaper draws none of these as they are: its street is endless
+     * ([EndlessStreets], decision 143), each stretch made from the theme's kind with a salt of its own; this is the street
+     * a saved theme stores ([snapshotEntry][com.paperscrape.livewallpaper.ui.snapshotEntry]) and the one a saved built-in is
+     * recognised by ([builtInSourceOf]).
+     *  - **Random**: the street it was born with ([RandomSceneGenerator.generateLayout]).
      *  - **Saved from a random theme** (or imported from a file of one) **that knows it** ([CustomThemeEntry.randomSourceId],
-     *    an override of a built-in's id too): the street of that random theme in [month], the same street
-     *    (decision 139).
-     *  - **Saved or imported without it** (a theme saved before the field existed, or from no random theme): its street reads
-     *    neither [day] nor [month] here.
+     *    an override of a built-in's id too): that random theme's.
+     *  - **Saved or imported**: the street as it was saved.
      */
-    fun layoutFor(themeId: String, accentColor: Int, day: Int = 0, month: Int = 0): SceneObjectLayout {
-        val street = SceneDay.street(day)
+    fun layoutFor(themeId: String, accentColor: Int): SceneObjectLayout {
         CustomThemeRegistry.randomSourceFor(themeId)?.let { random ->
-            val salt = SceneDay.monthSalt(month)
-            val born = RandomSceneGenerator.generateLayout(random, accentColor, salt)
-            return withEveryCategory(withTrees(born, random, random = true, salt = salt), random, accentColor, salt) +
-                seasonalDecorationCandidates(random, salt)
+            val born = RandomSceneGenerator.generateLayout(random, accentColor)
+            return withEveryCategory(withTrees(born, random, random = true), random, accentColor) +
+                seasonalDecorationCandidates(random, 0)
         }
         CustomThemeRegistry.overrideLayoutFor(themeId)?.let { saved ->
-            followedStreet(saved, accentColor, street)?.let { return it }
             return withEveryCategory(withTrees(withSeasonalDecorations(saved, themeId), themeId), themeId, accentColor)
         }
-        val builtinLayout = builtinLayoutFor(themeId, accentColor, street)
-        if (builtinLayout != null) return builtinLayout + seasonalDecorationCandidates(themeId, SceneDay.planSalt(street))
+        val builtinLayout = builtinLayoutFor(themeId, accentColor)
+        if (builtinLayout != null) return builtinLayout + seasonalDecorationCandidates(themeId, 0)
         CustomThemeRegistry.customEntry(themeId)?.let { entry ->
-            followedStreet(entry.layout, accentColor, street)?.let { return it }
             return withEveryCategory(withTrees(withSeasonalDecorations(entry.layout, themeId), themeId), themeId, accentColor)
         }
         return SceneObjectLayout(staticObjects = emptyList(), cars = emptyList())
-    }
-
-    /**
-     * A theme saved from a built-in on street [street] of its built-in's thirty: null on street 0, where the street
-     * stays as it was saved (every save holds street 0, so day 0 is the street the user saved), and for a layout saved
-     * from no built-in. Otherwise the built-in's street of that day whole -- its houses, trees, palms, parasols, towers,
-     * places and seasonal decorations, dealt for the saved theme by its own seed as on street 0, thinned as a generated
-     * street is -- and the saved cars (the deck's, kept as saved). The six buildings' colours and people stored for the saved street's places stay with
-     * those places: on another street the buildings are dealt (`StorefrontStreet`).
-     */
-    internal fun followedStreet(saved: SceneObjectLayout, accentColor: Int, street: Int): SceneObjectLayout? {
-        if (street == 0) return null
-        val source = builtInSourceOf(saved) ?: return null
-        val full = builtinLayoutFor(source, accentColor, street) ?: return null
-        // The street's own thinning (a generated street's), not a save's older one, which was for its own candidates.
-        return full.copy(cars = saved.cars.ifEmpty { full.cars }) +
-            seasonalDecorationCandidates(source, SceneDay.planSalt(street))
     }
 
     // ---- Every category on every street (`DESIGN_NOTES.md` decisions 102 and 104) ----------------------------------
@@ -269,9 +248,9 @@ object SceneObjectCatalog {
     internal fun builtInSourceOf(saved: SceneObjectLayout): String? {
         val carried = saved.staticObjects.filter { isSeasonalDecorationCandidate(it) && it.type != SceneObjectType.SCARECROW }
         if (carried.isNotEmpty()) {
-            for (street in 0 until SceneDay.STREETS) {
-                ThemeCatalog.ALL.firstOrNull { seasonalDecorationCandidates(it.id, SceneDay.planSalt(street)).containsAll(carried) }?.let { return it.id }
-            }
+            // Every save holds street 0's decorations: a theme is saved from [layoutFor].
+            val k = builtInDecorations.indexOfFirst { it.containsAll(carried) }
+            if (k >= 0) return ThemeCatalog.ALL[k].id
         }
         return StorefrontStreet.builtInStreetOf(saved.staticObjects.filter { StorefrontStreet.isPlace(it) })
     }
@@ -288,14 +267,14 @@ object SceneObjectCatalog {
      *  - **From no built-in** (random, saved from a random, imported): from its own seed, the built-in streets' rules --
      *    the towers, the four places of a random street ([StorefrontStreet.RUN]) each moved to where its front is clear
      *    of what stands on the street, the trees [withTrees] gives it among them, as the built-in streets' are
-     *    ([separateShopFrontages]: under 40 % covered, no trunk or pole across it, a tree stepping aside only where no
+     *    ([separateShopFrontages]: under 40 % covered, no trunk across it, a tree stepping aside only where no
      *    spot is clear), the houses in the built-in streets' two bands and a parasol beside each (beside those bands'
-     *    places where every one beside its own houses would cross a front); an added house or parasol across a place's
-     *    front is left out, and so is an added place no spot leaves clear (the clearest stays where none is).
+     *    places where it has no house); an added house across a place's front is left out (a parasol puts nothing in
+     *    front of one), and so is an added place no spot leaves clear (the clearest stays where none is).
      *  - **No car**: the built-in streets' ten candidates, and with them the road.
      * What it adds starts off where the theme is born without it (`defaultCustomizationFor`); a saved theme keeps the
-     * switches it was saved with. [salt] is a random theme's month's ([SceneDay.monthSalt]): what is added is dealt from
-     * the theme's seed with it, the cars without it.
+     * switches it was saved with. [salt] is a stretch's of the endless street ([EndlessStreets.randomStreet]), 0 for the
+     * street a theme is born with: what is added is dealt from the theme's seed with it, the cars without it.
      */
     internal fun withEveryCategory(layout: SceneObjectLayout, themeId: String, accentColor: Int, salt: Int = 0): SceneObjectLayout {
         val objects = layout.staticObjects
@@ -332,9 +311,7 @@ object SceneObjectCatalog {
             }
         }
         val places = street.filter { StorefrontStreet.isPlace(it) }
-        val dealtHouses = SilhouetteDeal.dealtAcross(
-            generateSplitStaticCandidates(SceneObjectType.HOUSE, seed + 1, 0.28f..0.48f, 0.62f..0.95f), seed,
-        )
+        val dealtHouses = dealtHousesOf(seed, 0)
         // A random theme whose trees, houses or parasols -- its own, or those it is given -- keep none at the factory
         // amount is given more, beside its own, until one stands: with the switch on, as it ships or turned on, it shows
         // them, never none (decision 97). The trees: another seed's ten where neither its own nor [withTrees]'s stand, or
@@ -359,8 +336,8 @@ object SceneObjectCatalog {
         }
         val ownParasols = street.filter { it.type == SceneObjectType.PARASOL }
         if (ownParasols.isEmpty() || standsNone(ownParasols)) {
-            // Beside its houses; where every one of those would cross a front, beside the built-in streets' house places,
-            // and on a random theme where none of those beside its houses stands, beside those places too.
+            // Beside its houses; where it has none, beside the built-in streets' house places, and on a random theme
+            // where none of those beside its houses stands, beside those places too.
             val beside = clearOf(places, street, parasolsBeside(houses, seed + 4))
             street = street + beside
             if (beside.isEmpty() || standsNone(beside)) {
@@ -375,8 +352,8 @@ object SceneObjectCatalog {
     }
 
     /**
-     * The built-in streets' houses ([withEveryCategory]'s) from the [k]th seed after a street's own, dealt by its [seed]:
-     * where none of the first ten a random street is given would stand at the factory amount, the next ten.
+     * The built-in streets' houses ([withEveryCategory]'s) from a street's own seed ([k] 0) or the [k]th after it, dealt by
+     * its [seed]: where none of the first ten a random street is given would stand at the factory amount, the next ten.
      */
     private fun dealtHousesOf(seed: Int, k: Int): List<StaticSceneObject> = SilhouetteDeal.dealtAcross(
         generateSplitStaticCandidates(SceneObjectType.HOUSE, seed + 1 + k * GIVEN_SEED_STEP, 0.28f..0.48f, 0.62f..0.95f), seed,
@@ -423,7 +400,7 @@ object SceneObjectCatalog {
 
     /** A stand-in for a born car in [streetDrawnBefore]: only how many there are is read. */
     private val BORN_CAR = CarObject(
-        laneYFraction = CAR_LANE_NEAR_Y_FRACTION, speedFraction = SceneSpace.CAR_SPEED_NEAR,
+        laneYFraction = SceneSpace.ROAD_LANE_NEAR_Y_FRACTION, speedFraction = SceneSpace.CAR_SPEED_NEAR,
         startDelaySeconds = CAR_LOOP_ENTRY_PROGRESS, color = 0, reverse = false, type = CarType.PLAIN,
     )
 
@@ -433,7 +410,7 @@ object SceneObjectCatalog {
     /**
      * Of [candidates], in their order, those that can stand on [street] beside the ones kept before them: none standing in
      * front of one of [places] that takes its front past [SHOP_MAX_OCCLUSION] covered by everything nearer, or crosses it
-     * with a trunk or a pole -- the built-in streets' plan keeps neither ([separateShopFrontages]).
+     * with a trunk -- the built-in streets' plan keeps neither ([separateShopFrontages]).
      */
     private fun clearOf(places: List<StaticSceneObject>, street: List<StaticSceneObject>, candidates: List<StaticSceneObject>): List<StaticSceneObject> {
         val kept = ArrayList<StaticSceneObject>()
@@ -458,7 +435,7 @@ object SceneObjectCatalog {
      * theme's colours, thinned by the Trees page's *Density* as every street's. **No trunk across a door**: a tree standing in front of a
      * place among the houses whose trunk would cross its front is left out, as the built-in streets' plan keeps it so.
      * A street that has trees or palms is left as it is, but for a [random] theme whose own keep none at the factory
-     * amount, which is given the ten as well, beside its own. [salt] is a random theme's month's ([SceneDay.monthSalt]).
+     * amount, which is given the ten as well, beside its own. [salt] is a stretch's of the endless street, 0 for the street a theme is born with.
      */
     internal fun withTrees(layout: SceneObjectLayout, themeId: String, random: Boolean = false, salt: Int = 0): SceneObjectLayout {
         val own = layout.staticObjects.filter { it.type == SceneObjectType.TREE || it.type == SceneObjectType.PALM_TREE }
@@ -512,7 +489,7 @@ object SceneObjectCatalog {
         }
     }
 
-    /** The depth of candidate [i] of [n] in [depthRange]: [generateStaticCandidates]'s, and [isSeasonalDecorationCandidate]'s. */
+    /** The depth of candidate [i] of [n] in [depthRange]: [generateStaticCandidates]'s, [isSeasonalDecorationCandidate]'s and [GENERATED_SCHOOL_DEPTH]'s. */
     private fun candidateDepth(i: Int, n: Int, depthRange: ClosedFloatingPointRange<Float>): Float =
         depthRange.start + (i / (n - 1).toFloat().coerceAtLeast(1f)) * (depthRange.endInclusive - depthRange.start)
 
@@ -526,8 +503,9 @@ object SceneObjectCatalog {
     }
 
     /**
-     * One parasol per house, [PARASOL_SIDE_OFFSET] to its side, sides alternating by index so a street does not lean
-     * one way; only the size roll is the parasol's own.
+     * One parasol per house, [PARASOL_SIDE_OFFSET] to its side, the side alternating by index (even indices to the right);
+     * only the size roll is the parasol's own. The street's parasols are not drawn (decision 137): they stay in the
+     * layouts and in the saved themes.
      */
     private fun parasolsBeside(houses: List<StaticSceneObject>, seed: Int): List<StaticSceneObject> {
         val rnd = Random(seed)
@@ -571,14 +549,15 @@ object SceneObjectCatalog {
     /** The car candidates: five a lane, uniformly spaced around the loop, the lane by the candidate's index so every
      * theme offers both. **A car's lane decides its direction** (the near lane runs right), so no two cars meet
      * head-on in one lane; whether both lanes are populated is the density's ([CarSelection]: just above 0 one car, at 0 none).
-     * The type is dealt per index from [CAR_TYPE_DEAL], so a candidate always renders the same type. */
+     * The type is dealt per index from [CAR_TYPE_DEAL]: it is what the theme stores ([CarObject.type]); what drives in a
+     * slot is the deck's card ([VehicleDeck], decision 123). */
     internal fun generateCarCandidates(seed: Int, accentColor: Int): List<CarObject> {
         val types = capSpecialsToOnePerType(dealtCarTypes(seed, CANDIDATES_PER_CATEGORY))
         return (0 until CANDIDATES_PER_CATEGORY).map { i ->
             val nearLane = i % 2 == 0
             val slot = i / 2 // position of this car within its own lane's queue
             CarObject(
-                laneYFraction = if (nearLane) CAR_LANE_NEAR_Y_FRACTION else CAR_LANE_FAR_Y_FRACTION,
+                laneYFraction = if (nearLane) SceneSpace.ROAD_LANE_NEAR_Y_FRACTION else SceneSpace.ROAD_LANE_FAR_Y_FRACTION,
                 // One speed per lane, so nothing in a queue drives through the car ahead; the far
                 // lane's is derived from its depth.
                 speedFraction = if (nearLane) SceneSpace.CAR_SPEED_NEAR else SceneSpace.CAR_SPEED_FAR,
@@ -593,12 +572,13 @@ object SceneObjectCatalog {
     }
 
     /**
-     * At most one vehicle of each special type in a candidate set: two fire engines on one road read as a defect.
-     * [CAR_TYPE_DEAL] holds one of each, so on a built-in theme this is a tested guarantee with nothing to do;
-     * `RandomSceneGenerator` rolls its types independently and calls it, and a saved custom theme is capped on load
-     * (`CustomThemeData`'s `migrateDuplicateSpecialVehicles`). Capping the *set* at generation is stronger than capping
-     * the screen and needs no per-frame state. A surplus special becomes [CarType.PLAIN] and keeps its slot, lane, speed
-     * and colour; the first occurrence is kept.
+     * At most one of each special type among the types a candidate set stores ([CarObject.type]): the first of each is
+     * kept, and a surplus special becomes [CarType.PLAIN] and keeps its slot, lane, speed and colour. [CAR_TYPE_DEAL]
+     * holds one police car, one taxi and one fire engine, so on a built-in theme this changes nothing;
+     * `RandomSceneGenerator` rolls its types one by one and calls it, and a payload older than schema 4 is capped once
+     * when it is read (`CustomThemeData`'s `migrateDuplicateSpecialVehicles`). The road shows at most one of each special
+     * type whatever the types stored: what drives in a slot is the deck's card ([VehicleDeck], decision 123), held by one
+     * slot at a time. The stored types pick the plain cars that lend the parked cars their colours.
      */
     internal fun capSpecialsToOnePerType(rolled: List<CarType>): List<CarType> {
         val seen = HashSet<CarType>()
@@ -612,10 +592,10 @@ object SceneObjectCatalog {
     }
 
     /**
-     * The ten types one theme's road carries, dealt across its ten slots: **the declared weights, dealt exactly
-     * rather than rolled**. A 70/10/10/10 roll per candidate is a hand of ten that leaves some themes without two of
-     * the types; seven plain and one of each special is 70/10/10/10 on ten slots ([SeededBalance.drawCount]'s
-     * argument, where the fraction comes out whole), so every theme shows all four.
+     * The ten types [generateCarCandidates] stores ([CarObject.type]), dealt across its ten slots: **the declared
+     * weights, dealt exactly rather than rolled**, seven plain and one police car, one taxi and one fire engine, which is
+     * 70/10/10/10 on ten slots ([SeededBalance.drawCount]'s argument, where the fraction comes out whole). What drives in
+     * a slot is the deck's card ([VehicleDeck], decision 123), whatever the types stored.
      */
     private val CAR_TYPE_DEAL: List<CarType> = listOf(
         CarType.PLAIN, CarType.PLAIN, CarType.PLAIN, CarType.PLAIN,
@@ -643,30 +623,22 @@ object SceneObjectCatalog {
     /** Where the type multiset starts, so a shorter inventory still varies by theme. */
     private const val CH_CAR_TYPE_ROTATION = 53
 
-    /** The 5-category candidate set of a built-in street; [treeType] plants palms on Beach and Desert under the same
+    /** The 5-category candidate set of a built-in street, [street] its row of [shopPlan]; Beach and Desert plant palms under the same
      * "Trees" settings ([SceneCustomization]'s `configFor`). The depth ranges use the **whole** 0..1 band, the road
      * standing below it by construction ([SceneSpace]):
      * - SKYSCRAPER: 0.0-0.80, towers below [SceneSpace.BUILDING_TOWER_MAX_DEPTH] and shop fronts above it;
      * - HOUSE: 0.28-0.48 and 0.62-0.95 ([generateSplitStaticCandidates]), each PARASOL at its house's depth;
-     * - treeType: 0.18-1.0, past both house bands, so trees interleave with houses at every depth.
+     * - TREE or PALM_TREE: 0.18-1.0, past both house bands, so trees interleave with houses at every depth.
      */
-    private fun uniformCandidates(
-        themeId: String,
-        accentColor: Int,
-        treeType: SceneObjectType = SceneObjectType.TREE,
-        street: Int = 0,
-    ): SceneObjectLayout {
-        val staticObjects = shopPlan(street)[themeId] ?: separateShopFrontages(streetBeforeShops(themeId, treeType, SceneDay.planSalt(street)))
-        val cars = generateCarCandidates(themeId.hashCode() + 6, accentColor)
-        return SceneObjectLayout(staticObjects = staticObjects, cars = cars)
-    }
+    private fun uniformCandidates(themeId: String, street: List<StaticSceneObject>, accentColor: Int): SceneObjectLayout =
+        SceneObjectLayout(staticObjects = street, cars = generateCarCandidates(themeId.hashCode() + 6, accentColor))
 
     /**
      * Every static object of a generated street, the shops still at their generated slots. Silhouettes are dealt
      * here, where the seed and the slot index are both in hand ([SilhouetteDeal]); the buildings' in
      * [buildingCandidates], after it settles which is a tower and which a place, since the catalogue follows from
-     * that. The plan moves only `tileFractionX`, so it cannot disturb a deal. [salt] is the salt of which of the
-     * theme's [SceneDay.STREETS] ([SceneDay.planSalt]), `xor`ed into the id's hash: 0 for street 0.
+     * that. The plan moves only `tileFractionX`, so it cannot disturb a deal. [salt], `xor`ed into the id's hash, is 0 for
+     * street 0 and a stretch's own salt on the endless street ([EndlessStreets.builtInStreet]).
      */
     internal fun streetBeforeShops(themeId: String, treeType: SceneObjectType, salt: Int = 0): List<StaticSceneObject> {
         val seed = themeId.hashCode() xor salt
@@ -684,10 +656,10 @@ object SceneObjectCatalog {
     //
     // A frontage nobody can see is artwork nobody gets, and slot arithmetic per category keeps nothing nearer off a
     // shop: this pass does, at layout time, by moving the *shop* sideways (never its depth, which is what makes it a
-    // shop). It measures the union of everything nearer over the ENTIRE front, crowns, trunks, poles and canopies, and
+    // shop). It measures the union of everything nearer over the ENTIRE front, buildings, crowns and trunks, and
     // no vertical member may cross the front: a single occluder's share, or the lower half alone, passes a trunk
     // planted over a door. Twin storefronts are not a matter of spacing (an object is on screen for more than half
-    // the tile's scroll): which building stands in a place is the street's ([StorefrontStreet]).
+    // the tile's scroll): which building stands in a place is the dice's ([BuildingDice]).
 
     /** The reference viewport the occlusion geometry is evaluated at, 1080x2340. The overlap
      * *fractions* barely move with aspect ratio, but they are not exactly invariant, so the
@@ -713,7 +685,7 @@ object SceneObjectCatalog {
      * and crown it has there: the same skyline less two towers.
      *
      * A place's own silhouette, dealt over the five from its row's catalogue ([SilhouetteDeal.catalogueFor]), is what
-     * a saved copy keeps; the built-in street takes its six buildings' identity from [StorefrontStreet.identities].
+     * a saved copy keeps; the built-in street takes its seven buildings' identity from [StorefrontStreet.identities].
      */
     private fun buildingCandidates(seed: Int): List<StaticSceneObject> {
         val generated = generateStaticCandidates(SceneObjectType.SKYSCRAPER, seed + 2, 0.0f..0.80f)
@@ -777,17 +749,20 @@ object SceneObjectCatalog {
         SceneSpace.SceneVariant.HOUSE_SMALL -> 58.7f
         SceneSpace.SceneVariant.HOUSE_LARGE -> 77.1f
         SceneSpace.SceneVariant.TOWER -> 35.9f
-        // **A place is as wide as the widest of the six that may stand in it** ([StorefrontStreet]), at the
-        // place's metre; [frontRects] keeps the six apart where the covered share is measured.
+        // **A place is as wide as the widest of the six it is planned with** ([Storefront.PLANNED]; the hospital is
+        // no wider), at the place's metre; [frontRects] keeps the six apart where the covered share is measured.
         SceneSpace.SceneVariant.RESTAURANT, SceneSpace.SceneVariant.SCHOOL, SceneSpace.SceneVariant.BAR ->
             Storefront.PLANNED.maxOf { it.halfWidthUnits } * placeMetre(variant)
-        // `tree_canopy`'s ink, blitted at -50, spans x -50..51: the wider side governs a symmetric reach.
+        // The plan's single crown ([PLANNED_TREE_CROWN]) spans x -50..51: the wider side governs a symmetric reach.
         SceneSpace.SceneVariant.TREE -> 51f
         // The palm leans: `CROWN_HALF_WIDTH` (28) is its crown's half-width about the crown's own centre, 7 units
         // right of the foot, and the lean side's ink reaches 34 units right of it (SpriteOccluderTable.PALM_CROWN).
-        // A palm the step-aside parked to a shop's LEFT would overhang the front by up to 6 units less the 4 px
-        // margin; the step-aside runs on no built-in layout and no saved theme reaches it, so model the lean here
-        // before a layout makes it run.
+        // A palm the step-aside parks to a shop's LEFT can overhang the front by up to 6 units less the 4 px margin.
+        // The step-aside can run on any stretch of the endless street ([EndlessStreets.freed]) and on a street of no
+        // built-in given places ([withEveryCategory]); there each front is measured again with the palm's leaning crown
+        // ([occluderBoxes]): a stretch [EndlessStreets.worstFront] finds over the limit is made again, up to
+        // [EndlessStreets.FRONT_TRIES] times, and [withEveryCategory] leaves out a place left over it (the clearest stays
+        // where none is clear). The model stays as it is: changing it would move the stretches.
         SceneSpace.SceneVariant.PALM_TREE -> PalmSpriteLayout.CROWN_HALF_WIDTH
         else -> 0f
     }
@@ -817,17 +792,19 @@ object SceneObjectCatalog {
 
     /**
      * Moves every shop to the nearest position where its front is neither covered past [SHOP_MAX_OCCLUSION] by the
-     * union of every nearer box ([occluderBoxes]) nor crossed by a trunk or pole, which splits the door however
+     * union of every nearer box ([occluderBoxes]) nor crossed by a trunk, which splits the door however
      * little area it costs. Extents come from [SceneObjectRenderer.effectiveScaleFor], as the renderer's do.
      *  - **Nearest shop first**: a shop settles against what is nearer, so the deeper ones route around it.
      *  - **Positions are scanned, not nudged**: probes step out from the shop's slot a hundredth of the tile at a
      *    time, alternating sides, and the first uncrossed one under [SHOP_TARGET_OCCLUSION] wins (nudging away from
      *    the worst occluder oscillates between two houses); failing that, the nearest under the ceiling.
      *  - **Trees step aside as a last resort**: the shop parks at its least-covered probe and every tree touching
-     *    its front moves clear. Houses never move, and parasols belong to their houses, so the probes route around
-     *    their poles. Up to five sweeps, until one moves nothing.
+     *    its front moves clear. Houses never move, so the probes route around them; a parasol puts nothing in front of
+     *    a shop ([occluderBoxes]). Up to five sweeps, until one moves nothing.
+     * What stands in front of a shop does not move while its probes are scanned, so its boxes and trunks are measured once
+     * a shop ([nearerBoxes], [nearerMembers]), not once a probe.
      */
-    private fun separateShopFrontages(objects: List<StaticSceneObject>): List<StaticSceneObject> {
+    internal fun separateShopFrontages(objects: List<StaticSceneObject>): List<StaticSceneObject> {
         val out = objects.toMutableList()
         val byDepthNearestFirst = out.indices.sortedByDescending { out[it].depthFraction }
         repeat(5) {
@@ -835,7 +812,9 @@ object SceneObjectCatalog {
             for (i in byDepthNearestFirst) {
                 val shop = out[i]
                 if (!isShop(shop)) continue
-                if (frontCoverage(out, shop) <= SHOP_MAX_OCCLUSION && !frontCrossed(out, shop)) continue
+                val boxes = nearerBoxes(out, shop)
+                val members = nearerMembers(out, shop)
+                if (coverageBy(boxes, shop) <= SHOP_MAX_OCCLUSION && !crossedBy(members, shop)) continue
                 var best = shop.tileFractionX
                 var bestCoverage = Float.MAX_VALUE
                 var found = false
@@ -845,8 +824,8 @@ object SceneObjectCatalog {
                         val candidate = shop.copy(
                             tileFractionX = (shop.tileFractionX + sign * step * 0.01f).mod(1f),
                         )
-                        if (frontCrossed(out, candidate)) continue
-                        val covered = frontCoverage(out, candidate)
+                        if (crossedBy(members, candidate)) continue
+                        val covered = coverageBy(boxes, candidate)
                         if (covered <= SHOP_TARGET_OCCLUSION) {
                             out[i] = candidate
                             found = true
@@ -916,15 +895,10 @@ object SceneObjectCatalog {
     // and would hold the main thread for hundreds of milliseconds. [ShopPlanTable] holds its answer; `ShopPlanTableTest`
     // runs [planStreets] on the JVM, fails unless the table is its output to the bit, and writes the table it should be.
 
-    /** Every built-in street number [street] with the plan applied ([ShopPlans]), made once a street: theme id to its static objects. */
-    private val shopPlans = arrayOfNulls<Map<String, List<StaticSceneObject>>>(SceneDay.STREETS)
-
-    private fun shopPlan(street: Int): Map<String, List<StaticSceneObject>> =
-        shopPlans[street] ?: synchronized(shopPlans) {
-            shopPlans[street] ?: BUILT_IN_STREETS.associate { (id, tree) ->
-                id to streetPlanned(streetBeforeShops(id, tree, SceneDay.planSalt(street)), ShopPlans.planFor(id, street))
-            }.also { shopPlans[street] = it }
-        }
+    /** Every built-in street 0 with the plan applied ([ShopPlanTable]), made once: theme id to its static objects. */
+    private val shopPlan: Map<String, List<StaticSceneObject>> by lazy {
+        BUILT_IN_STREETS.associate { (id, tree) -> id to streetPlanned(streetBeforeShops(id, tree), ShopPlanTable.planFor(id)) }
+    }
 
     /**
      * What the plan does to one built-in street: where its places stand, deepest first ([placeX]), and where each tree
@@ -951,16 +925,13 @@ object SceneObjectCatalog {
         }
     }
 
-    /** The streets [planStreets] would give, applied: what the app draws from the table. For `ShopPlanTableTest`. */
-    internal fun plannedStreets(salt: Int = 0): Map<String, List<StaticSceneObject>> {
-        val plans = planStreets(salt)
-        return BUILT_IN_STREETS.associate { (id, tree) -> id to streetPlanned(streetBeforeShops(id, tree, salt), plans[id]) }
-    }
-
-    /** Built-in [themeId]'s street 0 laid out by [plan] in place of today's table: the street an earlier plan laid out. For the tests. */
+    /**
+     * Built-in [themeId]'s street 0 laid out by [plan] in place of [ShopPlanTable]'s row: the planner's answer, or a plan
+     * a test resource keeps. For the tests.
+     */
     internal fun streetLaidOutBy(themeId: String, plan: StreetPlan): List<StaticSceneObject>? {
         val tree = BUILT_IN_STREETS.firstOrNull { it.first == themeId }?.second ?: return null
-        return streetPlanned(streetBeforeShops(themeId, tree, SceneDay.planSalt(0)), plan)
+        return streetPlanned(streetBeforeShops(themeId, tree), plan)
     }
 
     /** The indices of [objects]' places, deepest first: the order the plan places them in. */
@@ -1060,14 +1031,7 @@ object SceneObjectCatalog {
         val family = NeighbourhoodTable.FAMILIES.getValue(v)
         val deal = NeighbourhoodComposer.Deal()
         NeighbourhoodComposer.deal(family, o, deal)
-        var top = 0f
-        for (i in 0 until deal.size) {
-            val placed = deal[i]
-            for (part in placed.piece.parts) {
-                if (part.res == 0 || part.role == PartRole.SNOW || part.role == PartRole.LAMP || part.role == PartRole.OCCUPANTS) continue
-                top = maxOf(top, -(placed.baseY + part.y))
-            }
-        }
+        val top = drawnTopUnits(deal)
         val s = SceneObjectRenderer.effectiveScaleFor(o, REF_SCREEN_H)
         val g = REF_SCREEN_H * SceneSpace.groundYFraction(o.depthFraction)
         val x = o.tileFractionX * REF_SCREEN_W * 2f
@@ -1076,10 +1040,28 @@ object SceneObjectCatalog {
     }
 
     /**
-     * Whether place [place], standing at [x], keeps both rules for all six of its fronts in each of [species] ([speciesOf]
-     * the street, each object where the plan has it, [absent] left out): no trunk or pole across it, at most [limit]
-     * covered by everything nearer, each object measured by [boxesOf] (the plan's measure unless the caller hands the
-     * saved streets'). [limit] is [PLAN_MAX_OCCLUSION] unless the caller asks for the rule itself.
+     * How tall the building [deal] holds draws above its foot, in its family's units: the top of its highest part, snow,
+     * lamps and the people at its windows left out. [savedOccluderBoxes], [houseShapeMasks] and [allowedCovers] measure a
+     * house by it.
+     */
+    private fun drawnTopUnits(deal: NeighbourhoodComposer.Deal): Float {
+        var top = 0f
+        for (i in 0 until deal.size) {
+            val placed = deal[i]
+            for (part in placed.piece.parts) {
+                if (part.res == 0 || part.role == PartRole.SNOW || part.role == PartRole.LAMP || part.role == PartRole.OCCUPANTS) continue
+                top = maxOf(top, -(placed.baseY + part.y))
+            }
+        }
+        return top
+    }
+
+    /**
+     * Whether place [place], standing at [x], keeps both rules for every front of the six buildings it is planned with
+     * ([frontRects], two each) in each of [species] ([speciesOf] the street, each object where the plan has it, [absent]
+     * left out): no trunk across it, at most [limit] covered by everything nearer, each object measured by [boxesOf] (the
+     * plan's measure unless the caller hands the saved streets'). [limit] is [PLAN_MAX_OCCLUSION] unless the caller asks for
+     * the rule itself.
      */
     private fun placeClear(
         species: List<List<StaticSceneObject>>,
@@ -1154,7 +1136,7 @@ object SceneObjectCatalog {
         return Spot(k, blockers.toIntArray(), ceiling)
     }
 
-    /** One grid step a place may take: the trees and parasols it moves, and whether it is left in the ceiling tier. */
+    /** One grid step a place may take: the trees it moves, and whether it is left in the ceiling tier. */
     private class Spot(val k: Int, val moves: IntArray, val ceiling: Boolean)
 
     /** Every way place [place] can stand at each grid step: with the fewest moves, and moved down to the target tier. */
@@ -1170,10 +1152,10 @@ object SceneObjectCatalog {
 
     /**
      * The plan itself, computed from scratch (see the section's comment): for each built-in street where its places
-     * stand and which trees and parasols move where, or null for a street it could not place, whose places
+     * stand and which trees move where, or null for a street it could not place, whose places
      * [separateShopFrontages] then parks. Not called by the app, which reads its output from [ShopPlanTable].
      */
-    internal fun planStreets(salt: Int = 0): Map<String, StreetPlan?> {
+    internal fun planStreets(): Map<String, StreetPlan?> {
         class Street(
             val id: String,
             val tree: SceneObjectType,
@@ -1184,7 +1166,7 @@ object SceneObjectCatalog {
             val shortlist: List<Solution>,
         )
         val streets = BUILT_IN_STREETS.map { (id, tree) ->
-            val objects = streetBeforeShops(id, tree, salt)
+            val objects = streetBeforeShops(id, tree)
             val places = shopIndicesDeepestFirst(objects)
             val species = speciesOf(objects, tree)
             val spots = places.map { placeSpots(species, it) }
@@ -1354,8 +1336,8 @@ object SceneObjectCatalog {
     /**
      * Whether a screen can show all of a street's places at once (grid steps [k], half-widths [half]): whether some
      * gap between two neighbours, with their widest halves beside it, leaves the rest within half the tile on the
-     * [TALLEST_SCREEN]. The street never puts the same building twice in four places in a row ([StorefrontStreet]),
-     * so a screen must never show five.
+     * [TALLEST_SCREEN]. Four buildings on a screen can always differ, seven being dealt ([BuildingDice]); the plan
+     * keeps a screen from showing five.
      */
     internal fun fiveOnAScreen(k: IntArray, half: FloatArray): Boolean {
         val stretch = TALLEST_SCREEN / (REF_SCREEN_H / REF_SCREEN_W)
@@ -1461,7 +1443,7 @@ object SceneObjectCatalog {
 
     // ---- The places of a saved street ---------------------------------------------------------------------------
     //
-    // A saved theme, a theme file and a backup keep the street as it was saved, places included; any of the six
+    // A saved theme, a theme file and a backup keep the street as it was saved, places included; any of the seven
     // buildings stands in any place, and a place stored for a narrower building can have a trunk across a wider one's
     // front (`StorefrontFrontVisibilityTest`). That place moves, only as far as it must, and nothing else of the theme
     // changes ([SceneObjectLayout.placesAsSaved]).
@@ -1518,13 +1500,13 @@ object SceneObjectCatalog {
 
     /**
      * The depth every generated layout stands its school at (candidate 7 of ten, 0.6222), derived from the
-     * generator's arithmetic as [singleShopPerVariant] chooses it, so a school added by [missingSchoolFor] has a
-     * generated school's size and row.
+     * generator's arithmetic ([candidateDepth] over [buildingCandidates]' band) as [singleShopPerVariant] chooses it, so
+     * a school added by [missingSchoolFor] has a generated school's size and row.
      */
     internal val GENERATED_SCHOOL_DEPTH: Float = run {
         val n = CANDIDATES_PER_CATEGORY
         val inThird = (0 until n)
-            .map { i -> 0.0f + (i / (n - 1).toFloat().coerceAtLeast(1f)) * (0.80f - 0.0f) }
+            .map { i -> candidateDepth(i, n, 0.0f..0.80f) }
             .filter { it >= SceneSpace.RESTAURANT_MAX_DEPTH && it < SceneSpace.SCHOOL_MAX_DEPTH }
             .sorted()
         inThird[inThird.size / 2]
@@ -1534,7 +1516,7 @@ object SceneObjectCatalog {
      * The school a saved layout lacks, or null when it needs none: when the layout has a building in the school's third
      * already, or no shop at all (a lone school would be the only commercial building of a scene that had none).
      *
-     * A saved theme holds the objects that were **standing** (`snapshotEntry`), so a street saved with a shop band of
+     * A layout saved with only the objects that were **standing** (a save from before decision 102) and a shop band of
      * two halves has a restaurant at 0.4444, a bar at 0.7111 and nothing in the school's third; every tower it holds is
      * one the user sees, and promoting one would take it off their skyline. So **one** school is added, and nothing
      * saved moves, changes colour or changes drawing. It stands at [GENERATED_SCHOOL_DEPTH], silhouette 0 (the
@@ -1631,23 +1613,13 @@ object SceneObjectCatalog {
     }
 
     /**
-     * The fronts [shop] can show: for a place, two per building that may stand in it, its own width at the place's
-     * metre and as tall as its family declares and as it draws ([Storefront.inkTallUnits]), so a front covered for any
-     * building or over its ink is measured covered; anything else its one [frontRect].
+     * The fronts [shop] can show: for a place, those of the six buildings it is planned with ([buildingFronts] of
+     * [Storefront.PLANNED], which says why the hospital is not one of them), so a front covered for any of them or over
+     * its ink is measured covered; anything else its one [frontRect].
      */
     internal fun frontRects(shop: StaticSceneObject): List<FloatArray> {
         if (!isShop(shop)) return listOf(frontRect(shop))
-        val s = SceneObjectRenderer.effectiveScaleFor(shop, REF_SCREEN_H)
-        val g = REF_SCREEN_H * SceneSpace.groundYFraction(shop.depthFraction)
-        val x = shop.tileFractionX * REF_SCREEN_W * 2f
-        val metre = placeMetre(SceneObjectRenderer.variantFor(shop))
-        return Storefront.PLANNED.flatMap { b ->
-            val half = b.halfWidthUnits * metre * s
-            listOf(
-                floatArrayOf(x - half, g - b.family.unitsTall * metre * s, x + half, g),
-                floatArrayOf(x - half, g - b.inkTallUnits * metre * s, x + half, g),
-            )
-        }
+        return buildingFronts(shop, Storefront.PLANNED)
     }
 
     // ---- The houses' shapes in front of a place (decision 141) ----------------------------------------------------
@@ -1690,12 +1662,7 @@ object SceneObjectCatalog {
             val size = SilhouetteDeal.HOUSES.count { it.variant == v }
             talls[i] = FloatArray(size) { k ->
                 NeighbourhoodComposer.deal(family, o.copy(silhouette = base + k), deal)
-                var top = 0f
-                for (d in 0 until deal.size) for (part in deal[d].piece.parts) {
-                    if (part.res == 0 || part.role == PartRole.SNOW || part.role == PartRole.LAMP || part.role == PartRole.OCCUPANTS) continue
-                    top = maxOf(top, -(deal[d].baseY + part.y))
-                }
-                maxOf(v.spriteUnitsTall, top * v.spriteUnitsTall / family.unitsTall)
+                maxOf(v.spriteUnitsTall, drawnTopUnits(deal) * v.spriteUnitsTall / family.unitsTall)
             }
             cap[i] = talls.getValue(i).max()
         }
@@ -1794,12 +1761,7 @@ object SceneObjectCatalog {
                 for (k in 0 until size) {
                     if (mask and (1 shl k) == 0) continue
                     NeighbourhoodComposer.deal(family, o.copy(silhouette = base + k), deal)
-                    var top = 0f
-                    for (d in 0 until deal.size) for (part in deal[d].piece.parts) {
-                        if (part.res == 0 || part.role == PartRole.SNOW || part.role == PartRole.LAMP || part.role == PartRole.OCCUPANTS) continue
-                        top = maxOf(top, -(deal[d].baseY + part.y))
-                    }
-                    tall = maxOf(tall, v.spriteUnitsTall, top * v.spriteUnitsTall / family.unitsTall)
+                    tall = maxOf(tall, v.spriteUnitsTall, drawnTopUnits(deal) * v.spriteUnitsTall / family.unitsTall)
                 }
                 listOf(houseBox(o, tall))
             }
@@ -1822,13 +1784,19 @@ object SceneObjectCatalog {
         return floatArrayOf(x - halfWidthUnits(v) * s, g - tallUnits * s, x + halfWidthUnits(v) * s, g)
     }
 
-    /** The fronts of the seven buildings in [place], each declared and as drawn ([frontRects] for every one of them). */
-    private fun placeFronts(place: StaticSceneObject): List<FloatArray> {
+    /** The fronts of the seven buildings in [place], each declared and as drawn ([buildingFronts] of [Storefront.ALL]). */
+    private fun placeFronts(place: StaticSceneObject): List<FloatArray> = buildingFronts(place, Storefront.ALL)
+
+    /**
+     * Two fronts for each of [buildings] standing in [place], at the reference viewport: its own width at the place's
+     * metre, as tall as its family declares and as tall as it draws ([Storefront.inkTallUnits]).
+     */
+    private fun buildingFronts(place: StaticSceneObject, buildings: Array<Storefront>): List<FloatArray> {
         val s = SceneObjectRenderer.effectiveScaleFor(place, REF_SCREEN_H)
         val g = REF_SCREEN_H * SceneSpace.groundYFraction(place.depthFraction)
         val x = place.tileFractionX * REF_SCREEN_W * 2f
         val metre = placeMetre(SceneObjectRenderer.variantFor(place))
-        return Storefront.ALL.flatMap { b ->
+        return buildings.flatMap { b ->
             val half = b.halfWidthUnits * metre * s
             listOf(
                 floatArrayOf(x - half, g - b.family.unitsTall * metre * s, x + half, g),
@@ -1855,6 +1823,13 @@ object SceneObjectCatalog {
                 }
             }
         }
+
+    /**
+     * What one object puts in front of a place as it is drawn, for the endless scene's stretches ([EndlessStreets]) and
+     * its near row ([drawnNearExtent]): a leafy tree by its own crown ([drawnTreeBoxes]), anything else by [occluderBoxes].
+     */
+    internal fun drawnOccluderBoxes(o: StaticSceneObject): List<FloatArray> =
+        if (o.type == SceneObjectType.TREE) drawnTreeBoxes(o) else occluderBoxes(o)
 
     /**
      * What a leafy tree puts in front of a place as it is drawn (decision 126): the crown of its kind and that crown's snow
@@ -1910,7 +1885,8 @@ object SceneObjectCatalog {
      * away members of it and moves none: each member is a candidate of the street, kept or not by its own coin.
      *
      * - **What stands there**: every candidate of the street but the towers and the places among the houses -- its houses,
-     *   trees, palms, parasols and seasonal decorations -- once, [NEAR_ROW_SHIFT] along the tile.
+     *   trees, palms, parasols (which the renderer leaves out, decision 137) and seasonal decorations -- once,
+     *   [NEAR_ROW_SHIFT] along the tile.
      * - **The places**: of the street's places among the houses, the two that stand nearest half a tile apart (the one, on
      *   a street with one) ([nearPlaces]), [NEAR_ROW_SHIFT] along the tile, where the dice deals the seven buildings
      *   (`BuildingDice`, never one on the screen in either row); the towers stay behind.
@@ -2003,6 +1979,23 @@ object SceneObjectCatalog {
         return floatArrayOf(boxes.minOf { it[0] - x } * k, boxes.maxOf { it[2] - x } * k)
     }
 
+    /**
+     * [nearExtent] as the row below the road is drawn, for the endless scene's plan of it ([EndlessNearRow]): a leafy tree by
+     * its own crown ([drawnOccluderBoxes]), and the widest of the two species the *Palms* switch can put at a tree's or a
+     * palm's spot. Null for what has none.
+     */
+    internal fun drawnNearExtent(o: StaticSceneObject): FloatArray? {
+        val other = when (o.type) {
+            SceneObjectType.TREE -> o.copy(type = SceneObjectType.PALM_TREE)
+            SceneObjectType.PALM_TREE -> o.copy(type = SceneObjectType.TREE)
+            else -> null
+        }
+        val boxes = drawnOccluderBoxes(o) + (other?.let { drawnOccluderBoxes(it) } ?: emptyList())
+        if (boxes.isEmpty()) return null
+        val x = o.tileFractionX * REF_SCREEN_W * 2f
+        val k = SceneSpace.NEAR_ROW_PLAN_SIZE / SceneSpace.depthScale(o.depthFraction)
+        return floatArrayOf(boxes.minOf { it[0] - x } * k, boxes.maxOf { it[2] - x } * k)
+    }
 
     /** How many pixels of the tile two spans share, each `[x + reach[0], x + reach[1]]`, across the tile's seam too. */
     private fun overlapPx(xa: Float, a: FloatArray, xb: Float, b: FloatArray, tilePx: Float): Float {
@@ -2012,7 +2005,6 @@ object SceneObjectCatalog {
         val right = minOf(a[1], d + b[1])
         return maxOf(0f, right - left)
     }
-
 
     /**
      * What one object puts between the viewer and anything behind it, as (left, top, right, bottom) boxes at the
@@ -2062,10 +2054,10 @@ object SceneObjectCatalog {
      * full column -- every convex filled silhouette -- is left unchanged and only a fan, whose rows are never full,
      * narrows. It is also the largest box, the least able to declare a shop visible that is not.
      *
-     * A family is every drawing that may stand in that place (three palm crowns, two oak crowns), the crown being
-     * picked at draw time from the user's flags; the boxes are a LIST, as [frontCoverage] takes an exact union and a
-     * bounding box would hand back air. **Not modelled**: the crown's sway (up to four degrees), and a fir standing in a
-     * leafy tree's place.
+     * A family is every drawing that may stand in that place (the palm's three fans; a leafy tree's crown, the bare
+     * branches and, as drawn, the crown's snow), the crown being picked at draw time from the user's flags; the boxes
+     * are a LIST, as [frontCoverage] takes an exact union and a bounding box would hand back air. **Not modelled**: the
+     * crown's sway (up to four degrees), and a fir standing in a leafy tree's place.
      */
     private fun crownBoxes(
         family: List<SpriteOccluderTable.InkBox>,
@@ -2086,8 +2078,8 @@ object SceneObjectCatalog {
     }
 
     /**
-     * **The plan's single crown** ([ShopPlanTable]), the one the plans before the three kinds were made with,
-     * from (-50,-118) to (51,-52) over the ground (row and column full), and the bare branches, which still stand there.
+     * **The plan's single crown** ([ShopPlanTable]), whatever kind the tree draws: from (-50,-118) to (51,-52) over the
+     * ground (row and column full), and the bare branches.
      * The three kinds of tree drawn (decision 126) hide the shop fronts a little differently: the plan keeps every front
      * clear of both this crown and the one drawn ([planOccluderBoxes]), and a saved street's places are read against this
      * one alone ([savedOccluderBoxes]), so a saved copy of a built-in street loads with its places where it stored them.
@@ -2098,7 +2090,7 @@ object SceneObjectCatalog {
         SpriteOccluderTable.InkBox(-39f, -118f, 43.666667f, -52f, rowMax = 0.487903f, columnMax = 0.797980f),
     )
 
-    /** The trunk or pole alone -- the box whose mere crossing of a front is the defect. */
+    /** A tree's or a palm's trunk alone -- the box whose mere crossing of a front is the defect. */
     internal fun verticalMemberBox(o: StaticSceneObject): FloatArray? {
         val v = SceneObjectRenderer.variantFor(o)
         val s = SceneObjectRenderer.effectiveScaleFor(o, REF_SCREEN_H)
@@ -2116,24 +2108,37 @@ object SceneObjectCatalog {
 
     /** The nearest wrapped copy of [box] relative to a front centred at [cx]. */
     internal fun wrapBoxToward(box: FloatArray, cx: Float): FloatArray {
+        val shift = wrapShiftToward(box, cx)
+        return floatArrayOf(box[0] + shift, box[1], box[2] + shift, box[3])
+    }
+
+    /** How far [wrapBoxToward] moves [box] along x. */
+    private fun wrapShiftToward(box: FloatArray, cx: Float): Float {
         val tile = REF_SCREEN_W * 2f
         val boxCx = (box[0] + box[2]) / 2f
         val rawDx = (boxCx - cx).mod(tile)
         val dx = if (rawDx > tile / 2f) rawDx - tile else rawDx
-        val shift = (cx + dx) - boxCx
-        return floatArrayOf(box[0] + shift, box[1], box[2] + shift, box[3])
+        return (cx + dx) - boxCx
     }
 
     /** The covered share of the shop's whole front: exact area of the union of every nearer
      * occluding box, clipped to the front. Layout-time only -- never on the draw path. */
-    private fun frontCoverage(objects: List<StaticSceneObject>, shop: StaticSceneObject): Float {
+    private fun frontCoverage(objects: List<StaticSceneObject>, shop: StaticSceneObject): Float =
+        coverageBy(nearerBoxes(objects, shop), shop)
+
+    /** The occluding boxes of everything in [objects] nearer than [shop], in their order. */
+    private fun nearerBoxes(objects: List<StaticSceneObject>, shop: StaticSceneObject): List<FloatArray> {
         val boxes = ArrayList<FloatArray>()
         for (o in objects) {
             if (o === shop || o.depthFraction <= shop.depthFraction) continue
             boxes.addAll(occluderBoxes(o))
         }
-        return frontRects(shop).maxOf { f -> coveredShare(f, boxes) }
+        return boxes
     }
+
+    /** [frontCoverage] of [shop] by [boxes], the nearer boxes ([nearerBoxes]) measured once for every probe of a shop. */
+    private fun coverageBy(boxes: List<FloatArray>, shop: StaticSceneObject): Float =
+        frontRects(shop).maxOf { f -> coveredShare(f, boxes) }
 
     /**
      * The covered share of the front [f]: exact area of the union of [boxes] (each its nearest wrapped
@@ -2183,23 +2188,36 @@ object SceneObjectCatalog {
         val cx = (f[0] + f[2]) / 2f
         val clipped = ArrayList<FloatArray>()
         for (box in boxes) {
-            val b = wrapBoxToward(box, cx)
-            val l = maxOf(b[0], f[0])
-            val t = maxOf(b[1], f[1])
-            val r = minOf(b[2], f[2])
-            val bo = minOf(b[3], f[3])
+            // [wrapBoxToward]'s shift, worked out in place: most boxes fall off the front, and none needs a copy to say so.
+            val shift = wrapShiftToward(box, cx)
+            val l = maxOf(box[0] + shift, f[0])
+            val t = maxOf(box[1], f[1])
+            val r = minOf(box[2] + shift, f[2])
+            val bo = minOf(box[3], f[3])
             if (r > l && bo > t) clipped.add(floatArrayOf(l, t, r, bo))
         }
         return clipped
     }
 
-    /** Whether any nearer trunk or pole crosses the shop's front. */
-    private fun frontCrossed(objects: List<StaticSceneObject>, shop: StaticSceneObject): Boolean {
-        val f = frontRect(shop)
-        val cx = (f[0] + f[2]) / 2f
+    /** Whether any nearer trunk crosses the shop's front. */
+    private fun frontCrossed(objects: List<StaticSceneObject>, shop: StaticSceneObject): Boolean =
+        crossedBy(nearerMembers(objects, shop), shop)
+
+    /** The trunks ([verticalMemberBox]) of everything in [objects] nearer than [shop]. */
+    private fun nearerMembers(objects: List<StaticSceneObject>, shop: StaticSceneObject): List<FloatArray> {
+        val members = ArrayList<FloatArray>()
         for (o in objects) {
             if (o === shop || o.depthFraction <= shop.depthFraction) continue
-            val member = verticalMemberBox(o) ?: continue
+            members.add(verticalMemberBox(o) ?: continue)
+        }
+        return members
+    }
+
+    /** Whether any of [members] (each its nearest wrapped copy) crosses [shop]'s front. */
+    private fun crossedBy(members: List<FloatArray>, shop: StaticSceneObject): Boolean {
+        val f = frontRect(shop)
+        val cx = (f[0] + f[2]) / 2f
+        for (member in members) {
             val b = wrapBoxToward(member, cx)
             if (b[2] > f[0] && b[0] < f[2] && b[3] > f[1] && b[1] < f[3]) return true
         }
@@ -2209,6 +2227,8 @@ object SceneObjectCatalog {
     /** Exact area of a union of axis-aligned boxes: x-sweep over edge slabs, y-interval merge
      * per slab. The box counts here are single digits, so O(n^2) is nothing at layout time. */
     private fun unionArea(boxes: List<FloatArray>): Float {
+        // One box, the usual case of a front: the sweep below would give its area, the same two subtractions and product.
+        if (boxes.size == 1) boxes[0].let { return (it[3] - it[1]) * (it[2] - it[0]) }
         val xs = boxes.flatMap { listOf(it[0], it[2]) }.distinct().sorted()
         var area = 0f
         for (k in 0 until xs.size - 1) {
@@ -2320,9 +2340,9 @@ object SceneObjectCatalog {
 
     /** Returns null (rather than an empty layout) for unknown ids, so [layoutFor] can tell the
      * difference between "not a built-in id" and "a built-in id with an intentionally empty scene". */
-    private fun builtinLayoutFor(themeId: String, accentColor: Int, street: Int = 0): SceneObjectLayout? {
-        val treeType = BUILT_IN_STREETS.firstOrNull { it.first == themeId }?.second ?: return null
-        return uniformCandidates(themeId, accentColor, treeType, street)
+    private fun builtinLayoutFor(themeId: String, accentColor: Int): SceneObjectLayout? {
+        val street = shopPlan[themeId] ?: return null
+        return uniformCandidates(themeId, street, accentColor)
     }
 
     /**

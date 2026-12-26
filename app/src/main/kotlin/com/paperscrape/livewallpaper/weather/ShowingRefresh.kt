@@ -25,7 +25,10 @@ class ShowingRefresh {
         private set
 
     /** Whether the last answer was a refusal ([LiveWeatherSchedule.isRefusal]): then a showing does not ask. */
-    var lastRefused = false
+    private var lastRefused = false
+
+    /** Whether the pass [asks] was last called for is a new showing's after a refusal: it asks nothing, and may take an answer kept since. */
+    var shownAfterRefusal = false
         private set
 
     /**
@@ -37,6 +40,7 @@ class ShowingRefresh {
     fun asks(now: Long, showings: Int, intervalMillis: Long): Boolean {
         val newlyShown = showings != showingsSeen
         showingsSeen = showings
+        shownAfterRefusal = newlyShown && lastRefused
         if (newlyShown) {
             quickRetriesMade = 0
             quickRetryAt = NONE
@@ -52,10 +56,11 @@ class ShowingRefresh {
      * count of transient failures after it from [transientFailures] ([LiveWeatherSchedule.nextAttemptDelayMillis]): 0 after
      * anything but a transient failure, one more after one, **but one for a showing's whole burst**: its quick retries' own
      * failures add nothing. A request of a showing that found no network sets the next quick retry, while any are left.
+     * An answer kept, [heldAgeMillis] old, is a success of when it came, so the showing that finds it an hour old asks.
      */
-    fun answered(now: Long, result: WeatherFetchResult?, forShowing: Boolean, transientFailures: Int): Int {
+    fun answered(now: Long, result: WeatherFetchResult?, forShowing: Boolean, transientFailures: Int, heldAgeMillis: Long = 0L): Int {
         lastRefused = LiveWeatherSchedule.isRefusal(result)
-        if (result is WeatherFetchResult.Success) lastSuccessAt = now
+        if (result is WeatherFetchResult.Success) lastSuccessAt = now - heldAgeMillis
         val failures = when {
             !LiveWeatherSchedule.isTransient(result) -> 0
             forShowing && quickRetriesMade > 0 -> transientFailures

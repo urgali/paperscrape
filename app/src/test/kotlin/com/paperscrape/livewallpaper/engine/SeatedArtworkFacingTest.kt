@@ -6,8 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * **The seated artwork looks toward +x of its canvas, which is why the renderer mirrors it** (v5.9B,
- * inventory row I-42).
+ * **The seated artwork looks toward +x of its canvas, which is why the renderer mirrors it.**
  *
  * `SceneObjectRenderer.drawSeatedOccupant` blits every bust with `scale(-scale, scale)` because the
  * artwork is drawn three-quarter with the hair toward -x -- so the face looks toward +x, which in a

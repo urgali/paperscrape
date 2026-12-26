@@ -54,7 +54,7 @@ class LakeContrastTest {
     /**
      * Every water colour the scene can actually paint, for the themes given.
      *
-     * Reconstructed from what `drawSky` and `drawLake` do rather than from the theme table: the
+     * Worked out with the app's own sky ([SkyGradient]) and blend, not from the theme table: the
      * surface under a sprite is the *mirror*, which is the lake colour carried
      * [PaperRenderer.LAKE_MIRROR_SKY_SHARE] toward the weathered sky at the horizon, and the near
      * edge is the lake colour itself. The day/night blend is swept rather than sampled at its ends,
@@ -67,19 +67,19 @@ class LakeContrastTest {
             for (step in 0..20) {
                 val blend = step / 20f
                 for (progress in listOf(0.25f, 0.75f)) {
-                    val skyBottom = skyHorizonColour(c, blend, progress)
-                    val skyTop = blendARGB(c.sky.colorNightHigh, c.sky.colorDayHigh, blend)
-                    val lake = blendARGB(c.lake.colorNight, c.lake.colorDay, blend)
+                    val skyBottom = SkyGradient.bottom(c.sky, blend, progress)
+                    val skyTop = SkyGradient.top(c.sky, blend)
+                    val lake = SceneColour.blendArgb(c.lake.colorNight, c.lake.colorDay, blend)
                     // Where this theme's own shore sits, which is what `updateLakeBandY` computes
                     // and what decides which part of the sky gradient the waterline borders.
-                    val shore = SceneSpace.GROUND_SOLID_TOP_Y_FRACTION - 0.16f * c.lake.height.coerceIn(0f, 1f)
+                    val shore = SceneSpace.GROUND_SOLID_TOP_Y_FRACTION - LakeParasols.LAKE_BAND_MAX_HEIGHT_FRACTION * c.lake.height.coerceIn(0f, 1f)
                     for (storm in listOf(0f, 1f)) {
                         val horizon = StormAtmosphere.dimSky(skyBottom, storm)
-                        val skyAtShore = blendARGB(StormAtmosphere.dimSky(skyTop, storm), horizon, shore)
+                        val skyAtShore = SceneColour.blendArgb(StormAtmosphere.dimSky(skyTop, storm), horizon, shore)
                         val label = "$id blend=%.2f progress=%.2f %s".format(blend, progress, if (storm > 0f) "storm" else "clear")
                         out += Water(
                             label, skyAtShore,
-                            blendARGB(lake, horizon, PaperRenderer.LAKE_MIRROR_SKY_SHARE), lake,
+                            SceneColour.blendArgb(lake, horizon, PaperRenderer.LAKE_MIRROR_SKY_SHARE), lake,
                         )
                     }
                 }
@@ -95,14 +95,6 @@ class LakeContrastTest {
      * the water instead of clear of both.
      */
     private data class Water(val label: String, val sky: Int, val mirror: Int, val near: Int)
-
-    /** `drawSky`'s bottom colour, which is what the water reflects and what the edge borders. */
-    private fun skyHorizonColour(c: SceneCustomization, blend: Float, progress: Float): Int {
-        val twilightWeight = (1f - kotlin.math.abs(blend * 2f - 1f)).coerceIn(0f, 1f)
-        val twilight = if (progress < 0.5f) c.sky.colorSunriseLow else c.sky.colorSunsetLow
-        val nightToTwilight = blendARGB(c.sky.colorNightLow, twilight, blend)
-        return blendARGB(nightToTwilight, c.sky.colorDayLow, (blend - twilightWeight * 0.3f).coerceIn(0f, 1f))
-    }
 
     /**
      * The themes a dolphin can be drawn on.
@@ -159,7 +151,7 @@ class LakeContrastTest {
             assertTrue(
                 "#%06X is %.0f%% of the dolphin and measures dE %.2f from the water at its worst "
                     .format(colour and 0xFFFFFF, share * 100, worstDe) +
-                    "(%s), against a gate of %.2f derived between the %.2f the invisible v4.25 back "
+                    "(%s), against a gate of %.2f derived between the %.2f the invisible #4A6A84 back "
                         .format(where.label, gate, FAILING_BACK_WORST_DE) +
                     "produced and the %.2f the belly produces. Change the tone in the generator and "
                         .format(signal) +
@@ -184,7 +176,7 @@ class LakeContrastTest {
         val water = waters(ThemeCatalog.ALL.map { it.id })
         for (w in water) {
             val edge = waterlineColour(w.sky, w.mirror)
-            val gap = kotlin.math.abs(luma(edge) - luma(w.sky))
+            val gap = kotlin.math.abs(PrecipitationContrast.rec601Luma(edge) - PrecipitationContrast.rec601Luma(w.sky))
             assertTrue(
                 "the waterline is only %.1f of luma clear of the sky at %s, against the %.1f it is "
                     .format(gap, w.label, PaperRenderer.WATERLINE_MIN_LUMA_GAP) + "struck to",
@@ -232,43 +224,17 @@ class LakeContrastTest {
 
     /** `PaperRenderer.drawWaterline`, restated: the narrow property that has to hold. */
     private fun waterlineColour(sky: Int, surface: Int): Int {
-        val skyLuma = luma(sky)
-        val surfaceLuma = luma(surface)
+        val skyLuma = PrecipitationContrast.rec601Luma(sky)
+        val surfaceLuma = PrecipitationContrast.rec601Luma(surface)
         val towardWhite = surfaceLuma >= skyLuma
         val target = if (towardWhite) skyLuma + PaperRenderer.WATERLINE_MIN_LUMA_GAP
         else skyLuma - PaperRenderer.WATERLINE_MIN_LUMA_GAP
         val anchorLuma = if (towardWhite) 255f else 0f
         val t = ((target - surfaceLuma) / (anchorLuma - surfaceLuma)).coerceIn(0f, 1f)
-        return blendARGB(surface, if (towardWhite) 0xFFFFFFFF.toInt() else 0xFF000000.toInt(), t)
+        return SceneColour.blendArgb(surface, if (towardWhite) 0xFFFFFFFF.toInt() else 0xFF000000.toInt(), t)
     }
 
     // ------------------------------------------------------------------ colour arithmetic
-
-    /**
-     * `ColorUtils.blendARGB`, written out.
-     *
-     * Not called: it reaches `android.graphics.Color`, which on the unit-test classpath is the
-     * mockable android.jar and throws "not mocked". Restating a library function's
-     * arithmetic is not the duplication that rule warns about — what must not be restated is this
-     * project's own decisions, and those are all read back out of `PaperRenderer` above.
-     */
-    private fun blendARGB(from: Int, to: Int, ratio: Float): Int {
-        val r = ratio.coerceIn(0f, 1f)
-        val inverse = 1f - r
-        val a = (((from ushr 24) and 0xFF) * inverse + ((to ushr 24) and 0xFF) * r).toInt()
-        val rr = (((from shr 16) and 0xFF) * inverse + ((to shr 16) and 0xFF) * r).toInt()
-        val g = (((from shr 8) and 0xFF) * inverse + ((to shr 8) and 0xFF) * r).toInt()
-        val b = ((from and 0xFF) * inverse + (to and 0xFF) * r).toInt()
-        return (a shl 24) or (rr shl 16) or (g shl 8) or b
-    }
-
-    /** Rec. 601 luma, the weighting `StormAtmosphere.dim` and `drawWaterline` use. */
-    private fun luma(color: Int): Float {
-        val r = (color shr 16) and 0xFF
-        val g = (color shr 8) and 0xFF
-        val b = color and 0xFF
-        return (r * 299 + g * 587 + b * 114) / 1000f
-    }
 
     private fun lab(color: Int): Triple<Float, Float, Float> {
         fun linear(v: Int): Float {
@@ -310,13 +276,9 @@ class LakeContrastTest {
         return out
     }
 
-    /** The largest mass of one colour: the animal's back, which is what has to stand off. */
-    private fun dominantOpaqueColour(name: String): Int =
-        opaquePixels(name).groupingBy { it }.eachCount().maxByOrNull { it.value }!!.key
-
-    /** The pale paper on the same animal: the belly, which is the signal arm of the derivation. */
+    /** The palest paper of the animal [name]: the belly, which is the signal arm of the derivation. */
     private fun lightestOpaqueColour(name: String): Int =
-        papers(name).maxByOrNull { luma(it.first) }!!.first
+        papers(name).maxByOrNull { PrecipitationContrast.rec601Luma(it.first) }!!.first
 
     /** Every flat tone covering at least [PAPER_MINIMUM_SHARE] of the sprite, with its share. */
     private fun papers(name: String): List<Pair<Int, Float>> {

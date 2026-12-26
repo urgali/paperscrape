@@ -69,6 +69,9 @@ class FallingLeafCopyTest {
             listOf(
                 "recordLeafSource(r, leafCopyId(runtimeIndex, copyOf(r.spec.tileFractionX, geom, 0)), x, groundY, effectiveScale)",
                 "recordLeafSource(r, leafCopyId(runtimeIndex, copyOf(r.spec.tileFractionX, geom, tileIndex)), x = copyX, groundY = groundY, scale = effectiveScale)",
+                // The endless scene: each stretch's renderer, its own copy, its runtimes; the near row apart.
+                "recordLeafSource(r, leafCopyId(i, copy), x = x, groundY = groundY, scale = scale)",
+                "recordLeafSource(r, leafCopyId(NEAR_LEAF_RUNTIME_OFFSET + i, copy), x = x, groundY = groundY, scale = scale)",
                 // The near row below the road: its own copy number, its runtimes apart from the street's.
                 "recordLeafSource(r, leafCopyId(NEAR_LEAF_RUNTIME_OFFSET + index, copy), x = copyX, groundY = groundY, scale = scale)",
             ),

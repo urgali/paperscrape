@@ -13,8 +13,7 @@ The rule
 --------
 The **normalised content box** of a sprite is the union of the measured alpha
 bounding boxes of its co-registered group, rounded outward to a multiple of
-`SPRITE_PIXELS_PER_UNIT` for a `SCENE_UNITS` sprite and of 1 px for a
-`CANVAS_PIXELS` one. The sprite is cropped to that box, and its call site's
+`SPRITE_PIXELS_PER_UNIT` whatever its scale convention. The sprite is cropped to that box, and its call site's
 origin is compensated by ``trim / unit``.
 
 Two parts of that need their reason recorded, because both look like details and
@@ -34,8 +33,8 @@ inward would crop artwork.
 draw time -- the walk and carry frames, the window occupants, the car drivers -- so every
 member is blitted through one origin literal. Trimming each member to its own box
 would need one origin per member, which does not exist and would be a per-sprite
-constant patching what one rule decides; the walk frames would jitter horizontally, since `walk2` reaches 9 px
-further left than the others. The union is the box that keeps every member
+constant patching what one rule decides; the walk frames would jitter horizontally, since the mid-stride
+`walk2` reaches further left than the others. The union is the box that keeps every member
 registered against every other while still removing the padding they all share.
 
 Sprites that share an origin *value* are not a group. `tree_canopy_oak` and
@@ -57,6 +56,7 @@ rather than taking it on trust.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
 from .inventory import SPRITE_PIXELS_PER_UNIT, SpriteMeasurement
 
@@ -81,16 +81,19 @@ class Exclusion:
     reason: str
 
 
-#: Sprites reached through a lookup table, so that one origin literal positions
-#: all of them. Membership is a pattern rather than a list on purpose: a walk
-#: frame added to the table later belongs to the same group by construction, and
-#: a list would silently leave it out.
 def _matching(names: set[str], predicate) -> tuple[str, ...]:
+    """The names in ``names`` that ``predicate`` accepts, sorted."""
     return tuple(sorted(n for n in names if predicate(n)))
 
 
 def co_registered_groups(names: set[str]) -> list[Group]:
-    """The lookup-selected groups present in the given sprite set."""
+    """The lookup-selected groups present in the given sprite set.
+
+    A group is the sprites a lookup table chooses among, so that one origin literal
+    positions all of them. Membership is a pattern rather than a list on purpose: a
+    walk frame added to the table later belongs to the same group by construction,
+    and a list would silently leave it out.
+    """
     definitions = (
         (
             "person_walk",
@@ -139,23 +142,6 @@ def co_registered_groups(names: set[str]) -> list[Group]:
             "The people lying on a towel on the lake's shore: each kind's layers, chosen from PeopleLayerTable.SWIM_LIE and "
             "blitted through one origin, PeopleLayerTable.LIE_X and LIE_GROUND_Y, the towel's middle, so a shape's layers stay "
             "registered against each other and every kind lies on its towel alike.",
-        ),
-        (
-            "moon_phase",
-            lambda n: n.startswith("moon_"),
-            "PaperRenderer.drawMoonWithPhase",
-            "The phase sprite is chosen at draw time and blitted through one origin. The four "
-            "phases are the same disc lit differently, so they must be cropped identically or "
-            "the moon would move as it waxes.",
-        ),
-        (
-            "wave_crest",
-            lambda n: n.startswith("wave_crest_"),
-            "PaperRenderer.drawWaveItem",
-            "The crest's body and its foam are two masks of one drawing, blitted back to back at "
-            "one origin and tinted to two different lumas. They cover different parts of that "
-            "canvas -- the body is the whole crest, the foam its lighter top -- so cropping either "
-            "on its own would slide the foam off the crest it lies on.",
         ),
     )
     groups = []
@@ -227,12 +213,18 @@ EXCLUSIONS: tuple[Exclusion, ...] = (
         )
     ),
     Exclusion(
+        "moon_jack_o_lantern_light",
+        "The light inside the Halloween moon's face: moon/build_jack_moon.py trims it to its content with a guard "
+        "pixel on every side, rounded up to the 3-px grid, and computes the origin it blits at from the moon's centre "
+        "(PaperRenderer.HALLOWEEN_LIGHT_ORIGIN_X/Y, which tests/test_jack_moon.py compares with it), so there is "
+        "nothing to crop here and the generator owns its canvas.",
+    ),
+    Exclusion(
         "moon_jack_o_lantern_laugh_light",
         "The light inside the laughing Halloween moon's face: moon/build_jack_moon_laugh.py trims it to its content "
         "with a guard pixel on every side, rounded up to the 3-px grid, and writes the origin it blits at from the moon's "
         "centre (PaperRenderer.HALLOWEEN_LAUGH_LIGHT_ORIGIN_X/Y, which tests/test_jack_moon_laugh.py compares with it), so "
-        "there is nothing to crop here and the generator owns its canvas. It is not one of the moon's phases: it does not "
-        "share their 240-px canvas, nor that of moon_jack_o_lantern_light, the other face's light.",
+        "there is nothing to crop here and the generator owns its canvas.",
     ),
     Exclusion(
         "sun_glow",
@@ -241,7 +233,7 @@ EXCLUSIONS: tuple[Exclusion, ...] = (
     ),
     Exclusion(
         "star_sparkle",
-        "Only the gallery card draws it now, as the fir's and a lit palm's baubles, placed by the centre "
+        "Only the gallery card draws it, as the fir's and a lit palm's baubles, placed by the centre "
         "of its ink on its 60-unit canvas (`ThemePreviewScenes.SPARKLE_INK_X/Y`); the wallpaper's stars "
         "are drawn shapes (decision 120). A crop would move the canvas those two constants are expressed "
         "against."
@@ -256,8 +248,8 @@ EXCLUSIONS: tuple[Exclusion, ...] = (
     ),
     Exclusion(
         "tree_dead_branches",
-        "Halloween's bare crown, blitted at the old crown's origin (`TreeSpriteLayout.DEAD_BRANCHES_X == "
-        "CANOPY_X`) so its limbs meet the trunk where they always did and a redraw has to move both or "
+        "Halloween's bare crown, blitted at the leafy crown's origin (`TreeSpriteLayout.DEAD_BRANCHES_X == "
+        "CANOPY_X`) so its limbs meet the trunk where the crown does and a redraw has to move both or "
         "neither: its 11-unit leading margin *is* that shared origin, and cropping it would turn the "
         "equality into a derived offset.",
     ),
@@ -349,11 +341,11 @@ def unit_for(scale: str) -> int:
     return SPRITE_PIXELS_PER_UNIT if scale == "SCENE_UNITS" else 1
 
 
-def normalised_box(boxes: list[Box], size: tuple[int, int], unit: int) -> Box:
+def normalised_box(boxes: list[Box], size: tuple[int, int]) -> Box:
     """The union of `boxes`, rounded outward to the sprite grid and clamped to the canvas.
 
     The rounding grid is `SPRITE_PIXELS_PER_UNIT` for **every** sprite, not only the
-    `SCENE_UNITS` ones. `unit` still governs the compensation -- a `CANVAS_PIXELS`
+    `SCENE_UNITS` ones. The compensation is another matter -- a `CANVAS_PIXELS`
     sprite's origin is written in pixels, so its trim converts one for one -- but the
     canvas itself has to stay a whole multiple of the grid on both axes whatever
     convention positions it, because `SpriteGeometryTest` requires that of the whole
@@ -453,6 +445,22 @@ class Normalisation:
         return (before - after) * 4 * len(self.members)
 
 
+def referenced_names(kotlin_root: Path) -> set[str]:
+    """Every name written after ``R.drawable.`` in the Kotlin sources under ``kotlin_root``.
+
+    Read from the sources themselves, so a drawable reached only through a lookup table
+    counts as long as the table names it.
+    """
+    names: set[str] = set()
+    for path in kotlin_root.rglob("*.kt"):
+        for chunk in path.read_text(encoding="utf-8").split("R.drawable.")[1:]:
+            end = 0
+            while end < len(chunk) and (chunk[end].isalnum() or chunk[end] == "_"):
+                end += 1
+            names.add(chunk[:end])
+    return names
+
+
 def plan(
     measurements: dict[str, SpriteMeasurement],
     scales: dict[str, str],
@@ -495,7 +503,7 @@ def plan(
                 members=members,
                 unit=unit,
                 size=size,
-                box=normalised_box(boxes, size, unit),
+                box=normalised_box(boxes, size),
                 origin_site=group.origin_site,
             )
         )
@@ -515,7 +523,7 @@ def plan(
                 members=(name,),
                 unit=unit,
                 size=size,
-                box=normalised_box([box], size, unit),
+                box=normalised_box([box], size),
                 origin_site=None,
             )
         )
@@ -532,7 +540,7 @@ def pending(plans: list[Normalisation]) -> list[Normalisation]:
 CANVAS_ANCHORED_RULES = ("SPRITE_CENTRE",)
 
 
-def trailing(item: Normalisation, grid: int = SPRITE_PIXELS_PER_UNIT) -> Normalisation:
+def trailing(item: Normalisation) -> Normalisation:
     """The part of ``item``'s crop that costs nothing at the call site.
 
     The full rule removes padding on all four sides and pays for it with an origin
@@ -550,7 +558,7 @@ def trailing(item: Normalisation, grid: int = SPRITE_PIXELS_PER_UNIT) -> Normali
 
     Two conditions still apply.
 
-    **Rounded outward to ``grid``, for every sprite and not only the `SCENE_UNITS`
+    **Rounded outward to the sprite grid, for every sprite and not only the `SCENE_UNITS`
     ones.** `SpriteGeometryTest` requires every shipped canvas to be a whole
     multiple of `SpriteBlitter.SPRITE_PIXELS_PER_UNIT` on both axes, and it makes
     no exception for the raw-pixel convention. Rounding outward can only leave
@@ -561,6 +569,7 @@ def trailing(item: Normalisation, grid: int = SPRITE_PIXELS_PER_UNIT) -> Normali
     anchor even though no drawn pixel moved. Those sprites are left to the full
     rule -- see `CANVAS_ANCHORED_RULES`.
     """
+    grid = SPRITE_PIXELS_PER_UNIT
     right = -(-item.box[2] // grid) * grid
     bottom = -(-item.box[3] // grid) * grid
     box = (0, 0, min(item.size[0], right), min(item.size[1], bottom))
@@ -577,14 +586,13 @@ def trailing(item: Normalisation, grid: int = SPRITE_PIXELS_PER_UNIT) -> Normali
 def trailing_plan(
     plans: list[Normalisation],
     anchor_rules: dict[str, str],
-    grid: int = SPRITE_PIXELS_PER_UNIT,
 ) -> list[Normalisation]:
     """Every trailing crop worth performing, in the order `plan` produced them."""
     results = []
     for item in plans:
         if any(anchor_rules[n] in CANVAS_ANCHORED_RULES for n in item.members):
             continue
-        candidate = trailing(item, grid)
+        candidate = trailing(item)
         if not candidate.is_noop:
             results.append(candidate)
     return results

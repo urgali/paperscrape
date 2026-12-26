@@ -171,8 +171,8 @@ data class CloudsConfig(
 enum class PrecipitationType { RAIN, SNOW }
 
 /**
- * Falling rain or snow, drawn in front of the whole scene but the falling leaves and the lightning flash
- * ([PaperRenderer.draw]'s order): precipitation reads as right in front of the camera. Rain and snow each keep their
+ * Falling rain or snow, each drop landing on the ground at a depth of its own ([GroundedPrecipitation], decision 138): the
+ * far ones behind the street, the others between its objects, the nearest in front of everything. Rain and snow each keep their
  * own colour pair, so switching [type] does not lose the other's. [thunderstorm] adds lightning
  * ([PaperRenderer.drawLightningFlash]), a flag of its own so switching storms keeps the rain's settings; it means
  * something only with [PrecipitationType.RAIN].
@@ -201,7 +201,7 @@ data class RainbowConfig(
 )
 
 /** A flock of birds crossing the sky, outside the hill/object placement. */
-data class BirdsConfig(    val visible: Boolean,
+data class BirdsConfig(val visible: Boolean,
     val density: Float,
     val nightBirds: Boolean,
     val colors: List<BirdColorWeight>,
@@ -493,7 +493,7 @@ data class SceneCustomization(
      * `WallpaperPrefs`), off where the theme is not known.
      */
     val scarecrows: ObjectVariantConfig = SCARECROWS_OFF,
-    // How wavy the hill silhouette is: part of a theme's look, saved with it (PaperRenderer.buildBaseHillPath).
+    // How wavy the hill silhouette is: part of a theme's look, saved with it (EndlessHills.buildPath).
     val hillsVariation: Float = 1f,
 
     /**
@@ -508,9 +508,9 @@ data class SceneCustomization(
      * (`drawFallingLeaves`) follow [fallColorsEnabled] alone.
      */
     val leafPiles: Float = 0f,
-    // The hills' colour pair, the user's: one layer, one pair (PaperRenderer's hillLayerColor() passes it through). It is
-    // drawn with the winter palette off; with it on the hills are drawn in the snow's pair (GroundSnow.hillsDay/hillsNight)
-    // and this pair stays stored as it was.
+    // The hills' colour pair, the user's: one layer, one pair (PaperRenderer's drawHillLayers blends it by the day).
+    // It is drawn with the winter palette off; with it on the hills are drawn in the snow's pair
+    // (GroundSnow.hillsDay/hillsNight) and this pair stays stored as it was.
     val hillsColorDay: Int = 0xFFF2A65A.toInt(),
     val hillsColorNight: Int = 0xFF2E2A55.toInt(),
     /** Who owns the hills pair. Lives here because the hills colours do, not inside a config. */
@@ -753,7 +753,10 @@ fun keepRoadAsDrawnBefore(carsVisible: Boolean, dayDensity: Float, nightDensity:
  */
 fun SceneCustomization.nightOverDayActive(): Boolean = nightSkyByDayEnabled && halloweenEnabled && moon.visible
 
-/** The three Christmas switches all [on] or all off: what data with the one *Christmas lights* switch reads as. */
+/**
+ * The three Christmas switches all [on] or all off: what data with the one *Christmas lights* switch means, and the
+ * Christmas side turned off ([DecorationExclusion.resolved]).
+ */
 fun SceneCustomization.withChristmasLights(on: Boolean): SceneCustomization =
     copy(christmasBuildingLightsEnabled = on, christmasTreeLightsEnabled = on, christmasFirsEnabled = on)
 
@@ -832,7 +835,11 @@ object DecorationExclusion {
      */
     fun buildingLightsHang(c: SceneCustomization, layout: SceneObjectLayout? = null): Boolean =
         housesStand(c, layout) || placesStand(c, layout) || (layout != null && c.standsAny(layout, setOf(SceneObjectType.SKYSCRAPER))) ||
-            (c.distantHouses.drawsAny && (c.mountainsFront.drawsAny || c.mountainsBack.drawsAny))
+            distantHousesStand(c)
+
+    /** Whether a house stands on the mountains: *Distant houses* on, above 0 %, and a mountain to stand on. */
+    private fun distantHousesStand(c: SceneCustomization): Boolean =
+        c.distantHouses.drawsAny && (c.mountainsFront.drawsAny || c.mountainsBack.drawsAny)
 
     /** Whether the Halloween decorations' switch can be turned on in [c]: not while a Christmas one is on. */
     fun halloweenAllowed(c: SceneCustomization, layout: SceneObjectLayout? = null): Boolean = !christmasOn(c, layout)
@@ -863,7 +870,7 @@ object DecorationExclusion {
             halloweenDrawn(themeDefaults, layout) && !christmasDrawn(themeDefaults, layout)
         }
         return if (keepHalloween) {
-            c.copy(christmasBuildingLightsEnabled = false, christmasTreeLightsEnabled = false, christmasFirsEnabled = false)
+            c.withChristmasLights(false)
         } else {
             c.copy(halloweenDecorationsEnabled = false)
         }
@@ -875,8 +882,7 @@ object DecorationExclusion {
      * own species, so no fir among palms.
      */
     private fun christmasDrawn(c: SceneCustomization, layout: SceneObjectLayout?): Boolean =
-        ((housesStand(c, layout) || c.buildings.visible || c.placesVisible ||
-            (c.distantHouses.drawsAny && (c.mountainsFront.drawsAny || c.mountainsBack.drawsAny))) && c.christmasBuildingLightsEnabled) ||
+        ((housesStand(c, layout) || c.buildings.visible || c.placesVisible || distantHousesStand(c)) && c.christmasBuildingLightsEnabled) ||
             (treesStand(c, layout) && (c.christmasTreeLightsEnabled || (c.christmasFirsEnabled && firsCanStand(c, layout))))
 
     /** [halloweenOn] with *Show Shops* on carrying the decorations on any street, as on the gallery card. */
@@ -925,6 +931,246 @@ fun sunCloudHeightFraction(stored: Float): Float =
         (SUN_CLOUD_HEIGHT_MAX - SUN_CLOUD_HEIGHT_MIN))
 
 /**
+ * The least and the most of every 0-100% control of a theme's scene -- the amounts, *Intensity*, *Opacity*, *Variation*,
+ * the piles and the birds' colour weights: the sliders offer them, and every read of a stored or imported value keeps it
+ * within them ([keptWithinItsControls], extends decision 162).
+ */
+const val AMOUNT_MIN = 0f
+const val AMOUNT_MAX = 1f
+
+/**
+ * The opening-hours sliders' limits, in decimal hours: 24 is a value of its own, which the slider at its end writes and the
+ * page prints as 00:00 ([openingHourAsTheSceneKeepsIt]).
+ */
+const val OPENING_HOUR_MIN = 0f
+const val OPENING_HOUR_MAX = 24f
+
+/**
+ * [amount] as its slider writes it: within [AMOUNT_MIN]..[AMOUNT_MAX], a number inside them the same, bit for bit; one that
+ * is not finite (NaN, infinite) reads [fallback].
+ */
+fun amountAsItsSliderWrites(amount: Float, fallback: Float): Float =
+    if (amount.isFinite()) amount.coerceIn(AMOUNT_MIN, AMOUNT_MAX) else fallback
+
+/** [height] as the Sun/Cloud Height slider writes it: within [SUN_CLOUD_HEIGHT_MIN]..[SUN_CLOUD_HEIGHT_MAX], not finite [fallback]. */
+fun sunCloudHeightAsItsSliderWrites(height: Float, fallback: Float): Float =
+    if (height.isFinite()) height.coerceIn(SUN_CLOUD_HEIGHT_MIN, SUN_CLOUD_HEIGHT_MAX) else fallback
+
+/** An opening hour as the sliders store it, and as the page prints it: the nearest quarter hour within 0..24. */
+fun quantiseToQuarterHour(hour: Float): Float =
+    (Math.round(hour.coerceIn(OPENING_HOUR_MIN, OPENING_HOUR_MAX) * 4f) / 4f)
+
+/**
+ * An opening hour as read from data (extends decision 162): the hour the scene keeps -- one outside
+ * [OPENING_HOUR_MIN]..[OPENING_HOUR_MAX] brought onto the clock as [BusinessHours] brings it (30 is 6:00, -1 is 23:00),
+ * 24 kept as 24 -- at the quarter hour the sliders store ([quantiseToQuarterHour]). An hour already on a quarter is the
+ * same number, bit for bit (-0 included); one that is not finite reads [fallback].
+ */
+fun openingHourAsTheSceneKeepsIt(hour: Float, fallback: Float): Float {
+    if (!hour.isFinite()) return fallback
+    val inDay = if (hour >= OPENING_HOUR_MIN && hour <= OPENING_HOUR_MAX) hour else SunPositionCalculator.wrap24(hour)
+    val quarter = quantiseToQuarterHour(inDay)
+    // Two `Float`s compared as numbers: -0 equals 0, so -0 comes back as it was read.
+    return if (quarter == inDay) inDay else quarter
+}
+
+/**
+ * [color] as the colour picker writes it: opaque, its red, green and blue kept. Neither the picker's square (`HSVToColor`)
+ * nor its *Hex* field ([parseHexColor][com.paperscrape.livewallpaper.ui.parseHexColor]) can give a colour any transparency.
+ */
+fun opaqueAsThePickerWrites(color: Int): Int = color or (0xFF shl 24)
+
+/**
+ * *Fall Colors* as the *Seasonal palette* choice reads the pair: with *Winter Colors* on too the choice is Winter
+ * (`SettingsUiModel.seasonalPalette`), so the autumn reads off.
+ */
+fun fallColoursKept(fallColorsEnabled: Boolean, winterColorsEnabled: Boolean): Boolean =
+    fallColorsEnabled && !winterColorsEnabled
+
+/** How many colours the birds have: four sliders and four colours on their page, and a flock drawn from four. */
+const val BIRD_COLOUR_COUNT = 4
+
+/**
+ * **This customization as its pages would write it** (extends decision 162), what every reader of stored or imported data
+ * gives: a saved theme, a theme file, a backup, the archived edits and the live edit. Each value outside its control comes
+ * back as the control writes it, a value that is not finite as [asItStarts] (the theme's starting customization) has it:
+ *  - every amount, *Intensity*, *Opacity*, *Variation*, the piles and the birds' weights within
+ *    [AMOUNT_MIN]..[AMOUNT_MAX] ([amountAsItsSliderWrites]), Sun/Cloud Height within its stored range;
+ *  - the six opening hours as the scene keeps them, at the quarter hour ([openingHourAsTheSceneKeepsIt]);
+ *  - every colour the picker sets opaque ([opaqueAsThePickerWrites]); the people's and the scarecrows' colours, which have
+ *    no picker, which nothing paints and which the app writes as 0, as they are, as is the village's own amount
+ *    ([DistantHousesConfig.colours], read by nothing);
+ *  - the birds with [BIRD_COLOUR_COUNT] colours: the first ones kept, any missing as [asItStarts] has them;
+ *  - *Fall Colors* off where *Winter Colors* is on ([fallColoursKept]).
+ *
+ * A value inside its limits is the same, bit for bit, and a customization with nothing outside is returned itself.
+ */
+fun SceneCustomization.keptWithinItsControls(asItStarts: SceneCustomization): SceneCustomization {
+    val kept = copy(
+        houses = houses.keptWithin(asItStarts.houses, opaque = true),
+        buildings = buildings.keptWithin(asItStarts.buildings, opaque = true),
+        shops = shops.keptWithin(asItStarts.shops, opaque = true),
+        publics = publics.keptWithin(asItStarts.publics, opaque = true),
+        cars = cars.keptWithin(asItStarts.cars, opaque = true),
+        parasols = parasols.keptWithin(asItStarts.parasols, opaque = true),
+        people = people.keptWithin(asItStarts.people, opaque = false),
+        peopleNightDensity = amountAsItsSliderWrites(peopleNightDensity, asItStarts.peopleNightDensity),
+        carsNightDensity = amountAsItsSliderWrites(carsNightDensity, asItStarts.carsNightDensity),
+        shopOpenHour = openingHourAsTheSceneKeepsIt(shopOpenHour, asItStarts.shopOpenHour),
+        shopCloseHour = openingHourAsTheSceneKeepsIt(shopCloseHour, asItStarts.shopCloseHour),
+        towerOpenHour = openingHourAsTheSceneKeepsIt(towerOpenHour, asItStarts.towerOpenHour),
+        towerCloseHour = openingHourAsTheSceneKeepsIt(towerCloseHour, asItStarts.towerCloseHour),
+        publicOpenHour = openingHourAsTheSceneKeepsIt(publicOpenHour, asItStarts.publicOpenHour),
+        publicCloseHour = openingHourAsTheSceneKeepsIt(publicCloseHour, asItStarts.publicCloseHour),
+        trees = trees.keptWithin(asItStarts.trees, opaque = true),
+        fallColorsEnabled = fallColoursKept(fallColorsEnabled, winterColorsEnabled),
+        snowmen = snowmen.keptWithin(asItStarts.snowmen, opaque = true),
+        gifts = gifts.keptWithin(asItStarts.gifts, opaque = true),
+        penguins = penguins.keptWithin(asItStarts.penguins, opaque = true),
+        bunnies = bunnies.keptWithin(asItStarts.bunnies, opaque = true),
+        easterEggs = easterEggs.keptWithin(asItStarts.easterEggs, opaque = true),
+        pumpkins = pumpkins.keptWithin(asItStarts.pumpkins, opaque = true),
+        scarecrows = scarecrows.keptWithin(asItStarts.scarecrows, opaque = false),
+        hillsVariation = amountAsItsSliderWrites(hillsVariation, asItStarts.hillsVariation),
+        snowPiles = amountAsItsSliderWrites(snowPiles, asItStarts.snowPiles),
+        leafPiles = amountAsItsSliderWrites(leafPiles, asItStarts.leafPiles),
+        hillsColorDay = opaqueAsThePickerWrites(hillsColorDay),
+        hillsColorNight = opaqueAsThePickerWrites(hillsColorNight),
+        mountainsFront = mountainsFront.keptWithin(asItStarts.mountainsFront),
+        mountainsBack = mountainsBack.keptWithin(asItStarts.mountainsBack),
+        distantHouses = distantHouses.keptWithin(asItStarts.distantHouses),
+        lake = lake.keptWithin(asItStarts.lake),
+        birds = birds.keptWithin(asItStarts.birds),
+        stars = stars.keptWithin(asItStarts.stars),
+        sky = sky.keptWithin(asItStarts.sky),
+        sun = sun.keptWithin(),
+        moon = moon.keptWithin(),
+        clouds = clouds.keptWithin(asItStarts.clouds),
+        precipitation = precipitation.keptWithin(asItStarts.precipitation),
+        rainbow = rainbow.keptWithin(asItStarts.rainbow),
+    )
+    return if (kept == this) this else kept
+}
+
+/** A category's amount within its slider, and its four colours opaque where it has a picker ([opaque]); itself if unchanged. */
+private fun ObjectVariantConfig.keptWithin(start: ObjectVariantConfig, opaque: Boolean): ObjectVariantConfig {
+    val kept = copy(
+        density = amountAsItsSliderWrites(density, start.density),
+        colorDay1 = if (opaque) opaqueAsThePickerWrites(colorDay1) else colorDay1,
+        colorNight1 = if (opaque) opaqueAsThePickerWrites(colorNight1) else colorNight1,
+        colorDay2 = if (opaque) opaqueAsThePickerWrites(colorDay2) else colorDay2,
+        colorNight2 = if (opaque) opaqueAsThePickerWrites(colorNight2) else colorNight2,
+    )
+    return if (kept == this) this else kept
+}
+
+private fun MountainLayerConfig.keptWithin(start: MountainLayerConfig): MountainLayerConfig {
+    val kept = copy(
+        density = amountAsItsSliderWrites(density, start.density),
+        colorDay = opaqueAsThePickerWrites(colorDay),
+        colorNight = opaqueAsThePickerWrites(colorNight),
+    )
+    return if (kept == this) this else kept
+}
+
+/** The village's amount within its slider and its own colours opaque; the amount inside [DistantHousesConfig.colours] as it is. */
+private fun DistantHousesConfig.keptWithin(start: DistantHousesConfig): DistantHousesConfig {
+    val ownColours = colours.copy(
+        colorDay1 = opaqueAsThePickerWrites(colours.colorDay1),
+        colorNight1 = opaqueAsThePickerWrites(colours.colorNight1),
+        colorDay2 = opaqueAsThePickerWrites(colours.colorDay2),
+        colorNight2 = opaqueAsThePickerWrites(colours.colorNight2),
+    )
+    val kept = copy(
+        density = amountAsItsSliderWrites(density, start.density),
+        colours = if (ownColours == colours) colours else ownColours,
+    )
+    return if (kept == this) this else kept
+}
+
+private fun LakeConfig.keptWithin(start: LakeConfig): LakeConfig {
+    val kept = copy(
+        colorDay = opaqueAsThePickerWrites(colorDay),
+        colorNight = opaqueAsThePickerWrites(colorNight),
+        height = amountAsItsSliderWrites(height, start.height),
+        sailboatsDensity = amountAsItsSliderWrites(sailboatsDensity, start.sailboatsDensity),
+        dolphinsDensity = amountAsItsSliderWrites(dolphinsDensity, start.dolphinsDensity),
+    )
+    return if (kept == this) this else kept
+}
+
+/**
+ * The flock's amount within its slider, and [BIRD_COLOUR_COUNT] colours: the first ones, each opaque with its weight within
+ * its slider (not finite, the weight [start] has at that place), and any missing as [start] has them.
+ */
+private fun BirdsConfig.keptWithin(start: BirdsConfig): BirdsConfig {
+    val first = colors.take(BIRD_COLOUR_COUNT).mapIndexed { i, c ->
+        val weight = amountAsItsSliderWrites(c.weight, start.colors.getOrNull(i)?.weight ?: AMOUNT_MIN)
+        val color = opaqueAsThePickerWrites(c.color)
+        if (weight.toRawBits() == c.weight.toRawBits() && color == c.color) c else BirdColorWeight(color, weight)
+    }
+    val all = first + start.colors.drop(first.size).take(BIRD_COLOUR_COUNT - first.size)
+    val kept = copy(
+        density = amountAsItsSliderWrites(density, start.density),
+        colors = if (all == colors) colors else all,
+    )
+    return if (kept == this) this else kept
+}
+
+private fun StarsConfig.keptWithin(start: StarsConfig): StarsConfig {
+    val kept = copy(density = amountAsItsSliderWrites(density, start.density))
+    return if (kept == this) this else kept
+}
+
+private fun SkyConfig.keptWithin(start: SkyConfig): SkyConfig {
+    val kept = copy(
+        colorDayHigh = opaqueAsThePickerWrites(colorDayHigh),
+        colorDayLow = opaqueAsThePickerWrites(colorDayLow),
+        colorNightHigh = opaqueAsThePickerWrites(colorNightHigh),
+        colorNightLow = opaqueAsThePickerWrites(colorNightLow),
+        colorSunriseLow = opaqueAsThePickerWrites(colorSunriseLow),
+        colorSunsetLow = opaqueAsThePickerWrites(colorSunsetLow),
+        sunCloudHeight = sunCloudHeightAsItsSliderWrites(sunCloudHeight, start.sunCloudHeight),
+    )
+    return if (kept == this) this else kept
+}
+
+private fun SunConfig.keptWithin(): SunConfig {
+    val kept = copy(color = opaqueAsThePickerWrites(color))
+    return if (kept == this) this else kept
+}
+
+private fun MoonConfig.keptWithin(): MoonConfig {
+    val kept = copy(color = opaqueAsThePickerWrites(color))
+    return if (kept == this) this else kept
+}
+
+private fun CloudsConfig.keptWithin(start: CloudsConfig): CloudsConfig {
+    val kept = copy(
+        density = amountAsItsSliderWrites(density, start.density),
+        colorDay = opaqueAsThePickerWrites(colorDay),
+        colorNight = opaqueAsThePickerWrites(colorNight),
+    )
+    return if (kept == this) this else kept
+}
+
+private fun PrecipitationConfig.keptWithin(start: PrecipitationConfig): PrecipitationConfig {
+    val kept = copy(
+        intensity = amountAsItsSliderWrites(intensity, start.intensity),
+        rainColorDay = opaqueAsThePickerWrites(rainColorDay),
+        rainColorNight = opaqueAsThePickerWrites(rainColorNight),
+        snowColorDay = opaqueAsThePickerWrites(snowColorDay),
+        snowColorNight = opaqueAsThePickerWrites(snowColorNight),
+    )
+    return if (kept == this) this else kept
+}
+
+private fun RainbowConfig.keptWithin(start: RainbowConfig): RainbowConfig {
+    val kept = copy(opacity = amountAsItsSliderWrites(opacity, start.opacity))
+    return if (kept == this) this else kept
+}
+
+/**
  * A per-instance value from an object's fixed position (never Random()), the same across frames and [SceneObjectRenderer]
  * rebuilds.
  *
@@ -933,10 +1179,13 @@ fun sunCloudHeightFraction(stored: Float): Float =
  * behind. As a density threshold it keeps whole steps (11 of 16 at 0.65). [densityFraction] is what the threshold reads;
  * this is the part of it that says which step an object is on, and the whole of it for [DENSITY_SCHEME_GRID].
  */
-private fun stableFraction(spec: StaticSceneObject, salt: Float): Float {
-    val raw = spec.tileFractionX * 7919f + spec.depthFraction * 7919f * 131f + salt
+private fun stableFraction(spec: StaticSceneObject): Float {
+    val raw = positionSum(spec)
     return raw - kotlin.math.floor(raw)
 }
+
+/** The position sum [stableFraction] and [densityFraction] start from, in one place so the two keep the same bits. */
+private fun positionSum(spec: StaticSceneObject): Float = spec.coinTileX * 7919f + spec.depthFraction * 7919f * 131f
 
 /**
  * The value [keepCandidate] compares against the density: a real fraction in `[0, 1)`, so the slider's number and the
@@ -949,10 +1198,10 @@ private fun stableFraction(spec: StaticSceneObject, salt: Float): Float {
  * In `Double`, so the value cannot round up onto the next step's lower edge.
  */
 internal fun densityFraction(spec: StaticSceneObject): Double {
-    val raw = spec.tileFractionX * 7919f + spec.depthFraction * 7919f * 131f + 0f
+    val raw = positionSum(spec)
     val step = Math.ulp(raw).toDouble()
-    val within = CandidateNoise.value(spec.tileFractionX.toRawBits(), spec.depthFraction.toRawBits(), DENSITY_REFINE_CHANNEL)
-    return stableFraction(spec, salt = 0f).toDouble() + within.toDouble() * step
+    val within = CandidateNoise.value(spec.coinTileX.toRawBits(), spec.depthFraction.toRawBits(), DENSITY_REFINE_CHANNEL)
+    return (raw - kotlin.math.floor(raw)).toDouble() + within.toDouble() * step
 }
 
 /** Nothing else reads it: see [densityFraction]. */
@@ -965,7 +1214,7 @@ private const val DENSITY_REFINE_CHANNEL = 134
  * moving the density adds or removes scarecrows and moves none, where a draw from one shared stream would move them all.
  */
 internal fun scarecrowFraction(spec: StaticSceneObject): Float =
-    NeighbourhoodComposer.stableFraction(spec.tileFractionX, spec.depthFraction, SCARECROW_SALT)
+    NeighbourhoodComposer.stableFraction(spec.coinTileX, spec.depthFraction, SCARECROW_SALT)
 
 /** The shift of [scarecrowFraction]: the photographed one. */
 private const val SCARECROW_SALT = 0.618f
@@ -981,13 +1230,14 @@ fun SceneCustomization.scarecrowStandsAside(spec: StaticSceneObject, scheme: Int
  * How a layout's objects are thinned by density: [DENSITY_SCHEME_FRACTION] ([densityFraction]) for every generated layout
  * and every theme saved with it, [DENSITY_SCHEME_GRID] ([stableFraction]) for a saved theme that carries no scheme.
  * **A saved theme keeps what it looked like**: it stores the objects standing, thinned by its rule, and the renderer
- * thins them again by that rule; by the other rule some would drop out.
+ * thins them again by that rule; by the other rule some would drop out, as they would by a coin thrown at another place: a
+ * stretch that moves them reads the coin where they were saved ([StaticSceneObject.savedTileX]).
  */
 const val DENSITY_SCHEME_GRID = 1
 const val DENSITY_SCHEME_FRACTION = 2
 
-private fun stableFraction(spec: CarObject, salt: Float): Float {
-    val raw = SceneObjectCatalog.identityLaneOf(spec) * 7919f + spec.startDelaySeconds * 131f + salt
+private fun stableFraction(spec: CarObject): Float {
+    val raw = SceneObjectCatalog.identityLaneOf(spec) * 7919f + spec.startDelaySeconds * 131f
     return raw - kotlin.math.floor(raw)
 }
 
@@ -1016,12 +1266,13 @@ fun SceneCustomization.palmsShown(layoutPlantsPalms: Boolean): Boolean =
     if (layoutPlantsPalms) palmsEnabled else palmsInsteadOfTrees
 
 /**
- * The species this slot is drawn as, given whether its layout plants palms ([layoutPlantsPalms]):
- *  - on a layout that plants palms, a palm slot is a palm while [palmsEnabled] is on and an ordinary tree while it is
+ * The species this slot is drawn as, given whether the theme's street plants palms ([layoutPlantsPalms]):
+ *  - on a theme that plants palms, a palm slot is a palm while [palmsEnabled] is on and an ordinary tree while it is
  *    off; its tree slots (a shuffled theme may deal both) stay trees;
- *  - on a layout that plants none, a tree slot is a palm while [palmsInsteadOfTrees] is on -- **except a fir**: a slot
+ *  - on a theme that plants none, a tree slot is a palm while [palmsInsteadOfTrees] is on -- **except a fir**: a slot
  *    standing as a Christmas fir (`SceneObjectRenderer.standsAsFir`) stays a tree, and the drawing makes it the fir
- *    (`DESIGN_NOTES.md` decision 39).
+ *    (`DESIGN_NOTES.md` decision 39); a palm slot (a random theme's stretch can deal one, decision 143) is a palm while
+ *    it is on and an ordinary tree while it is off, so the switch reads off and no palm stands.
  *
  * **Applied once, on the way from the layout to the renderer's object list, not at the blit**: everything downstream
  * reads `spec.type` (`SceneObjectRenderer.variantFor`, `SceneVariant.baseScale`, `spriteUnitsTall`,
@@ -1037,6 +1288,7 @@ fun SceneCustomization.palmSpeciesApplied(spec: StaticSceneObject, layoutPlantsP
             else spec.copy(type = SceneObjectType.TREE)
         palmsInsteadOfTrees && spec.type == SceneObjectType.TREE && !SceneObjectRenderer.standsAsFir(spec, this) ->
             spec.copy(type = SceneObjectType.PALM_TREE)
+        !palmsInsteadOfTrees && spec.type == SceneObjectType.PALM_TREE -> spec.copy(type = SceneObjectType.TREE)
         else -> spec
     }
 
@@ -1089,7 +1341,7 @@ fun SceneCustomization.keepCandidate(spec: StaticSceneObject, scheme: Int = DENS
     if (spec.type == SceneObjectType.SCARECROW) return scarecrowFraction(spec) < config.density
     // See [densityFraction] and [DENSITY_SCHEME_GRID].
     return if (scheme == DENSITY_SCHEME_GRID) {
-        stableFraction(spec, salt = 0f) < config.density
+        stableFraction(spec) < config.density
     } else {
         densityFraction(spec) < config.density.toDouble()
     }
@@ -1112,7 +1364,7 @@ fun SceneCustomization.standsAny(layout: SceneObjectLayout, types: Set<SceneObje
  * path wrote into a damaged override, the repair's proof of authorship. Changing it breaks that repair.
  */
 internal fun SceneCustomization.legacyKeepCar(spec: CarObject): Boolean =
-    cars.visible && stableFraction(spec, salt = 0f) < cars.density
+    cars.visible && stableFraction(spec) < cars.density
 
 /**
  * Which of the category's two colours (0 = Color 1, 1 = Color 2) this instance wears: *"Each one randomly uses Color 1
@@ -1165,12 +1417,9 @@ fun SceneCustomization.buildingColoursFor(variant: SceneSpace.SceneVariant): Obj
 
 /**
  * The pair a building among the houses wears, by what it is in whichever place it stands: the shops' for the
- * restaurant, the bar and the shop, the public buildings' for the school and the two stations.
+ * restaurant, the bar and the shop, the public buildings' for the others.
  */
-fun SceneCustomization.storefrontColours(storefront: Storefront): ObjectVariantConfig = when (storefront.group) {
-    StorefrontGroup.SHOPS -> shops
-    StorefrontGroup.PUBLIC -> publics
-}
+fun SceneCustomization.storefrontColours(storefront: Storefront): ObjectVariantConfig = groupColours(storefront.group)
 
 /** The pair of a group of the buildings among the houses: [SceneCustomization.shops] or [SceneCustomization.publics]. */
 fun SceneCustomization.groupColours(group: StorefrontGroup): ObjectVariantConfig = when (group) {
@@ -1288,10 +1537,8 @@ internal fun ObjectVariantConfig.nightShadeAt(variant: Int, dayBlend: Float): In
     return SceneColour.neutralShade(day, night, dayBlend)
 }
 
-/** The parasol's 5 wedges alternate between the two configured colors (not a per-instance
- * variant pick like other categories, since a single parasol shows both colors as stripes). */
-fun SceneCustomization.parasolStripeColor(wedgeIndex: Int, dayBlend: Float): Int =
-    blend(parasols, wedgeIndex % 2, dayBlend)
+/** The parasols' colour 1 ([stripe] 0) or 2 (1): a parasol's sails alternate the two, no parasol wears only one. */
+fun SceneCustomization.parasolStripeColor(stripe: Int, dayBlend: Float): Int = blend(parasols, stripe, dayBlend)
 
 /**
  * The starting [SceneCustomization] for a theme, what its settings show before the user changes anything:
@@ -1419,7 +1666,7 @@ internal fun defaultCustomizationFor(themeId: String, theme: SceneTheme): SceneC
             parasols = base.parasols.copy(visible = false),
             lake = base.lake.copy(visible = true),
         )
-        // The parasols stand on the lake's shore, and Beach alone ships them on (decision 137): off in every other theme.
+        // The parasols stand on the lake's shore, and Beach alone ships them on (decision 137): off in every other built-in.
         "easter" -> base.copy(
             parasols = base.parasols.copy(visible = false),
             bunnies = base.bunnies.copy(visible = true, density = 0.3f),
@@ -1465,12 +1712,12 @@ internal fun defaultCustomizationFor(themeId: String, theme: SceneTheme): SceneC
         // Any other id (the user's own, random, imported): its groups start from colours chosen against its ground; a
         // random theme with what its street was born without off.
         else -> {
-            val own = if (themeId in BUILT_IN_TOWER_COLOURS) base else base.withStartingBuildingColours(theme)
+            val own = base.withStartingBuildingColours(theme)
             if (RandomSceneGenerator.isRandomThemeId(themeId)) own.offWhereBornWithout(RandomSceneGenerator.born(themeId)) else own
         }
     }
     // The clothes start where the theme's palette is (decision 130): Winter, Christmas, Tundra and New Year's Eve dress
-    // for winter, as they always did.
+    // for winter.
     return chosen.copy(winterClothes = chosen.winterColorsEnabled)
 }
 
@@ -1615,13 +1862,13 @@ private val BUILT_IN_PUBLIC_COLOURS: Map<String, IntArray> = mapOf(
 
 /**
  * The public buildings' colours of data without them, whose school wore the shops' colours: **shop colours changed by
- * hand go to the school and the two stations too, unchanged ones give way to the theme's own pair**
- * (`DESIGN_NOTES.md` decision 62). [shops] are the shops' colours as stored and [theme] their theme, null when not
- * known; a pair is changed by hand when any of its four colours or two modes is not the theme's starting one. Without
- * a theme, the shops' colours, the look the school had.
+ * hand go to the public buildings too, unchanged ones give way to the theme's own pair**
+ * (`DESIGN_NOTES.md` decision 62). [shops] are the shops' colours as stored and [start] their theme's starting
+ * customization ([defaultCustomizationFor]), null when the theme is not known; a pair is changed by hand when any of its
+ * four colours or two modes is not the theme's starting one. Without a theme, the shops' colours, the look the school had.
  */
-internal fun publicsCarriedOver(shops: ObjectVariantConfig, theme: SceneTheme?): ObjectVariantConfig =
-    if (theme == null) shops else publicsCarriedOver(shops, defaultCustomizationFor(theme.id, theme))
+internal fun publicsCarriedOver(shops: ObjectVariantConfig, start: SceneCustomization?): ObjectVariantConfig =
+    if (start == null || !shops.sameColoursAs(start.shops)) shops else start.publics
 
 /**
  * The theme the catalogue knows as [id] -- a built-in, a random one, a saved version of a built-in, one of
@@ -1629,10 +1876,6 @@ internal fun publicsCarriedOver(shops: ObjectVariantConfig, theme: SceneTheme?):
  * of a theme's own is read against ([publicsCarriedOver]).
  */
 internal fun themeKnownAs(id: String): SceneTheme? = ThemeCatalog.byId(id).takeIf { it.id == id }
-
-/** [publicsCarriedOver] against the starting customization [defaults] of the theme the shops belong to. */
-internal fun publicsCarriedOver(shops: ObjectVariantConfig, defaults: SceneCustomization): ObjectVariantConfig =
-    if (shops.sameColoursAs(defaults.shops)) defaults.publics else shops
 
 /** Whether two pairs paint the same: their four colours and their two automatic modes. */
 private fun ObjectVariantConfig.sameColoursAs(other: ObjectVariantConfig): Boolean =
@@ -1687,7 +1930,6 @@ private fun SceneTheme.sharesPaletteWith(other: SceneTheme): Boolean =
 private fun ObjectVariantConfig.withPair(pair: IntArray) =
     copy(colorDay1 = pair[0], colorNight1 = pair[1], colorDay2 = pair[2], colorNight2 = pair[3])
 
-
 // --- Structural vs cosmetic change detection -------------------------------------------------
 
 /**
@@ -1695,15 +1937,14 @@ private fun ObjectVariantConfig.withPair(pair: IntArray) =
  * [SceneObjectRenderer] keeps its runtime state across any other change. [keepCandidate] reads only visibility and
  * density; the palms' two fields decide a kept tree slot's species, resolved once as the runtime list is built
  * ([palmSpeciesApplied]), and so, **while palms stand in the trees' places**, do the Christmas firs (otherwise a fir is
- * decided at the draw). Everything else is read at draw time. Field by field, since a hash collision would silently
- * skip a rebuild, and allocation-free on a per-frame path. **A new [ObjectVariantConfig] category goes here**:
+ * decided at the draw). Everything else is read at draw time: the people too, and the parasols, which stand on the lake's
+ * shore and in no list. Field by field, since a hash collision would silently
+ * skip a rebuild, and allocation-free. **A new [ObjectVariantConfig] category goes here**:
  * `SceneCustomizationStructureTest` fails if the count of such fields changes.
  */
 fun SceneCustomization.staticStructurallyEquals(other: SceneCustomization): Boolean =
     houses.structurallyEquals(other.houses) &&
         buildings.structurallyEquals(other.buildings) &&
-        parasols.structurallyEquals(other.parasols) &&
-        people.structurallyEquals(other.people) &&
         trees.structurallyEquals(other.trees) &&
         snowmen.structurallyEquals(other.snowmen) &&
         gifts.structurallyEquals(other.gifts) &&

@@ -7,16 +7,16 @@ import java.io.File
 import java.net.URLClassLoader
 
 /**
- * **Whichever of the settings' classes a process touches first, every one of them initialises, and whole** (v5.16).
+ * **Whichever of the settings' classes a process touches first, every one of them initialises, and whole**.
  *
  * The wallpaper's process can start from its engine (an update, `adb install -r`, a restart of the phone: the system
  * creates the engine before anything else) or from the settings screen, and the two touch the classes in another order.
- * The v5.16B build crashed at its engine's first touch -- *"PaperScrape debug keeps stopping"*, on the BV6600 after an
- * `install -r`, `ExceptionInInitializerError` in `SceneCustomizationKt` -- while every test passed: the scarecrows' default
- * was a value of the file's own (`SceneCustomizationKt`), whose initialiser reads `SceneCustomization.DEFAULT`, so
- * `SceneCustomization` first built `DEFAULT`, its constructor asked the file for the default, and the file read the
- * `DEFAULT` still being built: null. The other way round the file first would have built `DEFAULT` with a null in it.
- * A JVM test process touches these classes once, in the order its first test happens to, which is why none saw it.
+ * A default that reads a value of its own file can fail at the engine's first touch alone -- *"PaperScrape debug keeps
+ * stopping"*, `ExceptionInInitializerError` in `SceneCustomizationKt` -- while every test passes: with the scarecrows'
+ * default a value of the file's own (`SceneCustomizationKt`), whose initialiser reads `SceneCustomization.DEFAULT`,
+ * `SceneCustomization` would first build `DEFAULT`, its constructor ask the file for the default, and the file read the
+ * `DEFAULT` still being built: null. The other way round the file first would build `DEFAULT` with a null in it.
+ * A JVM test process touches these classes once, in the order its first test happens to, which is why none sees it.
  *
  * So each class here is touched first in a class loader of its own, over the test's own class path (the boot loader its
  * only parent, so nothing comes from the test's), and the defaults it leads to are read back whole.

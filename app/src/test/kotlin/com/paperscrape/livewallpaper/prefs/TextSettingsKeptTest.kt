@@ -3,6 +3,7 @@ package com.paperscrape.livewallpaper.prefs
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -27,17 +28,17 @@ class TextSettingsKeptTest {
     @Test
     fun `a pasted text longer than a backup restores is kept as long as a backup restores`() = runBlocking {
         val long = "x".repeat(AppBackup.MAX_TEXT_SETTING_CHARS + 500)
-        val prefs = WallpaperPrefs(Store(), savedLookFor = { null })
+        val store = Store()
+        val prefs = WallpaperPrefs(store, savedLookFor = { null })
         prefs.setCustomLocation(45.46f, 9.19f, long)
         prefs.setLiveWeatherApiKey(long)
         prefs.setWeatherApiComApiKey(long)
         prefs.setOpenWeatherApiKey(long)
-        val settings = prefs.settingsFlow.first()
         val kept = "x".repeat(AppBackup.MAX_TEXT_SETTING_CHARS)
-        assertEquals("the place's name", kept, settings.customLocationLabel)
-        assertEquals("Open-Meteo's key", kept, settings.liveWeatherApiKey)
-        assertEquals("WeatherAPI.com's key", kept, settings.weatherApiComApiKey)
-        assertEquals("OpenWeather's key", kept, settings.openWeatherApiKey)
+        // What is in the store, not what `settingsFlow` reads: the reader cuts too (`TextSettingsCutWhenReadTest`).
+        for (key in listOf("custom_location_label", "live_weather_api_key", "weatherapi_com_api_key", "open_weather_api_key")) {
+            assertEquals(key, kept, store.state.value[stringPreferencesKey(key)])
+        }
     }
 
     @Test

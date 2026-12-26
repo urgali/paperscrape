@@ -9,7 +9,7 @@ import kotlin.math.sqrt
 /**
  * Decides **when** a device fix is worth reverse-geocoding, and remembers the answer.
  *
- * Added in v4.0 with the place-name row. The lookup itself stays in [LocationLabelResolver] — this
+ * The lookup itself is in [LocationLabelResolver] — this
  * owns only the policy around it, and owns it in one pure, testable place because the policy is
  * the part that can quietly turn into a request per fix.
  *
@@ -26,7 +26,7 @@ import kotlin.math.sqrt
  * Not a round number picked for looking reasonable. Two things fix it:
  *
  *  - **Network mode is the case that needs the cache most.** "Cell towers and Wi-Fi" is documented
- *    in the settings screen as *"approximate — enough to know your town"*, and a stationary device
+ *    in the settings screen as *"an approximate position - enough to know your town"*, and a stationary device
  *    on that provider can report positions hundreds of metres apart between consecutive fixes as
  *    it re-associates. A threshold below that jitter would defeat the cache in exactly the mode
  *    that generates the most redundant lookups.
@@ -46,15 +46,12 @@ import kotlin.math.sqrt
  * time-to-live to protect against — and this cache is in-memory only, so it is at most one process
  * old regardless. A *failure* is the opposite: offline, no geocoder service, a momentary timeout.
  * Those are all transient, so a failure is remembered only long enough to stop an offline device
- * retrying on every recomposition ([RETRY_AFTER_FAILURE_MILLIS]), and is never stored as a label.
+ * retrying each time the row is shown ([RETRY_AFTER_FAILURE_MILLIS]), and is never stored as a label.
  *
  * **Nothing here polls.** Every lookup is caused by a fix arriving or by the user opening the
  * screen; this class only ever *suppresses* work.
  */
-class LocalityLabelCache(
-    private val significantMoveMetres: Double = SIGNIFICANT_MOVE_METRES,
-    private val retryAfterFailureMillis: Long = RETRY_AFTER_FAILURE_MILLIS,
-) {
+class LocalityLabelCache {
 
     private data class Entry(val latitude: Double, val longitude: Double, val label: String)
 
@@ -80,12 +77,6 @@ class LocalityLabelCache(
         entry?.takeIf { isNear(it.latitude, it.longitude, latitude, longitude) }?.label
     }
 
-    /** Forgets everything. Only for tests and for a deliberate reset. */
-    fun clear() = synchronized(lock) {
-        entry = null
-        failure = null
-    }
-
     /**
      * The place name for a fix, looked up through [lookup] only when the policy above says one is
      * needed.
@@ -93,6 +84,8 @@ class LocalityLabelCache(
      * Returns null when the name is not available — the caller shows the coordinates, which it has
      * regardless. **A geocoder failure is never an error about the position:** the position is
      * already known, and nothing here can invalidate it.
+     *
+     * [nowMillis] is on a clock nobody can move (`SystemClock.elapsedRealtime`): it measures the wait after a failure.
      *
      * [lookup] is passed in rather than called directly so that the policy can be tested without
      * Android, a network or a `Geocoder`.
@@ -108,7 +101,7 @@ class LocalityLabelCache(
             failure?.let {
                 // Still inside the back-off for this same position: do not ask again yet.
                 if (isNear(it.latitude, it.longitude, latitude, longitude) &&
-                    nowMillis - it.atMillis < retryAfterFailureMillis
+                    nowMillis - it.atMillis < RETRY_AFTER_FAILURE_MILLIS
                 ) {
                     return null
                 }
@@ -133,14 +126,14 @@ class LocalityLabelCache(
     }
 
     private fun isNear(aLat: Double, aLon: Double, bLat: Double, bLon: Double): Boolean =
-        distanceMetres(aLat, aLon, bLat, bLon) < significantMoveMetres
+        distanceMetres(aLat, aLon, bLat, bLon) < SIGNIFICANT_MOVE_METRES
 
     companion object {
 
         /** See the class comment: Network-mode jitter, and the row's own 2-decimal resolution. */
         const val SIGNIFICANT_MOVE_METRES = 1_000.0
 
-        /** Long enough to stop an offline screen retrying on every recomposition, short enough
+        /** Long enough to stop an offline screen retrying each time the row is shown, short enough
          * that coming back online is noticed the next time the row is looked at. */
         const val RETRY_AFTER_FAILURE_MILLIS = 60_000L
 

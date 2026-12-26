@@ -34,7 +34,7 @@ dark tint the relief is invisible by arithmetic (14% of an already dark colour),
 reading has to come from the silhouette alone, which is what U2's scalloped trailing edge is
 for.
 
-Canvases, conventions and tint classes are the shipped ones, as in ``build_skywater_concepts.py``.
+Canvases, conventions and tint classes are those of ``build_skywater_concepts.py``.
 """
 from __future__ import annotations
 
@@ -48,7 +48,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent.parent))
 
 from build_skywater_concepts import (  # noqa: E402
-    UNIT, WHITE, PAPER_1, PAPER_2, UNDER_MASK, Sprite, Piece, emit_svg, cut, arc, circle_pts,
+    UNIT, WHITE, UNDER_MASK, Sprite, emit_svg, cut, arc, circle_pts,
     dolphin, hull, sail, CLOUD_W, CLOUD_H, NOTES,
 )
 from paperscrape_assets import raster  # noqa: E402
@@ -115,7 +115,7 @@ def check_extent(points, name):
 
 # ------------------------------------------------------------------------------ the clouds
 #: N1 "Cauliflower": crest of seven lobes, the tall dome left of centre and deep cut cusps; a
-#: belly of eight inverted lobes on a base that rises toward the right; a small puff detached
+#: belly of ten inverted lobes on a base that rises toward the right; a small puff detached
 #: at the lower right so the copies' outlines break up at different heights.
 N1_CREST = [(26, 100, 18), (48, 78, 30), (84, 46, 42), (130, 60, 38), (170, 82, 30), (198, 100, 22), (212, 110, 14)]
 N1_BELLY = [(220, 114, 9), (206, 113, 12), (184, 114, 13), (162, 114, 14), (138, 114, 14), (114, 112, 14), (90, 110, 13), (68, 107, 12), (48, 106, 11), (28, 108, 11)]

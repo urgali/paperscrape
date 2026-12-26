@@ -30,11 +30,10 @@ data class CustomThemeEntry(
      * other theme's appearance. */
     val customization: SceneCustomization = SceneCustomization.DEFAULT,
     /**
-     * The random theme this one was saved from (a `random:` id), or null: then its street is the saved one. With it, the
-     * street follows the scene's month as that random theme's does ([SceneObjectCatalog.layoutFor];
-     * decision 139); its colours, switches and amounts stay the saved ones. Written by a save from a random
-     * theme or from a theme that carries it, by the store, the backup and a theme's file; a theme
-     * saved before the field existed has none and keeps its saved street.
+     * The random theme this one was saved from (a `random:` id), or null: then its stretches come from the saved street
+     * (or from the built-in it was saved from). With it, its stretches are that random theme's ([EndlessStreets.layoutFor],
+     * decision 150); its colours, switches and amounts stay the saved ones. Written by a save from a random theme or from a
+     * theme that carries it, by the store, the backup and a theme's file; a theme saved before the field existed has none.
      */
     val randomSourceId: String? = null,
 )
@@ -302,16 +301,36 @@ fun objectVariantConfigFromJson(json: JSONObject, default: ObjectVariantConfig):
     density = json.optFinite("density", default.density),
     // `optInt` with the default, as for the mountains, the lake, the sky, the hills and the birds:
     // `getInt` throws on a present value that is not an integer (`"colorDay1":"nope"`, a truncated
-    // download), and these parsers run inside a Compose `scope.launch { }` with no catch, so it would
-    // close the settings screen (`ImportParserFuzzTest`); `optInt` with no fallback would read it as
-    // 0, transparent. Absent and unreadable take the same path. The theme and car colours use `getInt`
-    // on purpose: it throws inside the importers' `runCatching`, a refused file rather than a wrong one.
+    // download), and one throw here refuses a whole imported file, or sets a whole saved theme aside,
+    // for one colour (`ImportParserFuzzTest`); the per-theme keys of `WallpaperPrefs` read it with no
+    // catch, as they hold only what `SceneCustomization.toJson` wrote. `optInt` with no fallback would
+    // read it as 0, transparent. Absent and unreadable take the same path. The theme and car colours use
+    // `getInt` on purpose: a throw there refuses the imported file, or sets the saved theme aside, rather
+    // than reading a wrong colour.
     colorDay1 = json.optInt("colorDay1", default.colorDay1),
     colorNight1 = json.optInt("colorNight1", default.colorNight1),
     colorDay2 = json.optInt("colorDay2", default.colorDay2),
     colorNight2 = json.optInt("colorNight2", default.colorNight2),
     autoMode1 = AutoColorMode.fromStorageId(json.optString("autoMode1")),
     autoMode2 = AutoColorMode.fromStorageId(json.optString("autoMode2")),
+)
+
+/** A mountain layer as a payload holds it: the front and the back layer alike. */
+private fun MountainLayerConfig.toJson(): JSONObject = JSONObject().apply {
+    put("visible", visible)
+    put("density", density.toDouble())
+    put("colorDay", colorDay)
+    put("colorNight", colorNight)
+    put("autoMode", autoMode.storageId)
+}
+
+/** A mountain layer read back from [json]: what it lacks reads as [default]'s, a missing mode as manual. */
+private fun mountainLayerFromJson(json: JSONObject, default: MountainLayerConfig): MountainLayerConfig = MountainLayerConfig(
+    visible = json.optBoolean("visible", default.visible),
+    density = json.optFinite("density", default.density),
+    colorDay = json.optInt("colorDay", default.colorDay),
+    colorNight = json.optInt("colorNight", default.colorNight),
+    autoMode = AutoColorMode.fromStorageId(json.optString("autoMode")),
 )
 
 fun SceneCustomization.toJson(): JSONObject = JSONObject().apply {
@@ -366,20 +385,8 @@ fun SceneCustomization.toJson(): JSONObject = JSONObject().apply {
     put("hillsColorDay", hillsColorDay)
     put("hillsColorNight", hillsColorNight)
     put("hillsAutoMode", hillsAutoMode.storageId)
-    put("mountainsFront", JSONObject().apply {
-        put("visible", mountainsFront.visible)
-        put("density", mountainsFront.density.toDouble())
-        put("colorDay", mountainsFront.colorDay)
-        put("colorNight", mountainsFront.colorNight)
-        put("autoMode", mountainsFront.autoMode.storageId)
-    })
-    put("mountainsBack", JSONObject().apply {
-        put("visible", mountainsBack.visible)
-        put("density", mountainsBack.density.toDouble())
-        put("colorDay", mountainsBack.colorDay)
-        put("colorNight", mountainsBack.colorNight)
-        put("autoMode", mountainsBack.autoMode.storageId)
-    })
+    put("mountainsFront", mountainsFront.toJson())
+    put("mountainsBack", mountainsBack.toJson())
     // A payload without the distant houses reads them off.
     put("distantHouses", JSONObject().apply {
         put("visible", distantHouses.visible)
@@ -469,11 +476,12 @@ fun SceneCustomization.toJson(): JSONObject = JSONObject().apply {
 
 /**
  * A [SceneCustomization] read back from [json] -- a theme's archived edit, a saved theme, a theme file,
- * a backup -- best effort, field by field ([CUSTOM_THEME_SCHEMA_VERSION]). [theme] is the theme the
- * payload belongs to, when the caller knows it: a payload without public buildings' colours reads them
- * against that theme's starting ones ([publicsCarriedOver]). [layout] is the street a saved theme holds; a
- * payload with both the Christmas and the Halloween decorations on is judged on it, or on the street
- * [theme] draws ([DecorationExclusion.resolved]).
+ * a backup -- best effort, field by field ([CUSTOM_THEME_SCHEMA_VERSION]), each value within the limits of
+ * its control ([keptWithinItsControls], extends decision 162): a value the app wrote reads the same, bit for
+ * bit. [theme] is the theme the payload belongs to, when the caller knows it: a payload without public
+ * buildings' colours reads them against that theme's starting ones ([publicsCarriedOver]). [layout] is the
+ * street a saved theme holds; a payload with both the Christmas and the Halloween decorations on is judged on
+ * it, or on the street [theme] draws ([DecorationExclusion.resolved]).
  */
 fun sceneCustomizationFromJson(json: JSONObject?, theme: SceneTheme? = null, layout: SceneObjectLayout? = null): SceneCustomization {
     val defaults = SceneCustomization.DEFAULT
@@ -517,7 +525,7 @@ fun sceneCustomizationFromJson(json: JSONObject?, theme: SceneTheme? = null, lay
         // hand go on the public buildings too; untouched ones give the theme's own pair
         // ([publicsCarriedOver]); without a theme, the shops'.
         publics = json.optJSONObject("publics")?.let { objectVariantConfigFromJson(it, shops) }
-            ?: publicsCarriedOver(shops, theme),
+            ?: publicsCarriedOver(shops, theme?.let { asItStarts }),
         cars = cars,
         parasols = json.optJSONObject("parasols")?.let { objectVariantConfigFromJson(it, defaults.parasols) } ?: defaults.parasols,
         // A missing category is not a changed one: the default, with no schema step.
@@ -574,24 +582,10 @@ fun sceneCustomizationFromJson(json: JSONObject?, theme: SceneTheme? = null, lay
         hillsColorDay = json.optInt("hillsColorDay", defaults.hillsColorDay),
         hillsColorNight = json.optInt("hillsColorNight", defaults.hillsColorNight),
         hillsAutoMode = AutoColorMode.fromStorageId(json.optString("hillsAutoMode")),
-        mountainsFront = json.optJSONObject("mountainsFront")?.let {
-            MountainLayerConfig(
-                visible = it.optBoolean("visible", defaults.mountainsFront.visible),
-                density = it.optFinite("density", defaults.mountainsFront.density),
-                colorDay = it.optInt("colorDay", defaults.mountainsFront.colorDay),
-                colorNight = it.optInt("colorNight", defaults.mountainsFront.colorNight),
-                autoMode = AutoColorMode.fromStorageId(it.optString("autoMode")),
-            )
-        } ?: defaults.mountainsFront,
-        mountainsBack = json.optJSONObject("mountainsBack")?.let {
-            MountainLayerConfig(
-                visible = it.optBoolean("visible", defaults.mountainsBack.visible),
-                density = it.optFinite("density", defaults.mountainsBack.density),
-                colorDay = it.optInt("colorDay", defaults.mountainsBack.colorDay),
-                colorNight = it.optInt("colorNight", defaults.mountainsBack.colorNight),
-                autoMode = AutoColorMode.fromStorageId(it.optString("autoMode")),
-            )
-        } ?: defaults.mountainsBack,
+        mountainsFront = json.optJSONObject("mountainsFront")?.let { mountainLayerFromJson(it, defaults.mountainsFront) }
+            ?: defaults.mountainsFront,
+        mountainsBack = json.optJSONObject("mountainsBack")?.let { mountainLayerFromJson(it, defaults.mountainsBack) }
+            ?: defaults.mountainsBack,
         // Off when absent: nobody who updates finds houses on the mountains they did not ask for.
         distantHouses = json.optJSONObject("distantHouses")?.let {
             DistantHousesConfig(
@@ -738,7 +732,7 @@ fun sceneCustomizationFromJson(json: JSONObject?, theme: SceneTheme? = null, lay
         santaEnabled = json.optBoolean("santaEnabled", defaults.santaEnabled),
         // A payload without it (written before the switch existed) reads the theme's own: fireworks where the theme had them.
         fireworksEnabled = json.optBoolean("fireworksEnabled", asItStarts.fireworksEnabled),
-    ).let { read ->
+    ).keptWithinItsControls(asItStarts).let { read ->
         // Both sides read on by their amounts: judged on the street, where a category above 0 % can keep nothing. Only then
         // is the street worked out -- the saved theme's own, or the one [theme] draws.
         val street = if (DecorationExclusion.christmasOn(read) && DecorationExclusion.halloweenOn(read)) {
@@ -769,14 +763,16 @@ internal fun randomSourceIdFromJson(json: JSONObject): String? =
 fun customThemeEntryFromJson(json: JSONObject): CustomThemeEntry {
     val name = json.getString("name")
     val layout = sceneObjectLayoutFromJson(json.getJSONObject("layout"))
+    val id = json.getString("id")
+    val stored = sceneThemeFromJson(json.getJSONObject("theme"))
     return CustomThemeEntry(
-        id = json.getString("id"),
+        id = id,
         name = name,
         // The name every screen shows is the entry's own ([CustomThemeEntry.name]), not the theme's copy,
         // which a rename that wrote `name` alone left behind.
-        theme = sceneThemeFromJson(json.getJSONObject("theme")).copy(displayName = name),
+        theme = stored.copy(displayName = name),
         layout = layout,
-        customization = sceneCustomizationFromJson(json.optJSONObject("customization"), sceneThemeFromJson(json.getJSONObject("theme")), layout),
+        customization = sceneCustomizationFromJson(json.optJSONObject("customization"), stored, layout),
         randomSourceId = randomSourceIdFromJson(json),
     )
 }
@@ -797,20 +793,6 @@ const val CUSTOM_THEME_SCHEMA_VERSION = 5
  */
 const val CUSTOM_THEME_SCHEMA_VERSION_LEGACY = 0
 
-/**
- * Reads the schema version of a persisted payload without parsing the rest of it. Returns
- * [CUSTOM_THEME_SCHEMA_VERSION_LEGACY] for pre-versioning data, and `null` if the payload is
- * absent or not parseable as JSON at all.
- */
-fun readCustomThemeSchemaVersion(raw: String?): Int? {
-    if (raw.isNullOrBlank()) return null
-    return try {
-        JSONObject(raw).optInt("schemaVersion", CUSTOM_THEME_SCHEMA_VERSION_LEGACY)
-    } catch (_: Exception) {
-        null
-    }
-}
-
 /** The custom-theme schema of a backup that records none: see [migrateEmbeddedCustomThemes]. */
 const val BACKUP_SCHEMA_BEFORE_THE_FIELD = 3
 
@@ -830,8 +812,7 @@ fun migrateEmbeddedCustomThemes(root: JSONObject, fromVersion: Int) {
 }
 
 /**
- * Brings a parsed payload up to [CUSTOM_THEME_SCHEMA_VERSION], mutating [root] in place, and
- * returns the version the payload is at afterwards.
+ * Brings a parsed payload up to [CUSTOM_THEME_SCHEMA_VERSION], mutating [root] in place.
  *
  * Payloads newer than this build understands are passed through untouched rather than rejected:
  * a user who installs an older APK over a newer one would otherwise lose every saved theme. The
@@ -841,9 +822,9 @@ fun migrateEmbeddedCustomThemes(root: JSONObject, fromVersion: Int) {
  * entries it could not read keep their schema ([UnreadableThemeEntry]). Both are accepted, and are
  * why this function is the single place a migration is registered.
  */
-private fun migrateCustomThemeJson(root: JSONObject, fromVersion: Int): Int {
+private fun migrateCustomThemeJson(root: JSONObject, fromVersion: Int) {
     // Payloads at or ahead of the current version are passed through untouched.
-    if (fromVersion >= CUSTOM_THEME_SCHEMA_VERSION) return fromVersion
+    if (fromVersion >= CUSTOM_THEME_SCHEMA_VERSION) return
 
     // 0 -> 1: identical shape, so there is nothing to rewrite. See
     // CUSTOM_THEME_SCHEMA_VERSION_LEGACY for why that is deliberate.
@@ -903,7 +884,6 @@ private fun migrateCustomThemeJson(root: JSONObject, fromVersion: Int): Int {
     // Future breaking changes add one step each, in order, above this line:
     //   if (fromVersion < 6) { ...rewrite root...; }
     root.put("schemaVersion", CUSTOM_THEME_SCHEMA_VERSION)
-    return CUSTOM_THEME_SCHEMA_VERSION
 }
 
 /**
@@ -1027,7 +1007,6 @@ private fun migrateStaticScalesToVariations(objects: JSONArray?) {
     }
 }
 
-
 /** The section [CustomThemeData.unreadable] is written to. See [UnreadableThemeEntry]. */
 internal const val UNREADABLE_ENTRIES_KEY = "unreadableEntries"
 
@@ -1075,7 +1054,7 @@ fun CustomThemeData.toJsonString(): String {
  * always a standalone theme), so such a list has no other author. A standalone theme has nothing to
  * compare against and is never repaired. Only `layout.cars` changes: a theme repaired at 10 % shows
  * 10 % of the traffic, on a road. Idempotent, so it runs on **every load**
- * ([customThemeDataFromJsonString], the one funnel every reader goes through).
+ * ([readCustomThemeDocument], which every reader goes through).
  */
 fun CustomThemeData.repairBuiltInOverrides(): CustomThemeData {
     if (overrides.isEmpty()) return this
@@ -1234,7 +1213,7 @@ private fun readCustomThemeDocument(raw: String): CustomThemeData? {
  * Puts back every kept entry that now reads and whose place is free; returns the ones that stay.
  *
  * An item is tried only when it says where it came from and which schema its bytes are in: the entry
- * is migrated from that version on a copy, exactly as it would have been in its own document, and
+ * is migrated from that version, the kept text untouched, exactly as it would have been in its own document, and
  * then read. An override goes back under its key unless the user has saved another one for that
  * built-in since -- the newer one is theirs and wins, and the old one stays aside. A standalone theme
  * goes back at the end of the list unless a theme with its id is already there. Everything else --
@@ -1256,13 +1235,13 @@ private fun recoverUnreadable(
                 if (!parsed.has("key")) return@runCatching false
                 val key = parsed.getString("key")
                 if (key in overrides) return@runCatching false
-                val single = JSONObject().put("overrides", JSONObject().put(key, JSONObject(entry.toString())))
+                val single = JSONObject().put("overrides", JSONObject().put(key, entry))
                 migrateCustomThemeJson(single, version)
                 overrides[key] = customThemeEntryFromJson(single.getJSONObject("overrides").getJSONObject(key))
                 true
             }
             UnreadableThemeEntry.FROM_CUSTOM_THEMES -> {
-                val single = JSONObject().put("customThemes", JSONArray().put(JSONObject(entry.toString())))
+                val single = JSONObject().put("customThemes", JSONArray().put(entry))
                 migrateCustomThemeJson(single, version)
                 val recovered = customThemeEntryFromJson(single.getJSONArray("customThemes").getJSONObject(0))
                 if (customThemes.any { it.id == recovered.id }) return@runCatching false

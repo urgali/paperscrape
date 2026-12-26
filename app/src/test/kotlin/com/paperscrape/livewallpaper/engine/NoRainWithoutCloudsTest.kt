@@ -42,11 +42,17 @@ class NoRainWithoutCloudsTest {
         assertTrue(rules.cloudlessSky(lapsed = true, themeDensity = Float.NaN, placedDensity = 0.6f, cloudsShowing = true))
     }
 
-    /** The gallery card rains and snows only where the theme's clouds are on above 0 %, as the wallpaper. */
+    /**
+     * The gallery card rains and snows only where the theme's clouds are on above 0 %, as the wallpaper: its guard read as a
+     * whole line with the comments taken off, so a line commented out or lengthened does not pass.
+     */
     @Test
     fun `the gallery card draws nothing falling from a theme with no cloud`() {
-        val card = source("ThemePreviewScene.kt")
-        assertTrue(card.contains("if (drawn(c.precipitation.visible, c.precipitation.intensity) && drawn(c.clouds.visible, c.clouds.density)) {"))
+        val card = source("ThemePreviewScene.kt").lines().map { it.substringBefore("//").trim() }
+        assertTrue(
+            "the card's precipitation is not guarded by the theme's clouds",
+            "if (drawn(c.precipitation.visible, c.precipitation.intensity) && drawn(c.clouds.visible, c.clouds.density)) {" in card,
+        )
     }
 
     private fun source(name: String): String {

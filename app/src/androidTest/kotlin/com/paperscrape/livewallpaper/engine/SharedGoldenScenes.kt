@@ -3,20 +3,22 @@ package com.paperscrape.livewallpaper.engine
 import com.paperscrape.livewallpaper.weather.LiveWeatherSnapshot
 
 /**
- * The three scenes both golden suites render.
+ * The scenes more than one class draws: three that both golden suites render, and the two warmed-up
+ * traffic scenes.
  *
  * [SceneGoldenTest] draws them through `CanvasSceneTarget` and compares each with its committed
- * PNG; [GlSceneGoldenTest] draws the *same objects* through the shipped `GlSceneTarget` and
- * compares that against the same PNG. The second comparison only means anything if both suites
- * describe an identical scene — two copies of "a busy lake" that drifted apart by one density
- * value would turn a real GL regression into a scene difference nobody could tell it from.
- * Defining them once is what makes the GL suite's claim ("the two backends draw the same picture")
- * checkable at all.
+ * PNG; [GlSceneGoldenTest] draws three of them, [day], [lakeBusy] and [thunderstorm], the *same
+ * definitions*, through the shipped `GlSceneTarget` and compares that against the same PNG. The
+ * second comparison only means anything if both suites describe an identical scene — two copies of
+ * "a busy lake" that drifted apart by one density value would turn a real GL regression into a
+ * scene difference nobody could tell it from. Defining them once is what makes the GL suite's claim
+ * ("the two backends draw the same picture") checkable at all.
  *
  * Only three are shared **with the GL suite**, because those three are enough for it: between
  * them they cover the geometries the two backends build by genuinely different routes — a
  * radial gradient against a triangle fan, a linear gradient against stepped columns, and analytic
- * arcs against tessellated ones. Every other Canvas golden is defined by the class that asserts it.
+ * arcs against tessellated ones. The other Canvas goldens are defined by the class that asserts
+ * them, except the two traffic scenes, which other classes measure too.
  *
  * (This paragraph names the rule rather than counting those others: a count written here would
  * have to be kept in step by hand, and goes stale silently.)

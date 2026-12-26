@@ -25,12 +25,12 @@ import java.util.concurrent.atomic.AtomicInteger
  * bridge; these tests are what say the bridge then does something sensible with it, and they can
  * do so on the JVM precisely because the bridge has no Android in it.
  *
- * **Time is virtual (v5.8).** Every test that is about *when* the bridge answers runs under
+ * **Time is virtual.** Every test that is about *when* the bridge answers runs under
  * `runTest`, whose scheduler is also the clock `withTimeoutOrNull` reads, so "returns at once"
  * is `currentTime == 0` and "gives up after its own 150 ms" is `currentTime == 150` -- exact, and
- * the same on an idle laptop and on a CI runner compiling something else. The tests used to
- * measure real elapsed time against generous bounds, and one of them still failed on a busy
- * machine: 5 337 ms against 3 000. A bound on wall-clock time is a statement about the
+ * the same on an idle laptop and on a CI runner compiling something else. Real elapsed time
+ * against a generous bound can still fail on a busy machine (5 337 ms against 3 000):
+ * a bound on wall-clock time is a statement about the
  * host, not about the code. The one test left on `runBlocking` races real threads and measures
  * nothing.
  */
@@ -48,8 +48,8 @@ class AwaitOnceTest {
 
     @Test
     fun `an error is an answer, not a wait`() = runTest {
-        // The exact shape of the v3.1 bug: the platform reports a failure instead of a result.
-        // Before the fix this path did not resume the continuation at all.
+        // The platform reports a failure instead of a result: a bridge that ignores it never resumes the
+        // continuation at all.
         assertNull(awaitOnceOrNull<String>(5_000) { complete -> complete(null) })
         assertEquals("an error must return immediately, not after the timeout", 0L, currentTime)
     }

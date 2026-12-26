@@ -17,11 +17,10 @@ import com.paperscrape.livewallpaper.prefs.WallpaperSettings
 
 /**
  * What the phone allows for the chosen GPS or Network source, **read from the phone when the screen is
- * composed and again every time it comes back to the front** (v5.10D, row 5 of the v5.10A table: *the
- * location from the phone looks at the phone every time the page is opened*). The way to change it is to
- * leave for the phone's settings -- the permission page, the location switch -- and come back, so a value
- * read once would be stale exactly when it matters; the same reading *Advanced & about* makes of the
- * phone's notification settings (v5.8B).
+ * composed and again every time it comes back to the front** (at every `ON_RESUME`). The way to change it
+ * is to leave for the phone's settings -- the permission page, the location switch -- and come back, so a
+ * value read once would be stale exactly when it matters; the same reading *Advanced & about* makes of the
+ * phone's notification settings.
  *
  * Null when the source is Off or Custom, which use nothing of the phone's.
  */

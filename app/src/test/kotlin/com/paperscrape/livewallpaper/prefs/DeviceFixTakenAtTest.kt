@@ -21,7 +21,6 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -30,9 +29,9 @@ import org.junit.Test
  * **The saved device fix says when the phone took it** (decision 112). A position is saved with the time the
  * phone took it -- the save's time less the fix's age ([fixTakenAt]) -- under a key of its own, `device_fix_taken_at`,
  * so a stale position the phone held is shown with its true age ("Resolved from the GPS receiver, 3 h ago").
- * `device_fix_at` keeps the save's time. **A store whose fix was saved with the save's time alone**
- * (no `device_fix_taken_at`) reads 0 there and the settings show the line with no age until a new fix
- * arrives; reading it writes nothing.
+ * **A store whose fix was saved with the save's time alone** (`device_fix_at`, a key that is not read and is not
+ * written, decision 166, `DeviceFixAtNotWrittenTest`; no `device_fix_taken_at`) reads 0 there and the settings show
+ * the line with no age until a new fix arrives; reading it writes nothing.
  *
  * *Update location now* writes its position and the refresh ask in one edit; *Update weather now* writes the ask alone.
  */
@@ -71,7 +70,6 @@ class DeviceFixTakenAtTest {
         assertEquals(45.46f, saved.resolvedGpsLatitude!!, 0f)
         assertEquals(9.19f, saved.resolvedGpsLongitude!!, 0f)
         assertTrue("taken three hours before it was saved", saved.deviceFixTakenAtMillis in (before - 3 * hour)..(after - 3 * hour))
-        assertTrue("saved now", saved.deviceFixTimestampMillis in before..after)
         assertEquals(
             "Resolved from the GPS receiver, 3 h ago",
             SettingsUiModel.devicePositionLine(true, LocationMode.GPS, saved.deviceFixTakenAtMillis, after),
@@ -105,7 +103,6 @@ class DeviceFixTakenAtTest {
         val bytes = file.readBytes()
         val read = prefs.settingsFlow.first()
         assertEquals(41.90f, read.resolvedGpsLatitude!!, 0f)
-        assertEquals("the save's time", 1_700_000_000_000L, read.deviceFixTimestampMillis)
         assertEquals("not known when the phone took it", 0L, read.deviceFixTakenAtMillis)
         assertEquals(
             "the line with no age",
@@ -127,7 +124,6 @@ class DeviceFixTakenAtTest {
         assertTrue(found.refreshAskedAtMillis > 0L)
         assertEquals(45.46f, found.resolvedGpsLatitude!!, 0f)
         assertEquals("taken 20 s before the save, which is the ask", found.refreshAskedAtMillis - 20_000L, found.deviceFixTakenAtMillis)
-        assertEquals(found.refreshAskedAtMillis, found.deviceFixTimestampMillis)
 
         Thread.sleep(2)
         prefs.askRefreshNow()
@@ -135,17 +131,12 @@ class DeviceFixTakenAtTest {
         assertTrue("a new ask", asked.refreshAskedAtMillis > found.refreshAskedAtMillis)
         assertEquals("the position untouched", found.resolvedGpsLatitude, asked.resolvedGpsLatitude)
         assertEquals(found.deviceFixTakenAtMillis, asked.deviceFixTakenAtMillis)
-        assertEquals(found.deviceFixTimestampMillis, asked.deviceFixTimestampMillis)
     }
 
     @Test
-    fun `a backup carries neither the time the fix was taken nor the ask, and a restore leaves them`() = runBlocking {
+    fun `a restore leaves the time the fix was taken and the ask`() = runBlocking {
         prefs.setDevicePositionFoundNow(45.46f, 9.19f, ageMillis = 0L)
         val settings = prefs.settingsFlow.first()
-        val json = AppBackup.from(settings, CustomThemeData.EMPTY, "9.9", 0L).toJsonString()
-        for (name in listOf("device_fix_taken_at", "deviceFixTakenAt", "refresh_asked_at", "refreshAskedAt")) {
-            assertFalse("the backup names $name", json.contains(name))
-        }
         prefs.replaceAll(AppBackup.from(settings.copy(themeId = "winter"), CustomThemeData.EMPTY, "9.9", 0L).settings, emptyMap())
         val restored = prefs.settingsFlow.first()
         assertEquals("winter", restored.themeId)

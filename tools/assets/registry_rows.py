@@ -2,7 +2,7 @@
 
 The registry is sorted by name and written as `json.dumps(..., indent=1)` with a final newline, as every other writer of
 it leaves it; an entry the generator no longer draws is taken out by naming it in ``retired``. Used by the generators
-that take ``--registry`` (`vehicles/build_cars.py`, `scene/build_scene.py`).
+that take ``--registry`` (`vehicles/build_cars.py`, `scene/build_scene.py`, `birds/build_birds.py`).
 """
 from __future__ import annotations
 

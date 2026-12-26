@@ -10,8 +10,8 @@ import org.junit.Test
 /**
  * Sprites reach their own canvas edges **on purpose**.
  *
- * Most shipped sprites have opaque pixels on a canvas border, an outline stroke cut where the
- * artwork meets the frame among them. That is the authoring convention this asset set is built on,
+ * Every sprite but the layers, the grid-trimmed pieces and the declared exceptions has opaque pixels on a canvas border,
+ * an outline stroke cut where the artwork meets the frame among them. That is the authoring convention this asset set is built on,
  * and `tools/assets`' `normalize` enforces it from the other side: a sprite may carry no removable
  * padding, so its canvas *is* its content box, and every anchor in `SceneObjectRenderer` is
  * measured against that. Widening canvases to give every outline its half-stroke would add
@@ -147,9 +147,8 @@ class SpriteCanvasConventionTest {
     }
 
     @Test
-    fun `the convention is the majority, not a handful`() {
-        // Stated as numbers so the convention's size is on record: it is a library-wide convention,
-        // not a handful of sprites that happen to fill their canvases.
+    fun `643 sprites ship and 320 reach a canvas edge`() {
+        // Stated as numbers so the convention's size is on record.
         val all = sprites()
         val touching = all.count { touchesAnEdge(ImageIO.read(it)) }
         // How many PNGs ship: a sprite added or removed moves it.

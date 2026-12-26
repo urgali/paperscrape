@@ -7,31 +7,27 @@ import org.junit.Test
 /**
  * What each building declares it is tall, against what it actually draws.
  *
- * ### What this used to check, and why the question changed shape
+ * ### What is checked, and why it is a range
  *
  * `SceneSpace.SceneVariant` states a real height in metres and a drawn height in local units, and
- * every test that reasons about the scene's proportions divides one by the other. Until v5.0 a
- * building was one flat facade, so "what it draws" was a single number read off one blit, and this
- * test asserted the two were equal — which is how the tower was found declaring **196** units for
- * a building that measured **182**, reading 7.1 % short next to houses that read exactly what they
- * declared. That correction shipped in v4.15 and is pinned below, because it is still true.
+ * every test that reasons about the scene's proportions divides one by the other. A building is a
+ * stack of pieces dealt per instance, so "what it draws" is a range, not one number: a small house
+ * with a storey is taller than one without, and a large house with a turret is taller than one
+ * with a gable. That variation is the point of the drawing -- on the screen two buildings share an
+ * outline only where a size runs out of shapes (decision 60) -- so a test demanding one number
+ * would be demanding one outline.
  *
- * **v5.0 made "what it draws" a range.** A building is now a stack of pieces dealt per instance,
- * so a small house with a storey is taller than one without and a large house with a turret is
- * taller than one with a gable. That variation is the entire point of the redraw — the
- * maintainer's reference is a street where no two buildings share an outline — so a test demanding
- * one number would be demanding the redraw back out.
+ * What is held is this: **`spriteUnitsTall` is the family's reference extent, and the deals have
+ * to sit around it rather than somewhere else.** A family whose every deal is half its
+ * declaration is not varying around it; it is a different building wearing another building's
+ * declaration, and every proportion drawn from that declaration -- a person beside it, a car in
+ * front of it -- is wrong by the same factor.
  *
- * What survives is the useful half: **`spriteUnitsTall` is the family's reference extent, and the
- * deals have to sit around it rather than somewhere else.** A family whose every deal is half its
- * declaration is not varying around it; it is a different building wearing the declaration of the
- * one it replaced, and every proportion drawn from that declaration — a person beside it, a car in
- * front of it — is wrong by the same factor.
+ * ### What that measures, on the set the app draws
  *
- * ### What that measures, on the set this ships
- *
- * Drawn extent is the topmost ink of the tallest piece in a deal, over every deal a family can
- * produce; snow is excluded, because a drift is weather and not building. Times the family's own
+ * Drawn extent is the top edge of the highest part in a deal, its pieces stacked from the ground
+ * line, over every deal a family can produce; snow, porch lamps and window occupants are excluded,
+ * because a drift is weather and a lamp or a person is not building. Times the family's own
  * `spriteUnitsTall / unitsTall`, which is what the renderer scales by.
  *
  * | family | declares | draws | as metres |
@@ -45,29 +41,22 @@ import org.junit.Test
  *
  * ### The two shop rows above
  *
- * They read **96 u = 8.20 m** and **92 u = 7.70 m** from v5.0 to v5.3, and this file said in as
- * many words that the restaurant drew 58 % of that on every deal it had. The maintainer's ruling
- * was that the **declaration** is the wrong half: the drawing is what was chosen from the phase-4
- * photographs and ratified in phase 5, and the 96 described *"a shop front with a residential
- * storey over it"* which the redraw took away.
+ * The restaurant and the bar declare what they draw: the restaurant its one deal, 56 units, and
+ * the bar its taller deal, 74.5 units.
  *
- * All three numbers that described the old facade moved together and by the same factor -- the
- * variant's `metresTall` and `spriteUnitsTall`, and the family's own `unitsTall` -- so the
- * renderer's `metresTall / unitsTall`, which is the only quantity a blit's size depends on, is
- * **0.085417 m per piece unit before and after**. `all six families draw at the common metre`
- * pins that, and `correcting the two shops moved no pixel of either` pins the corollary.
- * Nothing in either building moved; what moved is nine shops on eight themes, because the
- * separation pass places a shop by its declared height.
+ * Three numbers describe a shop's height -- the variant's `metresTall` and `spriteUnitsTall`, and
+ * the family's own `unitsTall` -- and they move together, by one factor: the renderer's
+ * `metresTall / unitsTall` is the only quantity a blit's size depends on, and it is **0.085417 m
+ * per piece unit**, the metre every family is drawn at. `all six families draw at the common
+ * metre` pins that, and `correcting the two shops moved no pixel of either` pins each shop's value
+ * by hand.
  *
- * **What the table now says, and did not before:** all six families vary around their
- * declaration, which is what makes the declaration usable by everything that divides by it --
- * starting with the shop-front criterion, whose 40 % ceiling was being measured over a rectangle
- * 42 % of which was sky.
+ * So all six families vary around their declaration, which is what makes the declaration usable
+ * by everything that divides by it.
  *
- * **What it also says, and is nobody's to fix here:** the shops are shorter than the houses. See
- * `SceneContentV27Test` -- the v2.7 decision that a parade of shops must not read as outbuildings
- * behind the houses is not satisfied by the shipped artwork, and correcting the declaration is
- * what made that visible rather than what caused it.
+ * **The table also shows the shops shorter than the large house, and they stay so**: the shops
+ * are kept as they are drawn. `SceneContentV27Test` holds that hierarchy, and the tower over the
+ * shops.
  */
 class BuildingHeightDeclarationTest {
 
@@ -79,7 +68,7 @@ class BuildingHeightDeclarationTest {
      *
      * Enumerated rather than sampled: the deals are a product of the slots' options and repeat
      * counts, and every family's product is small enough to walk (4, 6, 6, 1, 1 and 2 of them; the
-     * tower's six are its three heights under its two crowns).
+     * tower's six are its three heights, each under one of its two crowns).
      */
     private fun drawnExtents(variant: SceneSpace.SceneVariant): List<Float> {
         val f = family(variant)
@@ -89,7 +78,7 @@ class BuildingHeightDeclarationTest {
             val next = mutableListOf<List<Pair<BuildingPiece, Int>>>()
             for (prefix in deals) {
                 // A slot with heights draws one of them by its own coin, not its dealt option
-                // (the towers since v5.11), so its heights are the alternatives that are drawn.
+                // (the towers' bodies, decision 47), so its heights are the alternatives drawn.
                 for (option in slot.heights.ifEmpty { slot.options }) {
                     for (repeats in slot.repeatMin..slot.repeatMax) {
                         next += prefix + (option to repeats)
@@ -104,7 +93,7 @@ class BuildingHeightDeclarationTest {
             for ((piece, repeats) in deal) {
                 repeat(repeats) {
                     for (part in piece.parts) {
-                        // `y` is the sprite's top edge; snow is weather, not building.
+                        // `y` is the sprite's top edge; snow, lamps and occupants are not building.
                         if (part.role != PartRole.SNOW && part.role != PartRole.LAMP &&
                             part.role != PartRole.OCCUPANTS
                         ) {
@@ -120,13 +109,12 @@ class BuildingHeightDeclarationTest {
 
     @Test
     fun `every family varies around what it declares`() {
-        // Within a quarter either way for the houses, whose slots add and drop a storey. **The
-        // tower varies like the large house since v5.11** (inventory I-402, the maintainer's choice B
-        // of 2026-10-06): three bodies -- two tiers, the old three, and three grown by three rows --
-        // each a storey taller for the hall where its people stand (I-406), under the two crowns, so
-        // 0.93 to 1.37 of the 15.6 m it declares. The declaration stays the middle body's family,
-        // and so does the scale every piece is drawn at (`correcting the tower moved no pixel`). **The two shops
-        // are in this list too**, each held around its own declaration.
+        // The houses' bounds are wide because their slots add and drop a storey. **The
+        // tower varies like the large house**: a short body, the middle one and a tall one
+        // (decision 47), each with the tall hall where its people stand (decision 51), under either
+        // of its two crowns, so 0.93 to 1.37 of the 15.6 m it declares. The three bodies share one
+        // declaration and one scale every piece is drawn at (`correcting the tower moved no
+        // pixel`). **The two shops are in this list too**, each held around its own declaration.
         // The restaurant has one deal and hits its declaration exactly; the bar declares its
         // taller deal, so its shorter one sits at 0.73; the school has one deal and sits 2.8 %
         // over, which is its turret cornice rounded out to the sprite grid.
@@ -135,11 +123,11 @@ class BuildingHeightDeclarationTest {
             SceneSpace.SceneVariant.HOUSE_LARGE to (0.90f to 1.45f),
             SceneSpace.SceneVariant.TOWER to (0.90f to 1.40f),
             SceneSpace.SceneVariant.RESTAURANT to (1.00f to 1.00f),
-            // v5.6F: the school has one deal and draws 74 piece units against the 72 it declares
-            // -- its turret cornice tops out at -73.5 and the sprite grid rounds it to -74. 1.03
-            // is the smallest departure in the set; the ceiling is 1.05 so the deal has room to
-            // be re-cut without this needing an edit, and the floor is 1.00 because a figure that
-            // stopped reaching its own declaration would be a different building.
+            // The school has one deal and draws 74 piece units against the 72 it declares -- its
+            // turret cornice tops out at -73.5 and the sprite grid rounds it to -74 -- which is
+            // 1.03. The ceiling is 1.05 so the deal has room to be re-cut without this needing an
+            // edit, and the floor is 1.00 because a figure that stopped reaching its own
+            // declaration would be a different building.
             SceneSpace.SceneVariant.SCHOOL to (1.00f to 1.05f),
             SceneSpace.SceneVariant.BAR to (0.70f to 1.00f),
         )
@@ -154,7 +142,7 @@ class BuildingHeightDeclarationTest {
     }
 
     /**
-     * What the two shops draw, to the unit, unchanged by v5.4's correction of what they declare.
+     * What the two shops draw, to the unit.
      *
      * These three figures are the *drawing*, held where they are: 56, 54.09 and 74.50, equal to or
      * under a declaration that matches them.
@@ -164,7 +152,7 @@ class BuildingHeightDeclarationTest {
         val restaurant = drawnExtents(SceneSpace.SceneVariant.RESTAURANT)
         assertEquals("the restaurant has one deal", 1, restaurant.size)
         assertEquals(
-            "the restaurant draws 56 units, and declares 56 since v5.4",
+            "the restaurant draws 56 units and declares 56",
             56f, restaurant.single(), 0.01f,
         )
         val bar = drawnExtents(SceneSpace.SceneVariant.BAR)
@@ -174,17 +162,16 @@ class BuildingHeightDeclarationTest {
     }
 
     /**
-     * **Correcting the two shops' declaration moved no pixel of either shop.**
+     * **Each shop's declaration moves only with the numbers that keep its blits' size.**
      *
      * The renderer multiplies a piece unit by `SceneVariant.baseScale * (spriteUnitsTall /
      * unitsTall)`, and `baseScale` is `metresTall * pixelsPerMetre / spriteUnitsTall`, so the whole
      * product reduces to **`metresTall * pixelsPerMetre / unitsTall`** -- `spriteUnitsTall`
-     * cancels. The v5.3 values are hard-coded here rather than derived, because a derivation from
-     * the current table would pass however the table moves; these are the two numbers a v5.3
-     * extraction produces.
+     * cancels. The two metres per piece unit are written here by hand rather than derived, because
+     * a derivation from the table would pass however the table moves: 8.2 m over 96 units and
+     * 7.7 m over 90.146 units, the common metre the shops' pieces are drawn at.
      *
-     * It is the same guard `correcting the tower moved no pixel` gives the tower, and it is here
-     * for the same reason: the correction that came with it also changed a declaration by 42 %.
+     * It is the same guard `correcting the tower moved no pixel` gives the tower.
      */
     @Test
     fun `correcting the two shops moved no pixel of either`() {
@@ -218,11 +205,11 @@ class BuildingHeightDeclarationTest {
     }
 
     /**
-     * The correction v4.15 made to the tower, still standing.
+     * The tower is drawn at 3.857 px per unit at the reference line.
      *
-     * The scale a variant is drawn at is `metres * pixelsPerMetre / spriteUnitsTall`; 15.6/182 and
-     * the old 16.8/196 are the same metres-per-unit, so the same 3.857 px per unit comes out. If a
-     * later edit moves one of the two numbers without the other, this fails.
+     * The scale a variant is drawn at is `metres * pixelsPerMetre / spriteUnitsTall`: the tower's
+     * 15.6 m over 182 units at `PIXELS_PER_METRE_AT_REFERENCE` gives 3.857 px per unit. An edit
+     * that moves one of the two numbers without the other fails here.
      */
     @Test
     fun `correcting the tower moved no pixel`() {
@@ -244,28 +231,23 @@ class BuildingHeightDeclarationTest {
      * drifted off it would put its windows and doors out of scale with its own people, which is a
      * different and worse fault than being a short building.
      *
-     * **The expression is not written `metresTall / spriteUnitsTall * spriteUnitsTall /
-     * unitsTall`.**
-     * Written that way it reads as the scene's scale times the family's, and so as though it
-     * constrained `spriteUnitsTall` — which it does not: the factor cancels, and the test passes
-     * unchanged with `RESTAURANT`'s 96 set to 56. Measured, not
-     * argued: that mutation was run and this method stayed green while
-     * `the two shops draw a little over half what they declare` went red at 32.67 against 56.
+     * **The expression is `metresTall / unitsTall` and nothing else.** Written as `metresTall /
+     * spriteUnitsTall * spriteUnitsTall / unitsTall` it would read as the scene's scale times the
+     * family's, and so as though it constrained `spriteUnitsTall`, which it does not: the factor
+     * cancels, and this method passes whatever `spriteUnitsTall` holds.
      *
-     * The assertion was never wrong — `metresTall / unitsTall` *is* the common metre — so it is
-     * written as that and nothing else. What guards `spriteUnitsTall` is elsewhere and is named
-     * here so nobody looks for it in this method: the tower by
-     * `correcting the tower moved no pixel`, the two shops by
+     * What guards `spriteUnitsTall` is elsewhere and is named here so nobody looks for it in this
+     * method: the tower by `correcting the tower moved no pixel`, the two shops by
      * `correcting the two shops moved no pixel of either` and by `every family varies around what
      * it declares`, and every variant's own scale by `SceneSpaceTest`.
      */
     @Test
     fun `all six families draw at the common metre`() {
-        // The school joined them in v5.6F at 6.15 m over 72 piece units, which is 0.085417 to six
-        // figures -- the same metre the restaurant's 8.2/96 fixed in v5.0 and the number every
-        // other family here was derived from. It matters for the school in particular because a
-        // child at one of its windows is scaled in piece units: a family off the common metre
-        // would put its people out of scale with the street outside it.
+        // The school's 6.15 m over 72 piece units is 0.085417 to six figures -- 8.2 m over 96
+        // units, the metre every family here is derived from, and the one `correcting the two
+        // shops moved no pixel of either` pins the restaurant to by hand. It matters for the school
+        // in particular because a child at one of its windows is scaled in piece units: a family
+        // off the common metre would put its people out of scale with the street outside it.
         for (variant in listOf(
             SceneSpace.SceneVariant.HOUSE_SMALL, SceneSpace.SceneVariant.HOUSE_LARGE,
             SceneSpace.SceneVariant.TOWER, SceneSpace.SceneVariant.RESTAURANT,

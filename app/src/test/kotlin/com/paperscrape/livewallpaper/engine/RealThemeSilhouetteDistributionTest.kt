@@ -5,26 +5,28 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The buildings and the vehicles each **shipped theme** shows, measured on its own seed.
+ * The silhouettes each **shipped theme's** own street deals its buildings, and its vehicles, on its own seed.
  *
  * ### Why per theme, next to [RealThemeDistributionTest]
  *
  * The same argument as that class, for the buildings and the vehicles: a sweep over synthetic
  * seeds asserted on the aggregate passes while one shipped theme clumps, so this asserts **per
- * theme id, over exactly the seeds the shipped app uses**. What it keeps out:
+ * theme id, on the theme's own street** ([SceneObjectCatalog.layoutFor], the layout a save keeps).
+ * On the wallpaper the dice rolls each house's shape and each tower's crown (decision 60): that
+ * variety is `BuildingDiceTest`'s. What it keeps out:
  *
- *  - a theme drawing two or three of the house catalogue's silhouettes over its whole width;
- *  - a house silhouette drawn by no theme at any density -- unreachability rather than clumping,
+ *  - a theme dealing two or three of the house catalogue's silhouettes over its whole width;
+ *  - a house silhouette dealt by no theme at any density -- unreachability rather than clumping,
  *    which `stableFraction`'s `Float` quantisation causes when a choice is read off it (see
  *    [SilhouetteDeal] for the ulp arithmetic);
  *  - a theme showing only one of the skyline's two crowns;
  *  - a theme carrying only some of the four vehicle types.
  *
- * ### The metric is the whole scrollable width
+ * ### The metric is the whole street
  *
- * The object tile is two screen widths (`tileWidth = screenWidth * 2`), so every kept candidate is
- * reachable by swiping and a count of what stands on one screen at zero scroll answers a different
- * question. Every assertion here is over the kept set, which is the set the user can reach.
+ * The object tile is two screen widths (`tileWidth = screenWidth * 2`), so a count of what stands
+ * on one screen at zero scroll answers a different question. Every assertion here is over the kept
+ * set, the street's whole width.
  *
  * ### What is asserted, and what deliberately is not
  *
@@ -35,7 +37,7 @@ import org.junit.Test
  *
  * And **not a change to how many**: [keptHouseCounts] pins each theme's surviving slot count as a
  * literal, because the deal decides *which* silhouettes a theme shows and density alone decides
- * *how many* (DESIGN_NOTES.md §12, decision 38). A change that widened a category's density would
+ * *how many* (decision 38). A change that widened a category's density would
  * satisfy every variety assertion below and still be the wrong change.
  */
 class RealThemeSilhouetteDistributionTest {
@@ -109,12 +111,12 @@ class RealThemeSilhouetteDistributionTest {
     }
 
     /**
-     * Every house drawing is reachable.
+     * Every house drawing is dealt.
      *
-     * A roof choice and a storey count read off the same sixteen-valued number leave some
+     * A roof choice and a storey count read off the same sixteen-valued number would leave some
      * silhouettes -- two storeys under a turret, two under a mansard, one under a mansard, the small
-     * house's storey-plus-mansard -- drawn by no theme at any density. The union over the twelve
-     * shipped ids is the test that every one is a drawing and not a dead asset.
+     * house's storey-plus-mansard -- dealt by no theme at any density. The union over the twelve
+     * shipped ids holds that the deal reaches every one.
      */
     @Test
     fun `every house silhouette in the catalogue is drawn by some shipped theme`() {
@@ -178,7 +180,7 @@ class RealThemeSilhouetteDistributionTest {
 
     /**
      * Christmas's 67 % building density adds one tower to it and moves nothing else anywhere; the
-     * places among the houses stand no tower (DESIGN_NOTES.md §12, decision 60).
+     * places among the houses stand no tower (decision 60).
      *
      * Pinned as counts because "the density keeps one more slot" holds only if it is exactly one,
      * and exactly a tower. A nudge past the next threshold (0.6719, a dome) would satisfy the crown
@@ -274,7 +276,7 @@ class RealThemeSilhouetteDistributionTest {
     /**
      * The deal is recorded on the layout, which is what makes it a function of `(seed, slot)`.
      *
-     * This carries DESIGN_NOTES.md §12, decision 38 -- density decides how many, never which -- and
+     * This carries decision 38 -- density decides how many, never which -- and
      * states it structurally, the only way a JVM test can: `layoutFor` takes no customization, so
      * a silhouette recorded there **cannot** be a function of the density, of which slots
      * survived, or of anything else read later -- and [StaticSceneObject] is an immutable data

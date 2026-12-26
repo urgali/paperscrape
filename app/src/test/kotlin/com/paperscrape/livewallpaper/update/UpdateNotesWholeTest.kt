@@ -77,16 +77,16 @@ class UpdateNotesWholeTest {
     @Test
     fun `from 5_7 the notes of 5_9 and 5_8 come whole, newest first`() {
         val v58 = notes("v5.8")
-        assertEquals("the note that was cut: 7 186 characters on its own", 7186, repoFile("release-notes/v5.8.md").readText().length)
+        assertEquals("v5.8's note: 7 186 characters on its own", 7186, repoFile("release-notes/v5.8.md").readText().length)
         val url = serve(listOf(listOf(release("v5.9", body("v5.9")), release("v5.8", body("v5.8")), release("v5.7", body("v5.7")))))
 
         val shown = notesFor("5.7", url)
 
         assertTrue("5.9's note, whole", shown.contains(body("v5.9")))
-        assertTrue("5.8's note, whole -- it ended past 6 000 characters", shown.contains(body("v5.8")))
+        assertTrue("5.8's note, whole -- it ends past 6 000 characters", shown.contains(body("v5.8")))
         assertTrue("newest first", shown.indexOf("v5.9\n") < shown.indexOf("v5.8\n"))
         assertFalse("not the user's own release", shown.contains(body("v5.7")))
-        assertTrue("longer than the old cut", shown.length > 6000)
+        assertTrue("longer than 6 000 characters", shown.length > 6000)
         assertTrue("and the end of 5.8's note is there", shown.contains(v58.takeLast(200)))
     }
 
@@ -162,7 +162,7 @@ class UpdateNotesWholeTest {
     @Test
     fun `nothing in the update dialog cuts the notes, and it scrolls`() {
         val checker = source("update/UpdateChecker.kt")
-        assertFalse("the old cap", checker.contains("MAX_COMBINED_NOTES_CHARS"))
+        assertFalse("no cap on the combined notes", checker.contains("MAX_COMBINED_NOTES_CHARS"))
         assertFalse("no .take( on the notes", Regex("""joinToString\("\\n\\n"\)\s*\n\s*\.take\(""").containsMatchIn(checker))
         val dialog = codeLines(source("ui/SettingsScreen.kt"))
         val notesAt = dialog.indexOf("val notes = update.releaseNotes")
@@ -178,8 +178,8 @@ class UpdateNotesWholeTest {
      * **Each release's block: its version, its short part, and the long part whole behind a line that opens it**
      * ([ReleaseNoteParts], `ReleaseNoteBlock` in the dialog). Read off the block's own lines: the version is the block's
      * first line; the short part is shown as it is; the long one is shown whole, as [ReleaseNoteParts.split] gives it,
-     * only once opened; every block starts closed, an old note's (no short part) behind
-     * "Show this version's notes", a two-part note's behind "Show all the changes".
+     * only once opened; every block starts closed, a note without a short part behind
+     * "Show this version's notes", a two-part note behind "Show all the changes".
      */
     @Test
     fun `each release shows its short part, and the long one whole behind the line that opens it`() {
@@ -229,9 +229,9 @@ class UpdateNotesWholeTest {
             assertTrue("$tag: the long part ends whole, with the footer after it", parts.long.contains("The last line of $tag.\n\n---\nSHA-256 of PaperScrape-$tag.apk"))
             assertFalse("$tag: no markup shown", parts.long.contains("<details>") || parts.long.contains("<summary>") || parts.long.contains("</details>"))
             assertFalse("$tag: the summary's words are markup, not shown", parts.long.contains("All the changes in $tag"))
-            assertTrue("$tag: a short part is short", parts.short!!.lines().size <= ReleaseNoteParts.SHORT_MAX_LINES)
+            assertTrue("$tag: a short part is short", parts.short!!.lines().size <= 6)
         }
-        // Every real note shipped so far is written before the form, and comes whole behind its opening line.
+        // Every real note written before the form comes whole behind its opening line.
         for (file in repoFile("release-notes/v5.21.md").parentFile!!.listFiles()!!.filter { it.name.endsWith(".md") }) {
             val note = file.readText().trim()
             if (note.contains(ReleaseNoteParts.DETAILS_OPEN)) continue
@@ -274,7 +274,5 @@ class UpdateNotesWholeTest {
         error("not found: $path")
     }
 
-    private fun source(path: String): String =
-        repoFile("app/src/main/kotlin/com/paperscrape/livewallpaper/$path").takeIf { it.isFile }?.readText()
-            ?: error("source not found: $path")
+    private fun source(path: String): String = repoFile("app/src/main/kotlin/com/paperscrape/livewallpaper/$path").readText()
 }

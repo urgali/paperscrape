@@ -6,10 +6,10 @@ import org.junit.Test
 /**
  * [SceneShape]'s vertex bookkeeping.
  *
- * The shapes it holds are rebuilt every frame — two per mountain, two per falling gift — so the
- * contract that matters is that a rebuild produces exactly the vertices it was given and nothing
- * left over from the previous frame. A stale trailing vertex would not throw; it would add one
- * silent triangle to a mountain face.
+ * The shapes it holds are rebuilt every frame -- three per mountain, two per falling gift -- and a hill
+ * stretch's skyline whenever a stretch comes in, so the contract that matters is that a rebuild produces
+ * exactly the vertices it was given and nothing left over from the previous build. A stale trailing vertex
+ * would not throw; it would add one silent triangle to a mountain face.
  */
 class SceneShapeTest {
 
@@ -43,8 +43,8 @@ class SceneShapeTest {
 
     @Test
     fun `growth past the initial capacity preserves every vertex in order`() {
-        // The hill ridge is 67 vertices against a default capacity that does not start there, so the
-        // grow path is on the normal route, not an edge case.
+        // A shape given more vertices than it was made for grows and keeps them all: the arrays are
+        // copied, not restarted.
         val shape = SceneShape(initialCapacity = 4)
         val count = 67
         shape.moveTo(0f, 0f)
@@ -68,24 +68,20 @@ class SceneShapeTest {
     @Test
     fun `a terrain shape keeps its first and last vertices on the base line`() {
         // The GPU backend fills a gradient terrain as columns down to shape.yAt(0), so the hill
-        // ridge's own construction — base corner, ridge, base corner — is the shape of that
-        // contract rather than an incidental detail of how it happens to be built.
-        val shape = SceneShape()
-        val baseY = 900f
-        val startX = -540f
-        val width = 2160f
-        shape.moveTo(startX, baseY)
-        val samples = 64
-        for (i in 0..samples) {
-            shape.lineTo(startX + (i / samples.toFloat()) * width, 500f)
+        // skyline's construction ([EndlessHills.buildPath]) -- base corner, ridge, base corner -- is
+        // the shape of that contract rather than an incidental detail of how it happens to be built.
+        val screenWidth = 1080f
+        val seam = PaperRenderer.HILL_TILE_SEAM_OVERLAP_PX
+        val bottom = 1500f
+        val shape = SceneShape(160)
+        for (seed in listOf(0, 7, -91, 123_456)) for (h in listOf(-3, 0, 1, 40)) for (variation in listOf(0f, 1f)) {
+            EndlessHills.buildPath(shape, seed, h, screenWidth, 900f, 300f, bottom, variation, seam)
+            val last = shape.pointCount - 1
+            assertEquals("seed $seed stretch $h: two base corners, two ends and the crest's 129 samples", 133, shape.pointCount)
+            assertEquals(bottom, shape.yAt(0), 0f)
+            assertEquals(bottom, shape.yAt(last), 0f)
+            assertEquals(-screenWidth / 2f - seam, shape.xAt(0), 0f)
+            assertEquals(-screenWidth / 2f + screenWidth * 2f + seam, shape.xAt(last), 0f)
         }
-        shape.lineTo(startX + width, baseY)
-        shape.close()
-
-        assertEquals(samples + 3, shape.pointCount)
-        assertEquals(baseY, shape.yAt(0), 0f)
-        assertEquals(baseY, shape.yAt(shape.pointCount - 1), 0f)
-        assertEquals(startX, shape.xAt(0), 0f)
-        assertEquals(startX + width, shape.xAt(shape.pointCount - 1), 0f)
     }
 }

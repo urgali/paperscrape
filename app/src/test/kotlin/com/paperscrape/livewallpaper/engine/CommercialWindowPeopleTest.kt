@@ -8,18 +8,12 @@ import java.io.File
 /**
  * That somebody is actually behind the glass of a non-residential building.
  *
- * ### The defect this exists to catch
- *
- * A scene can count commercial panes that hold a person and still show nobody in a shop. If those panes all
- * belong to the **bar**, the rarer of the two street-level businesses the scene draws -- the other is the
- * **restaurant**, two to four buildings per theme against the bar's roughly one -- and the restaurant's drawing has
- * no occupant call site, a theme with **no bar in the layout** has exactly zero commercial windows that could hold
- * anybody.
- *
- * No test over [WindowOccupants] can see that, because the object is never asked. The
- * missing thing is a call, and a missing call is only visible from outside the callee. Hence the
- * two shapes of test below: one reads the renderer's own source for the call sites, and one counts
- * occupants over the layouts the shipped themes actually produce.
+ * A building whose drawing never asks [WindowOccupants] shows nobody, whatever [WindowOccupants] answers, and no test
+ * over [WindowOccupants] can see that: the missing thing is a call, and a missing call is only visible from outside
+ * the callee. Hence the two shapes of test below: one reads the renderer's own source for the call site and the roster
+ * it is handed, and the others hold the table every building is composed from (every piece with windows asks for its
+ * occupants, every family's pane counts) and the deal over a three-pane frontage, which is never empty. Who stands at
+ * the restaurant, the school and the bar of every built-in street is `WindowPeopleCountTest`'s.
  *
  * ### Why the source-reading test is not a hack
  *
@@ -34,25 +28,11 @@ class CommercialWindowPeopleTest {
     // -------------------------------------------------- the call sites exist
 
     /**
-     * Every building the scene draws windows on asks for its occupants, and asks with its own
-     * declared pane count.
-     *
-     * Two clauses, because the two ways to lose the people are different. **The call has to
-     * exist** -- a building whose drawing has none shows nobody, whatever [WindowOccupants] answers.
-     * **The declared count has to be passed** -- occupancy is a count
-     * dealt across a building's panes, so a call site that passed the wrong pool would deal the
-     * wrong number and no assertion about [WindowOccupants] would notice.
-     *
-     * One composer draws all six families, and whether a building asks for occupants is a
-     * property of its **pieces** -- a piece that declares windows carries an `OCCUPANTS` part. The
-     * building's total goes into its roster, with the measure of its windows, once, when the
-     * list is built (`giveRoster`), and the composer hands them to every piece's occupants with the
-     * building-wide window index. So the source half of this test asks the questions the source can
-     * lose (is the roster dealt over the *building's* windows, or a piece's? does the branch
-     * number them building-wide?), and the coverage half is asked of the table, over every deal: a new
-     * family, or a new piece with a window on it, is
-     * covered the day it is added -- every family of the table, the six with a row of the size table
-     * (`NeighbourhoodTable.FAMILIES`) and the shop and the two stations
+     * Every piece that declares windows carries an `OCCUPANTS` part: a building whose drawing has none shows nobody,
+     * whatever [WindowOccupants] answers. One composer draws all ten families, and whether a building asks for occupants is
+     * a property of its **pieces**, so it is asked of the table, over every deal: a new family, or a new piece with a window
+     * on it, is covered the day it is added -- every family of the table, the six with a row of the size table
+     * (`NeighbourhoodTable.FAMILIES`) and the shop, the two stations and the hospital
      * (`NeighbourhoodTable.STOREFRONTS`, [everyFamily]).
      */
     @Test
@@ -92,28 +72,31 @@ class CommercialWindowPeopleTest {
      */
     @Test
     fun `the occupant call site is given the building's own numbering`() {
-        val text = rendererSource.readText()
-        val at = text.indexOf("PartRole.OCCUPANTS ->")
-        assertTrue("no OCCUPANTS branch in SceneObjectRenderer.kt", at > 0)
-        val branch = text.substring(at, minOf(at + 700, text.length))
+        val lines = rendererCode
+        val at = lines.indexOfFirst { it.startsWith("PartRole.OCCUPANTS ->") }
+        assertTrue("no OCCUPANTS branch in SceneObjectRenderer.kt", at >= 0)
+        val branch = lines.subList(at, minOf(at + 12, lines.size))
         assertTrue(
-            "the index must be the building-wide one; found:\n$branch",
-            branch.contains("placed.firstWindow"),
+            "the index must be the building-wide one; found:\n${branch.joinToString("\n")}",
+            "val firstWindow = if (bar) BarTerrace.upperWindowsBefore(deal, index) else placed.firstWindow" in branch,
         )
         // The total reaches the people through the building's roster and its windows,
         // both made from the whole building's deal when the list is built (`giveRoster`): the plan is
         // dealt over the building's windows, and the layout measures every one of them.
-        val give = text.substringAfter("private fun giveRoster(").substringBefore("\n    private fun ")
+        val start = lines.indexOfFirst { it.startsWith("private fun giveRoster(") }
+        assertTrue("no giveRoster in SceneObjectRenderer.kt", start >= 0)
+        val end = lines.subList(start + 1, lines.size).indexOfFirst { it.startsWith("private fun ") }
+        val give = if (end < 0) lines.subList(start, lines.size) else lines.subList(start, start + 1 + end)
         // The bar's people stand at its first floor's windows alone (decision 136), so its roster is dealt over those and
         // every other building's over the whole deal.
         assertTrue(
-            "the roster must be dealt over the building's total, not a piece's; found:\n$give",
-            give.contains("themeSeed, buildingSeed, rosterDeal.windowCount, rosterDeal.paneCount, people,") &&
-                give.contains("val rosterDeal = if (bar) barUpperDeal else deal"),
+            "the roster must be dealt over the building's total, not a piece's; found:\n${give.joinToString("\n")}",
+            "val rosterDeal = if (bar) barUpperDeal else deal" in give &&
+                "r.roster = WindowRoster.plan(themeSeed, buildingSeed, rosterDeal.windowCount, rosterDeal.paneCount, people, house = house)" in give,
         )
         assertTrue(
-            "and the windows measured must be the whole building's; found:\n$give",
-            give.contains("WindowWalk.layoutOf(rosterDeal, open = !house)"),
+            "and the windows measured must be the whole building's; found:\n${give.joinToString("\n")}",
+            "r.windowLayout = WindowWalk.layoutOf(rosterDeal, open = !house)" in give,
         )
     }
 
@@ -129,7 +112,7 @@ class CommercialWindowPeopleTest {
             listOf(1, 3), windowCounts(family(SceneSpace.SceneVariant.HOUSE_SMALL)),
         )
         assertEquals(
-            "and deals its people over one or two, as before v5.12",
+            "and deals its people over one or two",
             listOf(1, 2), peopleCounts(family(SceneSpace.SceneVariant.HOUSE_SMALL)),
         )
         assertEquals(
@@ -153,7 +136,7 @@ class CommercialWindowPeopleTest {
             listOf(3), windowCounts(family(SceneSpace.SceneVariant.RESTAURANT)),
         )
         assertEquals(
-            "the bar with the signboard draws four, the corner bar five (two upstairs each, v5.12)",
+            "the bar with the signboard draws four, the corner bar five (two upstairs each)",
             listOf(4, 5), windowCounts(family(SceneSpace.SceneVariant.BAR)),
         )
         assertEquals(
@@ -188,7 +171,7 @@ class CommercialWindowPeopleTest {
             windowCounts(storefront(Storefront.HOSPITAL)) to peopleCounts(storefront(Storefront.HOSPITAL)),
         )
         assertEquals(
-            "every family of the table is read here: the six with a row, the three of v5.13 and the hospital",
+            "every family of the table is read here: the six with a row, the shop, the two stations and the hospital",
             10, everyFamily.size,
         )
     }
@@ -224,40 +207,17 @@ class CommercialWindowPeopleTest {
         }
     }
 
-    // ------------------------------------------ the shipped themes have people
+    // ------------------------------------------ the places and the deal
 
     /**
-     * Every built-in theme puts somebody behind commercial glass.
-     *
-     * Counted over the real layouts at the real default customisation, the only measure that
-     * sees a theme with **zero** commercial occupants.
+     * Every built-in theme has places in the restaurant's or the bar's row of the size table, over the real layouts at
+     * the real default customisation; who stands at the buildings the dice deals into them is `WindowPeopleCountTest`'s.
      */
     @Test
-    fun `every built-in theme has people behind commercial glass`() {
+    fun `every built-in theme has a place in the restaurant's or the bar's row`() {
         for (theme in ThemeCatalog.ALL) {
-            val (buildings, occupants) = commercialOccupancy(theme.id)
-            assertTrue("${theme.id} draws no commercial building at all", buildings > 0)
-            assertTrue(
-                "${theme.id} has $buildings commercial buildings and nobody in any of them",
-                occupants > 0,
-            )
+            assertTrue("${theme.id} draws no commercial building at all", commercialBuildings(theme.id) > 0)
         }
-    }
-
-    /** Enough of them to read as a populated street rather than a single lucky window. */
-    @Test
-    fun `commercial occupants are not a rarity across the catalogue`() {
-        var buildings = 0
-        var occupants = 0
-        for (theme in ThemeCatalog.ALL) {
-            val (b, o) = commercialOccupancy(theme.id)
-            buildings += b
-            occupants += o
-        }
-        assertTrue(
-            "only $occupants occupants across $buildings commercial buildings",
-            occupants.toFloat() / buildings >= 0.6f,
-        )
     }
 
     /**
@@ -339,54 +299,25 @@ class CommercialWindowPeopleTest {
     }
 
     /**
-     * The places among the houses counted as the restaurant or the bar of their row, dealt at the place,
-     * and how many occupants they would hold -- not the buildings the street deals into them,
-     * whose people come from their identities (`WindowPeopleCountTest` counts those).
+     * How many places among the houses kept at the default customisation are in the restaurant's or the bar's row of
+     * the size table ([SceneObjectRenderer.variantFor]).
      */
-    private fun commercialOccupancy(themeId: String): Pair<Int, Int> {
-        val theme = ThemeCatalog.byId(themeId)
+    private fun commercialBuildings(themeId: String): Int {
         val customization = defaultCustomizationFor(themeId)
-        val seed = themeId.hashCode()
-        var buildings = 0
-        var occupants = 0
-        for (spec in SceneObjectCatalog.layoutFor(themeId, theme.accentColor).staticObjects) {
-            if (!customization.keepCandidate(spec)) continue
+        return SceneObjectCatalog.layoutFor(themeId, ThemeCatalog.byId(themeId).accentColor).staticObjects.count { spec ->
             val variant = SceneObjectRenderer.variantFor(spec)
-            // **The school is street-level glass and is deliberately not counted here.** It has a
-            // kind of its own and a rate of its own, and it is never empty by
-            // construction -- four panes at 0.60 deal two or three. Folding it in would raise the
-            // "occupants per commercial building" ratio below by a building that cannot fail, and
-            // the ratio exists to catch the two shops coming out empty. `WindowOccupantsTest` measures
-            // the school on its own.
-            if (variant != SceneSpace.SceneVariant.BAR && variant != SceneSpace.SceneVariant.RESTAURANT) continue
-            // The count this building is actually dealt, from its own position -- not a constant,
-            // because a family's deals can differ in how many windows they have -- over the windows
-            // a building's roster deals over (`giveRoster`: `deal.peopleWindows`, three for either bar,
-            // whose fourth and fifth windows bring nobody).
-            val deal = NeighbourhoodComposer.Deal()
-            NeighbourhoodComposer.deal(family(variant), spec.tileFractionX, spec.depthFraction, deal)
-            val windows = deal.peopleWindows
-            buildings++
-            occupants += WindowOccupants.occupantCount(
-                seed, (spec.tileFractionX * 100_003f).toInt(), windows, WindowBuildingKind.COMMERCIAL,
-            )
+            customization.keepCandidate(spec) &&
+                (variant == SceneSpace.SceneVariant.BAR || variant == SceneSpace.SceneVariant.RESTAURANT)
         }
-        return buildings to occupants
-    }
-
-    /** The body of one `private fun` of [SceneObjectRenderer], up to the next function of its own. */
-    private fun bodyOf(function: String): String {
-        val text = rendererSource.readText()
-        val start = text.indexOf("private fun $function(")
-        assertTrue("no `private fun $function(` in SceneObjectRenderer.kt", start >= 0)
-        val next = Regex("""\n    private (?:fun|inline fun) """).find(text, start + 1)?.range?.first
-        return text.substring(start, next ?: text.length)
     }
 
     private companion object {
 
-        /** Gradle's working directory is a default, not a guarantee, so walk up to find the tree. */
-        val rendererSource: File by lazy {
+        /**
+         * `SceneObjectRenderer.kt`'s lines, each trimmed and without its comment: the code, compared whole. Gradle's
+         * working directory is a default, not a guarantee, so walk up to find the tree.
+         */
+        val rendererCode: List<String> by lazy {
             var dir: File? = File(".").absoluteFile
             while (dir != null) {
                 for (prefix in listOf("", "app/")) {
@@ -394,7 +325,7 @@ class CommercialWindowPeopleTest {
                         dir,
                         "${prefix}src/main/kotlin/com/paperscrape/livewallpaper/engine/SceneObjectRenderer.kt",
                     )
-                    if (candidate.isFile) return@lazy candidate
+                    if (candidate.isFile) return@lazy candidate.readLines().map { it.substringBefore("//").trim() }
                 }
                 dir = dir.parentFile
             }

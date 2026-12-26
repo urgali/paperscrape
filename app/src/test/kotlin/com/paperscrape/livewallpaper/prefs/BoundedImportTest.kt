@@ -30,10 +30,10 @@ class BoundedImportTest {
     @Test
     fun `a very long file is refused without being held in memory`() {
         // The case the finding is about: the reader stops as soon as the bound is passed, so the
-        // builder never grows past it however long the source is. A 50 MB source with a 1 KB bound
-        // must cost 1 KB, and the test would time out or die rather than pass if it did not.
+        // builder never grows past it however long the source is: at most one buffer past the bound
+        // is taken from it.
         val huge = object : java.io.Reader() {
-            private var left = 50_000_000
+            var left = 50_000_000
             override fun read(cbuf: CharArray, off: Int, len: Int): Int {
                 if (left <= 0) return -1
                 val n = minOf(len, left)
@@ -44,6 +44,7 @@ class BoundedImportTest {
             override fun close() = Unit
         }
         assertNull(BoundedImport.readBounded(huge, limit = 1024))
+        assertTrue("read ${50_000_000 - huge.left} characters past a bound of 1024", 50_000_000 - huge.left <= 1024 + 8192)
     }
 
     @Test
@@ -59,12 +60,11 @@ class BoundedImportTest {
     }
 
     /**
-     * **Every read of somebody else's data goes through a bound** (v5.8C).
+     * **Every read of somebody else's data goes through a bound.**
      *
-     * Read out of the shipped sources, because the two reads the v5.8B audit found were not
-     * missing a test of the helper -- the helper was fine -- they were call sites that did not use
-     * it: Restore re-read the backup with `readText()`, and the release checksum was read the same
-     * way. So: no stream in the app is read whole, every buffered reader on a stream goes through
+     * Read out of the shipped sources, because an unbounded read is not a fault of the helper,
+     * which its own tests hold, but a call site that does not use it: Restore re-reading the
+     * backup with `readText()`, or the release checksum read the same way. So: no stream in the app is read whole, every buffered reader on a stream goes through
      * `readAtMost` or `readBounded`, and the Restore button opens nothing.
      */
     @Test

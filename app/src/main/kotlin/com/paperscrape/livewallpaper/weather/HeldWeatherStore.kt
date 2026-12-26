@@ -7,7 +7,8 @@ import androidx.core.content.edit
  * The last answer of a weather provider, kept in a small file of the app's own ([FILE], schema [SCHEMA]): the provider, the
  * mark of the key it was asked with ([HeldWeather.keyMark], a hash, never the key), the place as it goes on the wire (two
  * decimals) and the observation. A file of another schema is not read: the next request asks. Every real answer is kept ([keep]: the hidden hour's job's
- * and the showing's), so between them the two ask at most about once an hour ([HiddenWeather]). Not in the backup: it is a
+ * and the showing's), so between them the two ask at most about once an hour ([HiddenWeather]); beside it, until an answer
+ * comes, the rejections of a key ([readRejection]). Not in the backup: it is a
  * cache, and a theme's weather never reads it. Its context is the application's, set by the wallpaper's service and by a run
  * of the job ([attach]); without one nothing is read or kept.
  */
@@ -21,7 +22,7 @@ object HeldWeatherStore {
         appContext = context.applicationContext
     }
 
-    /** The answer held, or null (none, another schema, no context). */
+    /** The answer held, or null (none, another schema, no provider this build knows, no key mark or place, no context). */
     fun read(): HeldWeather? {
         val p = appContext?.getSharedPreferences(FILE, Context.MODE_PRIVATE) ?: return null
         if (p.getInt("schema", 0) != SCHEMA) return null
@@ -37,13 +38,34 @@ object HeldWeatherStore {
             snowfallCm = d("snow"),
             condition = WeatherCondition.entries.firstOrNull { it.name == p.getString("condition", null) } ?: WeatherCondition.UNKNOWN,
             observedAtMillis = p.getLong("at", 0L),
-            source = provider,
         )
         return HeldWeather(provider, p.getInt("key", 0), d("lat") ?: return null, d("lon") ?: return null, observation)
     }
 
-    /** A real answer of [provider], asked with [apiKey], for ([latitude], [longitude]), kept: a success only. */
+    /** The key last rejected, or null (none since the last answer, no context). */
+    fun readRejection(): KeyRejection? {
+        val p = appContext?.getSharedPreferences(FILE, Context.MODE_PRIVATE) ?: return null
+        val provider = WeatherProviderId.entries.firstOrNull { it.name == p.getString("rejected_provider", null) } ?: return null
+        return KeyRejection(provider, p.getInt("rejected_key", 0), p.getLong("rejected_at", 0L), p.getInt("rejected_times", 1))
+    }
+
+    /** One more rejection of [apiKey] by [provider], counted on from the last while the key is the same. */
+    private fun keepRejection(provider: WeatherProviderId, apiKey: String) {
+        val before = readRejection()?.takeIf { it.isOf(provider, apiKey) }?.inARow ?: 0
+        appContext?.getSharedPreferences(FILE, Context.MODE_PRIVATE)?.edit {
+            putString("rejected_provider", provider.name)
+            putInt("rejected_key", HeldWeather.keyMark(apiKey))
+            putLong("rejected_at", System.currentTimeMillis())
+            putInt("rejected_times", before + 1)
+        }
+    }
+
+    /**
+     * A real answer of [provider], asked with [apiKey], for ([latitude], [longitude]): a success is kept, and a rejection of
+     * the key noted beside the answer kept before it.
+     */
     fun keep(provider: WeatherProviderId, apiKey: String, latitude: Double, longitude: Double, result: WeatherFetchResult) {
+        if (result is WeatherFetchResult.Failed && result.reason == WeatherFailure.UNAUTHORIZED) keepRejection(provider, apiKey)
         if (result !is WeatherFetchResult.Success) return
         val p = appContext?.getSharedPreferences(FILE, Context.MODE_PRIVATE) ?: return
         val o = result.observation

@@ -19,12 +19,11 @@ package com.paperscrape.livewallpaper.engine
  *   [FADE_SECONDS], a fade and not a flicker). In a house one person at a time may also walk away from the glass into the
  *   room, out of sight, its window left lit, and come back to a lit window later: so how many stand at a house's windows
  *   changes by one (decision 54). A house's people go first to a window nobody has stood at since the round began, a dark
- *   one lit as it is reached, then the round starts again: every storey has somebody at it now and then (decision 54,
- *   revision 2 of the floors). A tower's people move too. Never two changes at once in one building, and where there is a
- *   person the window is lit. **A person who leaves a window walks out of it, and walks into the next one** ([WindowWalk],
- *   decision 59) -- the same person, who keeps their look from window to window; nobody appears or disappears. A shop and
- *   the school (their glass all lights together) walk out one at a time at closing, and in at opening
- *   ([WindowWalk.Doorway]); a tower too.
+ *   one lit as it is reached, then the round starts again: every storey has somebody at it now and then (decision 54).
+ *   A tower's people move too. Never two changes at once in one building, and where there is a person the window is lit.
+ *   **A person who leaves a window walks out of it, and walks into the next one** ([WindowWalk], decision 59) -- the
+ *   same person, who keeps their look from window to window; nobody appears or disappears. A shop and the school (their
+ *   glass all lights together) walk out one at a time at closing, and in at opening ([WindowWalk.Doorway]); a tower too.
  * - **A house, a fire station, a police station or a hospital with windows has somebody at them** ([neverEmpty]): dealt
  *   nobody, it has one person (decision 54); the gallery's cards count as dealt.
  *
@@ -65,7 +64,7 @@ internal object WindowRoster {
     /** The most windows or panes a building can have here: one bit each in half a `Long`. */
     const val MAX_PANES = 32
 
-    // Channels of [CandidateNoise] of their own, beside the distant houses' 512-515.
+    // Channels of [CandidateNoise] of their own, which nothing else reads.
     private const val CH_LIT_ORDER = 520
     private const val CH_TICK_PERIOD = 531
     private const val CH_TICK_PHASE = 532
@@ -123,7 +122,7 @@ internal object WindowRoster {
      * The roster of one building: [windows] a person may stand at, [panes] of glass (a house's; 0 for
      * any other building, whose glass lights all together), [people] at the windows, and whether it is
      * a [house] -- which alone lights some panes and not others, and has a room to walk into. [seed] and [buildingSeed]
-     * are the occupants' own (the theme's and the building's, `WindowOccupants`).
+     * are the occupants' own (the street's and the building's, `WindowOccupants`).
      */
     fun plan(seed: Int, buildingSeed: Int, windows: Int, panes: Int, people: Int, house: Boolean): Plan {
         val w = windows.coerceIn(0, MAX_PANES)
@@ -280,12 +279,6 @@ internal object WindowRoster {
 
     /** The state [plan] shows at [elapsed]. */
     fun stateAt(plan: Plan, elapsed: SceneTime): Long = plan.states[stateIndex(tickAt(plan, elapsed))]
-
-    /** The state [plan] showed before its last change: the one its lights fade from, and its walker leaves. */
-    fun previousStateAt(plan: Plan, elapsed: SceneTime): Long {
-        val tick = tickAt(plan, elapsed)
-        return plan.states[stateIndex(if (tick > 0L) tick - 1 else 0L)]
-    }
 
     /**
      * The person whose window differs between state [before] and state [after] -- the one a change

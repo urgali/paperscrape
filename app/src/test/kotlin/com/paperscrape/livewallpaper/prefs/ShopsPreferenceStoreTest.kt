@@ -24,12 +24,12 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * **A preference store written before v5.11, read by v5.11** (the shops' colours of their own and the
+ * **A preference store written before v5.11, read by this build** (the shops' colours of their own and the
  * distant houses), with the app's own reader over a scratch file, as `PalmsPreferenceStoreTest` does
  * for the palms. The keys are planted by their names on disk -- the contract with an install that
  * updates.
  *
- * The shops were drawn in the Buildings colours until v5.11. So a theme's archive is read with the
+ * A store written before v5.11 comes from a build that drew the shops in the Buildings colours. So a theme's archive is read with the
  * Buildings colours stored in it (the archive is a theme's whole look, `ShopColoursTest` has the JSON
  * side); the live edit keeps only what the user touched, and where it holds a Buildings colour the
  * shops and the towers are read as the pair the old build drew them in -- that colour, the old slate

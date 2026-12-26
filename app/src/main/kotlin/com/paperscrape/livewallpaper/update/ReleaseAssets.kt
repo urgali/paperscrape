@@ -98,7 +98,7 @@ object ChecksumFile {
 }
 
 /** What a downloaded APK says about itself, read from the file before anything is installed. */
-data class ApkIdentity(val packageName: String, val versionCode: Long, val versionName: String?)
+data class ApkIdentity(val packageName: String, val versionCode: Long)
 
 /** Whether a downloaded APK may be handed to the system installer. */
 sealed interface InstallVerdict {
@@ -119,8 +119,8 @@ sealed interface InstallVerdict {
     /**
      * Correctly named and newer, but not built by whoever built the copy on this phone.
      *
-     * SEC-01. The SHA-256 the download is checked against comes from the same release the file does,
-     * so it proves integrity in transit and says nothing about origin. This is the check that does.
+     * The SHA-256 the download is checked against comes from the same release the file does, so it
+     * proves integrity in transit and says nothing about origin. This is the check that does.
      */
     data object WrongSignature : InstallVerdict
 }
@@ -128,7 +128,7 @@ sealed interface InstallVerdict {
 /**
  * The last check before the installer is invoked.
  *
- * The version comparison used to choose *whether to offer* an update is made against release tags;
+ * The version comparison that decides *whether to offer* an update is made against release tags;
  * this one is made against the bytes that were actually downloaded, which is a different claim and
  * the one that matters at install time. A release mis-tagged, an asset attached to the wrong
  * release, or a redirect to some other project's file all fail here rather than at the system
@@ -138,13 +138,12 @@ object ApkSafety {
 
     /**
      * @param signedByThisApp whether the download carries the certificate the installed app does,
-     *   or `null` if that could not be read. **SEC-01.** The download was verified only against a
-     *   SHA-256 published on the same channel it came from, which proves the file was not altered
-     *   in transit and nothing at all about who built it: a compromised repository or CI serves a
-     *   matching pair and reaches the user's install prompt described as verified. Android will
-     *   refuse to *install* a differently-signed update, so the practical outcome was a confusing
-     *   failure at the last step rather than a silent compromise -- but "the OS will catch it" is
-     *   not the same as checking, and the check costs two `PackageManager` calls.
+     *   or `null` if that could not be read. The SHA-256 the download is checked against is published
+     *   on the same channel the file comes from: it proves the file was not altered in transit and
+     *   nothing at all about who built it, so a compromised repository or CI could serve a matching
+     *   pair. Android refuses to *install* a differently-signed update, but only at its last step and
+     *   with a confusing failure; this check stops it before the install prompt, for two
+     *   `PackageManager` calls.
      */
     fun verdict(
         expectedPackage: String,

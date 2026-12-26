@@ -63,20 +63,24 @@ class ReleaseWorkflowTest {
     }
 
     /**
-     * **The build's `versionCode` is above the published 5.23's 86**: Android refuses an update to a lower code, and a code
-     * equal to the installed one is not a newer build: the 6.0 is a code of its own, above the 86 of the release it updates.
+     * **The build's `versionCode` is at least the published 6.0's 87, and above it for any other version**: Android refuses
+     * an update to a lower code, and a code equal to the installed one is not a newer build, so a build named anything but
+     * "6.0" carries a code of its own, above 87.
      */
     @Test
-    fun `the version code is above the published 5 dot 23's`() {
-        val code = Regex("""(?m)^\s*versionCode = (\d+)""")
-            .find(File(repoRoot(), "app/build.gradle.kts").readText())?.groupValues?.get(1)?.toInt()
+    fun `the version code is above the published 6 dot 0's`() {
+        val build = File(repoRoot(), "app/build.gradle.kts").readText()
+        val code = Regex("""(?m)^\s*versionCode = (\d+)""").find(build)?.groupValues?.get(1)?.toInt()
+        val name = Regex("""(?m)^\s*versionName = "([^"]+)"""").find(build)?.groupValues?.get(1)
         assertTrue("no versionCode in app/build.gradle.kts", code != null)
-        assertTrue("versionCode $code is not above the 5.23's 86", code!! > 86)
+        assertTrue("no versionName in app/build.gradle.kts", name != null)
+        assertTrue("versionCode $code is below the 6.0's 87", code!! >= 87)
+        if (name != "6.0") assertTrue("versionName $name keeps the 6.0's versionCode 87: a new version needs a code above it", code > 87)
     }
 
     /**
-     * The app compiles against a minor release of the platform (decision 134), which a runner's image may not carry: each
-     * job installs the platform `app/build.gradle.kts` names, and stops plainly if it is missing, before any Gradle step.
+     * The app compiles against a minor release of the platform (decision 134), which a runner's image may not carry: every
+     * job of the build workflow installs the platform `app/build.gradle.kts` names, and stops plainly if it is missing, before any Gradle step.
      */
     @Test
     fun `each job installs the platform the build compiles against before Gradle runs`() {
@@ -85,7 +89,7 @@ class ReleaseWorkflowTest {
         val minor = Regex("""minorApiLevel = (\d+)""").find(build)?.groupValues?.get(1)
         assertTrue("app/build.gradle.kts names no compileSdk release and minor level", major != null && minor != null)
         val platform = "android-$major.$minor"
-        for (job in listOf("build", "release")) {
+        for (job in jobs(workflow)) {
             val steps = steps(workflow, job)
             val install = steps.indexOfFirst { runScript(it).contains("PLATFORM=\"platforms;$platform\"") }
             assertTrue("job $job installs no $platform", install >= 0)
@@ -96,6 +100,35 @@ class ReleaseWorkflowTest {
             assertTrue("job $job runs Gradle before installing $platform", install < gradle)
         }
     }
+
+    /**
+     * **Three checks side by side, and the release waits for all three** (decision 151): `lint`, `test` and `debug-apk`, each
+     * on its own runner and running its one Gradle task, none holding a secret or able to write; `release` needs exactly those
+     * three, so a tag publishes nothing unless lint, every unit test and the debug build passed. The unit tests run in four
+     * processes on GitHub's runner only, and a run that finds no test fails.
+     */
+    @Test
+    fun `the release waits for lint, the unit tests and the debug build, which run side by side`() {
+        assertEquals(listOf("lint", "test", "debug-apk", "release"), jobs(workflow))
+        val lines = workflow.readLines()
+        val release = lines.indexOf("  release:")
+        assertEquals("    needs: [lint, test, debug-apk]", lines[release + 1])
+        assertEquals("no other needs: the checks start together", 1, lines.count { it.trim().startsWith("needs:") })
+        for ((job, task) in listOf("lint" to "./gradlew lint", "test" to "./gradlew test --no-build-cache", "debug-apk" to "./gradlew assembleDebug")) {
+            val gradle = steps(workflow, job).map { runScript(it) }.filter { it.contains("./gradlew") }
+            assertEquals("job $job runs its one task", listOf(task), gradle)
+            val text = lines.subList(lines.indexOf("  $job:"), lines.indexOfFirst { it == "  ${nextJob(job)}:" })
+            assertTrue("job $job reads a secret", text.none { it.contains("secrets.") })
+            assertTrue("job $job can only read", text.contains("      contents: read") && text.none { it.contains(": write") })
+        }
+        val build = File(repoRoot(), "app/build.gradle.kts").readLines().map { it.substringBefore("//").trim() }
+        val forks = build.filter { it.contains("maxParallelForks") }
+        assertEquals("four test processes, on GitHub's runner only",
+            listOf("if (providers.environmentVariable(\"GITHUB_ACTIONS\").orNull == \"true\") maxParallelForks = 4"), forks)
+        assertTrue("a test run that finds no test fails", "failOnNoDiscoveredTests = true" in build)
+    }
+
+    private fun nextJob(job: String): String = jobs(workflow).let { it[it.indexOf(job) + 1] }
 
     @Test
     fun `an existing release is refused before the signed build and the attestation`() {

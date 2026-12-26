@@ -97,7 +97,11 @@ enum class LiveWeatherStatus(val storageId: String) {
     REFUSED_STALE("refused_stale"),
     ;
 
-    /** True when the scene is running on the theme's own weather rather than on real conditions. */
+    /**
+     * True when Live Weather is on and the scene runs on the theme's own weather rather than on real conditions:
+     * the opposite of [isDrivingTheScene], [OFF] apart. Only the tests read it, as a second list the settings screen's
+     * `drivingTheScene` is checked against.
+     */
     val isRunningOnThemeWeather: Boolean
         get() = this == NO_LOCATION || this == MISSING_API_KEY || this == REJECTED_API_KEY ||
             this == FAILED || this == RATE_LIMITED || this == REFUSED
@@ -123,9 +127,9 @@ enum class LiveWeatherStatus(val storageId: String) {
          * The status a single loop pass implies.
          *
          * Pure, and separated from the service, because it is the rule that decides what the
-         * settings screen says and it has nine outcomes that are easy to get subtly wrong -- in
+         * settings screen says and it has eleven outcomes that are easy to get subtly wrong -- in
          * particular, that a failure with a snapshot still in effect is [STALE] and not [FAILED],
-         * that a rejected key is [REJECTED_API_KEY] whether or not one is, and that a provider's limit
+         * that a rejected key is [REJECTED_API_KEY] whether or not a snapshot is in effect, and that a provider's limit
          * is [RATE_LIMITED] or [RATE_LIMITED_STALE], never a provider that could not be reached.
          */
         fun of(

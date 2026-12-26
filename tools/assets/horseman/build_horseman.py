@@ -94,16 +94,14 @@ Usage, from ``tools/assets`` with the venv's interpreter:
 """
 from __future__ import annotations
 
-import io
+import functools
 import json
 import math
 import re
 import sys
-from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
 
-import numpy as np
 from PIL import Image, ImageDraw
 
 HERE = Path(__file__).resolve().parent
@@ -112,6 +110,7 @@ sys.path.insert(0, str(ASSETS))
 from papercut import (Sheet, capsule, content_box, cut, darker, ellipse, move, polyline_band,  # noqa: E402
                       render_body, rotate, svg_document)
 from paperscrape_assets.raster import render_svg, same_output  # noqa: E402
+from two_px import crisp_image, thin_pieces  # noqa: E402
 
 REPO = ASSETS.parent.parent
 SVG_DIR = ASSETS / "sources" / "svg"
@@ -200,7 +199,7 @@ PUMPKIN = "#E8862A"
 STEM = "#3F6A33"
 LIGHT = "#FFD54F"
 REIN_COLOUR = "#2A1E18"
-#: The head's two papers, where the reins end: the head and its muzzle.
+#: The muzzle's paper, a darker tone of the head's.
 MUZZLE = darker(HORSE, 0.86)
 #: The collar's three papers -- its back inside the neck, its shadow and the band --, whose top is the rider's.
 COLLAR_PAPERS = (darker(COLLAR, 0.86), darker(COLLAR, 0.78), COLLAR)
@@ -232,6 +231,11 @@ BIT = (-28.8, -14.4)
 SEAT = (-1.0, -9.4)
 
 
+def posed(pts, q):
+    """[pts] of the body's frame carried by the pitch and the rise of [q], one of [POSES]."""
+    return move(rotate(pts, 0.0, 0.0, q["pitch"]), 0.0, q["rise"])
+
+
 def leg_dir(a):
     r = math.radians(a)
     return math.sin(r), math.cos(r)
@@ -258,9 +262,6 @@ def legs(z: Size, pose: int) -> tuple[Sheet, float]:
     far = darker(HORSE, 0.72)
     fa, fb = q["f"], q["b"]
 
-    def T(pts):
-        return move(rotate(pts, 0.0, 0.0, q["pitch"]), 0.0, q["rise"])
-
     tmp = Sheet()
     ua, ub = math.radians(fa[0]), math.radians(fb[0])
     leg(z, tmp, SHOULDER[0] - FAR_SHIFT * math.cos(ua), SHOULDER[1] + FAR_SHIFT * math.sin(ua) - 0.8,
@@ -271,7 +272,7 @@ def legs(z: Size, pose: int) -> tuple[Sheet, float]:
     leg(z, tmp, *HIP, *fb, HORSE, HOOF, f"h{pose}nb")
     lowest = -1e9
     for pts, c, _ in tmp.pieces:
-        moved = T(pts)
+        moved = posed(pts, q)
         s.add(moved, c)
         lowest = max(lowest, max(y for _, y in moved))
     return s, lowest
@@ -284,7 +285,7 @@ def horse(z: Size, pose: int):
     s = Sheet()
 
     def T(pts):
-        return move(rotate(pts, 0.0, 0.0, q["pitch"]), 0.0, q["rise"])
+        return posed(pts, q)
 
     # The tail, behind the body: a band flowing back and down, and a lock beside it.
     tail_root = (RX * 0.92, -RY * 0.55)
@@ -467,8 +468,8 @@ def cape(z: Size) -> Sheet:
 
 
 # ------------------------------------------------------------------ the pieces and the table
-#: The rider's three pieces, and each one's frame in the drawing's: the arm's and the pumpkin's moved by whole units, the
-#: whole unit nearest the arm's pivot and the pumpkin's middle, so that at rest their pixels fall where the rider's would.
+#: The rider's three pieces. [build] draws the arm's and the pumpkin's in frames moved by whole units, the whole unit nearest
+#: the arm's pivot and the pumpkin's middle, so that at rest their pixels fall where the rider's would.
 RIDER_PIECES = ("horseman_rider_body", "horseman_rider_arm", "horseman_rider_pumpkin")
 NAMES = [f"horseman_horse_{p}" for p in range(4)] + [f"horseman_legs_{p}" for p in range(4)] + list(RIDER_PIECES) + ["horseman_cape"]
 
@@ -664,7 +665,8 @@ def drawer_motion() -> dict[str, float]:
     return {n: float(re.search(rf"const val {n} = (-?[0-9.]+)f", text).group(1)) for n in names}
 
 
-#: The order `HeadlessHorsemanDrawer.draw` lays the group down in (`tests/test_horseman.py` reads it off the drawer).
+#: The order `HeadlessHorsemanDrawer.draw` lays the group down in, copied from it; `tests/test_horseman.py` holds it to the
+#: drawer's order.
 ORDER = ("cape", "legs", "horse", "reins", "body", "arm", "pumpkin")
 
 
@@ -705,9 +707,11 @@ def gesture_angles(g: dict[str, float], step: float = 1.0) -> list[float]:
     return sorted(out)
 
 
-def crisp(svg: str) -> str:
-    """The same SVG rendered without antialiasing: every pixel one paper's, so a band's width is its own."""
-    return svg.replace("<svg ", '<svg shape-rendering="crispEdges" ', 1)
+@functools.lru_cache(maxsize=None)
+def crisp_sprite(svg: str) -> Image.Image:
+    """[crisp_image] of [svg], kept: the ``--two-px`` composition lays the same few sprites down at every moment and angle,
+    and only reads them."""
+    return crisp_image(svg)
 
 
 def svg_frame(svg: str) -> tuple[float, float, float, float]:
@@ -718,21 +722,23 @@ def svg_inner(svg: str) -> str:
     return svg[svg.index(">") + 1:svg.rindex("</svg>")]
 
 
+@functools.lru_cache(maxsize=None)
 def turned(svg: str, degrees: float) -> tuple[Image.Image, tuple[int, int]]:
     """An SVG drawn turned by [degrees] (clockwise on the screen, as the renderer's canvas turns) about its frame's (0, 0),
-    without antialiasing: the image and its top-left, in units of that frame."""
+    without antialiasing: the image and its top-left, in units of that frame. Kept, as [crisp_sprite]: the composition
+    turns the same papers to the same angles again, and only reads the image."""
     x, y, w, h = svg_frame(svg)
     corners = rotate([(x, y), (x + w, y), (x, y + h), (x + w, y + h)], 0.0, 0.0, degrees)
     x0, y0 = math.floor(min(p[0] for p in corners)), math.floor(min(p[1] for p in corners))
     x1, y1 = math.ceil(max(p[0] for p in corners)), math.ceil(max(p[1] for p in corners))
     doc = (f'<svg xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" width="{(x1 - x0) * PX}" '
            f'height="{(y1 - y0) * PX}" viewBox="{x0} {y0} {x1 - x0} {y1 - y0}"><g transform="rotate({degrees:.6f})">{svg_inner(svg)}</g></svg>')
-    return Image.open(io.BytesIO(render_svg(doc).png_bytes)).convert("RGBA"), (x0, y0)
+    return Image.fromarray(render_svg(doc).pixels), (x0, y0)
 
 
-def in_hand(out, t, part: str, scale: float = 1.0) -> str:
+def in_hand(out, t, part: str) -> str:
     """The arm's or the pumpkin's SVG moved into the arm pivot's own frame (the pivot at (0, 0)) -- as the drawer blits
-    each, the pumpkin about its middle by [scale] --, so that [turned] turns it as the renderer turns the arm."""
+    each --, so that [turned] turns it as the renderer turns the arm."""
     R = t["rider"]
     name = {"arm": "horseman_rider_arm", "pumpkin": "horseman_rider_pumpkin"}[part]
     svg = out[SVG_DIR / f"{name}.svg"].decode()
@@ -744,23 +750,22 @@ def in_hand(out, t, part: str, scale: float = 1.0) -> str:
         box = (Q["ox"], Q["oy"], w, h)
     else:
         mx, my = R["pumpkin"][0] - R["arm_pivot"][0], R["pumpkin"][1] - R["arm_pivot"][1]
-        transform = f"translate({mx:.6f},{my:.6f}) scale({scale:.6f}) translate({Q['ox'] - x:.6f},{Q['oy'] - y:.6f})"
-        box = (mx + Q["ox"] * scale, my + Q["oy"] * scale, w * scale, h * scale)
+        transform = f"translate({mx:.6f},{my:.6f}) translate({Q['ox'] - x:.6f},{Q['oy'] - y:.6f})"
+        box = (mx + Q["ox"], my + Q["oy"], w, h)
     x0, y0 = math.floor(box[0]), math.floor(box[1])
     x1, y1 = math.ceil(box[0] + box[2]), math.ceil(box[1] + box[3])
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{(x1 - x0) * PX}" height="{(y1 - y0) * PX}" '
             f'viewBox="{x0} {y0} {x1 - x0} {y1 - y0}"><g transform="{transform}">{svg_inner(svg)}</g></svg>')
 
 
-def compose(out, t, z: Size, pose: int, phase: float, k: dict[str, float], order=ORDER, rest: bool = False,
-            arm: float = 0.0, hand: float = 1.0) -> Image.Image:
-    """The group as `HeadlessHorsemanDrawer.draw` lays it down, at 3 px a unit, from the SVGs rendered without
+def compose(out, t, z: Size, pose: int, phase: float, k: dict[str, float], rest: bool = False,
+            arm: float = 0.0) -> Image.Image:
+    """The group as `HeadlessHorsemanDrawer.draw` lays it down, in [ORDER], at 3 px a unit, from the SVGs rendered without
     antialiasing: in pose [pose] at the stride's [phase] -- the horse and its legs bobbing by `HORSE_BOB_UNITS` with the
     stride, the rider the other way by `RIDER_BOB_UNITS`, the cape swung `CAPE_SWING_DEGREES` about his shoulders a little
     behind it (`CAPE_PHASE`) -- the reins a line [Size.rein] wide with round ends from his hand to the bit, as the
-    renderer's paint draws them, and his near arm turned [arm] degrees about its pivot with the pumpkin in its hand, the
-    pumpkin at [hand] of its size about its middle (0: none in his hand). [rest]: no bob and no swing. The canvas's (0, 0)
-    is the group's (floor(LEFT) - 6, floor(TOP) - 6)."""
+    renderer's paint draws them, and his near arm turned [arm] degrees about its pivot with the pumpkin, at its full size,
+    in its hand. [rest]: no bob and no swing. The canvas's (0, 0) is the group's (floor(LEFT) - 6, floor(TOP) - 6)."""
     stride = 0.0 if rest else math.sin(phase)
     horse_bob, rider_bob = stride * k["HORSE_BOB_UNITS"], -stride * k["RIDER_BOB_UNITS"]
     swing = 0.0 if rest else math.sin(phase + k["CAPE_PHASE"]) * k["CAPE_SWING_DEGREES"]
@@ -771,7 +776,7 @@ def compose(out, t, z: Size, pose: int, phase: float, k: dict[str, float], order
         return int(round((ux - left) * PX)), int(round((uy - top) * PX))
 
     def sprite(name):
-        return Image.open(io.BytesIO(render_svg(crisp(out[SVG_DIR / f"{name}.svg"].decode())).png_bytes)).convert("RGBA")
+        return crisp_sprite(out[SVG_DIR / f"{name}.svg"].decode())
 
     P, L, R = t["poses"][pose], t["legs"][pose], t["rider"]
     seat_x, seat_y = P["seat"][0], P["seat"][1] + rider_bob
@@ -807,96 +812,25 @@ def compose(out, t, z: Size, pose: int, phase: float, k: dict[str, float], order
         canvas.alpha_composite(image, at(pivot_x + x0, pivot_y + y0))
 
     def pumpkin_():
-        if hand <= 0.0:
-            return
-        image, (x0, y0) = turned(in_hand(out, t, "pumpkin", hand), arm)
+        image, (x0, y0) = turned(in_hand(out, t, "pumpkin"), arm)
         canvas.alpha_composite(image, at(pivot_x + x0, pivot_y + y0))
 
     steps = dict(cape=cape_, legs=legs_, horse=horse_, reins=reins_, body=body_, arm=arm_, pumpkin=pumpkin_)
-    for step in order:
+    for step in ORDER:
         steps[step]()
     return canvas
 
 
-def pieces(mask: np.ndarray) -> list[list[tuple[int, int]]]:
-    """The 4-connected pieces of [mask], each as its pixels (row, column)."""
-    seen = np.zeros_like(mask)
-    H, W = mask.shape
-    out = []
-    for y, x in zip(*(a.tolist() for a in np.nonzero(mask))):
-        if seen[y, x]:
-            continue
-        queue = deque([(y, x)])
-        seen[y, x] = True
-        pts = []
-        while queue:
-            a, b = queue.popleft()
-            pts.append((a, b))
-            for c, d in ((a + 1, b), (a - 1, b), (a, b + 1), (a, b - 1)):
-                if 0 <= c < H and 0 <= d < W and mask[c, d] and not seen[c, d]:
-                    seen[c, d] = True
-                    queue.append((c, d))
-        out.append(pts)
-    return out
-
-
-def squares(mask: np.ndarray, k: int) -> np.ndarray:
-    """True at the top-left corner of every k x k square lying wholly inside [mask]."""
-    H, W = mask.shape
-    corners = np.zeros((H, W), dtype=bool)
-    if H < k or W < k:
-        return corners
-    c = np.zeros((H + 1, W + 1), dtype=np.int64)
-    c[1:, 1:] = np.cumsum(np.cumsum(mask.astype(np.int64), 0), 1)
-    corners[:H - k + 1, :W - k + 1] = (c[k:, k:] - c[:-k, k:] - c[k:, :-k] + c[:-k, :-k]) == k * k
-    return corners
-
-
-def discs(mask: np.ndarray, side: float) -> np.ndarray:
-    """True at the middle of every disc [side] px across lying wholly inside [mask] (the pixels within half of it of the
-    middle): a turned band's measure, which an upright square's is not -- a band [side] wide turned 45 degrees holds a disc
-    [side] across and an upright square of only 0.71 of it."""
-    r = side / 2
-    reach = int(math.floor(r))
-    H, W = mask.shape
-    padded = np.pad(mask, reach)
-    out = np.ones_like(mask)
-    for dy in range(-reach, reach + 1):
-        for dx in range(-reach, reach + 1):
-            if dx * dx + dy * dy <= r * r:
-                out &= padded[reach + dy:reach + dy + H, reach + dx:reach + dx + W]
-    return out
-
-
-def thin_pieces(image: Image.Image, k: int, smallest: int = 12, disc: float | None = None, turned: frozenset[str] = frozenset()):
-    """Every piece of one colour of [image] (its opaque pixels) that holds no k x k square anywhere -- or, for a colour in
-    [turned] (a paper turned off the upright), no disc [disc] px across --, as (colour, pixels, (x0, x1, y0, y1)); pieces
-    under [smallest] pixels are the corners where three papers meet."""
-    a = np.array(image).astype(np.int64)
-    opaque = a[:, :, 3] == 255
-    keys = (a[:, :, 0] << 16) | (a[:, :, 1] << 8) | a[:, :, 2]
-    found = []
-    for key in np.unique(keys[opaque]):
-        mask = opaque & (keys == key)
-        colour = "#%06X" % int(key)
-        ok = discs(mask, disc) if disc is not None and colour in turned else squares(mask, k)
-        for pts in pieces(mask):
-            if len(pts) >= smallest and not any(ok[p] for p in pts):
-                ys, xs = [p[0] for p in pts], [p[1] for p in pts]
-                found.append((colour, len(pts), (min(xs), max(xs), min(ys), max(ys))))
-    return found
-
-
-def pumpkin_papers() -> frozenset[str]:
-    """The colours of the pumpkin he holds and throws, which no other piece of the group wears: the papers that turn with
-    his arm and fall turning."""
-    sheets, _ = rider(size_for(RIDER_TO_PEDESTRIAN))
+def pumpkin_papers(z: Size) -> frozenset[str]:
+    """The colours of the pumpkin he holds and throws at [z]'s size, which no other piece of the group wears: the papers
+    that turn with his arm and fall turning."""
+    sheets, _ = rider(z)
     return frozenset(c.upper() for _, c, _ in sheets["pumpkin"].pieces)
 
 
-def two_px_report(out, t, z: Size, step: float = 1.0) -> list[str]:
+def two_px_report(out, t, z: Size) -> list[str]:
     """Every piece of one colour of the group, composed as the renderer draws it at every moment [moments] names and with
-    the near arm at every angle of the throw [gesture_angles] names ([step] degrees apart), the pumpkin in its hand, that is
+    the near arm at every angle of the throw [gesture_angles] names (a degree apart), the pumpkin in its hand, that is
     under 2 px on the BV6600 (at [z]'s size) everywhere: a piece that holds no upright square of 2 px anywhere -- but for the
     pumpkin's papers with the arm turned ([pumpkin_papers]), held to a disc 2 px across, because they are not upright then,
     and an upright square in a band shrinks as the band turns (by 0.71 at 45 degrees) while the band does not. And the
@@ -904,18 +838,19 @@ def two_px_report(out, t, z: Size, step: float = 1.0) -> list[str]:
     k = drawer_motion()
     side = 2.0 / z.px_per_unit * PX
     square = math.ceil(side)
-    angles = gesture_angles(gesture(), step)
-    turned = pumpkin_papers()
+    angles = gesture_angles(gesture(), 1.0)
+    turned_colours = pumpkin_papers(z)
     lines, bad = [], 0
     for angle in angles:
         for pose, phase in moments(k):
             image = compose(out, t, z, pose, phase, k, arm=angle)
-            for colour, n, (x0, x1, y0, y1) in thin_pieces(image, square, disc=side, turned=turned if angle != 0.0 else frozenset()):
+            for colour, n, (x0, x1, y0, y1) in thin_pieces(image, square, disc=side,
+                                                           turned_colours=turned_colours if angle != 0.0 else frozenset()):
                 bad += 1
                 lines.append(f"arm {angle:+.0f} pose {pose} phase {phase:.3f}: {colour} {n} px at x {x0}..{x1} y {y0}..{y1} of the "
                              f"3x composition")
     lines.append(f"{bad} pieces under 2 px in {len(moments(k))} moments x {len(angles)} angles of the arm ({angles[0]:+.0f} to "
-                 f"{angles[-1]:+.0f} degrees, every {step:g}; a square of {square} px of the 3x drawing, the turned pumpkin's papers a "
+                 f"{angles[-1]:+.0f} degrees, every 1; a square of {square} px of the 3x drawing, the turned pumpkin's papers a "
                  f"disc of {side:.2f}: 2 px are {side:.2f}); the reins {z.rein:.2f} units, {z.rein * z.px_per_unit:.2f} px")
     return lines
 

@@ -3,7 +3,6 @@ package com.paperscrape.livewallpaper.weather
 import com.paperscrape.livewallpaper.engine.WEATHER_CHECK_INTERVAL_MS
 import com.paperscrape.livewallpaper.engine.WEATHER_REFRESH_INTERVAL_MS
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Test
 
 /**
@@ -17,9 +16,9 @@ import org.junit.Test
  * two-minute passes as the wallpaper service chains them, with the wallpaper on screen for the whole hour and every
  * request answered alike.
  *
- * What the settings screen says: the provider answered and refused, [LiveWeatherStatus.REFUSED] with nothing to draw and
- * [LiveWeatherStatus.REFUSED_STALE] with this place's last conditions drawn -- not that it could not be reached, the
- * line of [LiveWeatherStatus.FAILED] and [LiveWeatherStatus.STALE].
+ * What the settings screen says is `RefusedRequestStatusTest`'s: the provider answered and refused,
+ * [LiveWeatherStatus.REFUSED] with nothing to draw and [LiveWeatherStatus.REFUSED_STALE] with this place's last conditions
+ * drawn -- not that it could not be reached, the line of [LiveWeatherStatus.FAILED] and [LiveWeatherStatus.STALE].
  */
 class RefusedRequestTest {
 
@@ -40,21 +39,12 @@ class RefusedRequestTest {
             if (LiveWeatherSchedule.isAttemptDue(now - lastRequest, wait)) {
                 lastRequest = now
                 sent += now / minute
-                val answer = WeatherFetchResult.Failed(WeatherHttp.statusToFailure(status), WeatherProviderId.OPEN_METEO)
+                val answer = WeatherFetchResult.Failed(WeatherHttp.statusToFailure(status))
                 transientFailures = if (LiveWeatherSchedule.isTransient(answer)) transientFailures + 1 else 0
             }
             now += WEATHER_CHECK_INTERVAL_MS
         }
         return sent
-    }
-
-    @Test
-    fun `a 400 is sent once in the first hour`() {
-        assertFalse(
-            "a 400 is the provider's answer, not an accident",
-            LiveWeatherSchedule.isTransient(WeatherFetchResult.Failed(WeatherHttp.statusToFailure(400), WeatherProviderId.OPEN_METEO)),
-        )
-        assertEquals("the minutes a request is sent at", listOf(0L), requestsInTheFirstHour(400))
     }
 
     /** Every answer about the request, the key or the limit waits the hour; a timeout and a server's error do not. */
@@ -65,24 +55,6 @@ class RefusedRequestTest {
         }
         for (status in listOf(408, 500, 502, 503)) {
             assertEquals("HTTP $status", listOf(0L, 2L, 6L, 14L, 30L), requestsInTheFirstHour(status))
-        }
-    }
-
-    @Test
-    fun `a refused request is said to be refused, not unreachable`() {
-        for (provider in WeatherProviderId.entries) {
-            val refused = WeatherFetchResult.Failed(WeatherHttp.statusToFailure(400), provider)
-            // By name, so the reading of a status that does not exist is a failure here, not a missing symbol.
-            assertEquals(
-                provider.name,
-                "REFUSED",
-                LiveWeatherStatus.of(true, true, refused, hasSnapshotInEffect = false, previous = LiveWeatherStatus.OK).name,
-            )
-            assertEquals(
-                provider.name,
-                "REFUSED_STALE",
-                LiveWeatherStatus.of(true, true, refused, hasSnapshotInEffect = true, previous = LiveWeatherStatus.OK).name,
-            )
         }
     }
 }

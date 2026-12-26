@@ -7,12 +7,11 @@ import org.junit.Test
 /**
  * The GPU backend's transform arithmetic, pinned against the `Canvas` semantics it has to reproduce.
  *
- * This is the one piece of the migration whose failure mode is entirely silent. A wrong sign in
- * [SceneTransform.rotate] mirrors the waning moon instead of turning it; a wrong operand order in
- * [SceneTransform.translate] applies a sprite's origin in its parent's space instead of its own.
- * Neither throws, neither changes a test that exists, and the rendering paths themselves are not
- * covered by any JVM test in this project — so these assertions are the only automated statement
- * that the GPU backend places anything where the `Canvas` backend placed it.
+ * A wrong sign in [SceneTransform.rotate] mirrors the waning moon instead of turning it; a wrong
+ * operand order in [SceneTransform.translate] applies a sprite's origin in its parent's space instead
+ * of its own. Neither throws. The GL goldens on the phone (`GlSceneGoldenTest`) hold the GL frames to
+ * GL references of their own, not to the `Canvas`, so these assertions are the JVM's statement that
+ * the GPU backend places things where the `Canvas` contract puts them.
  *
  * The expectations are hand-derived from the documented `Canvas` contract rather than compared
  * against `android.graphics.Matrix`, which under local unit tests resolves to the stubbed
@@ -68,7 +67,7 @@ class SceneTransformTest {
     fun `two rotations compose into their sum`() {
         // A rotation applied to an already-rotated basis is the only case that exercises the cross
         // term feeding `a`: from an axis-aligned state `c` is zero, so a sign error there is
-        // invisible. Mutation testing found exactly that gap.
+        // invisible.
         val composed = SceneTransform()
         composed.rotate(30f)
         composed.rotate(60f)

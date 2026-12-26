@@ -9,7 +9,7 @@
          four, the winter window busts, have no layers, since no path draws a winter bust at a
          window: they stay because the people's generator draws from them and SpriteVariantTest holds
          them apart from the summer ones. The release build shrinks resources, and none of the sixteen
-         is in the published v5.8 APK's resource table (read with aapt2 on 2026-09-27), so no user
+         is in the release APK's resource table (read with aapt2 dump resources), so no user
          downloads them. -->
     <issue id="UnusedResources">
         <ignore path="src/main/res/drawable-nodpi/person_boy_summer_head_window.png" />

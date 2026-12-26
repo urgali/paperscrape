@@ -15,7 +15,7 @@ one run, so they cannot drift apart.
 of the object's category (HOUSES for the two houses; BUILDINGS for the
 tower; SHOPS for the restaurant, the bar and the shop; PUBLICS for the school, the fire station and
 the police station: `DESIGN_NOTES.md` §12, decision 62). There is no per-instance hue and no colour of a piece's own: each tinted card
-is `w * wall + (1 - w) * k` with `k` only ink (#2B2A33) or white, baked as a weight into the piece's
+is `w * wall + (1 - w) * k` with `k` the ink (#2B2A33), white or, for the door, the wood, baked as a weight into the piece's
 own wall mask. So a piece ships two masks at most -- one wall, one glass -- and never a colour
 variant, and the sixteen editable colours -- two a category, by day and by night, in the four categories
 above -- are the whole palette.
@@ -33,11 +33,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import core
-from core import W, DARK, Building, Slot, build_concept, budget, RES
-import vocab
+from core import Building, Slot, build_concept, budget, RES
+import k1_box, k2_profile, school, civic
 from names import production
-
-WHITE = "#FFFFFF"
 
 #: Notes that belong on a family's row in the generated table and cannot live in the generated
 #: file, because the next run would delete them: a note written by hand into `NeighbourhoodTable.kt`
@@ -60,24 +58,12 @@ FAMILY_NOTES = {
     ),
     "SHOP": (
         "        // **The shop, the two stations and the hospital.** No place of their own in the street: each of\n"
-        "        // the seven buildings among the houses stands in whichever of the places [StorefrontStreet]\n"
-        "        // deals it, drawn at that place's metre, so these four have no [SceneSpace.SceneVariant] row\n"
+        "        // the seven buildings among the houses stands in whichever of the places [BuildingDice]\n"
+        "        // gives it, drawn at that place's metre, so these four have no [SceneSpace.SceneVariant] row\n"
         "        // and their `unitsTall` is their own drawing's height (the hospital's the police station's).\n"
         "        // The stations and the hospital are `WindowBuildingKind.STATION`: street glass, adults only.\n"
     ),
 }
-# ---- the derivations, all of them functions of the wall -------------------------------------
-vocab.BASE_DARK = W(0.74, DARK)    # ground-floor band: the wall 26 % towards the ink
-vocab.BASE_LIGHT = W(0.62, WHITE)  # the tower's hall: the wall 38 % towards white
-vocab.TRIM = W(0.45, WHITE)        # cornices, coping, canopies, brackets: 55 % towards white
-vocab.ROOF_TILE = W(0.52, DARK)    # roof: the wall 48 % towards the ink
-vocab.ROOF_SLATE = W(0.52, DARK)   # the same thing: a roof has no colour of its own
-vocab.DOOR = W(0.40, DARK)         # door: 60 % towards the ink
-vocab.CHIMNEY = W(0.60, DARK)      # chimney, box: 40 % towards the ink
-vocab.SIDE = None
-vocab.TOP = None
-import k1_box, k2_profile, school, civic   # noqa: E402  (they import the constants already substituted)
-k2_profile.W_TIER2 = W(0.90, WHITE)
 
 #: The families that are a row of `SceneSpace.SceneVariant` (the size table), and the seven that stand among the
 #: houses, in `Storefront`'s order.
@@ -106,44 +92,37 @@ SOURCE_REASON = (
 )
 
 
-def families(house_roofs_small=("gable", "mansard"),
-             house_roofs_large=("gable", "mansard", "turret"),
-             bar_figures=("signboard", "chamfer"),
-             crowns=("spire", "dome")):
+def families():
     """The mix: the houses from the "Box" concept (`k1_box`), the tower and the shops from the
     "Profile" one (`k2_profile`).
 
-    Every silhouette is a parameter, and the defaults draw all of them: what dropping one would
-    save is then measured, by building the mix without it and reading the budget, instead of
-    estimated.
+    The order of a slot's options is the deal's own.
     """
     k1 = k1_box.pieces()
-    hs_roofs = [k1["roof_" + r + "_a"] for r in house_roofs_small]
-    hl_roofs = [k1["roof_" + r + "_b"] for r in house_roofs_large]
-    bars = {"signboard": k2_profile.b_signboard, "chamfer": k2_profile.b_chamfer}
-    crown = {"spire": k2_profile.crown_spire, "dome": k2_profile.crown_dome}
+    hs_roofs = [k1["roof_" + r + "_a"] for r in ("gable", "mansard")]
+    hl_roofs = [k1["roof_" + r + "_b"] for r in ("gable", "mansard", "turret")]
     return {
-        "HOUSE_SMALL": Building("HOUSE_SMALL", [Slot([k1["gh_a"]]), Slot([k1["sh_a"]], 0, 1), Slot(hs_roofs)], 30.0, [0.0], 0.0),
-        "HOUSE_LARGE": Building("HOUSE_LARGE", [Slot([k1["gh_b"]]), Slot([k1["sh_b"]], 1, 2), Slot(hl_roofs)], 42.0, [0.0], 0.0),
+        "HOUSE_SMALL": Building("HOUSE_SMALL", [Slot([k1["gh_a"]]), Slot([k1["sh_a"]], 0, 1), Slot(hs_roofs)], 30.0),
+        "HOUSE_LARGE": Building("HOUSE_LARGE", [Slot([k1["gh_b"]]), Slot([k1["sh_b"]], 1, 2), Slot(hl_roofs)], 42.0),
         # Three heights, by a coin of the engine's own rather than by the deal -- see
         # `core.Slot.heights` -- so the deal sees one body, and the heights do not re-deal the crowns.
         "TOWER": Building("TOWER", [Slot([k2_profile.tower_body("mid")],
                                          heights=[k2_profile.tower_body(s) for s in ("short", "mid", "tall")]),
-                                    Slot([crown[c]() for c in crowns])], 35.0, [0.0], 0.0),
-        "RESTAURANT": Building("RESTAURANT", [Slot([k2_profile.r_pavilion()])], 50.0, [0.0], 0.0),
-        "BAR": Building("BAR", [Slot([bars[b]() for b in bar_figures])], 33.0, [0.0], 0.0),
+                                    Slot([k2_profile.crown_spire(), k2_profile.crown_dome()])], 35.0),
+        "RESTAURANT": Building("RESTAURANT", [Slot([k2_profile.r_pavilion()])], 50.0),
+        "BAR": Building("BAR", [Slot([k2_profile.b_signboard(), k2_profile.b_chamfer()])], 33.0),
         # One figure and one deal, like the restaurant: `SilhouetteDeal` enumerates a
         # catalogue of exactly one for it, which is what keeps `indexFor` off the rotation it
         # would otherwise take on a family with no alternatives to rotate through.
-        "SCHOOL": Building("SCHOOL", [Slot([school.school()])], 40.0, [0.0], 0.0),
+        "SCHOOL": Building("SCHOOL", [Slot([school.school()])], 40.0),
         # The shop and the two stations, one figure each like the restaurant and the school.
         # None of them is a place in the street of its own: each of the seven buildings among the houses
         # may stand in any of the places there (`StorefrontStreet`), drawn at that place's metre.
-        "SHOP": Building("SHOP", [Slot([civic.shop()])], 32.0, [0.0], 0.0),
-        "FIRE_STATION": Building("FIRE_STATION", [Slot([civic.fire_station()])], 46.0, [0.0], 0.0),
-        "POLICE_STATION": Building("POLICE_STATION", [Slot([civic.police_station()])], 48.0, [0.0], 0.0),
+        "SHOP": Building("SHOP", [Slot([civic.shop()])], 32.0),
+        "FIRE_STATION": Building("FIRE_STATION", [Slot([civic.fire_station()])], 46.0),
+        "POLICE_STATION": Building("POLICE_STATION", [Slot([civic.police_station()])], 48.0),
         # The hospital (decision 62, the "Classico" drawing): one figure, the police station's shadow.
-        "HOSPITAL": Building("HOSPITAL", [Slot([civic.hospital()])], 48.0, [0.0], 0.0),
+        "HOSPITAL": Building("HOSPITAL", [Slot([civic.hospital()])], 48.0),
     }
 
 
@@ -346,7 +325,7 @@ internal object NeighbourhoodTable {{
     /**
      * The seven buildings that stand among the houses, by what they are: the restaurant, the
      * school and the bar are their size-table rows' families above, the shop, the two stations and the
-     * hospital have none -- each of the seven is drawn in whichever of the places [StorefrontStreet] deals it.
+     * hospital have none -- each of the seven is drawn in whichever of the places [BuildingDice] gives it.
      */
     val STOREFRONTS: Map<Storefront, BuildingFamily> = mapOf(
 {storefronts_map}

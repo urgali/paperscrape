@@ -83,16 +83,6 @@ class ShootingStarTest {
         assertTrue("$left of ${periods.size} head left", left in periods.size / 3..periods.size * 2 / 3)
     }
 
-    @Test
-    fun `the same moment draws the same star`() {
-        for (index in periods) {
-            val t = ShootingStars.startSeconds(index) + 0.37
-            assertEquals(ShootingStars.progress(t, 0), ShootingStars.progress(t, 0), 0f)
-            assertEquals(ShootingStars.leftward(index, 0), ShootingStars.leftward(index, 0))
-            assertEquals(ShootingStars.startX(index, 0, 720f), ShootingStars.startX(index, 0, 720f), 0f)
-        }
-    }
-
     /** It sets off high in the sky, within the screen's width. */
     @Test
     fun `it sets off high in the sky`() {

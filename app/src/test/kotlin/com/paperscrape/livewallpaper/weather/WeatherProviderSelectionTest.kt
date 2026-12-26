@@ -1,10 +1,18 @@
 package com.paperscrape.livewallpaper.weather
 
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.paperscrape.livewallpaper.location.DeviceLocationKind
+import com.paperscrape.livewallpaper.prefs.WallpaperPrefs
 import com.paperscrape.livewallpaper.prefs.WallpaperSettings
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -33,11 +41,9 @@ class WeatherProviderSelectionTest {
     }
 
     /**
-     * An install that had chosen Visual Crossing, upgrading to v3.7 where that provider is gone.
-     *
-     * The stored id no longer names anything, so it reads as the default -- which is Open-Meteo,
-     * which needs no key. The upgrade therefore lands on a working configuration rather than on a
-     * provider that cannot run, and no migration code is needed to make that true.
+     * A store that holds `visual_crossing`, as older installs that had chosen Visual Crossing saved it: the id names no
+     * provider of this app, so it reads as the default -- Open-Meteo, which needs no key. Such an install lands on a
+     * working configuration rather than on a provider that cannot run, with no migration code.
      */
     @Test
     fun `an install that had chosen the removed provider falls back to Open-Meteo`() {
@@ -46,7 +52,7 @@ class WeatherProviderSelectionTest {
         assertTrue(!WeatherRepository.providerFor(upgraded.weatherProvider).requiresApiKey)
     }
 
-    /** The removed provider must not be reachable by any id, including its old one. */
+    /** Visual Crossing is reachable by no id, `visual_crossing` included. */
     @Test
     fun `the removed provider is gone from the registry`() {
         assertTrue(WeatherProviderId.entries.none { it.storageId == "visual_crossing" })
@@ -88,60 +94,76 @@ class WeatherProviderSelectionTest {
         }
     }
 
-    @Test
-    fun `the repository returns the same provider instance each time`() {
-        assertSame(
-            WeatherRepository.providerFor(WeatherProviderId.OPEN_METEO),
-            WeatherRepository.providerFor(WeatherProviderId.OPEN_METEO),
-        )
-    }
-
     // -- keys are per provider ---------------------------------------------------------------------
 
     /**
-     * The task's requirement in one test: changing provider keeps the custom location, the phone
-     * location, the toggle, and the *other* provider's key. Nothing about a provider switch is
-     * allowed to reach any of them.
+     * Changing provider ([WallpaperPrefs.setWeatherProvider], what the *Weather & time* page calls) keeps the custom
+     * location, the phone location, the Live Weather switch and every provider's key: written to a store on a scratch
+     * file and read back as the app reads it, the settings after the switch are the ones before, provider aside.
      */
     @Test
     fun `switching provider disturbs no other weather setting`() {
-        val before = WallpaperSettings(
-            useCustomLocation = true,
-            customLocationLatitude = 43.77925f,
-            customLocationLongitude = 11.24626f,
-            customLocationLabel = "Florence, Italy",
-            liveWeatherEnabled = true,
-            liveWeatherApiKey = "open-meteo-key",
-            weatherApiComApiKey = "weatherapi-com-key",
-            weatherProviderId = WeatherProviderId.OPEN_METEO.storageId,
-        )
-        val after = before.copy(weatherProviderId = WeatherProviderId.WEATHER_API_COM.storageId)
+        val dir = kotlin.io.path.createTempDirectory("weather-provider").toFile()
+        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        try {
+            val prefs = WallpaperPrefs(PreferenceDataStoreFactory.create(scope = scope) { File(dir, "prefs.preferences_pb") })
+            val (before, after) = runBlocking {
+                prefs.setUseCustomLocation()
+                prefs.setCustomLocation(43.77925f, 11.24626f, "Florence, Italy")
+                prefs.setLiveWeatherEnabled(true)
+                prefs.setLiveWeatherApiKey("open-meteo-key")
+                prefs.setWeatherApiComApiKey("weatherapi-com-key")
+                prefs.setOpenWeatherApiKey("open-weather-key")
+                prefs.setWeatherProvider(WeatherProviderId.OPEN_METEO)
+                val before = prefs.settingsFlow.first()
+                prefs.setWeatherProvider(WeatherProviderId.WEATHER_API_COM)
+                before to prefs.settingsFlow.first()
+            }
 
-        assertEquals(WeatherProviderId.WEATHER_API_COM, after.weatherProvider)
-        assertEquals(before.useCustomLocation, after.useCustomLocation)
-        assertEquals(before.useLocationForSunTimes, after.useLocationForSunTimes)
-        assertEquals(before.customLocationLatitude, after.customLocationLatitude)
-        assertEquals(before.customLocationLongitude, after.customLocationLongitude)
-        assertEquals(before.customLocationLabel, after.customLocationLabel)
-        assertEquals(before.liveWeatherEnabled, after.liveWeatherEnabled)
-        assertEquals(before.liveWeatherApiKey, after.liveWeatherApiKey)
-        assertEquals(before.weatherApiComApiKey, after.weatherApiComApiKey)
+            assertEquals(WeatherProviderId.OPEN_METEO, before.weatherProvider)
+            assertEquals(WeatherProviderId.WEATHER_API_COM, after.weatherProvider)
+            assertTrue(after.useCustomLocation)
+            assertTrue(!after.useLocationForSunTimes)
+            assertEquals(43.77925f, after.customLocationLatitude)
+            assertEquals(11.24626f, after.customLocationLongitude)
+            assertEquals("Florence, Italy", after.customLocationLabel)
+            assertTrue(after.liveWeatherEnabled)
+            assertEquals("open-meteo-key", after.liveWeatherApiKey)
+            assertEquals("weatherapi-com-key", after.weatherApiComApiKey)
+            assertEquals("open-weather-key", after.openWeatherApiKey)
+            assertEquals("every other setting as it was", before.copy(weatherProviderId = after.weatherProviderId), after)
+        } finally {
+            scope.cancel()
+            dir.deleteRecursively()
+        }
     }
 
+    /** The three choices of *Location*, each written over the other two: one source on, or none. */
     @Test
-    fun `each provider is called with its own key`() {
-        val settings = WallpaperSettings(
-            liveWeatherApiKey = "open-meteo-key",
-            weatherApiComApiKey = "weatherapi-com-key",
-        )
-        assertEquals(
-            "open-meteo-key",
-            settings.copy(weatherProviderId = WeatherProviderId.OPEN_METEO.storageId).apiKeyForWeatherProvider,
-        )
-        assertEquals(
-            "weatherapi-com-key",
-            settings.copy(weatherProviderId = WeatherProviderId.WEATHER_API_COM.storageId).apiKeyForWeatherProvider,
-        )
+    fun `each choice of location turns the other one off`() {
+        val dir = kotlin.io.path.createTempDirectory("location-choice").toFile()
+        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        try {
+            val prefs = WallpaperPrefs(PreferenceDataStoreFactory.create(scope = scope) { File(dir, "prefs.preferences_pb") })
+            suspend fun read() = prefs.settingsFlow.first().let { it.useLocationForSunTimes to it.useCustomLocation }
+            runBlocking {
+                prefs.setUseCustomLocation()
+                assertEquals("custom", false to true, read())
+                prefs.setLocationOff()
+                assertEquals("off after custom", false to false, read())
+                prefs.setDeviceLocation(DeviceLocationKind.GPS)
+                assertEquals("the phone's", true to false, read())
+                prefs.setUseCustomLocation()
+                assertEquals("custom after the phone's", false to true, read())
+                prefs.setDeviceLocation(DeviceLocationKind.NETWORK)
+                assertEquals("the phone's after custom", true to false, read())
+                prefs.setLocationOff()
+                assertEquals("off after the phone's", false to false, read())
+            }
+        } finally {
+            scope.cancel()
+            dir.deleteRecursively()
+        }
     }
 
     /**
@@ -158,8 +180,8 @@ class WeatherProviderSelectionTest {
     }
 
     /**
-     * **The three-way selection the task requires**, stated as one test: the default resolves to
-     * Open-Meteo, and each explicit choice resolves to itself and to its own key.
+     * **The three-way selection**, in one test: the default resolves to Open-Meteo, and each explicit choice resolves to
+     * itself and to its own key, three keys apart, so no provider is handed another's.
      */
     @Test
     fun `each explicit choice resolves to its own provider and key`() {
@@ -180,20 +202,6 @@ class WeatherProviderSelectionTest {
         assertEquals("open-weather-key", viaOpenWeather.apiKeyForWeatherProvider)
     }
 
-    /** Every provider's key is its own: switching cannot leak one service's key to another. */
-    @Test
-    fun `no two providers share a key`() {
-        val settings = WallpaperSettings(
-            liveWeatherApiKey = "a",
-            weatherApiComApiKey = "b",
-            openWeatherApiKey = "c",
-        )
-        val keys = WeatherProviderId.entries.map {
-            settings.copy(weatherProviderId = it.storageId).apiKeyForWeatherProvider
-        }
-        assertEquals(keys.toSet().size, keys.size)
-    }
-
     // -- results ------------------------------------------------------------------------------------
 
     @Test
@@ -201,27 +209,18 @@ class WeatherProviderSelectionTest {
         assertNull(WeatherRepository.snapshotOf(WeatherFetchResult.MissingApiKey))
         assertNull(
             WeatherRepository.snapshotOf(
-                WeatherFetchResult.Failed(WeatherFailure.NETWORK, WeatherProviderId.WEATHER_API_COM),
+                WeatherFetchResult.Failed(WeatherFailure.NETWORK),
             ),
         )
         val observation = WeatherObservation(
             cloudCoverPercent = 50,
             condition = WeatherCondition.PARTLY_CLOUDY,
             observedAtMillis = 1L,
-            source = WeatherProviderId.WEATHER_API_COM,
         )
         assertEquals(
             0.5f,
             WeatherRepository.snapshotOf(WeatherFetchResult.Success(observation))!!.cloudCoverFraction,
             0.0001f,
         )
-    }
-
-    /** A failure names the provider it came from, so a report can attribute it. */
-    @Test
-    fun `a failure carries its provider`() {
-        val failure = WeatherFetchResult.Failed(WeatherFailure.RATE_LIMITED, WeatherProviderId.WEATHER_API_COM)
-        assertEquals(WeatherProviderId.WEATHER_API_COM, failure.provider)
-        assertNotEquals(WeatherProviderId.OPEN_METEO, failure.provider)
     }
 }

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Spring launcher icon, shown by the .ui.IconSpring alias. Structurally identical to
-     ic_launcher.xml: two drawn layers and a monochrome one.
+<!-- The Spring launcher icon, shown by the .ui.IconSpring alias: the season's background under
+     ic_launcher.xml's own foreground (spring changes nothing in the town's row), and a monochrome layer.
 
      The <monochrome> is repeated here rather than inherited because an activity-alias
      carries a whole <adaptive-icon>, not a diff against another one. It points at the
@@ -9,6 +9,6 @@
      five identical shapes. The season shows in colour; the themed icon does not change. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@drawable/ic_launcher_spring_background" />
-    <foreground android:drawable="@drawable/ic_launcher_spring_foreground" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
     <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
 </adaptive-icon>

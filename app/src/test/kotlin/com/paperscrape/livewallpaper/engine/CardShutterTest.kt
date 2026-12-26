@@ -12,10 +12,10 @@ import org.junit.Test
  * wallpaper.
  *
  * Every built-in theme's card, by day and by night, with the three groups' hours 13:00-20:00, so every building that
- * keeps hours is shut at the card's hour (the fire and the police station never close; Sunset's day card, at 19:00,
- * finds the others open): each building on a card is found by its front door's piece, and a shut one's outline cards
- * are, in order and to the float, the bands the wallpaper cuts from **its own** door, in the shadow paper's, the face's
- * and the slats' colours; a shut building without them, or an open one or a house with them, fails. The bands are
+ * keeps hours is shut at the card's hour (the fire station, the police station and the hospital never close; Sunset's
+ * day card, at 19:00, finds the others open): each building on a card is found by its front door's piece, and a shut
+ * one's outline cards are, in order and to the float, the bands the wallpaper cuts from **its own** door, in the shadow
+ * paper's, the face's and the slats' colours; a shut building without them, or an open one or a house with them, fails. The bands are
  * matched against the building's own door, not against any door of the neighbourhood, which would let a shut building
  * drawn without a shutter pass.
  */
@@ -23,7 +23,7 @@ class CardShutterTest {
 
     /**
      * A piece with a front door: the door, the drawables the card blits for it (whatever the season), and what keeps the
-     * building's hours -- a tower's, one of the six buildings among the houses' ([storefront]), or none (a house).
+     * building's hours -- a tower's, one of the seven buildings among the houses' ([storefront]), or none (a house).
      */
     private class DoorPiece(val door: BuildingDoor, val res: Set<Int>, val tower: Boolean, val house: Boolean, val storefront: Storefront?)
 
@@ -38,7 +38,7 @@ class CardShutterTest {
                 add(DoorPiece(door, res, tower, family.kind == WindowBuildingKind.HOUSE, storefront))
             }
         }
-        // The six among the houses first: the restaurant's, the school's and the bar's families are also their rows'.
+        // The seven among the houses first: the restaurant's, the school's and the bar's families are also their rows'.
         for ((storefront, family) in NeighbourhoodTable.STOREFRONTS) take(family, false, storefront)
         for ((variant, family) in NeighbourhoodTable.FAMILIES) take(family, variant == SceneSpace.SceneVariant.TOWER, null)
     }
@@ -51,13 +51,6 @@ class CardShutterTest {
                 if (seen.add(door)) add(door)
             }
         }
-    }
-
-    /** The drawable's name for a resource id, by reflection on `R.drawable`. */
-    private val names: Map<Int, String> by lazy {
-        com.paperscrape.livewallpaper.R.drawable::class.java.fields
-            .filter { it.type == Int::class.javaPrimitiveType }
-            .associate { it.getInt(null) to it.name }
     }
 
     private val shut = { c: SceneCustomization ->

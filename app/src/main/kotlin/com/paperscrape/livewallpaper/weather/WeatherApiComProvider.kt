@@ -5,20 +5,20 @@ import org.json.JSONObject
 /**
  * WeatherAPI.com's Realtime API (https://www.weatherapi.com/docs/, `/v1/current.json`).
  *
- * The second provider, replacing Visual Crossing in v3.7. Like it, it **requires an API key** —
+ * The second provider. It **requires an API key** —
  * there is no anonymous tier — so without one it reports [WeatherFetchResult.MissingApiKey] and no
  * request is made at all. **No key is compiled into the app for this provider**: it is per-account
  * and metered, so it is the user's to enter and lives in their own DataStore (and in a settings
  * backup, if they export one).
  *
- * ### Why this one, and why it replaces Visual Crossing
+ * ### Why this one
  *
  * The deciding property is that **its condition vocabulary is published as machine-readable JSON**
  * (`https://www.weatherapi.com/docs/conditions.json`, 60 entries). That file is committed as a test
- * fixture, and [WeatherApiComProviderTest] checks this class's table against every code in it. The
- * provider it replaces had no such thing: its icon slugs were mapped from prose documentation and
- * the mapping was never checkable against anything, which is what deferred item **D8** was really
- * about. A parser that cannot be checked without an account is a parser nobody can maintain.
+ * fixture, and [WeatherApiComProviderTest] checks this class's table against every code in it. A
+ * vocabulary known only from prose documentation gives a mapping that cannot be checked against
+ * anything, and a parser that cannot be checked without an account is a parser nobody can
+ * maintain.
  *
  * Also, from the official pages at the time of writing: signup needs an email and **no payment
  * card**; the free plan allows **100 000 calls a month** and, unlike Open-Meteo's free tier,
@@ -28,10 +28,10 @@ import org.json.JSONObject
  * free service is licensed for non-commercial use only, and this is the compliant way out for
  * anyone who needs one.
  *
- * OpenWeather was assessed and rejected in v3.7, because One Call 3.0 requires a **credit card** on
- * file even to use the free daily allowance, and requiring a wallpaper's users to register a
- * payment card is not a reasonable ask. It was added in v3.8 through the card-free
- * `/data/2.5/weather` endpoint instead; see [OpenWeatherProvider].
+ * OpenWeather is the third provider through its card-free `/data/2.5/weather` endpoint, not One
+ * Call 3.0, which requires a **credit card** on file even to use the free daily allowance:
+ * requiring a wallpaper's users to register a payment card is not a reasonable ask. See
+ * [OpenWeatherProvider].
  *
  * ### What it reports differently from Open-Meteo
  *
@@ -39,9 +39,9 @@ import org.json.JSONObject
  * than zero — this provider does not report showers as a measured category, and null is what says
  * so. There is also **no snow measurement in the realtime object** (`snow_cm` exists only in the
  * forecast and history hourly elements), so [WeatherObservation.snowfallCm] stays null and frozen
- * precipitation is carried by the condition code plus `precip_mm`. [WeatherSnapshotMapper] already
- * handles a provider that measures without categorising, which is the same shape Visual Crossing
- * had.
+ * precipitation is carried by the condition code plus `precip_mm`. [WeatherSnapshotMapper]
+ * handles that shape, a provider that measures without categorising: the code says what kind is
+ * falling.
  */
 object WeatherApiComProvider : WeatherProvider {
 
@@ -58,14 +58,9 @@ object WeatherApiComProvider : WeatherProvider {
     override suspend fun fetch(latitude: Double, longitude: Double, apiKey: String): WeatherFetchResult {
         val key = apiKey.trim()
         // Nothing is attempted without a key. A request that is known to be rejected is worse than
-        // no request: it costs a round trip and reports back as a network problem.
+        // no request: it costs a round trip, and the settings screen could not say the key is missing.
         if (key.isEmpty()) return WeatherFetchResult.MissingApiKey
-        return when (val outcome = WeatherHttp.getJson(requestUrl(latitude, longitude, key))) {
-            is HttpOutcome.Error -> WeatherFetchResult.Failed(outcome.failure, id)
-            is HttpOutcome.Body -> parse(outcome.json)
-                ?.let { WeatherFetchResult.Success(it) }
-                ?: WeatherFetchResult.Failed(WeatherFailure.MALFORMED_RESPONSE, id)
-        }
+        return WeatherHttp.fetchObservation(requestUrl(latitude, longitude, key)) { parse(it) }
     }
 
     /**
@@ -97,7 +92,6 @@ object WeatherApiComProvider : WeatherProvider {
                 snowfallCm = null,
                 condition = resolved,
                 observedAtMillis = System.currentTimeMillis(),
-                source = WeatherProviderId.WEATHER_API_COM,
             )
         }
     } catch (_: Exception) {
@@ -114,7 +108,7 @@ object WeatherApiComProvider : WeatherProvider {
      *
      * Each code is listed exactly once, so the order of the branches has no effect; what decides
      * is which list a code is in. Thunder codes (1087, 1273..1282) are thunder, including the two
-     * that also name snow: the scene draws one thing at a time and a thunderstorm is the headline.
+     * that also name snow: an observation has one condition, and a thunderstorm is the headline.
      * The sleet and freezing codes have lists of their own, so "sleet" does not fall through to
      * rain.
      */
@@ -142,7 +136,8 @@ object WeatherApiComProvider : WeatherProvider {
         // Rain showers.
         1240, 1243, 1246 -> WeatherCondition.SHOWERS
 
-        // Drizzle, distinct from rain: the scene draws it lighter.
+        // Drizzle, kept apart from rain in the observation; the scene draws both as rain, as heavy
+        // as `precip_mm` says.
         1150, 1153 -> WeatherCondition.DRIZZLE
 
         // Rain, patchy through heavy. 1063 is "patchy rain nearby", which is still rain in view.

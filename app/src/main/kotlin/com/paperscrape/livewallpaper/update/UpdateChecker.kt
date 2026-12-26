@@ -51,7 +51,6 @@ data class AppVersion(val major: Int, val minor: Int) : Comparable<AppVersion> {
 /** A newer version found on GitHub, ready to show in the update prompt. */
 data class UpdateInfo(
     val tagName: String,      // e.g. "v1.1" -- the *latest* release, not necessarily the only new one
-    val version: AppVersion,  // parsed from tagName, e.g. 1.1
     val releasePageUrl: String, // GitHub release page: the two "Open release page" buttons
     val releaseNotes: String?, // "what's new" of *every* release newer than the user's, whole, newest first
     // The two files the release workflow publishes, when both are there. Null: this release cannot
@@ -189,10 +188,9 @@ data class SavedUpdateReply(
 
         private fun updateInfoFromJson(json: JSONObject): UpdateInfo? {
             val tagName = json.getString("tagName")
-            val version = AppVersion.parse(tagName) ?: return null
+            if (AppVersion.parse(tagName) == null) return null
             return UpdateInfo(
                 tagName = tagName,
-                version = version,
                 releasePageUrl = json.getString("releasePageUrl"),
                 releaseNotes = if (json.has("releaseNotes")) json.getString("releaseNotes") else null,
                 apkAsset = json.optJSONObject("apk")?.let(::assetFromJson),
@@ -236,15 +234,15 @@ object UpdateCheckLog {
     fun line(outcome: String, httpCode: Int?, remaining: String?): String =
         "update check: $outcome, HTTP ${httpCode ?: "-"}, ${remaining ?: "?"} requests left"
 
-    /** What came of a check, in the log's words; [clock] writes a moment of the wall clock. */
-    fun outcome(result: UpdateCheckResult, notModified: Boolean, clock: (Long) -> String = ::clockTime): String = when (result) {
+    /** What came of a check, in the log's words; a moment of the wall clock is written by [clockTime]. */
+    fun outcome(result: UpdateCheckResult, notModified: Boolean): String = when (result) {
         is UpdateCheckResult.Available -> "${result.info.tagName} available${if (notModified) " (unchanged)" else ""}"
         UpdateCheckResult.UpToDate -> "up to date${if (notModified) " (unchanged)" else ""}"
         is UpdateCheckResult.Unreachable -> when (result.reason) {
             UpdateCheckResult.Unreachable.Reason.NO_CONNECTION -> "no connection"
             UpdateCheckResult.Unreachable.Reason.SERVER_ERROR -> "GitHub did not answer"
             UpdateCheckResult.Unreachable.Reason.RATE_LIMITED ->
-                if (result.limitedUntilMillis > 0L) "turned away by GitHub's limit until ${clock(result.limitedUntilMillis)}"
+                if (result.limitedUntilMillis > 0L) "turned away by GitHub's limit until ${clockTime(result.limitedUntilMillis)}"
                 else "turned away by GitHub's limit"
             UpdateCheckResult.Unreachable.Reason.UNREADABLE_RESPONSE -> "reply not readable"
         }
@@ -385,7 +383,8 @@ object UpdateChecker {
     ): UpdateCheckResult {
         if (honourLimit && store != null) {
             val until = runCatching { store.readLimitedUntil() }.getOrDefault(0L)
-            if (until > nowMillis()) {
+            // Farther off than any wait kept, the phone's clock has been set back since and the moment says nothing.
+            if (until - nowMillis() in 1..LONGEST_WAIT_MILLIS) {
                 val refused = UpdateCheckResult.Unreachable(UpdateCheckResult.Unreachable.Reason.RATE_LIMITED, until)
                 UpdateCheckLog.sink("update check: not made, GitHub's limit until ${UpdateCheckLog.clockTime(until)}")
                 return refused
@@ -407,8 +406,9 @@ object UpdateChecker {
                 lastCode = page.httpCode
                 lastRemaining = page.remaining
                 when (page) {
-                    // Only the first page is asked conditionally, so only there can this arrive, with a
-                    // kept reply to answer for it; a 304 to an unconditional request is unreadable.
+                    // Only the first page is asked with the kept reply's ETag, so only there, and always with a
+                    // kept reply, can this arrive: `fetchPage` reads a 304 to a request without one as GitHub not
+                    // answering (SERVER_ERROR). The fallback after `?:` is a guard that is never reached.
                     is PageReply.NotModified -> {
                         notModified = true
                         early = saved?.result ?: UpdateCheckResult.Unreachable(UpdateCheckResult.Unreachable.Reason.SERVER_ERROR)
@@ -487,7 +487,9 @@ object UpdateChecker {
      * Whether a refusal is GitHub's rate limit, and until when: a 403 or 429 with `Retry-After` (seconds
      * from [nowMillis]) or with `X-RateLimit-Remaining: 0` and `X-RateLimit-Reset` (seconds since 1970),
      * the two ways GitHub documents for refusing an address that asks too much. Any other 403 is not the
-     * limit (null); a 429 always is. A limit with no moment given returns 0.
+     * limit (null); a 429 always is. A limit with no moment given returns 0. The reset is on GitHub's
+     * clock, and a phone days behind would wait those days: it is at most [LIMIT_LASTS_MILLIS] away. `Retry-After` is a
+     * length of time and is kept as given, to [LONGEST_WAIT_MILLIS].
      */
     internal fun rateLimitedUntil(
         code: Int,
@@ -497,10 +499,16 @@ object UpdateChecker {
         nowMillis: Long,
     ): Long? {
         if (code != 403 && code != 429) return null
-        retryAfter?.trim()?.toLongOrNull()?.takeIf { it >= 0 }?.let { return nowMillis + it * 1000L }
+        retryAfter?.trim()?.toLongOrNull()?.takeIf { it >= 0 }?.let { return nowMillis + (it * 1000L).coerceAtMost(LONGEST_WAIT_MILLIS) }
         if (remaining?.trim() != "0") return if (code == 429) 0L else null
-        return reset?.trim()?.toLongOrNull()?.takeIf { it > 0 }?.times(1000L) ?: 0L
+        return reset?.trim()?.toLongOrNull()?.takeIf { it > 0 }?.times(1000L)?.coerceAtMost(nowMillis + LIMIT_LASTS_MILLIS) ?: 0L
     }
+
+    /** How long GitHub's limit on an address lasts at most: its window, an hour. */
+    internal const val LIMIT_LASTS_MILLIS = 60 * 60 * 1000L
+
+    /** The longest wait kept: a day. */
+    internal const val LONGEST_WAIT_MILLIS = 24 * LIMIT_LASTS_MILLIS
 
     private fun fetchPage(url: String, ifNoneMatch: String?, now: Long): PageReply {
         var connection: HttpURLConnection? = null
@@ -559,7 +567,8 @@ object UpdateChecker {
             val tagName = entry.optString("tag_name", "").ifBlank { return@mapNotNull null }
             val version = AppVersion.parse(tagName) ?: return@mapNotNull null
             val htmlUrl = sanitizeGitHubUrl(entry.optString("html_url", fallbackReleasePageUrl)) ?: fallbackReleasePageUrl
-            val notes = entry.optString("body", "").trim().ifBlank { null }
+            // A release with no text has `"body": null`, which `optString` would read as the word "null".
+            val notes = if (entry.isNull("body")) null else entry.optString("body", "").trim().ifBlank { null }
             val assets = entry.optJSONArray("assets")?.let { array ->
                 (0 until array.length()).mapNotNull { index ->
                     val asset = array.optJSONObject(index) ?: return@mapNotNull null
@@ -583,7 +592,6 @@ object UpdateChecker {
         return UpdateCheckResult.Available(
             UpdateInfo(
                 tagName = latest.tagName,
-                version = latest.version,
                 releasePageUrl = latest.htmlUrl,
                 releaseNotes = combinedNotes(parsed, current),
                 apkAsset = ReleaseAssets.findApk(latest.tagName, latest.assets),

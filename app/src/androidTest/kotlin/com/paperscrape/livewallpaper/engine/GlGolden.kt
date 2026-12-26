@@ -153,13 +153,7 @@ object GlGolden {
     fun countDrawCalls(scene: GoldenScene): DrawCount = withContext { gl ->
         val renderer = PaperRenderer(WIDTH, HEIGHT, instrumentation.targetContext)
         scene.configure(renderer)
-        var clock = SceneTime(scene.sceneSeconds)
-        repeat(scene.warmUpFrames) {
-            clock += scene.warmUpDeltaSeconds
-            gl.beginFrame()
-            renderer.draw(gl, scene.dayPhase, clock, scene.warmUpDeltaSeconds)
-            gl.endFrame()
-        }
+        val clock = warmUp(gl, renderer, scene)
         gl.beginFrame()
         renderer.draw(gl, scene.dayPhase, clock, 0f)
         gl.endFrame()
@@ -200,7 +194,7 @@ object GlGolden {
         if (horsemanInFlight) renderer.startHeadlessHorsemanFlightForTest()
         renderer.swipeScrollEnabled = true
         val step = if (sleighInFlight || horsemanInFlight) SLEIGH_SWEEP_STEP_SECONDS else 0f
-        var clock = SceneTime(scene.sceneSeconds)
+        var clock = warmUp(gl, renderer, scene)
         val vertices = LongArray(offsets.size)
         val clocks = DoubleArray(offsets.size)
         val gifts = IntArray(offsets.size)
@@ -282,10 +276,13 @@ object GlGolden {
      * Draws one crowded frame of every theme in [themeIds] **in a single context**, and reports what
      * the texture cache ended up holding.
      *
-     * One context on purpose: the atlas is a per-process allocation and the question is what a
+     * One context on purpose: the atlas belongs to the context and the question is what a
      * wallpaper left running accumulates, not what one scene needs.
      */
-    fun sweepThemes(themeIds: List<String>): Occupancy = withContext { gl ->
+    fun sweepThemes(themeIds: List<String>): Occupancy = withContext { gl -> sweepInto(gl, themeIds, WIDTH, HEIGHT) }
+
+    /** [sweepThemes] at [width] x [height], into whatever [gl]'s atlas already holds. */
+    private fun sweepInto(gl: GlSceneTarget, themeIds: List<String>, width: Int, height: Int): Occupancy {
         // Every theme by day, and then what a theme by day does not draw: Santa's sleigh in flight, by day and at
         // night, and the Halloween moon with its light at night.
         val sweep = themeIds.map { themeId -> Triple(themeId, GoldenScene.day(), false) } +
@@ -309,19 +306,14 @@ object GlGolden {
                     )
                 },
             )
-            val renderer = PaperRenderer(WIDTH, HEIGHT, instrumentation.targetContext)
+            val renderer = PaperRenderer(width, height, instrumentation.targetContext)
             scene.configure(renderer)
             if (sleighInFlight) renderer.holdSantaSleighForTest(0.5f)
-            var clock = SceneTime(scene.sceneSeconds)
-            repeat(scene.warmUpFrames) {
-                clock += scene.warmUpDeltaSeconds
-                gl.beginFrame()
-                renderer.draw(gl, scene.dayPhase, clock, scene.warmUpDeltaSeconds)
-                gl.endFrame()
-            }
+            var clock = warmUp(gl, renderer, scene)
             gl.beginFrame()
             renderer.draw(gl, scene.dayPhase, clock, 0f)
             gl.endFrame()
+            GLES20.glFinish() // as in [longUse]
             // The sleigh a pose later too: its two reindeer stand two poses apart, so two frames a pose apart put all four
             // poses in the atlas, where one frame holds two of them.
             if (sleighInFlight) {
@@ -329,6 +321,7 @@ object GlGolden {
                 gl.beginFrame()
                 renderer.draw(gl, scene.dayPhase, clock, SLEIGH_SWEEP_STEP_SECONDS)
                 gl.endFrame()
+                GLES20.glFinish()
             }
         }
         // Halloween as it ships, at night and at noon with the night by day: the scarecrows at 100 %, the decorations, the
@@ -348,7 +341,7 @@ object GlGolden {
                     )
                 },
             )
-            val renderer = PaperRenderer(WIDTH, HEIGHT, instrumentation.targetContext)
+            val renderer = PaperRenderer(width, height, instrumentation.targetContext)
             scene.configure(renderer)
             renderer.startHeadlessHorsemanFlightForTest()
             var clock = SceneTime(scene.sceneSeconds)
@@ -357,11 +350,12 @@ object GlGolden {
                 gl.beginFrame()
                 renderer.draw(gl, scene.dayPhase, clock, if (frame > 0) SLEIGH_SWEEP_STEP_SECONDS else 0f)
                 gl.endFrame()
+                GLES20.glFinish()
             }
         }
         GLES20.glFinish()
         val sleighPieces = intArrayOf(SantaSleighTable.SLEIGH_RES) + SantaSleighTable.DEER_RES
-        Occupancy(
+        return Occupancy(
             gl.uploadedEntries, gl.standaloneTextures, gl.atlasRowsUsed,
             sleighPieces.count { gl.holdsSprite(it) },
             HALLOWEEN_PIECES.count { gl.holdsSprite(it) },
@@ -374,12 +368,161 @@ object GlGolden {
      * Throws rather than returning null when EGL cannot be brought up: a silently skipped GL test
      * is worse than none, because the suite goes green while covering nothing.
      */
-    fun render(scene: GoldenScene): Result {
+    fun render(scene: GoldenScene): Result = withContextMultisampled { gl, multisampled ->
+        // The same renderer, configured by the same GoldenScene, as the Canvas golden. Built
+        // fresh so nothing carries between scenes.
+        val renderer = PaperRenderer(WIDTH, HEIGHT, instrumentation.targetContext)
+        scene.configure(renderer)
+        val clock = warmUp(gl, renderer, scene)
+
+        gl.beginFrame()
+        renderer.draw(gl, scene.dayPhase, clock, 0f)
+        gl.endFrame()
+        GLES20.glFinish()
+
+        Result(readFramebuffer(), multisampled, GLES20.glGetString(GLES20.GL_RENDERER) ?: "?")
+    }
+
+    /** What a wallpaper left on for long holds ([longUse]), and the most draw calls one of its frames took. */
+    data class LongUse(val afterOneTheme: Occupancy, val afterAll: Occupancy, val mostDrawCalls: Int, val busiest: String)
+
+    /**
+     * **A wallpaper left on for long, on a screen of [width] x [height]**, in one context: the theme it starts from,
+     * [LONG_USE_STRETCHES] stretches of its street, then every one of [themeIds] in turn, [THEME_STRETCHES] stretches
+     * each, by day and at night, and then what those frames have no reason to draw ([sweepInto]). The people, the distant
+     * houses and the mountains at their fullest. The viewport is [width] x [height]; the surface stays the harness's own,
+     * since nothing here is read back: what is uploaded, and at which level, follows the viewport's scene.
+     */
+    fun longUse(startThemeId: String, themeIds: List<String>, width: Int, height: Int): LongUse = withContext { gl ->
+        gl.onSurfaceSizeChanged(width, height)
+        val night = GoldenScene.night(0f)
+        val noon = GoldenScene.day(12f)
+        var clock = SceneTime(120.0)
+        var most = 0
+        var busiest = ""
+        val stretch = 2f / PaperRenderer.HILL_PARALLAX
+        fun walk(themeId: String, stretches: Int) {
+            val renderer = PaperRenderer(width, height, instrumentation.targetContext).apply {
+                theme = ThemeCatalog.byId(themeId)
+                sceneCustomization = defaultCustomizationFor(themeId).let { base ->
+                    base.copy(
+                        people = base.people.copy(visible = true, density = 1f),
+                        peopleNightDensity = 1f,
+                        distantHouses = DistantHousesConfig(visible = true, density = 1f),
+                        mountainsFront = base.mountainsFront.copy(visible = true, density = 1f),
+                        mountainsBack = base.mountainsBack.copy(visible = true, density = 1f),
+                    )
+                }
+                swipeScrollEnabled = true
+                scrollSpeed = 0f
+            }
+            val street = checkNotNull(renderer.endlessStreetForTest()) { "$themeId draws no endless street" }
+            for (n in 0 until stretches) for (place in 0 until PLACES_A_STRETCH) {
+                renderer.homeScreenOffset = (n + place / PLACES_A_STRETCH.toFloat()) * stretch
+                check(street.awaitReadyForTest(20_000)) { "$themeId: the stretches asked for were not built in 20 s" }
+                clock += LONG_USE_STEP_SECONDS
+                gl.beginFrame()
+                renderer.draw(gl, if (n % 2 == 0) night else noon, clock, LONG_USE_STEP_SECONDS)
+                gl.endFrame()
+                // On screen the swap holds the thread to the GPU's pace. Unpaced, the BV6600's driver keeps a copy of the
+                // whole page for each upload into one a queued frame still reads: 2.2 GB in 43 s, and the process killed.
+                GLES20.glFinish()
+                if (gl.drawCalls > most) {
+                    most = gl.drawCalls
+                    busiest = "$themeId, stretch $n, place $place"
+                }
+            }
+        }
+        walk(startThemeId, LONG_USE_STRETCHES)
+        val afterOne = Occupancy(gl.uploadedEntries, gl.standaloneTextures, gl.atlasRowsUsed)
+        for (themeId in themeIds) walk(themeId, THEME_STRETCHES)
+        LongUse(afterOne, sweepInto(gl, themeIds, width, height), most, busiest)
+    }
+
+    private const val LONG_USE_STRETCHES = 40
+    private const val THEME_STRETCHES = 6
+    private const val PLACES_A_STRETCH = 8
+    private const val LONG_USE_STEP_SECONDS = 0.5f
+
+    /** The device's largest texture side. */
+    fun maxTextureSize(): Int = withContext {
+        IntArray(1).also { value -> GLES20.glGetIntegerv(GLES20.GL_MAX_TEXTURE_SIZE, value, 0) }[0]
+    }
+
+    /** Whether this device gets the tall page: textures that tall, and `highp` in its fragment shaders ([GlTextureAtlas.largestSide]). */
+    fun takesTheTallPage(): Boolean = withContext { GlTextureAtlas.deviceLargestSide() >= GlTextureAtlas.TALL_HEIGHT }
+
+    /** What [freshAndLate] drew: the two frames, the entries of each frame, the least `v` of the late ones and the ones left outside. */
+    class FreshAndLate(val fresh: Bitmap, val late: Bitmap, val freshEntries: Int, val lateEntries: Int, val leastV: Float, val standalone: Int)
+
+    /**
+     * One frame of [scene] out of a page of its own, and one out of a page whose first [filledRows] rows are taken: opaque
+     * fillers two abreast, so every drawing of the second frame is packed under them.
+     */
+    fun freshAndLate(scene: GoldenScene, filledRows: Int): FreshAndLate = withContext { gl ->
+        fun frame(): Bitmap {
+            val renderer = PaperRenderer(WIDTH, HEIGHT, instrumentation.targetContext)
+            scene.configure(renderer)
+            val clock = warmUp(gl, renderer, scene)
+            gl.beginFrame()
+            renderer.draw(gl, scene.dayPhase, clock, 0f)
+            gl.endFrame()
+            GLES20.glFinish()
+            return readFramebuffer()
+        }
+        val textures = GlSceneTarget::class.java.getDeclaredField("textures").apply { isAccessible = true }.get(gl) as GlTextureCache
+        val fresh = frame()
+        val freshEntries = textures.size
+        gl.trimTexturesWhileHidden()
+        gl.prepareForFrame()
+        // 1022 with its border: two of them and the white pixel's 3 make 2047 of the page's 2048.
+        val filler = Bitmap.createBitmap(1020, 510, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.MAGENTA) }
+        var fillers = 0
+        while (textures.atlasRowsUsed < filledRows || fillers % 2 != 0) textures.register(FILLER_KEY - fillers++, 0, filler)
+        val before = textures.size
+        val late = frame()
+        FreshAndLate(
+            fresh, late, freshEntries - 1, textures.size - before,
+            (before until textures.size).minOf { textures.v0At(it) }, textures.standaloneCount,
+        )
+    }
+
+    /** Below any resource id and the white pixel's own key. */
+    private const val FILLER_KEY = -1_000
+
+    /**
+     * [scene]'s own warm-up on [gl], as the Canvas harness warms it, so a scene that needs frames to bring its traffic on
+     * screen gets the same number of them on both backends: [GoldenScene.warmUpFrames] frames of
+     * [GoldenScene.warmUpDeltaSeconds], each a real begin/draw/end, because a half-frame is not a state the wallpaper is
+     * ever in. Returns the clock it leaves.
+     */
+    private fun warmUp(gl: GlSceneTarget, renderer: PaperRenderer, scene: GoldenScene): SceneTime {
+        var clock = SceneTime(scene.sceneSeconds)
+        repeat(scene.warmUpFrames) {
+            clock += scene.warmUpDeltaSeconds
+            gl.beginFrame()
+            renderer.draw(gl, scene.dayPhase, clock, scene.warmUpDeltaSeconds)
+            gl.endFrame()
+        }
+        return clock
+    }
+
+    /** [withContextMultisampled] for a [body] that does not ask whether the config is multisampled. */
+    private fun <T> withContext(body: (GlSceneTarget) -> T): T = withContextMultisampled { gl, _ -> body(gl) }
+
+    /**
+     * Builds the pbuffer context, runs [body] on it with whether its config is multisampled, and tears it down.
+     *
+     * One context for [render] and every helper that counts, sweeps or draws once, and the config from [chooseConfig]
+     * (4x MSAA, or none where the device has no such config): every further copy of the EGL setup would be another place
+     * for the config to drift from `GlRenderThread.chooseConfig`, which is the one thing about this harness that must
+     * not drift.
+     */
+    private fun <T> withContextMultisampled(body: (GlSceneTarget, Boolean) -> T): T {
         val display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
         check(display != EGL14.EGL_NO_DISPLAY) { "no EGL display" }
         val version = IntArray(2)
         check(EGL14.eglInitialize(display, version, 0, version, 1)) { "eglInitialize failed" }
-
         var multisampled = true
         var config = chooseConfig(display, multisample = true)
         if (config == null) {
@@ -387,7 +530,6 @@ object GlGolden {
             config = chooseConfig(display, multisample = false)
         }
         checkNotNull(config) { "no pbuffer-capable RGBA8888 EGL config" }
-
         var context: EGLContext = EGL14.EGL_NO_CONTEXT
         var surface: EGLSurface = EGL14.EGL_NO_SURFACE
         var target: GlSceneTarget? = null
@@ -397,91 +539,20 @@ object GlGolden {
                 intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE), 0,
             )
             check(context != EGL14.EGL_NO_CONTEXT) { "eglCreateContext failed: ${EGL14.eglGetError()}" }
-
             surface = EGL14.eglCreatePbufferSurface(
                 display, config,
                 intArrayOf(EGL14.EGL_WIDTH, WIDTH, EGL14.EGL_HEIGHT, HEIGHT, EGL14.EGL_NONE), 0,
             )
             check(surface != EGL14.EGL_NO_SURFACE) { "eglCreatePbufferSurface failed: ${EGL14.eglGetError()}" }
             check(EGL14.eglMakeCurrent(display, surface, surface, context)) { "eglMakeCurrent failed" }
-
             val gl = GlSceneTarget()
             target = gl
             check(gl.onContextCreated()) { "GlSceneTarget could not build its program" }
             gl.onSurfaceSizeChanged(WIDTH, HEIGHT)
-
-            // The same renderer, configured by the same GoldenScene, as the Canvas golden. Built
-            // fresh so nothing carries between scenes.
-            val renderer = PaperRenderer(WIDTH, HEIGHT, instrumentation.targetContext)
-            scene.configure(renderer)
-
-            // Warmed up for the scene's own `warmUpFrames`, as the Canvas harness warms it, so a scene that needs
-            // frames to bring its traffic on screen gets the same number of them on both backends.
-            // Each warm-up frame is a real begin/draw/end, because a half-frame is not a state the
-            // wallpaper is ever in.
-            var clock = SceneTime(scene.sceneSeconds)
-            repeat(scene.warmUpFrames) {
-                clock += scene.warmUpDeltaSeconds
-                gl.beginFrame()
-                renderer.draw(gl, scene.dayPhase, clock, scene.warmUpDeltaSeconds)
-                gl.endFrame()
-            }
-
-            gl.beginFrame()
-            renderer.draw(gl, scene.dayPhase, clock, 0f)
-            gl.endFrame()
-            GLES20.glFinish()
-
-            return Result(readFramebuffer(), multisampled, GLES20.glGetString(GLES20.GL_RENDERER) ?: "?")
+            return body(gl, multisampled)
         } finally {
             // Release in the reverse order of creation, and only while the context is still
             // current -- `release()` makes GL calls.
-            if (target != null && surface != EGL14.EGL_NO_SURFACE) target.release()
-            EGL14.eglMakeCurrent(
-                display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT,
-            )
-            if (surface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display, surface)
-            if (context != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(display, context)
-            EGL14.eglTerminate(display)
-        }
-    }
-
-    /**
-     * Builds the same pbuffer context [render] builds, runs [body] on it, and tears it down.
-     *
-     * One context for every helper that counts, sweeps or draws once, and the config from the same
-     * [chooseConfig] as [render]: every further copy of the EGL setup would be another place for the
-     * config to drift from `GlRenderThread.chooseConfig`, which is the one thing about this harness
-     * that must not drift.
-     */
-    private fun <T> withContext(body: (GlSceneTarget) -> T): T {
-        val display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
-        check(display != EGL14.EGL_NO_DISPLAY) { "no EGL display" }
-        val version = IntArray(2)
-        check(EGL14.eglInitialize(display, version, 0, version, 1)) { "eglInitialize failed" }
-        val config = chooseConfig(display, multisample = true) ?: chooseConfig(display, multisample = false)
-        checkNotNull(config) { "no pbuffer-capable RGBA8888 EGL config" }
-        var context: EGLContext = EGL14.EGL_NO_CONTEXT
-        var surface: EGLSurface = EGL14.EGL_NO_SURFACE
-        var target: GlSceneTarget? = null
-        try {
-            context = EGL14.eglCreateContext(
-                display, config, EGL14.EGL_NO_CONTEXT,
-                intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE), 0,
-            )
-            check(context != EGL14.EGL_NO_CONTEXT) { "eglCreateContext failed: ${EGL14.eglGetError()}" }
-            surface = EGL14.eglCreatePbufferSurface(
-                display, config,
-                intArrayOf(EGL14.EGL_WIDTH, WIDTH, EGL14.EGL_HEIGHT, HEIGHT, EGL14.EGL_NONE), 0,
-            )
-            check(surface != EGL14.EGL_NO_SURFACE) { "eglCreatePbufferSurface failed" }
-            check(EGL14.eglMakeCurrent(display, surface, surface, context)) { "eglMakeCurrent failed" }
-            val gl = GlSceneTarget()
-            target = gl
-            check(gl.onContextCreated()) { "GlSceneTarget could not build its program" }
-            gl.onSurfaceSizeChanged(WIDTH, HEIGHT)
-            return body(gl)
-        } finally {
             if (target != null && surface != EGL14.EGL_NO_SURFACE) target.release()
             EGL14.eglMakeCurrent(
                 display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT,
@@ -784,9 +855,6 @@ object GlGolden {
             }
             return judged
         }
-
-        private fun luma(argb: Int): Int =
-            (((argb shr 16) and 0xFF) * 77 + ((argb shr 8) and 0xFF) * 151 + (argb and 0xFF) * 28) shr 8
     }
 
     /**
@@ -878,10 +946,11 @@ object GlGolden {
             }
             return edges
         }
-
-        private fun luma(argb: Int): Int =
-            (((argb shr 16) and 0xFF) * 77 + ((argb shr 8) and 0xFF) * 151 + (argb and 0xFF) * 28) shr 8
     }
+
+    /** A pixel's luminance, 0 to 255, in integer weights of 77, 151 and 28 (0.30, 0.59, 0.11): [InteriorMask] and [EdgeDisplacement] read edges by it. */
+    private fun luma(argb: Int): Int =
+        (((argb shr 16) and 0xFF) * 77 + ((argb shr 8) and 0xFF) * 151 + (argb and 0xFF) * 28) shr 8
 
     /** [EdgeDisplacement.of] over two bitmaps. */
     internal fun edgeDisplacement(expected: Bitmap, actual: Bitmap): Double {
@@ -954,6 +1023,15 @@ object GlGolden {
         abs(((a shr 8) and 0xFF) - ((b shr 8) and 0xFF)),
         abs((a and 0xFF) - (b and 0xFF)),
     )
+
+    /**
+     * The committed `golden/<name>.png`, as a mutable ARGB_8888 bitmap: what `GlDriverGapGuardTest` measures against and
+     * `GlGoldenMetricTest` damages. Throws when no such golden is committed.
+     */
+    internal fun committed(name: String): Bitmap {
+        val decoded = instrumentation.context.assets.open("golden/$name.png").use { BitmapFactory.decodeStream(it) }
+        return decoded.copy(Bitmap.Config.ARGB_8888, true).also { decoded.recycle() }
+    }
 
     private fun readAsset(name: String): Bitmap? = try {
         instrumentation.context.assets.open("golden/$name").use { BitmapFactory.decodeStream(it) }

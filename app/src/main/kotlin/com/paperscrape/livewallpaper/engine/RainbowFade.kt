@@ -9,8 +9,8 @@ package com.paperscrape.livewallpaper.engine
  * leaves the scene (Live Weather switched off, its inputs changed, the conditions aged out). Each of those is a change the
  * user does not make in front of the scene, and each is eased here: [levelToward] is how much of the rainbow the weather
  * lets through this frame, from 0 to 1, moving linearly toward its target at one full swing per
- * [CloudCoverFade.FADE_SECONDS] -- the same constant, and the same linear ease, as each cloud's opacity
- * ([CloudCoverFade.opacityOf]), so the rainbow and the clouds that arrive or leave with it fade together.
+ * [CloudCoverFade.FADE_SECONDS] -- the same constant, and the same linear ease ([CloudCoverFade.approach]), as each
+ * cloud's opacity ([CloudCoverFade.opacityOf]), so the rainbow and the clouds that arrive or leave with it fade together.
  *
  * **Only the weather's permission is eased.** The rainbow's own switch and opacity, and the day/night fade
  * (`dayBlend`), are applied by `PaperRenderer.drawRainbow` as they are, on top of this level. A change of direction halfway
@@ -37,17 +37,9 @@ internal class RainbowFade {
     fun levelToward(allowed: Boolean, deltaSeconds: Float): Float {
         val wanted = if (allowed) 1f else 0f
         val now = level
-        val settled = if (now == UNSET) wanted else approach(now, wanted, deltaSeconds / CloudCoverFade.FADE_SECONDS)
+        val settled = if (now == UNSET) wanted else CloudCoverFade.approach(now, wanted, deltaSeconds / CloudCoverFade.FADE_SECONDS)
         level = settled
         return settled
-    }
-
-    /** Moves [from] toward [to] by at most [step], landing exactly on [to]. */
-    private fun approach(from: Float, to: Float, step: Float): Float {
-        if (step <= 0f) return from
-        val gap = to - from
-        if (gap <= step && gap >= -step) return to
-        return if (gap > 0f) from + step else from - step
     }
 
     private companion object {

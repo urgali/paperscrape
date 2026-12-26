@@ -6,14 +6,13 @@ package com.paperscrape.livewallpaper.engine
  * before the hills.
  *
  * **Where.** The lake has no near shore of its own: its water runs on under the hills, and wherever the water stands above
- * the crest the crest is the shore. A group of parasols stands at every hump of the crest
- * (`SceneSpace.HillCrestShape.humpTileX`, decision 137): its two big humps a tile and its small ones, three a
- * tile on eleven of the built-in themes and four on City, their feet on the crest's own line ([SceneSpace.hillCrestYFraction]
- * at each parasol's x). Where the water
- * does not reach [WATER_ABOVE_METRES] above the high point the group goes down the crest's right-hand slope to the first spot
- * where it does, down to the valley after it; a parasol of the group with no water behind it is not drawn. The water reaches
- * above the crest's lowest point or nowhere ([shore]): whether a lake has a shore is its height, the hills' variation and the
- * theme's crest, the same on every day of the scene (decision 139). They scroll with the hills and stand at the lake's own scale
+ * the crest the crest is the shore. A group of parasols stands at every hump of each stretch of the endless crest
+ * ([EndlessHills.Humps], decisions 137 and 143), their feet on the crest's own line ([EndlessHills.crestYFraction] at each
+ * parasol's x). Where the water does not reach [WATER_ABOVE_METRES] above the high point the group goes down the crest's
+ * right-hand slope to the first spot where it does, down to the valley after it; a parasol of the group with no water behind
+ * it is not drawn. Whether the lake has a shore at all ([shore]) is its height and the hills' variation against the lowest
+ * point any stretch's crest can reach, the same for every stretch and theme. They scroll with the hills and stand at the
+ * lake's own scale
  * ([SceneSpace.LAKE_PIXELS_PER_METRE], 12.6 px a metre on the BV6600): a person 22 px, a parasol 28 px.
  *
  * **What.** Striped beach parasols in the parasols' two colours; under each, fixed by its seed, a deckchair, or in four in
@@ -83,74 +82,57 @@ object LakeParasols {
     fun lakeTopFraction(height: Float): Float =
         SceneSpace.GROUND_SOLID_TOP_Y_FRACTION - LAKE_BAND_MAX_HEIGHT_FRACTION * height.coerceIn(0f, 1f)
 
-    /** The crest's lowest point, as a share of the screen's height, under [hillsVariation], for the crest [crest]. */
-    fun valleyFraction(hillsVariation: Float, crest: SceneSpace.HillCrestShape): Float =
+    /**
+     * The lowest point any stretch's crest can reach, as a share of the screen's height, under [hillsVariation]: the endless
+     * crest's known bound ([EndlessHills.VALLEY_WAVE_BOUND]), the same for every stretch and every theme.
+     */
+    fun valleyFraction(hillsVariation: Float): Float =
         SceneSpace.HILL_LAYER_TOP_FRACTION + SceneSpace.HILL_LAYER_HEIGHT_FRACTION *
-            (SceneSpace.HILL_CREST_CENTRE_FRACTION + SceneSpace.HILL_CREST_MAX_AMPLITUDE_FRACTION * hillsVariation.coerceIn(0f, 1f) * crest.valleyWave)
+            (SceneSpace.HILL_CREST_CENTRE_FRACTION + SceneSpace.HILL_CREST_MAX_AMPLITUDE_FRACTION * hillsVariation.coerceIn(0f, 1f) * EndlessHills.VALLEY_WAVE_BOUND)
 
     /**
      * Whether the lake has a shore for the parasols: off (or at 0 %), [Shore.NO_LAKE]; its water not [WATER_ABOVE_METRES] above
-     * the valley of the theme's crest [crest], the lowest it goes, [Shore.TOO_LOW] -- there it is above no spot of the crest;
-     * else [Shore.SHORE]. The settings screen says it under *Show Parasols*, the gallery card and the wallpaper draw none without it.
+     * the lowest point any stretch's crest can reach ([valleyFraction]), [Shore.TOO_LOW] -- there it stands above no spot of any
+     * crest; else [Shore.SHORE], where some stretches have shore and others may have none. The settings screen says it under
+     * *Show Parasols*, the gallery card and the wallpaper draw none without it.
      */
-    fun shore(lake: LakeConfig, hillsVariation: Float, crest: SceneSpace.HillCrestShape): Shore = when {
+    fun shore(lake: LakeConfig, hillsVariation: Float): Shore = when {
         !lake.drawsWater -> Shore.NO_LAKE
-        lakeTopFraction(lake.height) > valleyFraction(hillsVariation, crest) - WATER_ABOVE_METRES * METRE_FRACTION -> Shore.TOO_LOW
+        lakeTopFraction(lake.height) > valleyFraction(hillsVariation) - WATER_ABOVE_METRES * METRE_FRACTION -> Shore.TOO_LOW
         else -> Shore.SHORE
     }
 
-    /** [shore] for the theme [themeId], its crest worked out here: for the settings screen and the tests, not for a frame. */
-    fun shoreOf(lake: LakeConfig, hillsVariation: Float, themeId: String): Shore =
-        shore(lake, hillsVariation, SceneSpace.hillCrestShape(SceneSpace.hillCrestPhase(themeId)))
-
     /**
-     * Where the group of the high point at [highTileX] stands, as a tile fraction ([SceneSpace.hillCrestYFraction]'s x, may
-     * run past 1): the high point itself if the lake's top [lakeTopPx] stands [WATER_ABOVE_METRES] above the crest there, else
-     * down the crest's right-hand slope, half a metre ([metrePx]) at a time, to the first spot where it does, at most to the
-     * valley after it, where the crest starts to climb again; `NaN` where it never does. The crest is read as the renderer
-     * stands a foot on it, a pixel below its line, on a screen [screenH] high whose hill tile is [tileWidthPx] wide.
+     * Where the group of the hump at [high] of street copy [h]'s crest stands (scene seed [seed]), as a tile fraction of that
+     * copy, or NaN where it has no shore: the high point if the water's top [lakeTop] stands [WATER_ABOVE_METRES] above it, else
+     * down the crest's right-hand slope, every half metre ([m] pixels a metre, [tileWidth] the copy's width in pixels), to the
+     * first spot where it does, never past the valley after it. Pure arithmetic: nothing allocated.
      */
-    fun groupTileX(
-        highTileX: Float, lakeTopPx: Float, screenH: Float, tileWidthPx: Float, metrePx: Float, hillsVariation: Float, phase: Float,
-    ): Float {
-        val water = WATER_ABOVE_METRES * metrePx
+    fun groupX(seed: Int, h: Int, high: Float, lakeTop: Float, screenH: Float, tileWidth: Float, m: Float, hillsVariation: Float): Float {
+        val water = WATER_ABOVE_METRES * m
         var lastY = Float.NaN
         var d = 0f
-        while (d <= tileWidthPx * 0.5f) {
-            val x = highTileX + d / tileWidthPx
-            val y = screenH * SceneSpace.hillCrestYFraction(x - kotlin.math.floor(x), hillsVariation, phase) + 1f
-            if (lakeTopPx <= y - water) return x
+        while (d <= tileWidth * 0.5f) {
+            val x = high + d / tileWidth
+            val y = screenH * EndlessHills.crestYFraction(seed, h, x, hillsVariation) + 1f
+            if (lakeTop <= y - water) return x
             if (y < lastY) return Float.NaN
             lastY = y
-            d += 0.5f * metrePx
+            d += 0.5f * m
         }
         return Float.NaN
     }
 
-    /** The first group number of a small hump's group ([groupNumber]): past every big hump's. */
-    const val SMALL_HUMP_GROUPS = 8
-
     /**
-     * The number of the group at the hump [hump] of [crest] ([SceneSpace.HillCrestShape.humpTileX]'s index) in the hills'
-     * copy [copy] (-1 to 2), which seeds its parasols (`group * 17 + parasol`): `copy * 2` for the left big hump's group,
-     * `copy * 2 + 1` for the right one's, and for a small hump's a number of its own from [SMALL_HUMP_GROUPS] on. No two
-     * groups of the copies -1 to 2 share one.
+     * The number of the group at hump [hump] of street copy [h] (scene seed [seed]), which seeds its parasols' cloths, spots and
+     * people (`number * 17 + k`): [GROUP_STRETCHES] consecutive stretches' groups all have numbers of their own, the scene's seed
+     * choosing where the count starts.
      */
-    fun groupNumber(copy: Int, hump: Int, crest: SceneSpace.HillCrestShape): Int {
-        val x = crest.humpTileX[hump]
-        return when (x) {
-            crest.highTileX0 -> copy * 2
-            crest.highTileX1 -> copy * 2 + 1
-            else -> SMALL_HUMP_GROUPS + (copy + 1) * crest.humpTileX.size + hump
-        }
-    }
+    fun groupNumber(seed: Int, h: Int, hump: Int): Int =
+        Math.floorMod(h + (seed and (GROUP_STRETCHES - 1)), GROUP_STRETCHES) * EndlessHills.MAX_HUMPS + hump
 
-    /**
-     * The copy -1 to 2 a group is numbered as ([groupNumber]) for the copy [copy] drawn with the hills' scroll [tileBias]
-     * tiles past its wrap: the same for one copy of the hills whatever the scroll, so a group keeps its cloths and its people
-     * when the scroll wraps, and four copies side by side four numbers.
-     */
-    fun groupCopy(copy: Int, tileBias: Int): Int = Math.floorMod(copy - tileBias + 1, 4) - 1
+    /** How many consecutive stretches' groups have numbers all their own ([groupNumber]). */
+    const val GROUP_STRETCHES = 2048
 
     /** How many parasols a group has at the amount [density]: five at 100 %, none under 10 %. */
     fun count(density: Float): Int = (MOST * density.coerceIn(0f, 1f) + 0.5f).toInt().coerceIn(0, MOST)

@@ -95,30 +95,26 @@ class SeasonalIconRulesTest {
     }
 
     @Test
-    fun `every day of the year resolves to a seasonal icon on the factory calendar`() {
+    fun `every day of the year resolves to a seasonal icon on the factory calendar, and all five come by`() {
         // The factory seasons partition the year (SeasonalCalendarIdentityTest owns that claim);
         // the consequence for the icon is that DEFAULT is never reached, on any of 366 days.
+        val seen = HashSet<SeasonalIcon>()
         for (md in CalendarSpan.ALL_DAYS) {
             val date = LocalDate.of(2024, md.monthValue, md.dayOfMonth) // 2024 is a leap year
             val icon = SeasonalIconRules.iconForDate(date)
             assertTrue("$date resolved to $icon", icon != SeasonalIcon.DEFAULT)
+            seen += icon
         }
-    }
-
-    @Test
-    fun `the five seasonal icons are all reachable`() {
-        val seen = CalendarSpan.ALL_DAYS
-            .map { SeasonalIconRules.iconForDate(LocalDate.of(2024, it.monthValue, it.dayOfMonth)) }
-            .toSet()
-        assertEquals(SeasonalIcon.entries.toSet() - SeasonalIcon.DEFAULT, seen)
+        assertEquals("the five seasonal icons are all reachable", SeasonalIcon.entries.toSet() - SeasonalIcon.DEFAULT, seen)
     }
 
     // --- the wiring between enum and calendar -------------------------------------------------
 
     @Test
-    fun `every window either has an icon or has a season underneath it every day it covers`() {
-        // Said the other way round: no window may be reachable and iconless without a season, or
-        // some date would show DEFAULT for no reason a user could explain.
+    fun `every window without an icon is an occasion, and every season has one`() {
+        // An occasion with no icon shows the icon of the season under it, so only an occasion may
+        // go without one: a season without an icon would show DEFAULT on its days for no reason a
+        // user could explain.
         for (window in CalendarWindow.entries) {
             if (SeasonalIcon.forWindow(window) != null) continue
             assertTrue(

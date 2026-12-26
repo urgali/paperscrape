@@ -5,7 +5,6 @@ import com.paperscrape.livewallpaper.engine.CustomThemeRegistry
 import com.paperscrape.livewallpaper.engine.DecorationExclusion
 import com.paperscrape.livewallpaper.engine.DistantHousesConfig
 import com.paperscrape.livewallpaper.engine.SceneCustomization
-import com.paperscrape.livewallpaper.engine.RandomSceneGenerator
 import com.paperscrape.livewallpaper.engine.SceneObjectCatalog
 import com.paperscrape.livewallpaper.engine.keepCandidate
 import com.paperscrape.livewallpaper.engine.SceneObjectLayout
@@ -23,8 +22,8 @@ import org.junit.Test
 
 /**
  * **A decoration that hangs on something the theme's street has none of says so, reads off, and its line names only the
- * ways that would help there** (`DESIGN_NOTES.md` §12, decision 40). No street the catalogue lays lacks them (decision
- * 102); the rule stays as the guard, held on streets built by hand: a random theme's street as it was born, three to six
+ * ways that would help there** (decision 40). No street the catalogue lays lacks them (decision 102); the rule stays as
+ * the guard, held on streets built by hand: a random theme's street as it was born, three to six
  * objects, and a saved street cut to what stood when it was saved, which can have no house, no place among the houses
  * (where the shops stand) or no building at all, at any amount. A tree or a palm it always has: a
  * random, saved or imported street with neither is given trees (decision 97), so the tree-less street is built here by
@@ -34,7 +33,7 @@ import org.junit.Test
  * switch or an amount that would not help. The home screen's count follows the switches.
  *
  * Only what the settings already offer is called, the lines compared as written, so the class reads the same code
- * the rows draw from. The streets are built by hand: [randomStreet] from `random:<n>` on the JVM with no accent colour (a
+ * the rows draw from. The streets are built by hand: [RandomStreets.born] from `random:<n>` on the JVM with no accent colour (a
  * second car's colour is Android's HSV, so the ones that need it are passed over), and [savedBefore] from a theme saved
  * from Autumn by the gallery's own `snapshotEntry`; the built-in ones are the catalogue's.
  */
@@ -57,27 +56,6 @@ class DecorationsOverAThemeWithNoneTest {
         },
     )
 
-    /**
-     * The street `random:<n>` was born with, built by hand (its own objects, the trees decision 97 gives it through
-     * [SceneObjectCatalog.withTrees], its seasonal decorations): the street the lines of a theme that lacks a category
-     * read, which the catalogue does not lay ([SceneObjectCatalog.withEveryCategory] adds them; the guard that stays).
-     * Null where the JVM cannot build it.
-     */
-    private fun randomStreet(n: Int): SceneObjectLayout? = runCatching {
-        val id = "random:$n"
-        val born = SceneObjectCatalog.withTrees(RandomSceneGenerator.generateLayout(id, 0), id)
-        born.copy(staticObjects = born.staticObjects + SceneObjectCatalog.seasonalDecorationCandidates(id))
-    }.getOrNull()
-
-    /** The first random theme whose street is [wanted], with its street. */
-    private fun firstRandom(what: String, wanted: (SceneObjectLayout) -> Boolean): Pair<String, SceneObjectLayout> {
-        for (n in 1..2000) {
-            val street = randomStreet(n) ?: continue
-            if (wanted(street)) return "random:$n" to street
-        }
-        throw AssertionError("no random theme up to random:2000 $what")
-    }
-
     private fun SceneObjectLayout.hasAny(types: Set<SceneObjectType>) = staticObjects.any { it.type in types }
     private fun SceneObjectLayout.hasPlace() = staticObjects.any { StorefrontStreet.isPlace(it) }
     private fun SceneObjectLayout.hasTower() = staticObjects.any { it.type == SceneObjectType.SKYSCRAPER && !StorefrontStreet.isPlace(it) }
@@ -87,6 +65,28 @@ class DecorationsOverAThemeWithNoneTest {
 
     private fun houses(visible: Boolean, density: Float) = none.houses.copy(visible = visible, density = density)
     private fun buildings(visible: Boolean, density: Float = 0.65f) = none.buildings.copy(visible = visible, density = density)
+
+    /** The houses on at 1 %, an amount that keeps no house on the streets the searches below pick. */
+    private val housesLow = none.copy(houses = houses(true, 0.01f))
+
+    /** [housesLow] with Show Towers on and every tower thinned away. */
+    private val towersLow = housesLow.copy(buildings = buildings(true, 0f))
+
+    /** A street with houses and no building at all, on which no house stands at [housesLow]. */
+    private val housesAloneThinnedAway: (SceneObjectLayout) -> Boolean = {
+        it.hasAny(DecorationExclusion.HOUSE_TYPES) && !it.hasAny(setOf(SceneObjectType.SKYSCRAPER)) &&
+            !SettingsUiModel.standing(it, housesLow).houses
+    }
+
+    /** A street with towers, houses and no place, on which no house stands at [towersLow]. */
+    private val towersAndHousesThinnedAway: (SceneObjectLayout) -> Boolean = {
+        it.hasTower() && !it.hasPlace() && it.hasAny(DecorationExclusion.HOUSE_TYPES) && !SettingsUiModel.standing(it, towersLow).houses
+    }
+
+    /** A street with towers, no place and no house. */
+    private val towersAlone: (SceneObjectLayout) -> Boolean = {
+        it.hasTower() && !it.hasPlace() && !it.hasAny(DecorationExclusion.HOUSE_TYPES)
+    }
 
     /** *Lights on the buildings* stored on in [c]: off and locked, with [line]. */
     private fun assertLights(what: String, line: String, c: SceneCustomization, street: SceneObjectLayout) {
@@ -98,12 +98,12 @@ class DecorationsOverAThemeWithNoneTest {
 
     /**
      * On a street with no tree, *Lights on the trees* and *Christmas firs* read off and say the theme has none. A random,
-     * saved or imported theme is given trees where it has none (`DESIGN_NOTES.md` §12, decision 97), so the street is a
+     * saved or imported theme is given trees where it has none (decision 97), so the street is a
      * random one with its trees taken out by hand, and the same street with its trees lights them.
      */
     @Test
     fun `on a street with no tree, Lights on the trees and Christmas firs read off and say the theme has none`() {
-        val (id, planted) = firstRandom("with trees") { it.hasAny(DecorationExclusion.TREE_TYPES) }
+        val (id, planted) = RandomStreets.first("with trees") { it.hasAny(DecorationExclusion.TREE_TYPES) }
         val street = planted.copy(staticObjects = planted.staticObjects.filter { it.type !in DecorationExclusion.TREE_TYPES })
         val lightsOnPlanted = none.copy(trees = none.trees.copy(visible = true, density = 1f), christmasTreeLightsEnabled = true)
         assertTrue("$id: its own trees light", SettingsUiModel.christmasTreeDecoration(true, lightsOnPlanted, planted).shownOn)
@@ -134,7 +134,7 @@ class DecorationsOverAThemeWithNoneTest {
     @Test
     fun `a random theme with trees that keeps none at a low amount keeps the line that says to raise it`() {
         val c = none.copy(trees = none.trees.copy(visible = true, density = 0.01f), christmasTreeLightsEnabled = true)
-        val (id, street) = firstRandom("with a tree that keeps none at 1 %") {
+        val (id, street) = RandomStreets.first("with a tree that keeps none at 1 %") {
             it.hasAny(DecorationExclusion.TREE_TYPES) && !SettingsUiModel.standing(it, c).trees
         }
         val row = SettingsUiModel.christmasTreeDecoration(true, c, street)
@@ -150,8 +150,7 @@ class DecorationsOverAThemeWithNoneTest {
 
     @Test
     fun `on a random theme with no house and no place, the Halloween decorations read off whatever the buildings' switches say`() {
-        val (id, street) = firstRandom("without a house or a place") { !it.hasAny(DecorationExclusion.HOUSE_TYPES) && !it.hasPlace() }
-        println("$id: no house and no place on its street")
+        val (id, street) = RandomStreets.first("without a house or a place") { !it.hasAny(DecorationExclusion.HOUSE_TYPES) && !it.hasPlace() }
         for (buildingsOn in listOf(true, false)) for (housesOn in listOf(true, false)) {
             val c = none.copy(houses = houses(housesOn, 0.65f), buildings = buildings(buildingsOn), halloweenDecorationsEnabled = true)
             val row = SettingsUiModel.halloweenDecorations(c, street)
@@ -166,8 +165,8 @@ class DecorationsOverAThemeWithNoneTest {
     /** Houses and no place: the shops cannot carry them, so the line names the houses alone, and says why. */
     @Test
     fun `on a random theme with houses and no place, the Halloween decorations name the houses alone`() {
-        val low = none.copy(houses = houses(true, 0.01f))
-        val (id, street) = firstRandom("with a house, no place, and no house standing at 1 %") {
+        val low = housesLow
+        val (id, street) = RandomStreets.first("with a house, no place, and no house standing at 1 %") {
             it.hasAny(DecorationExclusion.HOUSE_TYPES) && !it.hasPlace() && !SettingsUiModel.standing(it, low).houses
         }
         for (buildingsOn in listOf(true, false)) {
@@ -260,16 +259,12 @@ class DecorationsOverAThemeWithNoneTest {
     /** Houses and no building at all: the houses and the houses on the mountains, never the buildings. */
     @Test
     fun `on a random theme with houses and no building, Lights on the buildings names the houses and the distant houses`() {
-        val low = none.copy(houses = houses(true, 0.01f))
-        val (id, street) = firstRandom("with a house, no building, and no house standing at 1 %") {
-            it.hasAny(DecorationExclusion.HOUSE_TYPES) && !it.hasAny(setOf(SceneObjectType.SKYSCRAPER)) &&
-                !SettingsUiModel.standing(it, low).houses
-        }
+        val (id, street) = RandomStreets.first("with a house, no building, and no house standing at 1 %", housesAloneThinnedAway)
         for (buildingsOn in listOf(true, false)) {
             val what = "$id, buildings ${if (buildingsOn) "on" else "off"}"
             assertLights(what, "No house stands at this density on this theme, it has no buildings, and the distant houses do " +
                 "not carry them. Raise Houses or turn the distant houses on in World & scene; your choice is kept until then.",
-                low.copy(buildings = buildings(buildingsOn)), street)
+                housesLow.copy(buildings = buildings(buildingsOn)), street)
             assertLights(what, "Needs the houses or the distant houses on in World & scene: this theme has no buildings. Your " +
                 "choice is kept until then.", none.copy(houses = houses(false, 0.65f), buildings = buildings(buildingsOn)), street)
         }
@@ -278,21 +273,16 @@ class DecorationsOverAThemeWithNoneTest {
     /** Towers and no place, Show Towers on and every tower thinned away: raising the Towers is the way. */
     @Test
     fun `on a random theme with towers and no place, Lights on the buildings says to raise the towers`() {
-        val low = none.copy(houses = houses(true, 0.01f), buildings = buildings(true, 0f))
-        val (withHouses, street) = firstRandom("with a tower and a house, no place, and no house standing at 1 %") {
-            it.hasTower() && !it.hasPlace() && it.hasAny(DecorationExclusion.HOUSE_TYPES) && !SettingsUiModel.standing(it, low).houses
-        }
+        val (withHouses, street) = RandomStreets.first("with a tower and a house, no place, and no house standing at 1 %", towersAndHousesThinnedAway)
         assertLights("$withHouses, houses raised", "No house or tower stands at these densities on this theme, and the distant " +
             "houses do not carry them. Raise Houses or Towers, or turn the distant houses on in World & scene; your choice is " +
-            "kept until then.", low, street)
+            "kept until then.", towersLow, street)
         assertLights("$withHouses, houses off", "No tower stands at this density on this theme, and neither the houses nor the " +
             "distant houses carry them. Raise Towers or turn the houses or the distant houses on in World & scene; your choice " +
-            "is kept until then.", low.copy(houses = houses(false, 0.65f)), street)
-        val (noHouses, bare) = firstRandom("with a tower, no place and no house") {
-            it.hasTower() && !it.hasPlace() && !it.hasAny(DecorationExclusion.HOUSE_TYPES)
-        }
+            "is kept until then.", towersLow.copy(houses = houses(false, 0.65f)), street)
+        val (noHouses, bare) = RandomStreets.first("with a tower, no place and no house", towersAlone)
         assertLights(noHouses, "No tower stands at this density on this theme, it has no houses, and the distant houses do not " +
-            "carry them. Raise Towers or turn the distant houses on in World & scene; your choice is kept until then.", low, bare)
+            "carry them. Raise Towers or turn the distant houses on in World & scene; your choice is kept until then.", towersLow, bare)
     }
 
     /**
@@ -303,7 +293,7 @@ class DecorationsOverAThemeWithNoneTest {
     @Test
     fun `on a street of palms alone with Palms on, the Christmas firs hang on nothing`() {
         val streets = listOf("beach", "desert").map { it to SceneObjectCatalog.layoutFor(it, ThemeCatalog.byId(it).accentColor) } +
-            firstRandom("of palms alone") {
+            RandomStreets.first("of palms alone") {
                 it.hasAny(setOf(SceneObjectType.PALM_TREE)) && !it.hasAny(setOf(SceneObjectType.TREE))
             }
         for ((id, street) in streets) {
@@ -360,7 +350,7 @@ class DecorationsOverAThemeWithNoneTest {
             "World & scene. Your choice is kept until then.", off.copy(distantHouses = DistantHousesConfig(visible = false, density = 0.5f)), street)
         // The houses on at an amount that keeps none, on a street with houses and places.
         val low = autumn.copy(houses = autumn.houses.copy(visible = true, density = 0.01f), buildings = autumn.buildings.copy(visible = false), shopsVisible = false, publicsVisible = false)
-        val (id, keepsNone) = firstRandom("with a house and a place, and no house standing at 1 %") {
+        val (id, keepsNone) = RandomStreets.first("with a house and a place, and no house standing at 1 %") {
             it.hasAny(DecorationExclusion.HOUSE_TYPES) && it.hasPlace() && !SettingsUiModel.standing(it, low).houses
         }
         assertLights(id, "No house stands at this density on this theme, and neither the buildings nor the distant houses carry " +
@@ -374,17 +364,13 @@ class DecorationsOverAThemeWithNoneTest {
      */
     @Test
     fun `on a street that lacks houses or buildings, the line names the mountains where the distant houses are on`() {
-        val low = none.copy(houses = houses(true, 0.01f))
         // Houses and no building at all.
-        val (houseOnly, street) = firstRandom("with a house, no building, and no house standing at 1 %") {
-            it.hasAny(DecorationExclusion.HOUSE_TYPES) && !it.hasAny(setOf(SceneObjectType.SKYSCRAPER)) &&
-                !SettingsUiModel.standing(it, low).houses
-        }
+        val (houseOnly, street) = RandomStreets.first("with a house, no building, and no house standing at 1 %", housesAloneThinnedAway)
         for (buildingsOn in listOf(true, false)) {
             val what = "$houseOnly, buildings ${if (buildingsOn) "on" else "off"}"
             assertLights(what, "No house stands at this density on this theme, it has no buildings, and the distant houses do " +
                 "not carry them. Raise Houses or turn the mountains on in World & scene; your choice is kept until then.",
-                noMountain(low.copy(buildings = buildings(buildingsOn)), atZero = false), street)
+                noMountain(housesLow.copy(buildings = buildings(buildingsOn)), atZero = false), street)
             assertLights(what, "Needs the houses or the mountains on in World & scene: this theme has no buildings. Your choice is " +
                 "kept until then.", noMountain(none.copy(houses = houses(false, 0.65f), buildings = buildings(buildingsOn)), atZero = true), street)
         }
@@ -410,21 +396,16 @@ class DecorationsOverAThemeWithNoneTest {
         assertLights("no houses, no buildings", "Needs the mountains on in World & scene: this theme has no houses and no " +
             "buildings. Your choice is kept until then.", noMountain(bareOn, atZero = false), savedBefore(bare))
         // Towers and no place, every tower thinned away.
-        val towersLow = none.copy(houses = houses(true, 0.01f), buildings = buildings(true, 0f))
-        val (withHouses, towers) = firstRandom("with a tower and a house, no place, and no house standing at 1 %") {
-            it.hasTower() && !it.hasPlace() && it.hasAny(DecorationExclusion.HOUSE_TYPES) && !SettingsUiModel.standing(it, towersLow).houses
-        }
+        val (withHouses, towers) = RandomStreets.first("with a tower and a house, no place, and no house standing at 1 %", towersAndHousesThinnedAway)
         assertLights("$withHouses, houses raised", "No house or tower stands at these densities on this theme, and the distant " +
             "houses do not carry them. Raise Houses or Towers, or turn the mountains on in World & scene; your choice is kept " +
             "until then.", noMountain(towersLow, atZero = false), towers)
         assertLights("$withHouses, houses off", "No tower stands at this density on this theme, and neither the houses nor the " +
             "distant houses carry them. Raise Towers or turn the houses or the mountains on in World & scene; your choice is " +
             "kept until then.", noMountain(towersLow.copy(houses = houses(false, 0.65f)), atZero = true), towers)
-        val (noHouseStreet, towersAlone) = firstRandom("with a tower, no place and no house") {
-            it.hasTower() && !it.hasPlace() && !it.hasAny(DecorationExclusion.HOUSE_TYPES)
-        }
+        val (noHouseStreet, towersOnly) = RandomStreets.first("with a tower, no place and no house", towersAlone)
         assertLights(noHouseStreet, "No tower stands at this density on this theme, it has no houses, and the distant houses do " +
             "not carry them. Raise Towers or turn the mountains on in World & scene; your choice is kept until then.",
-            noMountain(towersLow, atZero = false), towersAlone)
+            noMountain(towersLow, atZero = false), towersOnly)
     }
 }

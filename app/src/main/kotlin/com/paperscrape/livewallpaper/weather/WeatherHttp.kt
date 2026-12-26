@@ -15,14 +15,30 @@ import java.net.URL
  * [com.paperscrape.livewallpaper.update.UpdateChecker],
  * [com.paperscrape.livewallpaper.update.ApkDownloader] and
  * [com.paperscrape.livewallpaper.location.CityGeocoder], the app's other network calls: adding a
- * client library for them would grow the footprint for no behaviour. What is shared here is only
- * the transport -- status mapping to [WeatherFailure], the timeouts, and closing the connection --
- * so that a second provider does not mean a second copy of the same twenty lines.
+ * client library for them would grow the footprint for no behaviour. What is shared here is the
+ * transport -- status mapping to [WeatherFailure], the timeouts, and closing the connection -- and
+ * the turn of its outcome into a [WeatherFetchResult] ([fetchObservation]), so that a second
+ * provider does not mean a second copy of the same lines; each provider keeps its URL and its parser.
  */
 internal object WeatherHttp {
 
     private const val CONNECT_TIMEOUT_MS = 8000
     private const val READ_TIMEOUT_MS = 8000
+
+    /**
+     * A provider's fetch once its [url] is built: [WeatherFetchResult.Success] with what [parse] reads out of the body,
+     * or [WeatherFetchResult.Failed] with the transport's failure, or with [WeatherFailure.MALFORMED_RESPONSE] for a body
+     * [parse] cannot read. Never throws.
+     */
+    suspend fun fetchObservation(
+        url: String,
+        parse: (String) -> WeatherObservation?,
+    ): WeatherFetchResult = when (val outcome = getJson(url)) {
+        is HttpOutcome.Error -> WeatherFetchResult.Failed(outcome.failure)
+        is HttpOutcome.Body -> parse(outcome.json)
+            ?.let { WeatherFetchResult.Success(it) }
+            ?: WeatherFetchResult.Failed(WeatherFailure.MALFORMED_RESPONSE)
+    }
 
     /** The body on success, or the failure that stopped it. Never throws. */
     suspend fun getJson(url: String): HttpOutcome = withContext(Dispatchers.IO) {

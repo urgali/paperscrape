@@ -67,8 +67,8 @@ PX = 3  # SpriteBlitter.SPRITE_PIXELS_PER_UNIT
 GROUND = 37.0
 #: The share of a pedestrian a seated person is drawn at: 90 % (decision 122).
 SEATED_SHARE = 0.9
-#: The full-size occupant's seats and sill (`SceneObjectRenderer.CAR_HEAD_X_UNITS`, `CAR_PASSENGER_X_UNITS`,
-#: `CAR_SILL_Y_UNITS`): the seated people are scaled about their centre and moved down by [SILL_DROP].
+#: The full-size occupant's seats and sill, the numbers `SceneObjectRenderer.CAR_HEAD_X_UNITS`, `CAR_PASSENGER_X_UNITS`
+#: and `CAR_SILL_Y_UNITS` start from: the seated people are scaled about their centre and moved down by [SILL_DROP].
 DRIVER_X, PASSENGER_X, SILL = -7.75, 13.75, 13.0
 #: How much lower than a full-size occupant's the seated people's sill is: the door covers them to the jaw.
 SILL_DROP = 3.5
@@ -118,7 +118,7 @@ def arc(cx, cy, r, a0, a1, n):
              cy + r * math.sin(math.radians(a0 + (a1 - a0) * k / n))) for k in range(n + 1)]
 
 
-def slab_foot(x0, x1, wf, wr):
+def slab_foot(x0, wf, wr):
     """The lower paper's foot: flat at 29.5, the wheel arches cut up into it."""
     wy = GROUND - WHEEL_R
     base = [(x0 + 3.5, 29.5)]
@@ -127,9 +127,10 @@ def slab_foot(x0, x1, wf, wr):
     return base
 
 
-def car(name, k=SEATED_SHARE):
+def car(name):
     """One body's plan: its two papers, its panes and the points the renderer reads."""
     x0, x1, wf, wr, s = PLANS[name]
+    k = SEATED_SHARE
     c = 3.0 + s                                 # the seats' centre
     sill = SILL + SILL_DROP
     belt = sill - 4.0 * k                       # the door to the jaw
@@ -155,7 +156,7 @@ def car(name, k=SEATED_SHARE):
                  [(q0, top), (x1 - 12, top), (x1 - 7, belt - 4), (x1 - 7, belt), (q0, belt)]]
         back = [(x1 - 9, roof), (x1 - 6.5, roof + 1.5), (x1 - 1.0, belt - 1.0), (x1 - 1.0, belt + 1.5)]
     cabin = [(gbf - 3.4, belt + 1.5), (gtf - 2.4, roof + 1.4), (gtf + 0.6, roof)] + back
-    slab = slab_foot(x0, x1, wf, wr) + [(x1 - 3.5, 29.5), (x1 - 0.2, 26.5), (x1 + 0.3, belt + 3.5)] + \
+    slab = slab_foot(x0, wf, wr) + [(x1 - 3.5, 29.5), (x1 - 0.2, 26.5), (x1 + 0.3, belt + 3.5)] + \
         arc(x1 - 4, belt + 3.5, 4, 0, -90, 3)[1:] + [(gbf + 2, belt - 1.2), (x0 + 6, belt + 1.5)] + \
         arc(x0 + 5, belt + 5.5, 4.2, 255, 180, 3)[1:] + [(x0 - 0.5, 26.5)]
     return dict(name=name, x0=x0, x1=x1, wf=wf, wr=wr, seat=s, sill=sill, belt=belt, top=top, roof=roof, panes=panes,
@@ -164,16 +165,17 @@ def car(name, k=SEATED_SHARE):
                 livery_y=belt + 2.0)
 
 
-def bus(k=SEATED_SHARE):
+def bus():
     """The bus's plan: a long box with a raked windscreen, five side windows."""
     x0, x1, wf, wr = BUS_PLAN
+    k = SEATED_SHARE
     sill = SILL + SILL_DROP
     belt, top = sill - 4.0 * k, sill - 25.0 * k
     panes = [[(-103.5, belt), (-98, -17.0), (-80, -17.0), (-80, belt)]] + \
             [[(a, top), (a + 26, top), (a + 26, belt), (a, belt)] for a in BUS_WINDOWS]
     cabin = [(-105.2, belt + 1.5), (-100, BUS_ROOF + 3.5), (-96, BUS_ROOF), (100.5, BUS_ROOF), (104, BUS_ROOF + 3),
              (104.8, belt + 1.5)]
-    slab = slab_foot(x0, x1, wf, wr) + [(x1 - 3, 29.5), (x1 + 0.3, 26), (x1 + 0.3, belt - 1.2), (x0 - 0.3, belt - 1.2),
+    slab = slab_foot(x0, wf, wr) + [(x1 - 3, 29.5), (x1 + 0.3, 26), (x1 + 0.3, belt - 1.2), (x0 - 0.3, belt - 1.2),
                                         (x0 - 0.5, 26)]
     return dict(name="bus", x0=x0, x1=x1, wf=wf, wr=wr, seat=0.0, sill=sill, belt=belt, top=top, roof=BUS_ROOF, panes=panes,
                 papers=[("cabin", cabin, WHITE), ("slab", slab, LOWER)], roof_pts=cabin,
@@ -463,13 +465,13 @@ def kotlin_table(rows) -> str:
         " * generator. Each array holds one value a body, in [CarShell]'s order -- the compact, the saloon, the estate, the bus.",
         " */",
         "internal object VehicleShapeTable {",
-        f"    /** The share of a pedestrian a seated person is drawn at (decision 122). */",
+        "    /** The share of a pedestrian a seated person is drawn at (decision 122). */",
         f"    const val SEATED_SHARE = {f(SEATED_SHARE)}",
         "",
-        f"    /** How much lower than a full-size occupant's the seated people's sill is, in units. */",
+        "    /** How much lower than a full-size occupant's the seated people's sill is, in units. */",
         f"    const val SILL_DROP_UNITS = {f(SILL_DROP)}",
         "",
-        f"    /** The wheels' radius, in units. */",
+        "    /** The wheels' radius, in units. */",
         f"    const val WHEEL_RADIUS_UNITS = {f(WHEEL_R)}",
         "",
     ]

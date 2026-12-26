@@ -7,9 +7,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * **No icon before the user's calendar is known** (v5.8C). The controller used to apply the
- * factory calendar's icon at every service start, so a user whose moved window gives today a
- * different icon watched it flip to the factory answer and back a moment later (v5.8B audit).
+ * **No icon before the user's calendar is known.** A controller that applied the factory
+ * calendar's icon at every service start would show a user whose moved window gives today a
+ * different icon the factory answer, then theirs a moment later.
  */
 class IconApplyGateTest {
 

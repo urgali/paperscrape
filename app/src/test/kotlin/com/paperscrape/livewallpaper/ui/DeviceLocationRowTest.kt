@@ -27,7 +27,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * **The location from the phone looks at the phone** (`DESIGN_NOTES.md` §12, decisions 40 and 41):
+ * **The location from the phone looks at the phone** (decisions 40 and 41):
  * "GPS - tap to allow", whose tap goes where it is put right; refused for good, PaperScrape's page; an
  * app backup restored on a phone without the permission does not bring GPS back to work.
  *
@@ -103,14 +103,14 @@ class DeviceLocationRowTest {
     }
 
     @Test
-    fun `refused keeps the previous choice, as it always did, while the system would ask again`() {
+    fun `refused keeps the previous choice while the system would ask again`() {
         assertEquals(LocationRequestOutcome.KEEP_PREVIOUS, after())
         assertEquals("Approximate answered for GPS is a refusal of GPS", LocationRequestOutcome.KEEP_PREVIOUS, after(coarse = true))
         assertEquals(LocationRequestOutcome.KEEP_PREVIOUS, after(askAgain = true, refusalSeen = true, stored = true))
     }
 
     @Test
-    fun `refused for good opens PaperScrape's page, where until v5_10D the tap did nothing`() {
+    fun `refused for good opens PaperScrape's page`() {
         // After a refusal already seen on this screen, or for a choice already stored ("tap to allow").
         // Nothing is written: a working Custom or Off is not replaced by a GPS that cannot work.
         assertEquals(LocationRequestOutcome.OPEN_APP_PAGE, after(askAgain = false, refusalSeen = true))
@@ -168,11 +168,13 @@ class DeviceLocationRowTest {
             assertEquals("the choice is the user's and comes back", LocationSource.GPS, LocationSource.of(restored))
             assertNull("the old phone's position does not", restored.resolvedGpsLatitude)
             // The new phone has not given the permission: the page reads the phone, not the backup.
-            val row = SettingsUiModel.deviceLocationRow(LocationMode.GPS, DeviceLocationAccess.NOT_ALLOWED)!!
+            val row = SettingsUiModel.deviceLocationRow(
+                SettingsUiModel.locationMode(restored.useLocationForSunTimes, restored.useCustomLocation, restored.deviceLocationKind), DeviceLocationAccess.NOT_ALLOWED,
+            )!!
             assertFalse(row.working)
             assertEquals(DeviceLocationTap.ASK_PERMISSION, row.tap)
             assertFalse(
-                SettingsUiModel.liveWeather(true, true, LocationMode.GPS, false, false, true, LiveWeatherStatus.OFF).shownOn,
+                SettingsUiModel.liveWeather(restored.liveWeatherEnabled, true, LocationMode.GPS, false, false, true, LiveWeatherStatus.OFF).shownOn,
             )
             // And the wallpaper neither asks the phone nor has a position to use.
             assertEquals(

@@ -43,7 +43,7 @@ class SpriteDetailLevelTest {
     }
 
     @Test
-    fun `a sprite drawn at or above its own resolution is never reduced`() {
+    fun `a sprite drawn at half its own resolution or larger is never reduced`() {
         assertEquals(0, SpriteDetailLevel.levelFor(1f))
         assertEquals(0, SpriteDetailLevel.levelFor(3f))
         assertEquals(0, SpriteDetailLevel.levelFor(0.5f))
@@ -51,11 +51,10 @@ class SpriteDetailLevelTest {
 
     @Test
     fun `the levels the measured scene asks for`() {
-        // Measured on the BV6600: an adult walker, a bust behind a windscreen, and the nearest and
-        // furthest a bust behind a house window is drawn.
+        // Three factors measured on the BV6600, among an adult walker, a bust behind a windscreen,
+        // and the nearest and furthest a bust behind a house window is drawn.
         assertEquals(2, SpriteDetailLevel.levelFor(0.1417f))
         assertEquals(2, SpriteDetailLevel.levelFor(0.1212f))
-        assertEquals(2, SpriteDetailLevel.levelFor(0.1417f))
         assertEquals(4, SpriteDetailLevel.levelFor(0.0380f))
     }
 

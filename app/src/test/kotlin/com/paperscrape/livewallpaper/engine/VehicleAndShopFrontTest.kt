@@ -581,7 +581,7 @@ class VehicleAndShopFrontTest {
     fun `every shell is blitted at its own viewBox minimum`() {
         // Each drawing is authored in local scene coordinates, so its blit origin *is* its own
         // viewBox minimum. Asserting it per body is what keeps a re-crop of any one file from
-        // sliding that car sideways while the other two stay put.
+        // sliding that body sideways while the others stay put.
         for (shell in CarShell.entries) {
             val body = viewBox(svgSource(spriteFileName(shell.bodyRes).replace(".png", ".svg")).readText())
             assertEquals("$shell body x", body[0], shell.bodyXUnits, 0.001f)
@@ -670,7 +670,8 @@ class VehicleAndShopFrontTest {
     /**
      * The lamp lenses are cards glued on the corners, mostly on the paper and slightly proud.
      *
-     * One amber sprite and one red sprite are shared across the three bodies and the fire engine,
+     * One amber sprite and one red sprite are shared across the four bodies (the bus included), the
+     * ambulance and the fire engine,
      * so registration is not a property of one file pair: each body says where the lenses go, and
      * a lens in the wrong place would sit in the middle of a door. Measured on the shipped pixels
      * rather than on the numbers, so a redraw of either part is caught.
@@ -830,32 +831,11 @@ class VehicleAndShopFrontTest {
         assertEquals("three lockers along the body, found $runs", 3, runs)
     }
 
-
     // ---------------------------------------------------------------- helpers
 
     private fun litVehicleAlphaAt(nightGlow: Float): Int = SceneObjectRenderer.litVehicleAlpha(nightGlow)
 
     private fun vehicleLampRampAt(nightGlow: Float): Int = SceneObjectRenderer.vehicleLampRamp(nightGlow)
-
-    private fun luminanceAt(image: java.awt.image.BufferedImage, x: Int, y: Int): Int {
-        val argb = image.getRGB(x, y)
-        return ((argb shr 16) and 0xFF) * 30 / 100 + ((argb shr 8) and 0xFF) * 59 / 100 + (argb and 0xFF) * 11 / 100
-    }
-
-    private fun spriteUnits(name: String): Pair<Float, Float> {
-        val image = ImageIO.read(File(drawableDir(), "$name.png"))
-        return image.width / SpriteBlitter.SPRITE_PIXELS_PER_UNIT to
-            image.height / SpriteBlitter.SPRITE_PIXELS_PER_UNIT
-    }
-
-    private fun contentTopUnits(image: java.awt.image.BufferedImage): Float {
-        for (y in 0 until image.height) {
-            for (x in 0 until image.width) {
-                if ((image.getRGB(x, y) ushr 24) >= 8) return y / SpriteBlitter.SPRITE_PIXELS_PER_UNIT
-            }
-        }
-        error("empty sprite")
-    }
 
     /** `viewBox="minX minY w h"`, which is what an SVG coordinate has to be measured against. */
     private fun viewBox(svg: String): FloatArray {
@@ -869,9 +849,6 @@ class VehicleAndShopFrontTest {
      * accessories in: the columns whose shell reaches the drawing's highest row. That is the cabin
      * top plus the shoulder pixels either side of it, which is exactly the surface something can be
      * mounted on, and it moves if the artwork's cabin moves.
-     *
-     * The estate is excluded by its callers rather than by this helper: its highest row is the
-     * roof rack, not the roof, and it carries no roof accessory anyway.
      */
     private fun carRoofSpanFromArtwork(shell: CarShell): Pair<Float, Float> {
         val image = ImageIO.read(File(drawableDir(), spriteFileName(shell.bodyRes)))
@@ -892,7 +869,7 @@ class VehicleAndShopFrontTest {
         return toLocal(columns.first()) to toLocal(columns.last() + 1)
     }
 
-    /** The three bodies' sprite files, by the resource each [CarShell] declares. */
+    /** The bodies' and the glass sheets' sprite files, the bus's included, by the resource each [CarShell] declares. */
     private fun spriteFileName(res: Int): String = when (res) {
         R.drawable.car_body_compact -> "car_body_compact.png"
         R.drawable.car_body_saloon -> "car_body_saloon.png"

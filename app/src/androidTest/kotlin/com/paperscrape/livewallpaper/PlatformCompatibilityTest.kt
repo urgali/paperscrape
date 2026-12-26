@@ -7,13 +7,14 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.paperscrape.livewallpaper.location.DeviceLocationProvider
 import com.paperscrape.livewallpaper.update.ApkInstaller
+import com.paperscrape.livewallpaper.update.UpdateChecker
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * **What Android 8, 9 and 10 do differently from the Android the app is compiled against**, on the phone. Neither test
+ * **What Android 8, 9 and 10 do differently from the Android the app is compiled against**, on the phone. No test
  * needs the network, the location switched on or a setting touched.
  *
  * - **The location request's listener answers every call of the old interface.** Below API 30 a request is a
@@ -65,5 +66,13 @@ class PlatformCompatibilityTest {
             true,
             ApkInstaller.signedByThisApp(context, own),
         )
+    }
+
+    /** GitHub writes `"body": null` for a release with no text: the JVM's `org.json` reads that as no text, Android's `optString` as the word "null". */
+    @Test
+    fun aReleaseWithNoTextHasNoNotes() {
+        fun notes(body: String) = UpdateChecker.parseReleases("""[{"tag_name": "v9.9", "body": $body, "assets": []}]""").single().notes
+        assertEquals(null, notes("null"))
+        assertEquals("New.", notes("\"New.\""))
     }
 }

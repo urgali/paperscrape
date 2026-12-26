@@ -147,7 +147,8 @@ class ResetsDoWhatTheySayTest {
     @Test
     fun `Reset Trees to default brings Beach's palms back, and takes Christmas's away`() = runBlocking {
         prefs.setPalmsEnabled(false, "beach")
-        assertFalse(customizationOf("beach").palmsShown(layoutPlantsPalms = true))
+        prefs.resetDecorations("beach")
+        assertFalse("the decorations reset took the palms", customizationOf("beach").palmsShown(layoutPlantsPalms = true))
         prefs.resetCategory(ObjectCategory.TREES, "beach")
         assertTrue("Beach's palms are its own trees", customizationOf("beach").palmsShown(layoutPlantsPalms = true))
         assertEquals(defaultCustomizationFor("beach"), customizationOf("beach"))
@@ -257,7 +258,7 @@ class ResetsDoWhatTheySayTest {
     /**
      * **The screens ask first, and call what the tests above run.** The Seasons button opens its
      * question and the question resets through [WallpaperPrefs.resetDecorations]; the gallery's "Replace
-     * with current" no longer writes on the tap, and its "Reset to default" goes through
+     * with current" does not write on the tap, and its "Reset to default" goes through
      * [resetBuiltinToDefault] with both stores.
      */
     @Test
@@ -273,13 +274,17 @@ class ResetsDoWhatTheySayTest {
         assertFalse("the built-in card writes on the tap", replace.contains("scope.launch"))
         // Each of the two questions hands the edits to clear, in its own block (both write the same line).
         val resetBlock = gallery.substringAfter("confirmReset?.let { builtinId ->").substringBefore("confirmReplace?.let { pending ->")
-        val replaceBlock = gallery.substringAfter("confirmReplace?.let { pending ->").substringBefore("/** A \"Replace with current\" asked about")
+        val replaceBlock = gallery.substringAfter("confirmReplace?.let { pending ->").substringBefore(" A \"Replace with current\" asked about")
         assertTrue("the reset forgets the edits", resetBlock.contains("clearEdits = { prefs.resetAllCategories(it) },"))
         assertTrue(resetBlock.contains("clearSavedVersion = { customThemeStore.clearOverride(it) },"))
         assertTrue("the replace forgets the replaced theme's edits", replaceBlock.contains("clearEdits = { prefs.resetAllCategories(it) },"))
 
+        // The question names the theme showing as it is answered, so the write takes that one, not the one of the tap.
+        assertTrue(replaceBlock.contains("writeSavedVersion = { pending.replace(effectiveThemeId, settings) },"))
+        assertFalse("the write holds the theme of the tap", replace.contains("effectiveThemeId,") || replace.contains("settings.pending"))
+
         val world = source("ui/WorldSceneScreen.kt")
-        assertTrue(world.contains("text = { Text(SettingsUiModel.sceneResetMessage(themeName)) },"))
+        assertTrue(world.contains("text = { Text(SettingsUiModel.sceneResetMessage(themeName, savedByUser)) },"))
     }
 
     private fun source(path: String): String {

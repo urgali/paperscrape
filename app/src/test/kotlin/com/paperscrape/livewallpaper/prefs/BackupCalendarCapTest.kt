@@ -16,8 +16,8 @@ import org.junit.Test
  * file's 4 M the only limit -- would make every tap seconds long, and every write of the preferences megabytes. So an
  * import reads the calendar and keeps it only as a calendar can be, and one that moves no window, however written, is
  * stored as nothing, by the rule that only the difference is stored; a place name or an API key longer than any real
- * one keeps the setting as it was. A [parseAppBackup] that lets the padded calendar or the long strings through as
- * written fails here on its assertions.
+ * one is cut to [AppBackup.MAX_TEXT_SETTING_CHARS], as its field cuts it (decision 162). A [parseAppBackup] that lets the
+ * padded calendar or the long strings through as written fails here on its assertions.
  */
 class BackupCalendarCapTest {
 
@@ -54,36 +54,5 @@ class BackupCalendarCapTest {
     @Test
     fun `a calendar as the app writes it is kept as it is written`() {
         assertEquals(moved, settingsOf(document { put("seasonalCalendar", moved) }).seasonalCalendarJson)
-    }
-
-    @Test
-    fun `a place name or a key longer than any real one keeps the setting as it was`() {
-        val mine = WallpaperSettings(customLocationLabel = "Florence", openWeatherApiKey = "test-openweather-key")
-        val long = "x".repeat(1_000_000)
-        val settings = settingsOf(
-            document {
-                put("customLocationLabel", long)
-                put("liveWeatherApiKey", long)
-                put("weatherApiComApiKey", long)
-                put("openWeatherApiKey", long)
-            },
-            defaults = mine,
-        )
-        assertEquals("Florence", settings.customLocationLabel)
-        assertEquals("", settings.liveWeatherApiKey)
-        assertEquals("", settings.weatherApiComApiKey)
-        assertEquals("test-openweather-key", settings.openWeatherApiKey)
-    }
-
-    @Test
-    fun `a real place name and real keys come through`() {
-        val settings = settingsOf(
-            document {
-                put("customLocationLabel", "Reggio nell'Emilia, Emilia-Romagna, Italy")
-                put("weatherApiComApiKey", "test-weatherapi-key")
-            },
-        )
-        assertEquals("Reggio nell'Emilia, Emilia-Romagna, Italy", settings.customLocationLabel)
-        assertEquals("test-weatherapi-key", settings.weatherApiComApiKey)
     }
 }

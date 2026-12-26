@@ -9,42 +9,42 @@ import org.junit.Test
  * the rain carried off the card's own sky.**
  *
  * The wallpaper paints precipitation in the theme's night colour blended toward its day colour by
- * the day blend (`PaperRenderer.drawPrecipitation`). The gallery card took the day colour whatever
- * moment it showed, which was harmless while every card was a day card and stopped being so when
- * Halloween's and New Year's Eve's cards became midnight ones.
+ * the day blend (`PaperRenderer.drawPrecipitation`), and the card does the same at its own moment:
+ * the day cards at noon (Sunset's at seven), Halloween's and New Year's Eve's at midnight.
  *
- * The wallpaper then carries its rain off the sky it falls through
- * (`PrecipitationContrast.standOffFromSky`); the card did not, and on four cards of twelve the rain
- * was the brightness of the card's own sky and all but vanished (v5.9F, inventory row I-04: Big City
+ * The wallpaper also carries its rain off the sky it falls through
+ * (`PrecipitationContrast.standOffFromSky`), and so does the card: in the theme's own colour the rain
+ * would be the brightness of the card's own sky on four cards of twelve and all but vanish (Big City
  * and Beach at noon, Sunset at seven, New Year's Eve as the World & scene strip shows it by day).
- * The card now does what the wallpaper does, for the rain; the snow keeps the theme's colour (see
- * `ThemePreviewScenes.cardRainColour` for why).
+ * The snow keeps the theme's colour (see `ThemePreviewScenes.cardRainColour` for why).
  *
  * Only what the card is made of is checked here, not pixels: a card is a data description (see
  * [ThemePreviewScene]), and its rain and snow are the dots painted over everything.
  */
 class PreviewPrecipitationColourTest {
 
+    /** The colours of [card]'s precipitation: the only front layer of small dots; the falling leaves are larger. */
     private fun precipitationDots(
         themeId: String,
         type: PrecipitationType,
         forceNight: Boolean? = null,
         tweak: (SceneCustomization) -> SceneCustomization = { it },
-    ): Set<Int> {
-        val base = tweak(defaultCustomizationFor(themeId))
-        val c = base.copy(precipitation = base.precipitation.copy(visible = true, type = type, intensity = 1f))
-        val scene = ThemePreviewScenes.forTheme(ThemeCatalog.byId(themeId), c, forceNight = forceNight)
-        // The precipitation is the only front layer of small dots; the falling leaves are larger.
-        return scene.dots.filter { it.front && it.radius < 1f }.map { it.colour }.toSet()
-    }
+    ): Set<Int> =
+        card(themeId, type, forceNight, tweak).dots.filter { it.front && it.radius < 1f }.map { it.colour }.toSet()
 
     private fun custom(themeId: String) = defaultCustomizationFor(themeId).precipitation
+
+    /**
+     * Whether the card of a theme set as [c] is a night card: the rule `ThemePreviewScenes.forTheme`
+     * applies when nothing forces the moment (the Halloween sky, the fireworks, the night sky by day).
+     */
+    private fun nightCard(c: SceneCustomization) = c.horrorSkyEnabled || c.fireworksEnabled || c.nightOverDayActive()
 
     @Test
     fun `the two night cards are drawn at midnight, where the day blend is zero`() {
         for (id in listOf("halloween", "new_year")) {
             val c = defaultCustomizationFor(id)
-            assertTrue("$id is not a night card", c.horrorSkyEnabled || ThemeCatalog.byId(id).hasFireworks)
+            assertTrue("$id is not a night card", nightCard(c))
         }
         assertEquals(0f, ThemePreviewScenes.cardPhase(ThemeCatalog.byId("halloween"), night = true).dayBlend, 0f)
     }
@@ -52,8 +52,8 @@ class PreviewPrecipitationColourTest {
     /**
      * New Year's Eve's night rain is already far from its night sky and is drawn exactly; Halloween's
      * is the brightness of the orange at the bottom of its sky and is carried off it. Halloween ships
-     * *Blood rain* on since v5.16, so its own rain colours are read with that switch off, and as it
-     * ships its card rains the blood's night red, carried off the sky by the same rule.
+     * *Blood rain* on, so its own rain colours are read with that switch off, and as it ships its
+     * card rains the blood's night red, carried off the sky by the same rule.
      */
     @Test
     fun `rain on a night card is the theme's night rain, carried off the card's sky`() {
@@ -98,19 +98,19 @@ class PreviewPrecipitationColourTest {
     }
 
     /**
-     * **The four cards of inventory I-04, and every other one.** On every card, at its own moment and
+     * **The four cards where the theme's rain would vanish, and every other one.** On every card, at its own moment and
      * -- for the two night cards -- also by day, as the World & scene strip can show them, the rain
      * stands clear of the card's own sky by the wallpaper's gap as it is composited (the dot's alpha,
      * 230 of 255). "Clear" is measured on the whole gradient, sampled finely; the blend lands on whole
      * channel values, which can leave it short of the gap by up to a level of luma, so the floor is
-     * the gap less one. Today's four were 0.44-1.41 (v5.9D).
+     * the gap less one.
      */
     @Test
     fun `on every card the rain stands clear of the card's own sky`() {
         val alpha = ThemePreviewScenes.PRECIPITATION_DOT_ALPHA / 255f
         val floor = PaperRenderer.PRECIPITATION_MIN_LUMA_GAP - 1f
         for (theme in ThemeCatalog.ALL) {
-            val night = defaultCustomizationFor(theme.id).let { it.horrorSkyEnabled || theme.hasFireworks }
+            val night = nightCard(defaultCustomizationFor(theme.id))
             for (force in if (night) listOf<Boolean?>(null, false) else listOf<Boolean?>(null)) {
                 val scene = card(theme.id, PrecipitationType.RAIN, force)
                 val rain = precipitationDots(theme.id, PrecipitationType.RAIN, force).single()
@@ -125,7 +125,7 @@ class PreviewPrecipitationColourTest {
         }
     }
 
-    /** Where the rain vanished it moves, and it moves from the theme's own colour, not to another. */
+    /** Where the theme's rain would vanish it moves, and it moves from the theme's own colour, not to another. */
     @Test
     fun `the four cards where the rain vanished draw it apart from their sky`() {
         for ((id, force) in listOf("city" to null, "beach" to null, "sunset" to null, "new_year" to false)) {
@@ -144,8 +144,7 @@ class PreviewPrecipitationColourTest {
     fun `the snow on a card is never corrected`() {
         for (theme in ThemeCatalog.ALL) {
             val c = custom(theme.id)
-            val nightCard = defaultCustomizationFor(theme.id).let { it.horrorSkyEnabled || theme.hasFireworks }
-            val phase = ThemePreviewScenes.cardPhase(theme, nightCard)
+            val phase = ThemePreviewScenes.cardPhase(theme, nightCard(defaultCustomizationFor(theme.id)))
             assertEquals(
                 theme.id,
                 setOf(SceneColour.blendArgb(c.snowColorNight, c.snowColorDay, phase.dayBlend)),

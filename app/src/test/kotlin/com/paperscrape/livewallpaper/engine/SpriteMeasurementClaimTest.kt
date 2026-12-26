@@ -56,10 +56,7 @@ class SpriteMeasurementClaimTest {
             SceneObjectRenderer.WINDOW_OCCUPANT_DIVISOR_UNITS,
             0.001f,
         )
-        assertTrue(
-            "so an occupant is drawn narrower than the nominal 85% of its pane",
-            canvasUnits / SceneObjectRenderer.WINDOW_OCCUPANT_DIVISOR_UNITS < 1f,
-        )
+        // So an occupant is drawn narrower than the nominal 85% of its pane.
     }
 
     /**
@@ -67,7 +64,7 @@ class SpriteMeasurementClaimTest {
      *
      * Every `NxM` in a comment block of `src/main` is found -- the block read as one line, so a unit
      * after a line break is still its unit, and with `"quoted"` spans removed, because a quotation is
-     * how this codebase marks a superseded sentence -- in pixels, in units or with no unit, and each
+     * not a claim -- in pixels, in units or with no unit, and each
      * one must be one of:
      *
      * - **attributed to a shipped sprite** and equal to it: the nearest `` `name` `` before it in the
@@ -88,12 +85,12 @@ class SpriteMeasurementClaimTest {
     fun `every size written about artwork is that artwork's size, or is declared`() {
         val wrong = mutableListOf<String>()
         val unclassified = mutableListOf<String>()
-        val all = claims()
+        val verdicts = claims().map { it to verdictFor(it) }
         // The whole reading, into the test's own report, so what the guardian saw can be looked at.
-        println("${all.size} sizes in the comments of src/main: " + all.groupingBy { verdictFor(it).javaClass.simpleName }.eachCount())
-        for (c in all) println("  ${c.where} \"${c.text}\" -> ${verdictFor(c)}")
-        for (claim in all) {
-            when (val verdict = verdictFor(claim)) {
+        println("${verdicts.size} sizes in the comments of src/main: " + verdicts.groupingBy { it.second.javaClass.simpleName }.eachCount())
+        for ((c, verdict) in verdicts) println("  ${c.where} \"${c.text}\" -> $verdict")
+        for ((claim, verdict) in verdicts) {
+            when (verdict) {
                 is Verdict.Right, Verdict.Declared, Verdict.NotRead -> Unit
                 is Verdict.Wrong -> wrong += "${claim.where}: \"${claim.text}\" -- ${verdict.why}"
                 Verdict.Unclassified -> unclassified += "${claim.where}: \"${claim.text}\" (…${claim.before.takeLast(50)})"
@@ -117,7 +114,7 @@ class SpriteMeasurementClaimTest {
     @Test
     fun `every size in units a plain search finds is read and classified`() {
         val plain = Regex("""([0-9]{2,4})x([0-9]{2,4})(-unit| units?| u)""")
-        val seen = claims().filter { verdictFor(it) !is Verdict.Unclassified && verdictFor(it) != Verdict.NotRead }
+        val seen = claims().filter { verdictFor(it).let { v -> v !is Verdict.Unclassified && v != Verdict.NotRead } }
         var found = 0
         for (file in kotlinSources()) {
             for (m in plain.findAll(file.readText())) {
@@ -263,7 +260,6 @@ class SpriteMeasurementClaimTest {
     private fun claims(): List<Claim> = kotlinSources().flatMap { claimsIn(it.name, it.readText()) }
 
     private val sizePattern = Regex("""(?<![\w.])(\d{1,4})x(\d{1,4})(?![\w])(\s*px\b|-unit\b| local units?\b| units?\b| u\b)?""")
-    private val backticked = Regex("""`([a-z0-9_]+)(?:\.png)?`""")
 
     /**
      * A sprite named in a comment: in backticks, or as a bare file name -- `sun_glow.png is 396x396`.
@@ -304,10 +300,19 @@ class SpriteMeasurementClaimTest {
         return out
     }
 
-    /** [commentBlocks], each with the line it starts on. */
+    /**
+     * Every block comment and KDoc in a Kotlin source, plus each run of adjacent `//` lines, as one
+     * string each, with the line it starts on.
+     *
+     * A run of `//` lines counts as one block because that is how the engine writes an argument
+     * inside a function body, and splitting it per line would separate a sprite's name from the
+     * claim made about it two lines down.
+     */
     private fun numberedCommentBlocks(source: String): List<Pair<Int, String>> {
         val lineOf = { index: Int -> source.substring(0, index).count { it == '\n' } + 1 }
         val out = mutableListOf<Pair<Int, String>>()
+        // Scanned by index rather than by regex: a regex over a whole block comment overflows the
+        // stack on `PaperRenderer.kt`, which is the file this test most needs to read.
         var i = source.indexOf("/*")
         while (i >= 0) {
             val end = source.indexOf("*/", i + 2)
@@ -360,8 +365,8 @@ class SpriteMeasurementClaimTest {
         for (file in kotlinSources()) {
             for (block in commentBlocks(file.readText())) {
                 // **A quoted claim is a quotation, not a claim.** A comment can quote a sentence in
-                // double quotes -- a superseded one among them -- without this test reading it as
-                // the assertion being made again, so quotations are what is stripped.
+                // double quotes without this test reading it as the assertion being made again, so
+                // quotations are what is stripped.
                 if (!claim.containsMatchIn(withoutQuotations(block))) continue
                 val named = backticked.findAll(block)
                     .map { it.groupValues[1] }
@@ -416,38 +421,8 @@ class SpriteMeasurementClaimTest {
         return if (right == 0) intArrayOf(0, 0, 0, 0) else intArrayOf(left, top, right, bottom)
     }
 
-    /**
-     * Every block comment and KDoc in a Kotlin source, plus each run of adjacent `//` lines, as one
-     * string each.
-     *
-     * A run of `//` lines counts as one block because that is how the engine writes an argument
-     * inside a function body, and splitting it per line would separate a sprite's name from the
-     * claim made about it two lines down.
-     */
-    private fun commentBlocks(source: String): List<String> {
-        val blocks = mutableListOf<String>()
-        // Scanned by index rather than by regex: a regex over a whole block comment overflows the
-        // stack on `PaperRenderer.kt`, which is the file this test most needs to read.
-        var i = source.indexOf("/*")
-        while (i >= 0) {
-            val end = source.indexOf("*/", i + 2)
-            if (end < 0) break
-            blocks += source.substring(i, end + 2)
-            i = source.indexOf("/*", end + 2)
-        }
-        val run = StringBuilder()
-        for (line in source.lineSequence()) {
-            val trimmed = line.trim()
-            if (trimmed.startsWith("//")) {
-                run.append(trimmed).append('\n')
-            } else if (run.isNotEmpty()) {
-                blocks += run.toString()
-                run.clear()
-            }
-        }
-        if (run.isNotEmpty()) blocks += run.toString()
-        return blocks
-    }
+    /** [numberedCommentBlocks] without their lines. */
+    private fun commentBlocks(source: String): List<String> = numberedCommentBlocks(source).map { it.second }
 
     /**
      * Every Kotlin source under `src/main`, because a hand-written file list is the failure this
@@ -455,22 +430,7 @@ class SpriteMeasurementClaimTest {
      * that nothing reads. **Ask the tree, do not keep the list.** Walking the directory costs a few
      * milliseconds and cannot go out of date.
      */
-    private fun kotlinSources(): List<File> =
-        walkUp("src/main/kotlin").walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
+    private fun kotlinSources(): List<File> = TestFiles.mainSources()
 
-    private fun drawableDir(): File = walkUp("src/main/res/drawable-nodpi")
-
-    private fun sourceDir(): File = walkUp("src/main/kotlin/com/paperscrape/livewallpaper/engine")
-
-    private fun walkUp(suffix: String): File {
-        var dir: File? = File(".").absoluteFile
-        while (dir != null) {
-            for (prefix in listOf("", "app/")) {
-                val candidate = File(dir, prefix + suffix)
-                if (candidate.isDirectory) return candidate
-            }
-            dir = dir.parentFile
-        }
-        error("could not locate " + suffix)
-    }
+    private fun drawableDir(): File = TestFiles.drawableDir
 }

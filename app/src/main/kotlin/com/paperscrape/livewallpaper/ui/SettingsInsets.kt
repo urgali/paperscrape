@@ -98,9 +98,9 @@ object SettingsInsets {
 }
 
 /**
- * The insets as measured by the **activity's** window, made available to the settings dialogs.
+ * The bottom inset as measured by the **activity's** window, made available to the settings dialogs.
  *
- * The dialogs cannot measure them for themselves -- their window fits the system bars and so
+ * The dialogs cannot measure the insets for themselves -- their window fits the system bars and so
  * correctly reports none -- and they need the figures anyway in order to know how tall that window
  * is. See [SettingsInsets]. Zero by default, which [SettingsInsets.safeAreaHeight] reads as "not
  * known yet".
@@ -115,7 +115,7 @@ val LocalSettingsWindowHeight: ProvidableCompositionLocal<Dp> = compositionLocal
 
 /** Reads the real window insets and the activity's window height, and provides them to everything below, dialogs included. */
 @Composable
-fun ProvideSettingsBottomInset(content: @Composable () -> Unit) {
+fun ProvideSettingsWindowMetrics(content: @Composable () -> Unit) {
     val padding = WindowInsets.safeDrawing.asPaddingValues()
     CompositionLocalProvider(
         LocalSettingsBottomInset provides padding.calculateBottomPadding(),

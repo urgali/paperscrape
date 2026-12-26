@@ -18,6 +18,9 @@ import java.io.IOException
 /** Shared with the instrumented recovery test, which corrupts a scratch file named after it. */
 internal const val CUSTOM_THEME_STORE_NAME = "paperscrape_custom_themes"
 
+/** How the id of a theme of the user's own begins ([CustomThemeStore.newCustomThemeId]). */
+internal const val CUSTOM_THEME_ID_PREFIX = "custom:"
+
 // Its own file and its own handler, so a corrupt theme blob costs the user their saved themes and
 // leaves every other store untouched. See [PrefsRecovery].
 private val Context.customThemeDataStore by preferencesDataStore(
@@ -92,9 +95,7 @@ open class CustomThemeStore(private val context: Context) {
      */
     private suspend fun update(transform: (CustomThemeData) -> CustomThemeData) {
         context.customThemeDataStore.edit { prefs ->
-            val raw = prefs[Keys.DATA_JSON]
-            val current = customThemeDataOrNull(raw)
-            if (current == null) return@edit
+            val current = customThemeDataOrNull(prefs[Keys.DATA_JSON]) ?: return@edit
             prefs[Keys.DATA_JSON] = transform(current).toJsonString()
         }
     }
@@ -114,11 +115,9 @@ open class CustomThemeStore(private val context: Context) {
     }
 
     /**
-     * Clears *every* built-in override at once. Useful because an override permanently freezes
-     * a snapshot of a theme's objects from whenever it was saved — if a later app update adds
-     * more houses/buildings/cars/etc. to that theme's built-in definition, an overridden theme
-     * never sees them (it keeps rendering its old, frozen layout forever). This is the one-tap
-     * way to guarantee every built-in theme is showing its current, up-to-date definition.
+     * Clears every saved version of a built-in theme at once (Advanced & about's "Reset saved versions"): each built-in
+     * then draws from the app's own definition. The edits made in World & scene or Seasons & decorations are the
+     * preferences' and stay.
      */
     suspend fun clearAllOverrides() = update { data -> data.copy(overrides = emptyMap()) }
 
@@ -152,13 +151,12 @@ open class CustomThemeStore(private val context: Context) {
      * [replaceAllJson], which this delegates to.) The whole blob is one DataStore value, so this is
      * a single atomic replacement by construction.
      *
-     * **`open`, like [replaceAllJson]**: [BackupRepository]'s rollback path is only
-     * reachable when one of the two stores fails, and there is no honest way to make a real
-     * DataStore fail on demand. The instrumented test overrides [replaceAllJson], which both this
-     * and the import reach, to throw. The class is `open` for the same reason and for nothing else
-     * -- it is not an extension point, and the app has exactly one implementation.
+     * The class, [replaceAllJson] and [readOnce] are `open` so a test can make a write or a read fail: there is no
+     * honest way to make a real DataStore fail on demand. [BackupRepository]'s rollback path is reachable only when a
+     * store fails, so the instrumented tests override [replaceAllJson], which both this and the import reach; the JVM
+     * tests override [readOnce]. It is not an extension point: the app has exactly one implementation.
      */
-    open suspend fun replaceAll(data: CustomThemeData) {
+    suspend fun replaceAll(data: CustomThemeData) {
         replaceAllJson(data.toJsonString())
     }
 
@@ -179,6 +177,6 @@ open class CustomThemeStore(private val context: Context) {
 
     companion object {
         /** New unique id for a fully independent custom theme. */
-        fun newCustomThemeId(): String = "custom:${System.currentTimeMillis()}"
+        fun newCustomThemeId(): String = "$CUSTOM_THEME_ID_PREFIX${System.currentTimeMillis()}"
     }
 }

@@ -16,7 +16,7 @@ class BuildingGroundContrastTest {
 
     /**
      * The three rows of the size table the places among the houses stand in (five places on a built-in street,
-     * two in the restaurant's row and two in the bar's): any of the six buildings stands in any.
+     * two in the restaurant's row and two in the bar's): any of the seven buildings stands in any.
      */
     private val places = listOf(
         SceneSpace.SceneVariant.RESTAURANT,
@@ -127,6 +127,34 @@ class BuildingGroundContrastTest {
         assertTrue(BuildingGroundContrast.worstDeltaE(noMountains, SceneSpace.SceneVariant.TOWER, day = true) > 19f)
         assertEquals(1, BuildingGroundContrast.groundBehind(desert, SceneSpace.SceneVariant.BAR, day = true).size)
         assertEquals(3, BuildingGroundContrast.groundBehind(desert, SceneSpace.SceneVariant.TOWER, day = true).size)
+        // A layer switched on at 0 % draws no mountain.
+        val oneAtZero = desert.copy(mountainsBack = desert.mountainsBack.copy(density = 0f))
+        assertEquals(2, BuildingGroundContrast.groundBehind(oneAtZero, SceneSpace.SceneVariant.TOWER, day = true).size)
+    }
+
+    /** The ground is the one drawn: a colour worked out from the other end's is measured, not the stored one it hides. */
+    @Test
+    fun `a ground worked out is measured as it is drawn`() {
+        val c = defaultCustomizationFor("desert").let {
+            it.copy(
+                hillsAutoMode = AutoColorMode.FROM_DAY,
+                mountainsFront = it.mountainsFront.copy(autoMode = AutoColorMode.FROM_NIGHT),
+                mountainsBack = it.mountainsBack.copy(autoMode = AutoColorMode.FROM_DAY),
+            )
+        }
+        val drawn = c.withResolvedDayNightColors()
+        for (day in listOf(true, false)) {
+            fun of(d: Int, n: Int) = if (day) d else n
+            assertEquals(
+                "day $day",
+                listOf(
+                    of(drawn.hillsColorDay, drawn.hillsColorNight),
+                    of(drawn.mountainsFront.colorDay, drawn.mountainsFront.colorNight),
+                    of(drawn.mountainsBack.colorDay, drawn.mountainsBack.colorNight),
+                ),
+                BuildingGroundContrast.groundBehind(c, SceneSpace.SceneVariant.TOWER, day).toList(),
+            )
+        }
     }
 
     /** The starting colours are the start only: a colour the user picks is drawn, gate or no gate. */

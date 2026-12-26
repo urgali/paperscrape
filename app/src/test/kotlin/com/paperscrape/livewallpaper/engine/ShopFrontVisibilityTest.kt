@@ -1,6 +1,5 @@
 package com.paperscrape.livewallpaper.engine
 
-import com.paperscrape.livewallpaper.R
 import java.io.File
 import javax.imageio.ImageIO
 import org.junit.Assert.assertEquals
@@ -11,42 +10,40 @@ import org.junit.Test
  * A shop front must be visible and whole, across every built-in theme's generated layout: no more
  * than 40 % of its ENTIRE front covered by the union of everything nearer, and no trunk or pole
  * across it -- a front can read 40 % covered and still be cut in two by a trunk over its door.
- * `SceneObjectCatalog.separateShopFrontages` places the shops by that rule; this test re-measures
- * all twelve built-in themes.
+ * The plan (`SceneObjectCatalog.planStreets`, read from [ShopPlanTable]) places the built-in streets' shops by that
+ * rule; this test re-measures all twelve built-in themes.
  *
  * The measurement is at the reference viewport (1080x2340), which is where every visual judgement
  * in this project is made.
  *
  * Deliberately re-derived here rather than calling the catalogue's own private geometry -- and
  * deliberately grid-sampled where the catalogue sweeps exact rectangle unions -- so a bug in the
- * separation pass and a bug in this measurement have to agree to hide a covered shop. The crown
+ * plan and a bug in this measurement have to agree to hide a covered shop. The crown
  * rectangles are the one input measured once: they come from [SpriteOccluderTable], measured off
  * the shipped artwork, through arithmetic written for this file alone (`crowns`), because a crown's
  * extent is a fact about a PNG and not a choice, and a hand-typed copy in two files would not
  * survive a redraw that moves a crown's canvas.
  *
- * **A place among the houses holds any of six buildings**, dealt by the street as it scrolls
- * ([StorefrontStreet]), and this file measures each place with the family of its row of the size
+ * **A place among the houses holds any of seven buildings** ([Storefront.ALL]), dealt by the street as it
+ * scrolls ([StorefrontStreet]), and this file measures each place with the family of its row of the size
  * table: the restaurant in the two far places, the school in the middle one, the bar in the two near
- * ones. `StorefrontFrontVisibilityTest` measures all six in all five places (the plan is laid out
- * for all six, `SceneObjectCatalog.frontRects`), and `StorefrontStreetTest` holds that no two alike
- * stand on screen.
+ * ones. `StorefrontFrontVisibilityTest` measures all seven in all five places (the plan is laid out
+ * for the six of [Storefront.PLANNED], `SceneObjectCatalog.frontRects`), and `StorefrontStreetTest` holds
+ * that no two alike stand on screen.
  */
 class ShopFrontVisibilityTest {
 
-    private val themes = listOf(
-        "sunset", "autumn", "winter", "desert", "christmas", "new_year",
-        "beach", "city", "tundra", "easter", "halloween", "spring",
-    )
+    private val themes = ThemeCatalog.ALL.map { it.id }
 
     private val refW = 1080f
     private val refH = 2340f
     private val tile = refW * 2f
 
     /**
-     * The worst ink-measured shop-front coverage over the twelve built-in layouts: **36.3 %,
-     * `desert`'s school**, on five places a street planned along the whole tile and each house as
-     * tall as it draws by the renderer's deal -- inside the criterion, with 3.7 points of margin.
+     * The worst ink-measured shop-front coverage over the twelve built-in layouts, held to within
+     * half a point of **36.25 %** (the failure message names the shop), on five places a street
+     * planned along the whole tile and each house as tall as it draws by the renderer's deal --
+     * inside the criterion, with 3.75 points of margin.
      *
      * A drift tripwire, and one that fires on a layout change is doing its job: which slots hold
      * which house, where the plan stands a place and how wide a front draws all move it while the
@@ -71,107 +68,6 @@ class ShopFrontVisibilityTest {
             }
         }
         assertTrue("expected a shop pair per theme, found $shopsChecked", shopsChecked >= 2 * themes.size)
-    }
-
-    /**
-     * **The 29 other streets of each theme keep the same rules** ([SceneDay.STREETS], one a day; street 0 is held by the
-     * tests around this one): every place under forty percent covered, declared and on ink, no trunk or pole across
-     * it, and no more than four themes putting a place of one row over one spot of a street. The worst ink reading is
-     * printed.
-     */
-    @Test
-    fun `on every one of the thirty streets the places keep the rules of street 0`() {
-        val failures = mutableListOf<String>()
-        var checked = 0
-        var worst = 0f to ""
-        for (day in 1 until SceneDay.STREETS) {
-            val streets = themes.associateWith { SceneObjectCatalog.layoutFor(it, 0xFF8899AA.toInt(), day).staticObjects }
-            val verdict = rulesBroken("street $day", streets)
-            failures += verdict.broken
-            checked += verdict.places
-            if (verdict.worst.first > worst.first) worst = verdict.worst
-        }
-        println("THIRTY_STREETS worst ink-measured coverage ${"%.4f".format(worst.first)} (${worst.second}), $checked places")
-        assertEquals("this test asserted over no place at all", 5 * themes.size * (SceneDay.STREETS - 1), checked)
-        assertEquals("the thirty streets' places against the rules of street 0", emptyList<String>(), failures)
-    }
-
-    /**
-     * **How the 29 streets were prepared** (`SceneDay.planSalt`): the candidates, from 1 up, planned and laid out as the
-     * app lays them out, and the first 29 whose twelve streets keep [rulesBroken]'s rules and every front of the seven
-     * buildings in every place ([StorefrontFrontVisibilityTest]'s search, its verdicts read from the file
-     * `PAPERSCRAPE_FRONTS_OK` names) kept, written to `app/build/shop-plan/candidates.txt` for
-     * `ShopPlanDays.CANDIDATES`. Run only when asked (`PAPERSCRAPE_SEARCH_STREETS=1`, with `--rerun`): the other tests
-     * hold the result.
-     */
-    @Test
-    fun `the search for the 29 streets that keep the rules`() {
-        if (System.getenv("PAPERSCRAPE_SEARCH_STREETS") == null) return
-        val frontsKept = File(requireNotNull(System.getenv("PAPERSCRAPE_FRONTS_OK")) { "the fronts' verdicts: PAPERSCRAPE_FRONTS_OK" })
-            .readLines().mapNotNull { Regex("^candidate (\\d+): kept;").find(it)?.groupValues?.get(1)?.toInt() }.toSet()
-        val kept = ArrayList<Int>()
-        val log = StringBuilder()
-        var next = 1
-        while (kept.size < SceneDay.STREETS - 1 && next < 400) {
-            val batch = (next until next + 8).toList()
-            next += 8
-            val verdicts = batch.parallelStream().map { c ->
-                val salt = SceneDay.candidateSalt(c)
-                val planned = SceneObjectCatalog.plannedStreets(salt)
-                val streets = themes.associateWith { id -> planned.getValue(id) + SceneObjectCatalog.seasonalDecorationCandidates(id, salt) }
-                c to rulesBroken("candidate $c", streets)
-            }.collect(java.util.stream.Collectors.toList())
-            for ((c, v) in verdicts.sortedBy { it.first }) {
-                val fronts = c in frontsKept
-                log.append("candidate $c: ${if (v.broken.isEmpty()) "kept" else v.broken.joinToString()}; worst ${"%.4f".format(v.worst.first)}" +
-                    "${if (fronts) "" else "; a front of the seven outside the rules"}\n")
-                if (v.broken.isEmpty() && fronts && kept.size < SceneDay.STREETS - 1) kept += c
-            }
-        }
-        File("build/shop-plan").mkdirs()
-        File("build/shop-plan/candidates.txt").writeText("CANDIDATES " + kept.joinToString(", ") + "\n" + log)
-        assertEquals("29 candidates keep the rules", SceneDay.STREETS - 1, kept.size)
-    }
-
-    /** What [rulesBroken] found on one street of each theme: the rules broken, the places measured, the worst on ink. */
-    private class Verdict(val broken: List<String>, val places: Int, val worst: Pair<Float, String>)
-
-    /** The rules of street 0, on [streets] (theme to its layout's objects): coverage, trunks across, four a spot. */
-    private fun rulesBroken(label: String, streets: Map<String, List<StaticSceneObject>>): Verdict {
-        val failures = mutableListOf<String>()
-        var shopsChecked = 0
-        var worst = 0f
-        var worstShop = ""
-        for ((themeId, objects) in streets) {
-            for (shop in objects.filter { isShop(it) }) {
-                shopsChecked++
-                val name = "$label $themeId/${SceneObjectRenderer.variantFor(shop)}"
-                for (onInk in listOf(false, true)) {
-                    val coverage = sampledFrontCoverage(objects, shop, onInk = onInk)
-                    if (onInk && coverage > worst) { worst = coverage; worstShop = name }
-                    if (coverage > 0.40f) failures += "$name ${if (onInk) "on ink" else "declared"} ${"%.1f".format(coverage * 100)}%"
-                }
-                val f = frontRect(shop)
-                val cx = (f[0] + f[2]) / 2f
-                val crossers = objects
-                    .filter { it !== shop && it.depthFraction > shop.depthFraction }
-                    .mapNotNull { o -> verticalMemberBox(o)?.let { wrapBox(it, cx) } }
-                    .filter { b -> b[2] > f[0] && b[0] < f[2] && b[3] > f[1] && b[1] < f[3] }
-                if (crossers.isNotEmpty()) failures += "$name has ${crossers.size} trunk or pole across its front"
-            }
-        }
-        val fronts = streets.flatMap { (themeId, objects) ->
-            objects.filter { isShop(it) }.map { Triple(SceneObjectRenderer.variantFor(it), themeId, it.tileFractionX to halfWidthPx(it) / tile) }
-        }
-        for (variant in listOf(SceneSpace.SceneVariant.RESTAURANT, SceneSpace.SceneVariant.SCHOOL, SceneSpace.SceneVariant.BAR)) {
-            val mine = fronts.filter { it.first == variant }
-            for (k in 0 until 2000) {
-                val p = k / 2000f
-                val over = mine.filter { (_, _, xw) -> val d = (p - xw.first).mod(1f); minOf(d, 1f - d) < xw.second }.map { it.second }.toSet()
-                if (over.size > 4) { failures += "$label: ${over.size} themes put the $variant at %.3f".format(p); break }
-            }
-        }
-        return Verdict(failures, shopsChecked, worst to worstShop)
     }
 
     /**
@@ -215,9 +111,9 @@ class ShopFrontVisibilityTest {
      * stands in front of the shops the street already had.
      *
      * Measured with this class's own model rather than the one that placed it, which is the point
-     * of the model being written twice. The streets are the twelve built-ins as saved at their
-     * defaults (`keepCandidate`-filtered, which is what a saved theme stores) with their school
-     * taken out -- four places, two in the restaurant's row and two in the bar's, and no school; a
+     * of the model being written twice. The streets are the twelve built-ins at their defaults as a
+     * save from before decision 102 holds them (`keepCandidate`-filtered: only what stood) with their
+     * school taken out -- four places, two in the restaurant's row and two in the bar's, and no school; a
      * theme saved before v5.6 has one of each of those two rows and no school.
      */
     @Test
@@ -377,19 +273,13 @@ class ShopFrontVisibilityTest {
     private fun halfWidthPx(o: StaticSceneObject): Float {
         val v = SceneObjectRenderer.variantFor(o)
         val units = when (v) {
-            // The six buildings are measured off their PNGs here, not typed: two typed copies of a
+            // The six building variants are measured off their PNGs here, not typed: two typed copies of a
             // wrong width agree with each other, and a covered front passes on both sides. The
             // catalogue keeps literals; this measures the ink.
             SceneSpace.SceneVariant.HOUSE_SMALL, SceneSpace.SceneVariant.HOUSE_LARGE,
             SceneSpace.SceneVariant.RESTAURANT, SceneSpace.SceneVariant.BAR,
             SceneSpace.SceneVariant.TOWER, SceneSpace.SceneVariant.SCHOOL,
             -> inkHalfWidth(v)
-            // `tree_canopy` at its blit origin: 101 units of content at -50 spans x -50..51. Read
-            // from the artwork here as it is read from the artwork in the catalogue, and
-            // deliberately not imported from it: the whole point of this file is that a wrong
-            // number has to be typed twice to hide a covered shop.
-            SceneSpace.SceneVariant.TREE -> 51f
-            SceneSpace.SceneVariant.PALM_TREE -> 28f
             else -> 0f
         }
         return units * SceneObjectRenderer.effectiveScaleFor(o, refH)
@@ -425,7 +315,7 @@ class ShopFrontVisibilityTest {
     /** Everything one nearer object puts in front of a shop: bodies, crowns, trunks, canopies,
      * poles -- the whole silhouette, boxed. Same artwork measurements as the renderer's blits. A place
      * among the houses is boxed as the building of its row, the school's row included, or a nearer place
-     * of that row would cover nothing here; the envelope of all six buildings in every place is
+     * of that row would cover nothing here; the envelope of all seven buildings in every place is
      * `StorefrontFrontVisibilityTest`'s. */
     private fun occluderBoxes(o: StaticSceneObject, onInk: Boolean = false): List<FloatArray> {
         val v = SceneObjectRenderer.variantFor(o)
@@ -580,9 +470,7 @@ class ShopFrontVisibilityTest {
     private companion object {
         private val INK_HALF = HashMap<SceneSpace.SceneVariant, Float>()
 
-        private val NAMES: Map<Int, String> = R.drawable::class.java.fields
-            .filter { it.type == Int::class.javaPrimitiveType }
-            .associate { it.getInt(null) to it.name }
+        private val NAMES: Map<Int, String> get() = TestFiles.drawableNames
 
         /** First and one-past-last column with any ink, in PNG pixels. */
         fun inkColumns(resId: Int): Pair<Int, Int>? {
@@ -598,17 +486,7 @@ class ShopFrontVisibilityTest {
             return if (left > right) null else left to right + 1
         }
 
-        val DRAWABLES: File by lazy {
-            var dir: File? = File(".").absoluteFile
-            while (dir != null) {
-                for (prefix in listOf("", "app/")) {
-                    val candidate = File(dir, "${prefix}src/main/res/drawable-nodpi")
-                    if (candidate.isDirectory) return@lazy candidate
-                }
-                dir = dir.parentFile
-            }
-            error("could not locate src/main/res/drawable-nodpi")
-        }
+        val DRAWABLES: File get() = TestFiles.drawableDir
     }
 
     /**

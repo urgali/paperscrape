@@ -76,6 +76,8 @@ internal class GlRenderThread(
     @Volatile private var holder: SurfaceHolder? = null
     @Volatile private var visible = false
     @Volatile private var exitRequested = false
+    /** What [shutdown] leaves to run last. Written before [exitRequested], whose volatile write publishes it. */
+    private var last: Runnable? = null
 
     /**
      * The surface's size, width and height in one value ([GlLifecyclePolicy.surfaceSize]): written in one volatile write
@@ -106,6 +108,9 @@ internal class GlRenderThread(
      * cannot tell the new window from the old one. See [GlLifecyclePolicy.mayReuseEglSurface].
      */
     @Volatile private var eglSurfaceStale = false
+
+    /** How many times a surface was given or taken; written by the main thread alone. See [GlLifecyclePolicy.windowChangedMeanwhile]. */
+    @Volatile private var surfaceChanges = 0
 
     private var eglDisplay: EGLDisplay = EGL14.EGL_NO_DISPLAY
     private var eglContext: EGLContext = EGL14.EGL_NO_CONTEXT
@@ -147,12 +152,12 @@ internal class GlRenderThread(
     // --- Calls from the main thread ----------------------------------------------------------
 
     /**
-     * A surface arrives, with its size when the caller knows it: the size is written before the holder, so the render
-     * thread that sees the new surface sees its size too and does not draw a first frame at the old one. Without a size
-     * (0) the next [onSurfaceChanged] brings it.
+     * A surface arrives, with its size: the size is written before the holder, so the render thread that sees the new
+     * surface sees its size too and does not draw a first frame at the old one. A size of 0 is not written.
      */
-    fun onSurfaceCreated(holder: SurfaceHolder, width: Int = 0, height: Int = 0) {
+    fun onSurfaceCreated(holder: SurfaceHolder, width: Int, height: Int) {
         if (width > 0 && height > 0) pendingSize = GlLifecyclePolicy.surfaceSize(width, height)
+        surfaceChanges++
         this.holder = holder
         wake()
     }
@@ -166,6 +171,7 @@ internal class GlRenderThread(
         // Written before the holder, so a render thread that later reads a non-null holder is
         // guaranteed to also see this: both are volatile, and these writes are not reordered.
         eglSurfaceStale = true
+        surfaceChanges++
         holder = null
         wake()
     }
@@ -196,13 +202,22 @@ internal class GlRenderThread(
         wake()
     }
 
-    fun shutdown() {
+    /** Ends the thread. [last] runs on it once the loop is over, whatever the queue still held: the wallpaper's last save. */
+    fun shutdown(last: Runnable? = null) {
+        this.last = last
         exitRequested = true
         wake()
         // Not joined: the wallpaper engine is torn down on the main thread and a join here would
         // block it behind a frame that is already in flight. The thread observes the flag, releases
         // its own EGL resources and exits on its own.
     }
+
+    /**
+     * Runs on the caller's thread the events the loop left in the queue when it was told to exit: the engine that goes on
+     * drawing on the `Canvas` with the same renderer would lose a setting or a forecast it already takes as applied. Only
+     * after [shutdown].
+     */
+    fun runWhatIsLeft() = drainEvents(leftBehind = true)
 
     /** Every input the loop reacts to is written first and announced here after; see [WakeLatch]. */
     private fun wake() = latch.wake()
@@ -213,6 +228,7 @@ internal class GlRenderThread(
         vsync.start()
         try {
             loop()
+            last?.run()
         } finally {
             vsync.quit()
             releaseEgl()
@@ -235,6 +251,8 @@ internal class GlRenderThread(
             drainEvents()
             if (exitRequested) return
 
+            // Read before the holder: a change after this line is a window this pass did not know of.
+            val changesSeen = surfaceChanges
             val currentHolder = holder
             if (currentHolder == null) {
                 // The window is gone. Release the surface but keep the context, so coming back does
@@ -243,10 +261,6 @@ internal class GlRenderThread(
                 // A trim asked for in this state is deliberately left pending: there is no context
                 // to honour it with (destroyEglSurface unbinds the one there was), and this is the
                 // branch in which a trim queued as a Runnable would do its damage.
-                if (GlLifecyclePolicy.mayApplyTrim(trimRequested, framePrepared = false)) {
-                    trimRequested = false
-                    applyTrim(MemoryPressurePolicy.gpuTrimFor(engineDrawing = false))
-                }
                 destroyEglSurface()
                 idle(seen)
                 continue
@@ -257,15 +271,14 @@ internal class GlRenderThread(
                 // an app in front -- and a trim left for later keeps the atlas page and every standalone
                 // texture allocated for as long as the process is a kill candidate, to be dropped
                 // on the first visible frame, where the re-upload is the one cost nobody wants.
-                // The context is made current on the surface it already
-                // has; nothing is created for the purpose.
+                // The context is made current on this window's surface, built first when it has none yet;
+                // no context is created for the purpose. This is the second moment of the loop
+                // with a current context (GlLifecyclePolicy.mayApplyTrim); the first is after a prepared frame.
                 //
                 // The white pixel is not packed back here: packing it re-creates the whole
                 // atlas page, and the trim would then give back nothing. It is owed to the next prepared
                 // frame instead -- see GlSceneTarget.trimTexturesWhileHidden.
-                if (!unavailableReported && trimRequested && makeCurrentWhileHidden(currentHolder) &&
-                    GlLifecyclePolicy.mayApplyTrim(trimRequested, framePrepared = true)
-                ) {
+                if (!unavailableReported && trimRequested && makeCurrentWhileHidden(currentHolder)) {
                     trimRequested = false
                     applyTrim(MemoryPressurePolicy.gpuTrimFor(engineDrawing = false))
                 }
@@ -282,13 +295,13 @@ internal class GlRenderThread(
             val frameStart = System.nanoTime()
             val size = pendingSize
             if (!prepareFrame(currentHolder, GlLifecyclePolicy.surfaceWidth(size), GlLifecyclePolicy.surfaceHeight(size))) {
-                if (holder == null) continue
+                if (GlLifecyclePolicy.windowChangedMeanwhile(holderGone = holder == null, changed = surfaceChanges != changesSeen)) continue
                 if (!recoverFromFrameFailure()) reportUnavailable()
                 continue
             }
-            // From here the context is current, which is the only point in this loop where GL work
-            // asked for from another thread may run -- see GlLifecyclePolicy.mayApplyTrim. The wallpaper is
-            // drawing, so its atlas stays: the next line draws from it.
+            // From here the context is current: a trim asked for from another thread runs here, or in the
+            // hidden branch above once makeCurrentWhileHidden has made the context current -- see
+            // GlLifecyclePolicy.mayApplyTrim. The wallpaper is drawing, so its atlas stays: the next line draws from it.
             if (GlLifecyclePolicy.mayApplyTrim(trimRequested, framePrepared = true)) {
                 trimRequested = false
                 applyTrim(MemoryPressurePolicy.gpuTrimFor(engineDrawing = true))
@@ -305,7 +318,7 @@ internal class GlRenderThread(
     /**
      * Makes the context current for a trim while the wallpaper is hidden. Without a context or a
      * usable target nothing was ever uploaded, so there is nothing to give back and the request
-     * is dropped; otherwise the surface this window already has is used.
+     * is dropped; otherwise this window's surface is used, built first when it has none yet.
      */
     private fun makeCurrentWhileHidden(holder: SurfaceHolder): Boolean {
         if (eglContext == EGL14.EGL_NO_CONTEXT || !target.isUsable) {
@@ -332,8 +345,9 @@ internal class GlRenderThread(
         }
     }
 
-    private fun drainEvents() {
-        while (true) {
+    /** The loop takes no event once it is told to exit: what is left is [runWhatIsLeft]'s ([leftBehind]). */
+    private fun drainEvents(leftBehind: Boolean = false) {
+        while (leftBehind || !exitRequested) {
             val action = synchronized(latch.lock) {
                 if (eventQueue.isEmpty()) null else eventQueue.removeFirst()
             } ?: return

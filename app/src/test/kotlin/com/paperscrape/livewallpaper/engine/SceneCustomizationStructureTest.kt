@@ -6,12 +6,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Tests for the structural/cosmetic split that decides whether a configuration change has to
- * rebuild scene runtime state or can be applied in place.
+ * Tests for the structural/cosmetic split: [staticStructurallyEquals] decides whether a configuration
+ * change rebuilds the static objects' runtime state (`SceneObjectRenderer.customization`) or is applied
+ * in place, and [carsStructurallyEquals] states which fields can change the set of cars drawn at any
+ * hour (the renderer itself rebuilds its cars only on a visibility flip and counts the rest per frame).
  *
- * This is the guarantee that stops an unrelated slider from restarting every car: only
- * `visible`/`density` can change which objects exist, so everything else must compare as
- * structurally equal.
+ * Only `visible`/`density`, the shops' and the public buildings' switches (`shopsVisible`,
+ * `publicsVisible`), the palms' switches and, under palms, the firs can change which objects exist, so
+ * everything else must compare as structurally equal.
  *
  * A false "structurally equal" would leave the scene showing objects that should have gone (a
  * visible bug), so the per-category tests below are exhaustive rather than a sample.
@@ -26,7 +28,6 @@ class SceneCustomizationStructureTest {
         "buildings" to { c -> c.copy(buildings = c.buildings.copy(density = c.buildings.density / 2f + 0.1f)) },
         "cars" to { c -> c.copy(cars = c.cars.copy(density = c.cars.density / 2f + 0.1f)) },
         "parasols" to { c -> c.copy(parasols = c.parasols.copy(density = c.parasols.density / 2f + 0.1f)) },
-        // People joined the categories in v76.12, for visibility and density only.
         "people" to { c -> c.copy(people = c.people.copy(density = c.people.density / 2f + 0.1f)) },
         "trees" to { c -> c.copy(trees = c.trees.copy(density = c.trees.density / 2f + 0.1f)) },
         "snowmen" to { c -> c.copy(snowmen = c.snowmen.copy(density = c.snowmen.density / 2f + 0.1f)) },
@@ -35,7 +36,7 @@ class SceneCustomizationStructureTest {
         "bunnies" to { c -> c.copy(bunnies = c.bunnies.copy(density = c.bunnies.density / 2f + 0.1f)) },
         "easterEggs" to { c -> c.copy(easterEggs = c.easterEggs.copy(density = c.easterEggs.density / 2f + 0.1f)) },
         "pumpkins" to { c -> c.copy(pumpkins = c.pumpkins.copy(density = c.pumpkins.density / 2f + 0.1f)) },
-        // The scarecrows joined in v5.16, for visibility and density: their drawing is fixed art.
+        // The scarecrows: visibility and density only, their drawing is fixed art.
         "scarecrows" to { c -> c.copy(scarecrows = c.scarecrows.copy(density = c.scarecrows.density / 2f + 0.1f)) },
     )
 
@@ -76,12 +77,28 @@ class SceneCustomizationStructureTest {
 
     /**
      * The categories that are colours and nothing else, so neither list above can hold them: the
-     * shops (v5.11) and the public buildings (v5.13), whose standing is the Buildings switch and which
-     * a second switch would contradict. Their two non-colour fields exist because the storage is
-     * generic, and nothing reads them -- `the shops' and the public buildings' switches and densities
-     * move nothing` holds that.
+     * shops and the public buildings, whose standing is a switch of their own (`shopsVisible`,
+     * `publicsVisible`). Their two non-colour fields exist because the storage is generic, and nothing
+     * reads them -- `the shops' and the public buildings' switches and densities move nothing` holds that.
      */
     private val colourOnlyCategories = listOf("shops", "publics")
+
+    /**
+     * The categories no static list holds, so their switches and amounts rebuild nothing: the parasols stand on the
+     * lake's shore ([SceneObjectRenderer.drawLakeParasols]) and are left out of the street's list and the near row's; the
+     * people are dealt as they walk.
+     */
+    private val inNoList = setOf("parasols", "people")
+
+    @Test
+    fun `the parasols' and the people's switches and amounts rebuild no list`() {
+        for ((name, mutate) in densityMutations + visibilityMutations) {
+            if (name in inNoList) assertTrue("changing $name must not rebuild the lists", base.staticStructurallyEquals(mutate(base)))
+        }
+        // No list holds a parasol: both builders of the renderer's lists leave them out.
+        val renderer = listOf("src", "app/src").map { java.io.File("$it/main/kotlin/com/paperscrape/livewallpaper/engine/SceneObjectRenderer.kt") }.first { it.exists() }.readText()
+        assertEquals(2, Regex("""(?:spec|it\.source)\.type != SceneObjectType\.PARASOL && customization\.keepCandidate\(""").findAll(renderer).count())
+    }
 
     @Test
     fun `the shops' and the public buildings' switches and densities move nothing`() {
@@ -121,7 +138,7 @@ class SceneCustomizationStructureTest {
     @Test
     fun `changing any static category density is structural`() {
         for ((name, mutate) in densityMutations) {
-            if (name == "cars") continue
+            if (name == "cars" || name in inNoList) continue
             assertFalse(
                 "changing $name density must be detected as structural",
                 base.staticStructurallyEquals(mutate(base)),
@@ -132,7 +149,7 @@ class SceneCustomizationStructureTest {
     @Test
     fun `changing any static category visibility is structural`() {
         for ((name, mutate) in visibilityMutations) {
-            if (name == "cars") continue
+            if (name == "cars" || name in inNoList) continue
             assertFalse(
                 "changing $name visibility must be detected as structural",
                 base.staticStructurallyEquals(mutate(base)),
@@ -148,16 +165,16 @@ class SceneCustomizationStructureTest {
         assertFalse(base.carsStructurallyEquals(visibilityChanged))
     }
 
-    // --- The separation that protects running cars ----------------------------------------------
+    // --- Static objects and cars apart ----------------------------------------------------------
 
     @Test
     fun `changing a static category does not look structural to cars`() {
-        // This is what keeps cars running when an unrelated slider moves: the car list is only
-        // rebuilt when the cars' own config changed.
+        // The car comparison reads the cars' own fields alone: a static category's change leaves the
+        // set of cars drawn at every hour as it was.
         for ((name, mutate) in densityMutations + visibilityMutations) {
             if (name == "cars") continue
             assertTrue(
-                "changing $name must not restart cars",
+                "changing $name must not change the cars' structure",
                 base.carsStructurallyEquals(mutate(base)),
             )
         }
@@ -178,7 +195,7 @@ class SceneCustomizationStructureTest {
         for ((name, mutate) in colourMutations) {
             val mutated = mutate(base)
             assertTrue("changing $name colour must not rebuild static objects", base.staticStructurallyEquals(mutated))
-            assertTrue("changing $name colour must not restart cars", base.carsStructurallyEquals(mutated))
+            assertTrue("changing $name colour must not change the cars' structure", base.carsStructurallyEquals(mutated))
         }
     }
 
@@ -197,33 +214,33 @@ class SceneCustomizationStructureTest {
     @Test
     fun `changing the palms switch is structural for static objects and not for cars`() {
         // The switch changes which species a kept tree slot is, and that is decided once, when
-        // the static runtime list is built (`palmSpeciesApplied`). Until v5.8 this comparison
-        // did not read it, so turning the palms off on a running wallpaper changed nothing until
-        // something else rebuilt the scene -- measured on a device (assessment v5.7, M1).
+        // the static runtime list is built (`palmSpeciesApplied`): left out of this comparison,
+        // turning the palms off on a running wallpaper would change nothing until something else
+        // rebuilt the scene.
         val mutated = base.copy(palmsEnabled = !base.palmsEnabled)
         assertFalse("the palms switch must rebuild the static objects", base.staticStructurallyEquals(mutated))
-        assertTrue("the palms switch must not restart cars", base.carsStructurallyEquals(mutated))
-        // Its other half since v5.10C, the palms in the trees' places on a theme that plants none:
-        // the same rule, or turning palms on over Christmas would change nothing until the scene was
-        // rebuilt for some other reason.
+        assertTrue("the palms switch is not the cars' structure", base.carsStructurallyEquals(mutated))
+        // Its other half, the palms in the trees' places on a theme that plants none: the same rule,
+        // or turning palms on over Christmas would change nothing until the scene was rebuilt for
+        // some other reason.
         val other = base.copy(palmsInsteadOfTrees = !base.palmsInsteadOfTrees)
         assertFalse("palms in place of trees must rebuild the static objects", base.staticStructurallyEquals(other))
-        assertTrue("and must not restart cars", base.carsStructurallyEquals(other))
+        assertTrue("and is not the cars' structure", base.carsStructurallyEquals(other))
     }
 
     @Test
     fun `the Christmas layer is structural only while palms stand in the trees' places`() {
-        // v5.10C2: with palms in the trees' places a fir stays a tree (`palmSpeciesApplied`), and which
-        // slots are firs is *Christmas firs*' (the Christmas layer's until v5.16) -- so turning it on or off over such a scene
-        // changes which slots are palms, and has to rebuild the list, or the firs would come and go only
-        // when something else rebuilt it. Without those palms the fir is decided at the draw and the
-        // layer must not rebuild anything: nothing changes for a scene that has no palm in a tree slot.
+        // With palms in the trees' places a fir stays a tree (`palmSpeciesApplied`), and which slots
+        // are firs is *Christmas firs*' -- so turning it on or off over such a scene changes which slots
+        // are palms, and has to rebuild the list, or the firs would come and go only when something else
+        // rebuilt it. Without those palms the fir is decided at the draw and the switch must not rebuild
+        // anything: nothing changes for a scene that has no palm in a tree slot.
         for (palms in listOf(false, true)) {
             val start = base.copy(palmsInsteadOfTrees = palms)
             val lit = start.copy(christmasFirsEnabled = !start.christmasFirsEnabled)
             assertEquals("palms in place of trees $palms", !palms, start.staticStructurallyEquals(lit))
             assertEquals(!palms, lit.staticStructurallyEquals(start))
-            assertTrue("the lights must not restart cars", start.carsStructurallyEquals(lit))
+            assertTrue("the firs are not the cars' structure", start.carsStructurallyEquals(lit))
         }
     }
 
@@ -237,7 +254,7 @@ class SceneCustomizationStructureTest {
     @Test
     fun `changing sections this renderer does not draw is not structural`() {
         // Clouds, precipitation, stars, birds, mountains, the lake and the rainbow are drawn by
-        // PaperRenderer. Their sliders used to rebuild the whole scene object renderer anyway.
+        // PaperRenderer: their sliders must not rebuild the scene objects' lists.
         for (mutated in listOf(
             base.copy(clouds = base.clouds.copy(density = 0.123f)),
             base.copy(stars = base.stars.copy(density = 0.123f)),
@@ -252,7 +269,7 @@ class SceneCustomizationStructureTest {
                 base.staticStructurallyEquals(mutated),
             )
             assertTrue(
-                "a section drawn elsewhere must not restart cars",
+                "a section drawn elsewhere is not the cars' structure",
                 base.carsStructurallyEquals(mutated),
             )
         }
@@ -262,19 +279,18 @@ class SceneCustomizationStructureTest {
 
     @Test
     fun `every ObjectVariantConfig field is accounted for`() {
-        // If a new category is added to SceneCustomization without being added to
-        // staticStructurallyEquals/carsStructurallyEquals, changing its density would silently
-        // fail to rebuild the scene. Counting the fields by reflection makes that impossible to
+        // A new category of SceneCustomization left out of staticStructurallyEquals would not
+        // rebuild the scene when its density or its switch changes; one left out of
+        // carsStructurallyEquals would make that function say falsely which fields change the
+        // cars drawn. Counting the fields by reflection makes that impossible to
         // miss: this test fails until the comparison and the mutation lists above are updated.
-        // The instance's fields: the companion's constants (`SCARECROWS_OFF`, v5.16) are static fields of the class too.
+        // The instance's fields: the companion's constants (`SCARECROWS_OFF`) are static fields of the class too.
         val configFields = SceneCustomization::class.java.declaredFields
             .filter { it.type == ObjectVariantConfig::class.java && !java.lang.reflect.Modifier.isStatic(it.modifiers) }
             .map { it.name }
         assertEquals(
             "SceneCustomization has ObjectVariantConfig fields not covered here: $configFields",
-            // 13 until v2.7 removed the balloons outright -- category, sprites, toggle and all; 13
-            // again since v5.11 brought the shops' colours, 14 since v5.13 brought the public buildings', 15 since v5.16
-            // brought the scarecrows.
+            // Thirteen categories with a switch and a density, and the shops' and the public buildings' colours.
             15,
             configFields.size,
         )
@@ -291,36 +307,33 @@ class SceneCustomizationStructureTest {
     }
 
     @Test
-    fun `structural comparison agrees with keepCandidate and keepCar`() {
+    fun `structural comparison agrees with keepCandidate and the car count`() {
         // The comparison stands in for the filters: whenever it says "equal", the scene must keep
         // the same objects -- and draw the same species in a palm slot -- or a change reaches the
-        // settings and never the running wallpaper, which is what the Palms switch did in v5.7.
+        // settings and never the running wallpaper.
         //
-        // **Until v5.8B this test called neither comparison.** It ran the colour mutations through
-        // `keepCandidate` and `keptCars` and asserted the filters did not move, which is true of
-        // colours whatever `staticStructurallyEquals` says, so the name promised an agreement it
-        // never checked -- and the palm switch, missing from the comparison, passed it. Now every
-        // mutation family, on every built-in, is run through both comparisons, and each "equal" is
-        // checked against what the engine really keeps: `keepCandidate` plus `palmSpeciesApplied`
-        // for the static objects, and for the cars `CarSelection.countFor` at both ends of the day
-        // (the engine rebuilds its cars only on a visibility flip and counts the rest per frame).
+        // Every mutation family, on every built-in, is run through both comparisons, and each
+        // "equal" is checked against what the engine really keeps: `keepCandidate` plus
+        // `palmSpeciesApplied` for the static objects, and for the cars `CarSelection.countFor` at
+        // both ends of the day (the engine rebuilds its cars only on a visibility flip and counts the
+        // rest per frame).
         val palms = "palms" to { c: SceneCustomization -> c.copy(palmsEnabled = !c.palmsEnabled) }
         val palmsForTrees = "palms in place of trees" to { c: SceneCustomization -> c.copy(palmsInsteadOfTrees = !c.palmsInsteadOfTrees) }
         val nightCars = "cars at night" to { c: SceneCustomization -> c.copy(carsNightDensity = c.carsNightDensity / 2f + 0.1f) }
-        // v5.10C2: *Christmas firs* (the Christmas layer until v5.16) decides which tree slots stay firs among the palms.
+        // *Christmas firs* decides which tree slots stay firs among the palms.
         val lights = "Christmas firs" to { c: SceneCustomization -> c.copy(christmasFirsEnabled = !c.christmasFirsEnabled) }
         val mutations = densityMutations + visibilityMutations + colourMutations + palms + palmsForTrees + nightCars + lights
         var equalStatic = 0
         var equalCars = 0
-        // Every built-in as it ships, and since v5.10C2 with palms in its trees' places as well, where
-        // the Christmas layer is structural.
+        // Every built-in as it ships, and with palms in its trees' places as well, where *Christmas
+        // firs* is structural.
         for ((theme, start) in ThemeCatalog.ALL.flatMap { theme ->
             val shipped = defaultCustomizationFor(theme.id)
             listOf(theme to shipped, theme to shipped.copy(palmsInsteadOfTrees = true))
         }) {
             val layout = SceneObjectCatalog.layoutFor(theme.id, theme.accentColor)
             fun standing(c: SceneCustomization) =
-                layout.staticObjects.filter { c.keepCandidate(it) }.map { c.palmSpeciesApplied(it, layout.hasPalmSlots()) }
+                layout.staticObjects.filter { it.type != SceneObjectType.PARASOL && c.keepCandidate(it) }.map { c.palmSpeciesApplied(it, layout.hasPalmSlots()) }
             fun traffic(c: SceneCustomization) = Triple(
                 c.cars.visible,
                 CarSelection.countFor(c.cars.density, layout.cars.size),
@@ -339,8 +352,9 @@ class SceneCustomizationStructureTest {
             }
         }
         // Both comparisons must have said "equal" often enough for the check to mean something: the
-        // colour mutations alone are eleven per theme.
-        assertTrue("static comparisons called equal: $equalStatic", equalStatic >= 11 * ThemeCatalog.ALL.size)
-        assertTrue("car comparisons called equal: $equalCars", equalCars >= 11 * ThemeCatalog.ALL.size)
+        // colour mutations alone are fourteen per start, two starts per theme.
+        val colourEquals = colourMutations.size * 2 * ThemeCatalog.ALL.size
+        assertTrue("static comparisons called equal: $equalStatic", equalStatic >= colourEquals)
+        assertTrue("car comparisons called equal: $equalCars", equalCars >= colourEquals)
     }
 }

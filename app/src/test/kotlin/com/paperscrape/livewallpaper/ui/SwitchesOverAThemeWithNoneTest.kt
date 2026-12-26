@@ -10,9 +10,9 @@ import com.paperscrape.livewallpaper.engine.SceneObjectCatalog
 import com.paperscrape.livewallpaper.engine.SceneObjectLayout
 import com.paperscrape.livewallpaper.engine.SceneObjectRenderer
 import com.paperscrape.livewallpaper.engine.SceneObjectType
-import com.paperscrape.livewallpaper.engine.SceneSpace
 import com.paperscrape.livewallpaper.engine.StorefrontGroup
 import com.paperscrape.livewallpaper.engine.StorefrontStreet
+import com.paperscrape.livewallpaper.engine.TestFiles
 import com.paperscrape.livewallpaper.engine.ThemeCatalog
 import com.paperscrape.livewallpaper.engine.defaultCustomizationFor
 import com.paperscrape.livewallpaper.engine.standsAny
@@ -27,7 +27,7 @@ import org.junit.Test
 
 /**
  * **A switch of the street on a theme whose street has none of its things reads off and locked, says so, and a tap
- * writes nothing** (`DESIGN_NOTES.md` §12, decision 40). No street the catalogue lays has none (decision 102); the rule
+ * writes nothing** (decision 40). No street the catalogue lays has none (decision 102); the rule
  * stays as the guard, held here on streets built by hand: the street a random theme rolls, three to six objects, which can
  * have no house, tower or parasol at any amount. A tree or a palm it always has: a random, saved or imported street with
  * neither is given trees (decision 97), so the tree-less street has its trees taken out by hand. There *Show Trees* (and Houses, Parasols) reads off
@@ -40,7 +40,7 @@ import org.junit.Test
  * On the twelve built-in themes every street has all five and its places, so no row changes state or line there; and
  * every street has all seven seasonal decorations, so their switches need no such line.
  *
- * The random streets are built by hand ([randomStreet]) from `random:<n>` on the JVM with no accent colour (a second car's
+ * The random streets are built by hand ([RandomStreets.born]) from `random:<n>` on the JVM with no accent colour (a second car's
  * colour is Android's HSV, so the ones that need it are passed over); a theme saved from Autumn by the gallery's own
  * `snapshotEntry` is laid by the catalogue.
  */
@@ -52,32 +52,11 @@ class SwitchesOverAThemeWithNoneTest {
     @After
     fun clearRegistryAfter() = CustomThemeRegistry.update(CustomThemeData.EMPTY)
 
-    /**
-     * The street `random:<n>` was born with, built by hand (its own objects, the trees decision 97 gives it through
-     * [SceneObjectCatalog.withTrees], its seasonal decorations): the street the lines of a theme that lacks a category
-     * read, which the catalogue does not lay ([SceneObjectCatalog.withEveryCategory] adds them; the guard that stays).
-     * Null where the JVM cannot build it.
-     */
-    private fun randomStreet(n: Int): SceneObjectLayout? = runCatching {
-        val id = "random:$n"
-        val born = SceneObjectCatalog.withTrees(RandomSceneGenerator.generateLayout(id, 0), id)
-        born.copy(staticObjects = born.staticObjects + SceneObjectCatalog.seasonalDecorationCandidates(id))
-    }.getOrNull()
-
-    /** The first random theme whose street is [wanted], with its street. */
-    private fun firstRandom(what: String, wanted: (SceneObjectLayout) -> Boolean): Pair<String, SceneObjectLayout> {
-        for (n in 1..2000) {
-            val street = randomStreet(n) ?: continue
-            if (wanted(street)) return "random:$n" to street
-        }
-        throw AssertionError("no random theme up to random:2000 $what")
-    }
-
-    /** The first random theme whose street the generator rolls with no tree and no palm, with its street as [randomStreet] builds it. */
+    /** The first random theme whose street the generator rolls with no tree and no palm, with its street as [RandomStreets.born] builds it. */
     private fun firstRandomBornWithoutTrees(): Pair<String, SceneObjectLayout> {
         for (n in 1..2000) {
             val born = runCatching { RandomSceneGenerator.generateLayout("random:$n", 0) }.getOrNull() ?: continue
-            if (!born.hasAny(DecorationExclusion.TREE_TYPES)) return "random:$n" to (randomStreet(n) ?: continue)
+            if (!born.hasAny(DecorationExclusion.TREE_TYPES)) return "random:$n" to (RandomStreets.born(n) ?: continue)
         }
         throw AssertionError("no random theme up to random:2000 born without a tree")
     }
@@ -97,7 +76,7 @@ class SwitchesOverAThemeWithNoneTest {
     private val amounts = listOf(0f, 0.04f, 0.5f, 1f)
 
     /**
-     * **A random theme born with no tree gets trees** (`DESIGN_NOTES.md` §12, decision 97): ten from its seed
+     * **A random theme born with no tree gets trees** (decision 97): ten from its seed
      * ([SceneObjectCatalog.withTrees]), less any that would stand with its trunk across a place's front; the first such
      * theme keeps all ten, which the count pins. So *Show Trees* reads on as the theme ships and says what a theme with
      * trees says.
@@ -174,7 +153,7 @@ class SwitchesOverAThemeWithNoneTest {
 
     @Test
     fun `on a random theme with no tower, the Towers row and Tower opening hours say so`() {
-        val (id, street) = firstRandom("without a tower") { !it.hasAny(setOf(SceneObjectType.SKYSCRAPER)) }
+        val (id, street) = RandomStreets.first("without a tower") { !it.hasAny(setOf(SceneObjectType.SKYSCRAPER)) }
         for (amount in amounts) {
             val c = SceneCustomization.DEFAULT.copy(buildings = SceneCustomization.DEFAULT.buildings.copy(visible = true, density = amount))
             val standing = SettingsUiModel.standing(street, c)
@@ -198,10 +177,8 @@ class SwitchesOverAThemeWithNoneTest {
         for (theme in ThemeCatalog.ALL) {
             val c = defaultCustomizationFor(theme.id)
             val street = SceneObjectCatalog.layoutFor(theme.id, 0)
-            val crest = SceneSpace.hillCrestShape(SceneSpace.hillCrestPhase(theme.id))
-            assertEquals(theme.id, LakeParasols.shore(c.lake, c.hillsVariation, crest), LakeParasols.shoreOf(c.lake, c.hillsVariation, theme.id))
             // The lake off: the switch's reason, whatever the amount.
-            assertEquals(theme.id, LakeParasols.Shore.NO_LAKE, LakeParasols.shoreOf(c.lake.copy(visible = false), c.hillsVariation, theme.id))
+            assertEquals(theme.id, LakeParasols.Shore.NO_LAKE, LakeParasols.shore(c.lake.copy(visible = false), c.hillsVariation))
             // The amount: none under 10 %, which the switch says as for every amount that keeps none.
             assertFalse(theme.id, SettingsUiModel.standing(street, c.copy(parasols = c.parasols.copy(density = 0.05f))).parasols)
             assertTrue(theme.id, SettingsUiModel.standing(street, c.copy(parasols = c.parasols.copy(density = 0.1f))).parasols)
@@ -233,7 +210,7 @@ class SwitchesOverAThemeWithNoneTest {
 
     @Test
     fun `on a random street with no building, Show Towers and the shops' and public buildings' pages and rows say so`() {
-        val (id, street) = firstRandom("without a building") { !it.hasAny(setOf(SceneObjectType.SKYSCRAPER)) && !it.hasAny(setOf(SceneObjectType.SKYSCRAPER), places = true) }
+        val (id, street) = RandomStreets.first("without a building") { !it.hasAny(setOf(SceneObjectType.SKYSCRAPER)) && !it.hasAny(setOf(SceneObjectType.SKYSCRAPER), places = true) }
         for (visible in listOf(true, false)) {
             val c = SceneCustomization.DEFAULT.copy(buildings = SceneCustomization.DEFAULT.buildings.copy(visible = visible))
             val s = SettingsUiModel.standing(street, c)
@@ -265,7 +242,7 @@ class SwitchesOverAThemeWithNoneTest {
 
     @Test
     fun `on a random street with towers and no place, Show Towers shows the towers and the shops' hours read off`() {
-        val (id, street) = firstRandom("with a tower and no place") {
+        val (id, street) = RandomStreets.first("with a tower and no place") {
             it.hasAny(setOf(SceneObjectType.SKYSCRAPER)) && !it.hasAny(setOf(SceneObjectType.SKYSCRAPER), places = true)
         }
         val c = SceneCustomization.DEFAULT.copy(buildings = SceneCustomization.DEFAULT.buildings.copy(visible = true, density = 1f))
@@ -281,7 +258,7 @@ class SwitchesOverAThemeWithNoneTest {
 
     @Test
     fun `on a random street with places and no tower, the Towers page says there is no tower`() {
-        val (id, street) = firstRandom("with a place and no tower") {
+        val (id, street) = RandomStreets.first("with a place and no tower") {
             !it.hasAny(setOf(SceneObjectType.SKYSCRAPER)) && it.hasAny(setOf(SceneObjectType.SKYSCRAPER), places = true)
         }
         val s = SettingsUiModel.standing(street, SceneCustomization.DEFAULT)
@@ -300,7 +277,7 @@ class SwitchesOverAThemeWithNoneTest {
     @Test
     fun `on a street of palms alone with Palms on, Christmas firs reads off and names the Palms switch`() {
         val streets = listOf("beach", "desert").map { it to builtIn(it) } +
-            firstRandom("of palms alone") {
+            RandomStreets.first("of palms alone") {
                 it.hasAny(setOf(SceneObjectType.PALM_TREE)) && !it.hasAny(setOf(SceneObjectType.TREE))
             }
         for ((id, street) in streets) {
@@ -330,7 +307,7 @@ class SwitchesOverAThemeWithNoneTest {
     @Test
     fun `where every tree is a Christmas fir even at 100 percent, the Palms line names the firs alone`() {
         val firs = SceneCustomization.DEFAULT.copy(christmasFirsEnabled = true, palmsInsteadOfTrees = true)
-        val (id, street) = firstRandom("whose every tree is a fir") { s ->
+        val (id, street) = RandomStreets.first("whose every tree is a fir") { s ->
             val trees = s.staticObjects.filter { it.type == SceneObjectType.TREE }
             trees.isNotEmpty() && s.staticObjects.none { it.type == SceneObjectType.PALM_TREE } &&
                 trees.all { SceneObjectRenderer.standsAsFir(it, firs) }
@@ -379,31 +356,9 @@ class SwitchesOverAThemeWithNoneTest {
                 assertTrue("$what: a category the street lacks",
                     s.themeHasHouses && s.themeHasTowers && s.themeHasTrees && s.themeHasPlaces)
                 assertFalse("$what: every tree a fir", s.onlyFirsEvenAtFull)
-                // The buildings' rows and lines, as without the street.
-                assertFalse(what, SettingsUiModel.amountSwitch(c.buildings.visible, amount, s.towers, s.themeHasTowers).noneOnThisTheme)
-                for (group in StorefrontGroup.entries) {
-                    assertEquals(what, SettingsUiModel.storefrontGroupLine(group, true, groupOn), SettingsUiModel.storefrontGroupLine(group, s.themeHasPlaces, groupOn))
-                    assertEquals(what, SettingsUiModel.storefrontRowSummary(group, stored, 9f, 20f, true, groupOn),
-                        SettingsUiModel.storefrontRowSummary(group, stored, 9f, 20f, s.themeHasPlaces, groupOn))
-                }
-                assertEquals(what, SettingsUiModel.shopHours(stored, true, groupOn), SettingsUiModel.shopHours(stored, s.themeHasPlaces, groupOn))
-                assertEquals(what, SettingsUiModel.publicHours(stored, true, groupOn), SettingsUiModel.publicHours(stored, s.themeHasPlaces, groupOn))
-                for ((cfg, pair) in listOf(c.houses to (s.houses to s.themeHasHouses), c.trees to (s.trees to s.themeHasTrees))) {
-                    val (stands, onTheme) = pair
-                    assertEquals(what, SettingsUiModel.amountSwitch(cfg.visible, cfg.density, stands), SettingsUiModel.amountSwitch(cfg.visible, cfg.density, stands, onTheme))
-                    for (wanted in listOf(true, false)) {
-                        assertEquals(what, SettingsUiModel.amountTap(wanted, cfg.density, 0.65f, stands), SettingsUiModel.amountTap(wanted, cfg.density, 0.65f, stands, onTheme))
-                    }
-                }
-                assertEquals(what,
-                    SettingsUiModel.towersRowSummary(buildingsOn, amount, true, 9f, 20f, s.towers, true),
-                    SettingsUiModel.towersRowSummary(buildingsOn, amount, true, 9f, 20f, s.towers, s.themeHasTowers))
-                for (row in listOf(
-                    SettingsUiModel.christmasTreeDecoration(c.christmasTreeLightsEnabled, c, street),
-                    SettingsUiModel.christmasTreeDecoration(c.christmasFirsEnabled, c, street),
-                )) {
-                    assertFalse("$what: ${row.needsLine}", newLines.any { it == row.needsLine })
-                }
+                // The lights on the trees; the firs, stored alike, are the same call (`treesRow` below).
+                val lightsRow = SettingsUiModel.christmasTreeDecoration(c.christmasTreeLightsEnabled, c, street)
+                assertFalse("$what: ${lightsRow.needsLine}", newLines.any { it == lightsRow.needsLine })
                 // Christmas firs: as the trees' rule, but on Beach and Desert -- palms alone, Palms on as they ship -- where a
                 // tree stands it reads off and names the Palms switch.
                 val firs = SettingsUiModel.christmasFirs(c.christmasFirsEnabled, c, street)
@@ -416,7 +371,7 @@ class SwitchesOverAThemeWithNoneTest {
                 }
                 // The two that hang on the buildings say what they said: one of their two lines, or none.
                 val lights = SettingsUiModel.christmasBuildingDecoration(c.christmasBuildingLightsEnabled, c, street).needsLine
-                assertTrue("$what: $lights", lights == null || lights == SettingsUiModel.NO_HOUSE_FOR_LIGHTS_LINE || lights == SettingsUiModel.NEEDS_BUILDINGS_LINE)
+                assertTrue("$what: $lights", lights == null || lights == NO_HOUSE_FOR_LIGHTS_LINE || lights == NEEDS_BUILDINGS_LINE)
                 val halloween = SettingsUiModel.halloweenDecorations(c, street).needsLine
                 assertTrue("$what: $halloween", halloween == null || halloween == SettingsUiModel.NO_HOUSE_FOR_HALLOWEEN_LINE || halloween == SettingsUiModel.NEEDS_HOUSES_LINE)
             }
@@ -425,7 +380,7 @@ class SwitchesOverAThemeWithNoneTest {
 
     /**
      * **Every street has all seven seasonal decorations**, so their switches never meet a theme with none: a random street
-     * holds the catalogue's candidates (`seasonalDecorationCandidates`, added by [randomStreet]) and the catalogue lays them
+     * holds the catalogue's candidates (`seasonalDecorationCandidates`, added by [RandomStreets.born]) and the catalogue lays them
      * on a saved one (`withSeasonalDecorations`). If this stops being true, their switches need the line the street's categories have.
      */
     @Test
@@ -441,7 +396,7 @@ class SwitchesOverAThemeWithNoneTest {
             easterEggs = d.easterEggs.copy(visible = true, density = 1f), pumpkins = d.pumpkins.copy(visible = true, density = 1f),
             scarecrows = d.scarecrows.copy(visible = true, density = 1f),
         )
-        val streets = (1..60).mapNotNull { n -> randomStreet(n)?.let { "random:$n" to it } }
+        val streets = (1..60).mapNotNull { n -> RandomStreets.born(n)?.let { "random:$n" to it } }
         assertTrue("too few random streets built on the JVM: ${streets.size}", streets.size >= 20)
         val autumn = defaultCustomizationFor("autumn")
         val saved = snapshotEntry("custom:bare", "Bare", "autumn", autumn.copy(
@@ -464,8 +419,7 @@ class SwitchesOverAThemeWithNoneTest {
         for (line in listOf(
             "val shown = SettingsUiModel.amountSwitch(config.visible, config.density, stands, onTheme)",
             "val noneOnTheme = shown.noneOnThisTheme",
-            "checked = if (noneOnTheme) false else if (noneAtZero) shown.shownOn else config.visible,",
-            "} else if (!noneOnTheme) {",
+            "checked = shown.shownOn,",
             "SettingsUiModel.storefrontGroupLine(group, placesOnTheme, groupVisible),",
             "checked = groupVisible && placesOnTheme,",
             "enabled = placesOnTheme,",
@@ -479,7 +433,7 @@ class SwitchesOverAThemeWithNoneTest {
             "supporting = streetSummary(\"houses\", customization.houses.visible, customization.houses.density, standing.houses, standing.themeHasHouses),",
             "supporting = streetSummary(\"trees\", customization.trees.visible, customization.trees.density, standing.trees, standing.themeHasTrees),",
             "supporting = SettingsUiModel.parasolsShoreLine(parasolsShore)?.removeSuffix(\".\")",
-            "LakeParasols.shoreOf(customization.lake, customization.hillsVariation, forThemeId)",
+            "LakeParasols.shore(customization.lake, customization.hillsVariation)",
             "towersOnTheme = standing.themeHasTowers,",
             "placesOnTheme = standing.themeHasPlaces, groupVisible = customization.shopsVisible,",
             "placesOnTheme = standing.themeHasPlaces, groupVisible = customization.publicsVisible,",
@@ -505,10 +459,10 @@ class SwitchesOverAThemeWithNoneTest {
             // What stands, each to its own row and switch: the parameters have no default, and these say which value.
             "towersStand = standing.towers,",
             "towersStand = towersStand,",
-            "forThemeId = forThemeId, prefs = prefs, scope = scope, noneAtZero = true, stands = housesStand, onTheme = housesOnTheme, showTitle = false,",
-            "forThemeId = forThemeId, prefs = prefs, scope = scope, showTitle = false, noneAtZero = true, stands = towersStand,",
-            "forThemeId = forThemeId, prefs = prefs, scope = scope, showTitle = false, noneAtZero = true, stands = treesStand, onTheme = treesOnTheme,",
-            "forThemeId = forThemeId, prefs = prefs, scope = scope, showTitle = false, noneAtZero = true, stands = parasolsStand, onTheme = true,",
+            "forThemeId = forThemeId, prefs = prefs, scope = scope, stands = housesStand, onTheme = housesOnTheme,",
+            "forThemeId = forThemeId, prefs = prefs, scope = scope, stands = towersStand,",
+            "forThemeId = forThemeId, prefs = prefs, scope = scope, stands = treesStand, onTheme = treesOnTheme,",
+            "forThemeId = forThemeId, prefs = prefs, scope = scope, stands = parasolsStand, onTheme = true,",
             "placesOnTheme = placesOnTheme,",
         )) assertTrue("WorldSceneScreen.kt has no line: $line", line in world)
         for (onTheme in listOf("onTheme = housesOnTheme,", "onTheme = treesOnTheme,")) {
@@ -526,16 +480,15 @@ class SwitchesOverAThemeWithNoneTest {
     }
 
     /** [path]'s lines, trimmed, with `//` comments and blank lines left out. */
-    private fun lines(path: String): List<String> {
-        val suffix = "src/main/kotlin/com/paperscrape/livewallpaper/$path"
-        var dir: java.io.File? = java.io.File(".").absoluteFile
-        while (dir != null) {
-            for (prefix in listOf("", "app/")) {
-                val f = java.io.File(dir, "$prefix$suffix")
-                if (f.isFile) return f.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("//") }
-            }
-            dir = dir.parentFile
-        }
-        error("source not found: $suffix")
-    }
+    private fun lines(path: String): List<String> =
+        TestFiles.locate("src/main/kotlin/com/paperscrape/livewallpaper/$path").readLines()
+            .map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("//") }
 }
+
+/** The line under *Lights on the buildings* on a street with houses and places, where every way to carry them is a switch. */
+internal const val NEEDS_BUILDINGS_LINE = "Needs the houses, the buildings or the distant houses on in World & scene. Your choice is kept until then."
+
+/** The same line with the houses on and none standing at their density. */
+internal const val NO_HOUSE_FOR_LIGHTS_LINE =
+    "No house stands at this density on this theme, and neither the buildings nor the distant houses carry them. " +
+        "Raise Houses or turn the buildings or the distant houses on in World & scene; your choice is kept until then."

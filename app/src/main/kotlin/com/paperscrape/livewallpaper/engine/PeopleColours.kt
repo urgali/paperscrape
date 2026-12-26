@@ -1,23 +1,19 @@
 package com.paperscrape.livewallpaper.engine
 
 /**
- * What colour each of a person's four regions is wearing, and **when that is allowed to change**
- * (v4.30).
+ * What colour each of a person's four regions is wearing, and **when that is allowed to change**.
  *
- * ### What this replaces
+ * ### Why the colours are dealt again
  *
- * The people used to be shipped one PNG per skin tone and picked with
- * `CandidateNoise.value(themeId.hashCode(), address, channel)`. That seed is a **constant per
- * theme**, so the street was dealt once and never re-dealt: on `city` the three men were all light
- * and the three children all dark, for as long as the theme was on. Six of the forty-eight
- * family-and-theme pairs collapsed onto a single tone -- which is exactly what chance predicts for
- * three figures over three tones, and the point is that it was one hand of cards held forever
- * rather than that the deal was unfair.
+ * A colour picked with `CandidateNoise.value(seed, address, channel)` from the street's seed alone
+ * is constant for as long as the scene is on: the street is dealt once and never re-dealt, and
+ * three figures over three tones fall on one tone as often as chance says -- one hand of cards held
+ * forever, rather than an unfair deal.
  *
- * Now the colour is a function of *(theme, person, crossing)* and a walker is dealt a fresh one
+ * So the colour is a function of *(seed, person, crossing)* and a walker is dealt a fresh one
  * as its crossings are counted off the scene's clock -- at most once a minute with the real time,
  * whose hour moves by the minute ([crossingOf]). Age, sex, group, lane, direction and speed are **not** re-dealt:
- * `PedestrianPopulation.build` stays a pure function of theme and density, and the crossing number
+ * `PedestrianPopulation.build` stays a pure function of its seed and density, and the crossing number
  * enters nothing but the colours.
  *
  * ### Deterministic, and why it is not real randomness
@@ -38,12 +34,11 @@ internal object PeopleColours {
 
     // Channels, on [CandidateNoise]'s own numbering. One per region so that adding a region cannot
     // disturb the ones already in use. 41 and 42 are also `WindowOccupants.CH_PRESENT` and
-    // `CH_AGE`, which is harmless on the street (a walker's address is not a pane's) but was not at
-    // a window, where the occupant's head and outfit are dealt at its `WindowOccupants.address`
-    // with the theme's own seed: until v5.8C the outfit there was the same draw as the age (adults
-    // only ever wore outfits 0-2, children 2-4) and the head colour the same draw that ranks which
-    // pane is occupied (v5.8B comment audit). A window deals on [CH_WINDOW_HEAD] and
-    // [CH_WINDOW_OUTFIT], which nothing else reads.
+    // `CH_AGE`, which is harmless on the street (a walker's address is not a pane's) but not at a
+    // window, where the occupant's head and outfit are dealt at its `WindowOccupants.address` with
+    // the street's seed: there the outfit would be the same draw as the age (adults only ever in
+    // outfits 0-2, children 2-4) and the head colour the same draw that ranks which pane is
+    // occupied. A window deals on [CH_WINDOW_HEAD] and [CH_WINDOW_OUTFIT], which nothing else reads.
     const val CH_SKIN = 40
     const val CH_HEAD = 41
     const val CH_OUTFIT = 42
@@ -51,10 +46,8 @@ internal object PeopleColours {
     const val CH_WINDOW_OUTFIT = 47
 
     /**
-     * The three skin tones, in the order they have always been indexed.
-     *
-     * They are the shipped ones: `generate_skin_variants.py`'s `TONES`, which the recoloured PNGs
-     * carried until v4.30 stopped shipping them.
+     * The three skin tones, in the order a tone index ([Pedestrian.skinIndex]) reads them: the
+     * woman's, the man's and the boy's own skin colours.
      */
     val SKIN = intArrayOf(
         0xFFF0C9A6.toInt(),
@@ -127,7 +120,7 @@ internal object PeopleColours {
     }
 
     /**
-     * The theme's seed moved on by [crossing].
+     * The street's [seed] moved on by [crossing].
      *
      * Exposed because the umbrella's colour is dealt from the same crossing through
      * [PedestrianCarry]'s own channel, and two ways of folding the crossing in would be two things
@@ -150,9 +143,9 @@ internal object PeopleColours {
      * The tone a walker wears the first time the renderer sees it: its
      * [Pedestrian.arrivalSkinIndex], unrotated.
      *
-     * A function of the theme and the walker alone, so raising the People density never recolours
-     * somebody already on the street (`PeopleOcclusionTest`), which a first deal through
-     * [keepingSpread] did -- it reads who else is present (v5.8C, found on the device). And it
+     * A function of the street's seed and the walker alone, so raising the People density never
+     * recolours somebody already on the street (`PeopleOcclusionTest`), which a first deal through
+     * [keepingSpread] would do -- it reads who else is present. And it
      * starts every stratum spread at every density, which the dealt base does not; every later
      * deal passes through [keepingSpread], which keeps it (`PeopleColoursTest`).
      */
@@ -171,11 +164,11 @@ internal object PeopleColours {
      *
      * `PedestrianPopulation` deals the base tones as a stratified rank over the m-th members of the
      * groups, the stratum -- on a full street the four group leaders carry all three tones -- so
-     * that a street of four is dealt a spread instead of four independent rolls. v4.30 made the
-     * colour move with each walker's crossing, and each walker crosses on its own clock, so a
-     * per-walker rotation threw the spread away: measured by the v5.8B comment audit, the four
-     * leaders missed a tone in 57 % of samples, exactly the rate of independent rolls, and a group
-     * or a street could come out in one tone -- the clumping the ranks were introduced to remove.
+     * that a street of four is dealt a spread instead of four independent rolls. The colour moves
+     * with each walker's crossing, and each walker crosses on its own clock, so a per-walker
+     * rotation alone throws the spread away: the four leaders would miss a tone five times in nine,
+     * the rate of independent rolls, and a group or a street could come out in one tone -- the
+     * clumping the ranks are there to remove.
      *
      * This keeps both promises. A walker still takes a fresh colour on its crossings, still only
      * off screen, and still its own rotated tone whenever that keeps the stratum spread; only when
@@ -286,8 +279,8 @@ internal object PeopleColours {
     fun clockSeconds(hour24: Float): Double = hour24.toDouble() * 3600.0
 
     /**
-     * Folded into the seed rather than added to it, so that crossing `n` of one theme is not
-     * crossing `n + 1` of the theme whose hash is one higher.
+     * What a crossing is multiplied by before it is added to the seed, so that crossing `n + 1` of
+     * one seed is not crossing `n` of the seed one higher.
      */
     private const val CROSSING_SALT = 0x27D4EB2F
 }

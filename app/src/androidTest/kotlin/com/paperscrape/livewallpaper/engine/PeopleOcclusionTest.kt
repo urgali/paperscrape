@@ -83,9 +83,8 @@ class PeopleOcclusionTest {
     /**
      * A nearer figure paints over a farther one it overlaps.
      *
-     * `new_year` between 40% and 80% is the case that makes this measurable: the three figures
-     * already on the street stand at depths 0.7850, 0.7889 and 0.7989, and every one of the three
-     * that arrive stands at 0.8014 or lower down the frame -- **strictly nearer than all of them**.
+     * `new_year` between 40% and 80% is the case that makes this measurable: every figure
+     * that arrives stands lower down the frame than all those already there -- **strictly nearer**.
      * Whatever they cover, they were entitled to cover.
      */
     @Test

@@ -17,33 +17,16 @@ import org.junit.Test
  * in -- the returning cars drive in from the edges.
  *
  * The scene is the traffic golden's own -- `sunset` at midday, warmed the [SharedGoldenScenes.TRAFFIC_WARM_UP_FRAMES]
- * that put four vehicles on the road -- with its trees, houses, parasols and buildings off ([carsOnly]): the near row
- * below the road (decisions 96 and 105) reaches over the road's lower edge and the near lane, and [VehiclePresence] reads
- * it as vehicles standing still. The cars are counted as the runs clear of what the same copy shows over its road band
- * with its cars off ([standing]).
+ * that put four vehicles on the road -- with its trees, houses, parasols and buildings off ([VehiclePresence.carsOnly]):
+ * the near row below the road (decisions 96 and 105) reaches over the road's lower edge and the near lane, and
+ * [VehiclePresence] reads it as vehicles standing still. The cars are counted as the runs clear of what the same copy shows
+ * over its road band with its cars off ([standing]).
+ *
+ * A frame whose pixels are read is drawn on the bitmap, every other on [SceneGolden.BlankTarget], which draws nothing and
+ * leaves the renderer as the bitmap would: the scene is at [GoldenScene.day], whose sky is opaque over the whole frame, so a
+ * read frame's pixels are its own.
  */
 class CarCountOffScreenApplyTest {
-
-    private companion object {
-        /** [c] with nothing standing on the street or below the road: only the road and its cars. */
-        fun carsOnly(c: SceneCustomization) = c.copy(
-            trees = c.trees.copy(visible = false),
-            houses = c.houses.copy(visible = false),
-            buildings = c.buildings.copy(visible = false),
-            parasols = c.parasols.copy(visible = false),
-            shopsVisible = false,
-            publicsVisible = false,
-        )
-
-        fun carsOnly(scene: GoldenScene) = GoldenScene(
-            name = "${scene.name}-cars-only", dayPhase = scene.dayPhase, sceneSeconds = scene.sceneSeconds,
-            warmUpFrames = scene.warmUpFrames, warmUpDeltaSeconds = scene.warmUpDeltaSeconds,
-            themeId = scene.themeId, weather = scene.weather,
-            customise = { carsOnly(scene.customise(it)) },
-        )
-    }
-
-    private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
 
     private class LiveScene {
         val bitmap: Bitmap = Bitmap.createBitmap(SceneGolden.WIDTH, SceneGolden.HEIGHT, Bitmap.Config.ARGB_8888)
@@ -53,18 +36,37 @@ class CarCountOffScreenApplyTest {
             SceneGolden.HEIGHT,
             InstrumentationRegistry.getInstrumentation().targetContext,
         )
-        private val scene = carsOnly(SharedGoldenScenes.trafficDay())
+        private val scene = VehiclePresence.carsOnly(SharedGoldenScenes.trafficDay())
         private var clock = SceneTime(scene.sceneSeconds)
 
         init {
             scene.configure(renderer)
             target.bind(Canvas(bitmap))
-            repeat(scene.warmUpFrames) { frame(1f / 30f) }
+            repeat(scene.warmUpFrames - 1) { frame(1f / 30f, SceneGolden.BlankTarget) }
+            frame(1f / 30f)
         }
 
-        fun frame(deltaSeconds: Float) {
+        /** One frame [deltaSeconds] on: on the bitmap, or on [on]. */
+        fun frame(deltaSeconds: Float, on: SceneCanvas = target) {
             clock += deltaSeconds
-            renderer.draw(target, scene.dayPhase, clock, deltaSeconds)
+            renderer.draw(on, scene.dayPhase, clock, deltaSeconds)
+        }
+
+        /** [count] frames of a 30th of a second, none of them read: the last on the bitmap when [lastOnBitmap]. */
+        fun advance(count: Int, lastOnBitmap: Boolean = false) {
+            repeat(count) { frame(1f / 30f, if (lastOnBitmap && it == count - 1) target else SceneGolden.BlankTarget) }
+        }
+
+        /** [count] frames of a 30th of a second, every tenth on the bitmap and handed to [read]. */
+        fun advanceReadingEveryTenth(count: Int, read: (Bitmap) -> Unit) {
+            repeat(count) {
+                if (it % 10 == 0) {
+                    frame(1f / 30f)
+                    read(bitmap)
+                } else {
+                    frame(1f / 30f, SceneGolden.BlankTarget)
+                }
+            }
         }
 
         fun snapshot(): Bitmap = bitmap.copy(Bitmap.Config.ARGB_8888, false)
@@ -94,7 +96,7 @@ class CarCountOffScreenApplyTest {
             GoldenScene(
                 name = "traffic-day-no-cars",
                 dayPhase = GoldenScene.day(),
-                customise = { carsOnly(it).copy(cars = it.cars.copy(density = 0f), carsNightDensity = 0f, keepRoad = true) },
+                customise = { VehiclePresence.carsOnly(it).copy(cars = it.cars.copy(density = 0f), carsNightDensity = 0f, keepRoad = true) },
             ),
         )
         VehiclePresence.measure(bitmap).runs.also { bitmap.recycle() }
@@ -128,15 +130,12 @@ class CarCountOffScreenApplyTest {
     fun theTrafficDrainsToNoCarAsPassesComplete() {
         val scene = LiveScene()
         scene.setCarDensity(0f)
-        repeat(drainFrames) { scene.frame(1f / 30f) }
+        scene.advance(drainFrames)
 
-        // Across one further full loop no frame shows a car: at 0 % none drives (decision 104); the road stays, the night's
-        // density above 0 (`SceneObjectRenderer.drawsRoad`).
+        // Across one further full loop no frame read shows a car: at 0 % none drives (decision 104); the road stays, the
+        // night's density above 0 (`SceneObjectRenderer.drawsRoad`).
         var maxRuns = 0
-        repeat(drainFrames) {
-            scene.frame(1f / 30f)
-            if (it % 10 == 0) maxRuns = maxOf(maxRuns, vehicles(scene.bitmap).size)
-        }
+        scene.advanceReadingEveryTenth(drainFrames) { maxRuns = maxOf(maxRuns, vehicles(it).size) }
         assertEquals("a car on screen after draining to 0 %", 0, maxRuns)
     }
 
@@ -144,7 +143,7 @@ class CarCountOffScreenApplyTest {
     fun raisingTheCountPopsNoCarIntoTheRoad() {
         val scene = LiveScene()
         scene.setCarDensity(0f)
-        repeat(drainFrames) { scene.frame(1f / 30f) }
+        scene.advance(drainFrames, lastOnBitmap = true)
 
         val before = scene.snapshot()
         scene.setCarDensity(1f)
@@ -158,12 +157,9 @@ class CarCountOffScreenApplyTest {
         after.recycle()
 
         // And the traffic comes back: the golden scene shows four vehicles at full density.
-        repeat(drainFrames) { scene.frame(1f / 30f) }
+        scene.advance(drainFrames)
         var maxRuns = 0
-        repeat(drainFrames) {
-            scene.frame(1f / 30f)
-            if (it % 10 == 0) maxRuns = maxOf(maxRuns, vehicles(scene.bitmap).size)
-        }
+        scene.advanceReadingEveryTenth(drainFrames) { maxRuns = maxOf(maxRuns, vehicles(it).size) }
         assertTrue("the traffic did not return after raising the count (max $maxRuns vehicles)", maxRuns >= 3)
     }
 }

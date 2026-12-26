@@ -3,7 +3,7 @@ package com.paperscrape.livewallpaper.engine
 import android.opengl.GLES20
 
 /**
- * The single shader program the GPU backend uses.
+ * The shader program the GPU backend draws with, in two variants: plain, and with the paper grain.
  *
  * One program covers both textured sprites and flat geometry, because a flat fill is a textured
  * quad sampling a 1x1 opaque white texture. That collapses what would otherwise be two programs and
@@ -42,8 +42,7 @@ import android.opengl.GLES20
  */
 internal class GlSpriteProgram(private val withPaper: Boolean = false) {
 
-    var programHandle = 0
-        private set
+    private var programHandle = 0
 
     private var mvpHandle = 0
     private var positionHandle = 0
@@ -191,7 +190,11 @@ internal class GlSpriteProgram(private val withPaper: Boolean = false) {
         private const val FRAGMENT_SOURCE = """
             precision mediump float;
             uniform sampler2D u_Texture;
+            #ifdef GL_FRAGMENT_PRECISION_HIGH
+            varying highp vec2 v_TexCoord; // GlTextureAtlas.TALL_HEIGHT says why
+            #else
             varying vec2 v_TexCoord;
+            #endif
             varying vec4 v_Color;
             void main() {
                 vec4 tex = texture2D(u_Texture, v_TexCoord);
@@ -241,7 +244,11 @@ internal class GlSpriteProgram(private val withPaper: Boolean = false) {
             uniform sampler2D u_PaperTex;
             uniform vec4 u_PaperMap;
             uniform float u_PaperStrength;
+            #ifdef GL_FRAGMENT_PRECISION_HIGH
+            varying highp vec2 v_TexCoord; // GlTextureAtlas.TALL_HEIGHT says why
+            #else
             varying vec2 v_TexCoord;
+            #endif
             varying vec4 v_Color;
             varying highp vec2 v_PaperTile;
             void main() {

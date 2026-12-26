@@ -3,36 +3,36 @@ package com.paperscrape.livewallpaper.engine
 /**
  * Seeded selection that stays balanced on the handful of seeds a shipped app actually draws.
  *
- * ### The defect this exists to remove
+ * ### The defect this exists to avoid
  *
- * v4.1 chose every attribute of a person by comparing one hashed value against a constant:
- * `noise(seed, addr, CH_SEX) < 0.5` and so on. That is a fair coin, and over millions of seeds it
- * produces a perfect distribution -- which is what v4.1's tests measured, and why they passed.
+ * Choosing every attribute of a person by comparing one hashed value against a constant --
+ * `noise(seed, addr, CH_SEX) < 0.5` and so on -- is a fair coin, and over millions of seeds it
+ * produces a perfect distribution, which is all a test over millions of seeds measures.
  *
  * But a wallpaper never draws millions of seeds. It draws **one**. The seed is the theme id's
- * hash, it never changes, and the street it produces is at most nine people (twelve under v4.1's
- * independent group sizes). A fair coin flipped a handful of times clumps, and because the seed is
- * frozen the clump is frozen with it: the `beach` theme's six pedestrians came out five girls and
- * a boy, every one of them on the darkest skin tone, with no adult of either sex -- on every
- * device, in every session, for ever. The value was reachable; it simply never came up, and never
- * would.
+ * hash, it never changes, and the street it produces is at most nine people. A fair coin flipped
+ * a handful of times clumps, and because the seed is frozen the clump is frozen with it: a
+ * theme's six pedestrians can come out five girls and a boy, every one of them on the darkest
+ * skin tone, with no adult of either sex -- on every device, in every session, for ever.
+ * Every value is reachable; for that theme some simply never come up,
+ * and never will.
  *
- * Independent draws also cannot express "at least one of each". Ten of the twelve built-in themes
- * were missing at least one of {adult male, adult female, boy, girl, a skin tone, a direction},
- * and `tundra` had all ten of its people walking the same way.
+ * Independent draws also cannot express "at least one of each": with them a built-in theme can
+ * miss one of {adult male, adult female, boy, girl, a skin tone, a direction}
+ * altogether, or have all its people walking the same way.
  *
  * ### What replaces it
  *
  * Stratified selection. The multiset of values handed out across a small pool is fixed, and the
  * seed decides **which slot gets which** -- a seeded permutation rather than a seeded coin per
- * slot. Every value still comes from the seed and nothing else, but a pool of four can no longer
- * come out four-of-a-kind.
+ * slot. Every value still comes from the seed and nothing else, but a pool of four cannot come
+ * out four-of-a-kind.
  *
  * This is not a new idea in this codebase, and deliberately so: [CandidateThreshold] already
  * argues exactly this case for density -- *"A hashed threshold would be independent per candidate,
  * which for a small pool clumps badly: with four candidates at 50% you would often get one or
- * three rather than two."* Density got the low-discrepancy treatment in v3; the attributes did
- * not, and this is that same correction applied to the axis that was missed.
+ * three rather than two."* This object gives the attributes the same low-discrepancy treatment
+ * that [CandidateThreshold] gives density.
  *
  * ### What it is not
  *
@@ -58,8 +58,8 @@ internal object SeededBalance {
      * existing addressing is expressed rather than replaced: pedestrians pass the group index with
      * stride 1, a group's *m*-th members pass stride [PedestrianPopulation.MAX_GROUP_SIZE] and
      * offset *m*, and a building's windows pass the stride and offset its own window address
-     * already uses. The addresses are therefore unchanged from v4.1; only the decision made with
-     * them is.
+     * already uses. The addresses are therefore the callers' own; only the decision made with them
+     * is this object's.
      *
      * Ties break on the slot index, so the result is a total order derivable from the seed alone.
      */

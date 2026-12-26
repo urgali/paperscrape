@@ -22,9 +22,9 @@ import android.graphics.Path
  * [Paint] is passed through rather than being decomposed into arguments. Reading `color`, `alpha`,
  * `style`, `strokeWidth` and `strokeCap` off a paint allocates nothing, and it keeps the renderers'
  * existing per-object paint bookkeeping untouched. Paint *shaders* are the one exception: they
- * cannot be read back, so the three gradient effects have their own explicit entry points
- * ([drawVerticalGradientRect], [drawVerticalGradientShape], [drawRadialGlow]) that carry the stops
- * as arguments.
+ * cannot be read back, so the gradient effects have their own explicit entry points
+ * ([drawVerticalGradientRect], [drawVerticalGradientShape], [drawRadialGlow], [drawFadingGlow]) that
+ * carry the stops as arguments.
  */
 interface SceneCanvas {
 
@@ -106,7 +106,7 @@ interface SceneCanvas {
 
     /**
      * The same falloff disc for a glow whose [centerAlpha] changes from frame to frame (the fireworks' light). On the GPU
-     * it is [drawRadialGlow]; a Canvas keeps one gradient per colour, position and radius at full alpha and fades it with
+     * it is [drawRadialGlow]; a Canvas keeps one gradient per colour and radius at full alpha and fades it with
      * the paint, so a fading glow builds no new shader each frame.
      */
     fun drawFadingGlow(cx: Float, cy: Float, radius: Float, color: Int, centerAlpha: Int) =
@@ -201,7 +201,7 @@ interface SceneCanvas {
      *
      * - **GL** draws one quad of the shared atlas sampling [resId], a white disc that fills its box, at the detail
      *   level the drawn size asks for ([SpriteDetailLevel]), tinted by the vertex colour as [drawSprite] tints: **6
-     *   vertices**, where [drawCircle]'s fan is 24 or more. A frame of Christmas at night holds some six hundred of
+     *   triangle corners**, where [drawCircle]'s fan is 24 or more. A frame of Christmas at night holds some six hundred of
      *   them; drawn as fans they would take it past the batch's end ([GlSceneTarget.MAX_VERTICES]) into a second draw;
      * - **Canvas** draws the circle itself, as [drawCircle] does: a Canvas has no batch to fill, and the circle is the
      *   disc the quad's texture is a picture of.
@@ -249,27 +249,20 @@ interface SpriteSource {
 /**
  * A closed polygon, built the way a `Path` is but retaining its vertices.
  *
- * The renderers build these shapes: the hill silhouette (a sine ridge over a flat base), a
- * mountain's two faces (a parabolic face over a base), the lake's glitter diamonds, the sleigh's
- * falling-gift bow triangles, a tower's Christmas star (its pentagon and its five
- * points) and the bands of a shut building's shutter (`SceneObjectRenderer.drawStar`, `drawDoorBand`).
- *
  * **The GPU backend has two fills, and only one of them needs the star-shaped property.**
  * [SceneCanvas.drawShape] fills a fan from vertex 0, which is correct precisely when the polygon is
  * star-shaped about that vertex; [SceneCanvas.drawVerticalGradientShape] tessellates columns down to
- * the base line and needs nothing of the sort. The hill is not star-shaped: its ridge is two full
- * sine cycles, so a fan from its base-left corner runs above the crest where the wave dips.
+ * the base line and needs nothing of the sort. The hill is not always star-shaped: on some stretches of the
+ * endless crest ([EndlessHills]) a fan from its base-left corner runs above the crest where the wave dips.
  *
- * The hill goes through the gradient path, which is column-tessellated for a different reason of
- * its own (see that method), and that is the only way the hill is drawn. A hill shape handed to
+ * So every shape handed to `drawShape` is star-shaped about its first vertex (a shut building's
+ * shutter bands are held so by `DoorShutterTest`), and the hill goes only through the gradient path,
+ * which is column-tessellated for a reason of its own (see that method). A hill shape handed to
  * `drawShape` -- a shadow under the ridge, say -- would reach the fan: on the GPU, where the ridge
- * dips, the fan spills thin dark slivers above the hill (up to 3.5 px on a 1080x2424 phone, on
- * Beach and Sunset; under a pixel on the BV6600). The shapes that reach the fan are a mountain
- * face, a triangle, the lake's glitter diamond, the tower star's pentagon and points and the
- * shutter's bands, each star-shaped about its first vertex (the bands held so by `DoorShutterTest`);
- * the preview's own multi-peaked ridge in `ThemePreview` is typed to `CanvasSceneTarget` and cannot
- * reach a GPU fan at all. `SceneShapeFanContractTest` pins it: the hill is not star-shaped on Beach
- * and Sunset, and no `drawShape` in the hill loop takes the hill's shape.
+ * dips, the fan spills thin dark slivers above the hill. The preview's own multi-peaked ridge in
+ * `ThemePreview` is typed to `CanvasSceneTarget` and cannot reach a GPU fan at all.
+ * `SceneShapeFanContractTest` pins it: such stretches exist, and no `drawShape` in the hill loop
+ * takes the hill's shape.
  *
  * Vertices accumulate into a growable `FloatArray` that is reused across [reset] calls, so a shape
  * rebuilt every frame (the mountains) allocates only until it has reached its high-water mark.

@@ -19,9 +19,10 @@ import kotlin.math.abs
  * raindrop is **1.15 times the height of the pedestrian beside it**. And an effect sized in
  * absolute pixels looks correct at 360x800 and is invisible at 1080x2424.
  *
- * So every property here is checked **at four viewport sizes**, and every one is bounded **above
- * and below**, against something in the scene rather than against a share of the frame: a
- * pedestrian for the falling particles, the painted skyline for the bolt.
+ * So every size here is checked **at four viewport sizes** and bounded **above and below**,
+ * against something in the scene rather than against a share of the frame: a pedestrian for the
+ * falling particles, the painted skyline for the bolt. How much falls is bounded on both sides at
+ * the same four sizes.
  *
  * ### What "Location off, Live Weather off" means at this layer
  *
@@ -71,15 +72,22 @@ class PrecipitationPixelTest {
 
     private fun maskOf(a: Bitmap, b: Bitmap, w: Int, h: Int): Array<BooleanArray> {
         val m = Array(h) { BooleanArray(w) }
-        for (y in 0 until h) for (x in 0 until w) {
-            val p = a.getPixel(x, y)
-            val q = b.getPixel(x, y)
-            val d = maxOf(
-                abs(((p shr 16) and 0xFF) - ((q shr 16) and 0xFF)),
-                abs(((p shr 8) and 0xFF) - ((q shr 8) and 0xFF)),
-                abs((p and 0xFF) - (q and 0xFF)),
-            )
-            m[y][x] = d > 6
+        // A row of each frame at a time, read whole into two arrays used for every row: one call a row, not two a pixel.
+        val row = IntArray(w)
+        val otherRow = IntArray(w)
+        for (y in 0 until h) {
+            a.getPixels(row, 0, w, 0, y, w, 1)
+            b.getPixels(otherRow, 0, w, 0, y, w, 1)
+            for (x in 0 until w) {
+                val p = row[x]
+                val q = otherRow[x]
+                val d = maxOf(
+                    abs(((p shr 16) and 0xFF) - ((q shr 16) and 0xFF)),
+                    abs(((p shr 8) and 0xFF) - ((q shr 8) and 0xFF)),
+                    abs((p and 0xFF) - (q and 0xFF)),
+                )
+                m[y][x] = d > 6
+            }
         }
         return m
     }
@@ -184,18 +192,27 @@ class PrecipitationPixelTest {
     }
 
     /** The tallest pedestrian actually painted: the yardstick a falling particle answers to. */
-    private fun pedestrianPx(w: Int, h: Int): Int {
+    private fun pedestrianPx(w: Int, h: Int): Int = pedestrians.getOrPut(w to h) {
         val without = renderAt(w, h, scene(precipitation = false, people = false))
         val with = renderAt(w, h, scene(precipitation = false, people = true))
-        return tallest(maskOf(without, with, w, h), w, h)
+        tallest(maskOf(without, with, w, h), w, h)
     }
 
-    private fun effect(w: Int, h: Int, type: PrecipitationType, clouds: Boolean = true): Pair<Particles, Double> {
-        val dry = renderAt(w, h, scene(precipitation = false, clouds = clouds))
-        val wet = renderAt(w, h, scene(type = type, clouds = clouds))
-        val m = maskOf(dry, wet, w, h)
-        return particles(m, w, h) to coverage(m, w, h)
-    }
+    /**
+     * What [type] adds to the dry frame of one viewport: its particles, the share of the frame they cover, and their
+     * [Spread] over the grid, counted above the street's band ([SceneSpace.OBJECT_BAND_TOP_Y_FRACTION]).
+     */
+    private class Effect(val particles: Particles, val coverage: Double, val spread: Spread)
+
+    private data class EffectKey(val w: Int, val h: Int, val type: PrecipitationType, val clouds: Boolean)
+
+    private fun effect(w: Int, h: Int, type: PrecipitationType, clouds: Boolean = true): Effect =
+        effects.getOrPut(EffectKey(w, h, type, clouds)) {
+            val dry = renderAt(w, h, scene(precipitation = false, clouds = clouds))
+            val wet = renderAt(w, h, scene(type = type, clouds = clouds))
+            val m = maskOf(dry, wet, w, h)
+            Effect(particles(m, w, h), coverage(m, w, h), spreadOf(m, w, h, (h * SceneSpace.OBJECT_BAND_TOP_Y_FRACTION).toInt()))
+        }
 
     // -- rain ------------------------------------------------------------------------------------
 
@@ -211,7 +228,7 @@ class PrecipitationPixelTest {
     fun aRaindropIsSmallerThanAPedestrianAndBiggerThanNothing() {
         for ((w, h) in viewports) {
             val person = pedestrianPx(w, h)
-            val (p, _) = effect(w, h, PrecipitationType.RAIN)
+            val p = effect(w, h, PrecipitationType.RAIN).particles
             val ratio = p.medianHeight.toDouble() / person
             println("MEASURE ${w}x$h rain median ${p.medianHeight}px / pedestrian ${person}px = %.3f".format(ratio))
             assertTrue("no rain at all on ${w}x$h", p.count > 0)
@@ -230,7 +247,7 @@ class PrecipitationPixelTest {
     @Test
     fun rainCoversAConsistentShareOfEveryViewport() {
         for ((w, h) in viewports) {
-            val (_, cov) = effect(w, h, PrecipitationType.RAIN)
+            val cov = effect(w, h, PrecipitationType.RAIN).coverage
             println("MEASURE ${w}x$h rain coverage %.4f%%".format(cov * 100))
             assertTrue("rain covers only ${cov * 100}% of ${w}x$h", cov >= 0.0015)
             assertTrue("rain covers ${cov * 100}% of ${w}x$h -- far too much", cov <= 0.0060)
@@ -249,8 +266,7 @@ class PrecipitationPixelTest {
     @Test
     fun rainIsSpreadAcrossTheFrameRatherThanBunched() {
         for ((w, h) in viewports) {
-            val m = maskOf(renderAt(w, h, scene(precipitation = false)), renderAt(w, h, scene(type = PrecipitationType.RAIN)), w, h)
-            val spread = spreadOf(m, w, h, (h * SceneSpace.OBJECT_BAND_TOP_Y_FRACTION).toInt())
+            val spread = effect(w, h, PrecipitationType.RAIN).spread
             val grid = spread.grid
             println("MEASURE ${w}x$h rain occupancy %.0f%% biggest hole ${spread.biggestHole} dry rows ${spread.dryRows} rows $grid".format(spread.occupancy * 100))
             assertTrue("rain fills only ${spread.occupancy * 100}% of the grid above the street on ${w}x$h (rows $grid)", spread.occupancy >= 0.70)
@@ -261,12 +277,12 @@ class PrecipitationPixelTest {
 
     // -- snow ------------------------------------------------------------------------------------
 
-    /** A flake is judged on width, being round, and answers to a head rather than a whole figure. */
+    /** A flake is judged on width, being round, and is bounded at a head's share of the tallest pedestrian, not at the figure. */
     @Test
     fun aSnowflakeIsSmallerThanAHeadAndBiggerThanNothing() {
         for ((w, h) in viewports) {
             val person = pedestrianPx(w, h)
-            val (p, _) = effect(w, h, PrecipitationType.SNOW)
+            val p = effect(w, h, PrecipitationType.SNOW).particles
             val ratio = p.medianWidth.toDouble() / person
             println("MEASURE ${w}x$h snow median ${p.medianWidth}px / pedestrian ${person}px = %.3f".format(ratio))
             assertTrue("no snow at all on ${w}x$h", p.count > 0)
@@ -278,7 +294,7 @@ class PrecipitationPixelTest {
     @Test
     fun snowCoversAConsistentShareOfEveryViewport() {
         for ((w, h) in viewports) {
-            val (_, cov) = effect(w, h, PrecipitationType.SNOW)
+            val cov = effect(w, h, PrecipitationType.SNOW).coverage
             println("MEASURE ${w}x$h snow coverage %.4f%%".format(cov * 100))
             assertTrue("snow covers only ${cov * 100}% of ${w}x$h", cov >= 0.0015)
             assertTrue("snow covers ${cov * 100}% of ${w}x$h -- far too much", cov <= 0.0070)
@@ -320,13 +336,19 @@ class PrecipitationPixelTest {
 
     // -- the state contract ---------------------------------------------------------------------
 
-    /** **No rain without clouds** (decision 98): with the cloud layer off the frame is the dry one, to the pixel. */
+    /**
+     * **No rain without clouds** (decision 98): with the cloud layer off the frame is the dry one: no pixel differs from it by
+     * more than [maskOf]'s threshold.
+     */
     @Test
     fun noRainFallsWithTheCloudLayerSwitchedOff() {
-        val (p, cov) = effect(1080, 2424, PrecipitationType.RAIN, clouds = false)
-        assertTrue("rain with the clouds off: ${p.count} drops, ${cov * 100}% of the frame", p.count == 0 && cov == 0.0)
-        val (withClouds, coverWithClouds) = effect(1080, 2424, PrecipitationType.RAIN, clouds = true)
-        assertTrue("no rain with the clouds on either: the check above is about nothing", withClouds.count > 0 && coverWithClouds > 0.0)
+        val off = effect(1080, 2424, PrecipitationType.RAIN, clouds = false)
+        assertTrue(
+            "rain with the clouds off: ${off.particles.count} drops, ${off.coverage * 100}% of the frame",
+            off.particles.count == 0 && off.coverage == 0.0,
+        )
+        val on = effect(1080, 2424, PrecipitationType.RAIN, clouds = true)
+        assertTrue("no rain with the clouds on either: the check above is about nothing", on.particles.count > 0 && on.coverage > 0.0)
     }
 
     @Test
@@ -345,11 +367,18 @@ class PrecipitationPixelTest {
 
     @Test
     fun intensityStillGovernsHowMuchFalls() {
-        fun cov(i: Float): Double {
-            val dry = renderAt(1080, 2424, scene(precipitation = false))
-            val wet = renderAt(1080, 2424, scene(intensity = i))
-            return coverage(maskOf(dry, wet, 1080, 2424), 1080, 2424)
-        }
+        val dry = renderAt(1080, 2424, scene(precipitation = false))
+        fun cov(i: Float): Double = coverage(maskOf(dry, renderAt(1080, 2424, scene(intensity = i)), 1080, 2424), 1080, 2424)
         assertTrue("heavier rain is not heavier", cov(1f) > cov(0.15f) * 2)
+    }
+
+    private companion object {
+        /**
+         * Each viewport's measures, worked out by the first test that asks for them and read by the others in any order:
+         * every frame here comes from a fresh renderer of a fixed scene, its rain and snow seeded, so a second render is the
+         * same frame. Only the numbers are kept, never a bitmap or a mask.
+         */
+        val effects = HashMap<EffectKey, Effect>()
+        val pedestrians = HashMap<Pair<Int, Int>, Int>()
     }
 }

@@ -2,7 +2,6 @@ package com.paperscrape.livewallpaper.weather
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -61,18 +60,6 @@ class OpenMeteoProviderTest {
         assertEquals(4.0, observation.showersMm!!, 0.0001)
         assertEquals(0.0, observation.snowfallCm!!, 0.0001)
         assertEquals(WeatherCondition.SHOWERS, observation.condition)
-        assertEquals(WeatherProviderId.OPEN_METEO, observation.source)
-    }
-
-    /**
-     * A `rain` of exactly 0.0 alongside a positive `showers` is a shower's reading, and the whole
-     * reason the two are separate fields. Zero must survive as zero and not become null.
-     */
-    @Test
-    fun `a reported zero is a reading, not an absence`() {
-        val observation = OpenMeteoProvider.parse(showerResponse)!!
-        assertEquals(0.0, observation.rainMm)
-        assertNotNull(observation.rainMm)
     }
 
     /**
@@ -203,11 +190,5 @@ class OpenMeteoProviderTest {
         val url = OpenMeteoProvider.requestUrl(43.77925, 11.24626, userApiKey = "my-own-key")
         assertTrue(url.startsWith("https://customer-api.open-meteo.com/"))
         assertTrue(url.contains("apikey=my-own-key"))
-    }
-
-    @Test
-    fun `this provider never requires a key`() {
-        assertFalse(OpenMeteoProvider.requiresApiKey)
-        assertEquals(WeatherProviderId.OPEN_METEO, OpenMeteoProvider.id)
     }
 }

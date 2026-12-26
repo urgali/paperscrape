@@ -68,12 +68,12 @@ pixel-identical pair** -- the same pixels, however compressed (`validate` and `S
 
 | File | Responsibility |
 |---|---|
-| `PaperWallpaperService.kt` | `WallpaperService` + inner `PaperEngine`. Owns the render thread, the `Canvas` fallback loop, surface lifecycle, preference collection, location and weather refresh. Holds the Live Weather loop: a two-minute check tick that only fetches once an hour, unless an input in `LiveWeatherInputs` changed, the location moved to another place (a written place more than `LiveWeatherSchedule.WRITTEN_PLACE_KM`, 10 m; the phone's position farther than `LiveWeatherSchedule.SAME_PLACE_KM`, 3 km, read on every pass with no request by `DeviceLocationProvider.heldFix` and taken by `LiveWeatherSchedule.takesHeldPosition`), or the wallpaper came back on screen with the last success an hour old (`ShowingRefresh`, decision 99: at once, then 5, 10 and 20 seconds after a request that found no network); the tick comes sooner when a try for the phone's position or a quick retry falls due (`SolarDaySchedule.nextPassDelayMillis`, `LiveWeatherSchedule.passDelayMillis`). Every pass is caught whole: an exception is logged and the next pass runs. A change of those inputs or of the location source drops the forecast from the scene at once (`forgetPublishedWeatherStatus`, on the main thread, the renderer told through `applyLiveWeather` on the render thread), and a pass whose request was in flight keeps and draws nothing of it. Of two engines at once, the status the settings read is written by the one last on screen (`WeatherStatusWriter`, `LiveWeatherStatusWriter`). The engine asks the phone for its position through the process's `LocationRequestLock`, and its settings collector starts one search per choice of source (`SearchPerChoice`). **The settings page's ask** is the stored `refresh_asked_at` (`WallpaperSettings.refreshAskedAtMillis`), written with the position *Update location now* found (`WallpaperPrefs.setDevicePositionFoundNow`, one edit) and by *Update weather now* under a Custom place (`askRefreshNow`): the engine reads only that it **changed** -- takes the saved position at once (sunrise and sunset), forgets the last request's place and time and wakes the loop, so the weather is asked at the next pass on screen whatever the distance (decision 111); an engine's first settings ask nothing. The engine counts its showings (`showings`) where on screen changes. It also records, once, that the home screen has moved the wallpaper with a swipe (`SwipeReport`, `onOffsetsChanged`), which *Swipe scroll* waits for. |
+| `PaperWallpaperService.kt` | `WallpaperService` + inner `PaperEngine`. Owns the render thread, the `Canvas` fallback loop, surface lifecycle, preference collection, location and weather refresh. Holds the Live Weather loop: a two-minute check tick that only fetches once an hour, unless an input in `LiveWeatherInputs` changed, the location moved to another place (a written place more than `LiveWeatherSchedule.WRITTEN_PLACE_KM`, 10 m; the phone's position farther than `LiveWeatherSchedule.SAME_PLACE_KM`, 3 km, read on every pass with no request by `DeviceLocationProvider.heldFix` and taken by `LiveWeatherSchedule.takesHeldPosition`), or the wallpaper came back on screen with the last success an hour old (`ShowingRefresh`, decision 99: at once, then 5, 10 and 20 seconds after a request that found no network); before it searches for the phone's position a showing takes the answer the hidden hour's job kept (`takeWeather`, `WeatherRepository.kept`); the tick comes sooner when a try for the phone's position or a quick retry falls due (`SolarDaySchedule.nextPassDelayMillis`, `LiveWeatherSchedule.passDelayMillis`). Every pass is caught whole: an exception is logged and the next pass runs. A change of those inputs or of the location source drops the forecast from the scene at once (`forgetPublishedWeatherStatus`, on the main thread, the renderer told through `applyLiveWeather` on the render thread), and a pass whose request was in flight keeps and draws nothing of it. Of two engines at once, the status the settings read is written by the one last on screen (`WeatherStatusWriter`, `LiveWeatherStatusWriter`). The engine asks the phone for its position through the process's `LocationRequestLock`, and its settings collector starts one search per choice of source (`SearchPerChoice`; `DeviceSourceChoice`, the choice waiting for its search, is the process's, so a second engine makes none for it). **The settings page's ask** is the stored `refresh_asked_at` (`WallpaperSettings.refreshAskedAtMillis`), written with the position *Update location now* found (`WallpaperPrefs.setDevicePositionFoundNow`, one edit) and by *Update weather now* under a Custom place (`askRefreshNow`): the engine reads only that it **changed** -- takes the saved position at once (sunrise and sunset), forgets the last request's place and time and wakes the loop, so the weather is asked at the next pass on screen whatever the distance (decision 111); an engine's first settings ask nothing. The engine counts its showings (`showings`) where on screen changes. It also records, once, that the home screen has moved the wallpaper with a swipe (`SwipeReport`, `onOffsetsChanged`), which *Swipe scroll* waits for. |
 | `WallpaperEngineCensus.kt` | Whether this process is drawing the phone's wallpaper: its engines that are not a picker's preview, counted. The settings screen's top button reads it to say "PaperScrape is your wallpaper". Counted from the engines rather than asked of `WallpaperManager.getWallpaperInfo()`, which names PaperScrape as soon as the system has opened a connection, engine or not (after a force-stop, over a blank home screen). |
-| `PaperRenderer.kt` | Draws sky, stars, the shooting stars, sun/moon, clouds, precipitation, rainbow, mountains (each followed at once by the distant houses standing on it), hills, lake and its decorations, birds, falling leaves. Owns scroll/parallax state and the depth mapping constants. **The shooting stars** (decision 114) are `ShootingStars` in `StarField.kt`, pure functions of the scene clock, so a frame shows the same star whenever it is drawn: one in each `PERIOD_SECONDS` (180 s), its start dealt from the period's index (`startSeconds`), three in ten followed `SECOND_DELAY` (0.45 s) later by a second (`PAIR_SHARE`), each of its own length, heading and speed (`progress`, `leftward`, `startX`, `startY`), its brightness times the stars' own visibility, none by day (`fade`) -- drawn while `shootingStarsDrawn` (*Show Stars* on with a star in the field and *Shooting stars* on) as a head and a trail of 36 atlas discs, after the stars and the moon and before the clouds. |
-| `SceneObjectRenderer.kt` | Draws ground-anchored scene objects (houses, towers, shops, trees, parasols, seasonal decorations), the road, cars and people. A tower whose foot stands on the hill's crest is drawn a little forward (`SceneSpace.towerDrawnDepth`, the drawn depth only), and the order is sorted by that drawn depth once per layout, never per frame. Each place among the houses (five on a built-in street) draws the building the dice gives that copy of it (`BuildingDice`, by the copy's own number -- `SceneObjectRenderer.copyOf`: the place's representative copy plus `tileIndex`, the scroll's whole tiles, `scrollTileBias` taken out -- and the theme's seed, allocation-free), each of the seven with a runtime of its own -- roster, windows, doorway, kept across rebuilds and advanced every frame on its group's hours -- and no place is drawn smaller than `placeScaleFloor`; each house and tower draws the shape the dice gives it, one runtime a shape of its family (`StaticRuntime.alternatives`, each with its roster and a tower's doorway). Nothing about the street changes when the engine becomes visible again: a building changes only when it comes in from the edge. A shut building draws its blinds and its door's shutter (`drawShut`, `DoorShutter`); with *Lights on the buildings* on every building draws its decorations -- the roof string, the wreath, a tower's star, where the table says, through `ChristmasDecorations`, the sequence the gallery card draws them from too (`drawDecorations`) -- and with *Christmas firs* on one tree in three is the fir A (`drawFir`, `FirTable`); bulbs are discs (`SpriteBlitter.drawDisc`), wreaths blits of the atlas. |
-| `Storefronts.kt` | The seven buildings among the houses: `Storefront` -- the restaurant, the bar and the shop (`StorefrontGroup.SHOPS`), the school, the fire station, the police station and the hospital (`PUBLIC`) -- each with its group, the people at its windows and the place its identity is taken from (`home`); and `StorefrontStreet`, the places, the identities and the gallery card's street: decks of the seven dealt along the street's places in order, each a head of three -- the street's anchor, one of the seven drawn by the theme's seed and the same in every deck, and two others -- and a tail of the other four, shuffled by the theme's seed (one street a theme), the seam between two decks cleared by order alone from the deck's own shuffle and its two neighbours': never the same building in four places in a row and all seven in every deck. The wallpaper's places are the dice's (`BuildingDice.kt`). The identities the seven take their people, colour and figure from (`identities`: on a built-in street fixed ones, a literal, and on a saved built-in theme whose places are today's, recognised by them, the same -- `builtInStreetOf`; on another saved street the places where the theme stores them, `SceneObjectLayout.placesAsSaved`), worn as the scene's day wears them (`ofDay`: the 5.23's on day 0, each moved along the tile by the day's street salt on another day, its figure and depth kept); the gallery card's three, one place a row of the size table (`firstStretch`, `cardPlaceOf`). |
-| `BuildingDice.kt` | The dice for the houses' shapes, the seven buildings in the places and the towers' crowns (decision 60): a roll when a copy comes in at the draw loop's extent, never a value on the screen in its population (the street's and the near row's slots together), the least shown and the farthest where the catalogue is short; at a frame's end a copy off the screen that repeats one on it rolls again. Plain arrays sized once, the slots drawn this frame and the last in two lists; nothing allocated in a frame. |
+| `PaperRenderer.kt` | Draws sky, stars, the shooting stars, sun/moon, clouds, precipitation, rainbow, mountains (each followed at once by the distant houses standing on it), hills, lake and its decorations, birds, falling leaves. Owns scroll/parallax state and the depth mapping constants. Makes the scene's `SceneObjectRenderer` for each theme with `streetDrawnByStretches` and an `EndlessStreet` (`attachEndless`), and retires that street when the engine is destroyed (`retireStreet`). **The shooting stars** (decision 114) are `ShootingStars` in `StarField.kt`, pure functions of the scene clock, so a frame shows the same star whenever it is drawn: one in each `PERIOD_SECONDS` (180 s), its start dealt from the period's index (`startSeconds`), three in ten followed `SECOND_DELAY` (0.45 s) later by a second (`PAIR_SHARE`), each of its own length, heading and speed (`progress`, `leftward`, `startX`, `startY`), its brightness times the stars' own visibility, none by day (`fade`) -- drawn while `shootingStarsDrawn` (*Show Stars* on with a star in the field and *Shooting stars* on) as a head and a trail of 36 atlas discs, after the stars and the moon and before the clouds. |
+| `SceneObjectRenderer.kt` | Draws ground-anchored scene objects (houses, towers, shops, trees, parasols, seasonal decorations), the road, cars and people. A tower whose foot stands on the hill's crest is drawn a little forward (`EndlessHills.towerDrawnDepth`, the drawn depth only, never farther than `SceneSpace.towerDrawnMinDepth` of its size variation: 0.02 for every tower the built-ins make, farther forward for a random theme's smaller towers, decision 152), and the order is sorted by that drawn depth once per layout, never per frame. Each place among the houses (five on a built-in street) draws the building the dice gives that copy of it (`BuildingDice`, by the copy's own number -- `SceneObjectRenderer.copyOf`: the place's representative copy plus `tileIndex`, the scroll's whole tiles, `scrollTileBias` taken out -- and the theme's seed, allocation-free), each of the seven with a runtime of its own -- roster, windows, doorway, kept across rebuilds and advanced every frame on its group's hours -- and no place is drawn smaller than `placeScaleFloor`; each house and tower draws the shape the dice gives it, one runtime a shape of its family (`StaticRuntime.alternatives`, given by `giveAlternatives`, each with its roster and a tower's doorway; the runtime they belong to, never drawn itself, holds none), and a rebuilt list hands each alternative's doorway to the same silhouette's (`rebuildStaticRuntimes`, decision 154). The scene's renderer, made with `streetDrawnByStretches` (decision 143), builds no street of its own -- no places, masks, storefronts, rosters or near row -- and draws the road, the people and the cars, lending its dice to the stretches. Nothing about the street changes when the engine becomes visible again: a building changes only when it comes in from the edge. A shut building draws its blinds and its door's shutter (`drawShut`, `DoorShutter`); with *Lights on the buildings* on every building draws its decorations -- the roof string, the wreath, a tower's star, where the table says, through `ChristmasDecorations`, the sequence the gallery card draws them from too (`drawDecorations`) -- and with *Christmas firs* on one tree in three is the fir A (`drawFir`, `FirTable`); bulbs are discs (`SpriteBlitter.drawDisc`), wreaths blits of the atlas. |
+| `Storefronts.kt` | The seven buildings among the houses: `Storefront` -- the restaurant, the bar and the shop (`StorefrontGroup.SHOPS`), the school, the fire station, the police station and the hospital (`PUBLIC`) -- each with its group, the people at its windows and the place its identity is taken from (`home`); and `StorefrontStreet`, the places, the identities and the gallery card's street: decks of the seven dealt along the street's places in order, each a head of three -- the street's anchor, one of the seven drawn by the theme's seed and the same in every deck, and two others -- and a tail of the other four, shuffled by the theme's seed (one street a theme), the seam between two decks cleared by order alone from the deck's own shuffle and its two neighbours': never the same building in four places in a row and all seven in every deck. The wallpaper's places are the dice's (`BuildingDice.kt`). The identities the seven take their people, colour and figure from (`identities`: on a built-in street fixed ones, a literal, and on a saved built-in theme whose places are today's, recognised by them, the same -- `builtInStreetOf`; on another saved street the places where the theme stores them, `SceneObjectLayout.placesAsSaved`), worn as each stretch wears them (`ofStretch`, decision 143: each moved along the tile by the stretch's street salt, its figure and depth kept); the gallery card's three, one place a row of the size table (`firstStretch`, `cardPlaceOf`). |
+| `BuildingDice.kt` | The dice for the houses' shapes, the seven buildings in the places and the towers' crowns (decision 60): a roll when a copy comes in at the draw loop's extent, never a value on the screen in its population (the street's and the near row's slots together), the least shown and the farthest where the catalogue is short; at a frame's end a copy off the screen that repeats one on it rolls again. Plain arrays sized once, the slots drawn this frame and the last in two lists; nothing allocated in a frame. On the endless street a stretch scrolled back keeps its roll (`keepOnReturn`, decision 145) while no other stretch of its place in the ring has been drawn (`EndlessStreet.kt`). A building's slot is its number among its row's buildings alone (`SceneObjectRenderer.diceNumbers`), whatever else the row has or leaves out. `keep` and `take` hand its values to and from `SceneStreets`. |
 | `SpriteBlitter.kt` | The single sprite-blitting path, shared by both renderers, plus the `SpriteScale` convention selector and the one definition of `SPRITE_PIXELS_PER_UNIT`. |
 | `SceneCanvas.kt` | The drawing interface both renderers target, plus `SceneShape`, the closed polygon drawn in place of `Path`. |
 | `CanvasSceneTarget.kt` | `SceneCanvas` over `android.graphics.Canvas`: the settings preview and the EGL fallback. Owns a `GradientShaderCache`, so its three gradient entry points reuse shaders instead of building one per call. |
@@ -84,19 +84,19 @@ pixel-identical pair** -- the same pixels, however compressed (`validate` and `S
 | `AtlasPacker.kt` | Where each entry sits in the atlas, as pure testable arithmetic: a skyline packer. |
 | `GlRenderThread.kt` | EGL context and surface lifecycle, the render loop, and the cross-thread event queue. |
 | `SceneTransform.kt` | The `save`/`restore`/`translate`/`scale`/`rotate` arithmetic, as pure testable code. |
-| `SceneObject.kt` | Scene object data model (`StaticSceneObject`, `CarObject`, `SceneObjectLayout`) and `SceneObjectCatalog`, which generates candidate slots per category. Of a street's ten building candidates the six of the shop band are places among the houses but one, which stays the tower it was (`buildingCandidates`: five places and five tower candidates, the towers' crowns dealt over seven tower slots, so each tower keeps the crown it had when the street had seven). The twelve built-in streets plan their five places together (`planStreets`): one in each fifth of the tile, each for the widest and the tallest of the six buildings that may stand in it, declared and on ink (`frontRects`: the 40 % rule and the trunks measured on every one of the six fronts, with both species of tree and each house as tall as it draws), never five on one screen, no spot under more than four themes' places of one row; a tree or a parasol in a place's way moves, keeping its density, its colour, its autumn tone and its kind (`relocated`). The plan is not computed when the app starts: `ShopPlanTable.kt` holds its answer. A saved street keeps its places, and on every load a place in which one of the six would be crossed or covered past the rule moves as little as it takes (`placesClearedOnSavedStreet`, called by `sceneObjectLayoutFromJson` in `CustomThemeData.kt`), and the layout remembers where the theme stored it (`SceneObjectLayout.placesAsSaved`): the six buildings take their identity from there and a save writes it back there; random themes are not planned. |
+| `SceneObject.kt` | Scene object data model (`StaticSceneObject`, `CarObject`, `SceneObjectLayout`) and `SceneObjectCatalog`, which generates candidate slots per category. Of a street's ten building candidates the six of the shop band are places among the houses but one, which stays the tower it was (`buildingCandidates`: five places and five tower candidates, the towers' crowns dealt over seven tower slots, so each tower keeps the crown it had when the street had seven). The twelve built-in themes' own streets (what a saved built-in theme is recognised by) plan their five places together (`planStreets`): one in each fifth of the tile, each for the widest and the tallest of the six buildings that may stand in it, declared and on ink (`frontRects`: the 40 % rule and the trunks measured on every one of the six fronts, with both species of tree and each house as tall as it draws), never five on one screen, no spot under more than four themes' places of one row; a tree or a parasol in a place's way moves, keeping its density, its colour, its autumn tone and its kind (`relocated`). The plan is not computed when the app starts: `ShopPlanTable.kt` holds its answer. A saved street keeps its places, and on every load a place in which one of the six would be crossed or covered past the rule moves as little as it takes (`placesClearedOnSavedStreet`, called by `sceneObjectLayoutFromJson` in `CustomThemeData.kt`), and the layout remembers where the theme stored it (`SceneObjectLayout.placesAsSaved`): the six buildings take their identity from there and a save writes it back there; random themes are not planned. |
 | `SceneTheme.kt` | Theme data model and built-in theme catalog. |
-| `SceneCustomization.kt` | Per-category visibility/density/colour configuration plus sky, stars, clouds, precipitation, rainbow, mountains, distant houses, lake, birds config. The shops have a colour pair of their own, `shops`, beside the towers' `buildings`, and the public buildings theirs, `publics`, with opening hours of their own (`publicHoursEnabled`, `publicOpenHour`, `publicCloseHour`); a house or a tower wears the pair `buildingColoursFor` gives its variant, a building among the houses its group's (`storefrontColours`, `storefrontWall`), and each built-in theme starts its towers, shops and public buildings from colours of its own (`builtInTowerColours`, `builtInShopColours`, `builtInPublicColours`). The Christmas decorations are three switches (`christmasBuildingLightsEnabled`, stored under the key of the single *Christmas lights* switch they replaced, `christmasTreeLightsEnabled`, `christmasFirsEnabled`, the other two read from that key where a payload has none of their own), Halloween has six more beside `halloweenEnabled` (`laughingMoonEnabled`, `nightSkyByDayEnabled`, `halloweenDecorationsEnabled`, `bloodRainEnabled`, `headlessHorsemanEnabled` and `stillMoonEnabled`, in force by `stillMoonActive()`) and the scarecrows a config of their own, `scarecrows` (visibility and density, their candidates the snowmen's places, `SceneObjectType.SCARECROW`, kept by a coin of their own and never written into a saved layout); `DecorationExclusion` is the one statement of "the Halloween decorations and the Christmas ones are never on together", read by the settings, the setters and every reader of stored data; a switch counts there only while it has something to hang on (`treesStand`; `firsCanStand`, false on a street of palms alone with *Palms* on, where no fir grows; `halloweenDecorationsHang` and `buildingLightsHang`, with `placesStand` and `shopsStand`: *Show Shops* and *Show Public buildings* carry their buildings only on a street with places among the houses, and the Halloween decorations hang on the shops alone of the six), the same tests the settings grey a switch by. The reading of stored data (`resolved`) counts the buildings' switches as the shops and the public buildings on every street, as the gallery card draws them on any, so what is drawn does not depend on the street's places. **A value the class's defaults read lives in its companion, before `DEFAULT`** (`SCARECROWS_OFF`): a top-level value of the file read by the defaults makes a cycle with the file's values that read `DEFAULT`, and crashes the engine when it touches the class first (`FirstClassTouchedTest`). The switches `fireworksEnabled` (decision 103), `keepRoad` (104), and `shopsVisible` and `publicsVisible`, the six buildings among the houses (109; `placesVisible`, either of them); `offWhereBornWithout` and `readAsDrawnBefore` read a random street's and an older store's settings. |
+| `SceneCustomization.kt` | Per-category visibility/density/colour configuration plus sky, stars, clouds, precipitation, rainbow, mountains, distant houses, lake, birds config. The shops have a colour pair of their own, `shops`, beside the towers' `buildings`, and the public buildings theirs, `publics`, with opening hours of their own (`publicHoursEnabled`, `publicOpenHour`, `publicCloseHour`); a house or a tower wears the pair `buildingColoursFor` gives its variant, a building among the houses its group's (`storefrontColours`, `storefrontWall`), and each built-in theme starts its towers, shops and public buildings from colours of its own (`builtInTowerColours`, `builtInShopColours`, `builtInPublicColours`). The Christmas decorations are three switches (`christmasBuildingLightsEnabled`, stored under the key of the single *Christmas lights* switch they replaced, `christmasTreeLightsEnabled`, `christmasFirsEnabled`, the other two read from that key where a payload has none of their own), Halloween has six more beside `halloweenEnabled` (`laughingMoonEnabled`, `nightSkyByDayEnabled`, `halloweenDecorationsEnabled`, `bloodRainEnabled`, `headlessHorsemanEnabled` and `stillMoonEnabled`, in force by `stillMoonActive()`) and the scarecrows a config of their own, `scarecrows` (visibility and density, their candidates the snowmen's places, `SceneObjectType.SCARECROW`, kept by a coin of their own and never written into a saved layout); `DecorationExclusion` is the one statement of "the Halloween decorations and the Christmas ones are never on together", read by the settings, the setters and every reader of stored data; a switch counts there only while it has something to hang on (`treesStand`; `firsCanStand`, false on a street of palms alone with *Palms* on, where no fir grows; `halloweenDecorationsHang` and `buildingLightsHang`, with `placesStand` and `shopsStand`: *Show Shops* and *Show Public buildings* carry their buildings only on a street with places among the houses, and the Halloween decorations hang on the shops alone of the six), the same tests the settings grey a switch by. The reading of stored data (`resolved`) counts the buildings' switches as the shops and the public buildings on every street, as the gallery card draws them on any, so what is drawn does not depend on the street's places. **A value the class's defaults read lives in its companion, before `DEFAULT`** (`SCARECROWS_OFF`): a top-level value of the file read by the defaults makes a cycle with the file's values that read `DEFAULT`, and crashes the engine when it touches the class first (`FirstClassTouchedTest`). The switches `fireworksEnabled` (decision 103), `keepRoad` (104), and `shopsVisible` and `publicsVisible`, the six buildings among the houses (109; `placesVisible`, either of them); `offWhereBornWithout` and `readAsDrawnBefore` read a random street's and an older store's settings. Every reader keeps a customization within its controls (`keptWithinItsControls`, decision 162; §4, "Backup and theme-share formats"), with the limits the sliders read (`AMOUNT_MIN`..`AMOUNT_MAX`, `OPENING_HOUR_MIN`..`OPENING_HOUR_MAX`, `quantiseToQuarterHour`), the colour the picker and the *Hex* field write (`opaqueAsThePickerWrites`) and the birds' `BIRD_COLOUR_COUNT` colours, as many as the factory customization and every built-in theme start with (`BirdColourCountTest`). |
 | `LiveWeatherSceneRules.kt` | Which layer's settings win while Live Weather is active — clouds, the lightning flash, and whether the rainbow shows (`rainbowUnderForecast`: not under the forecast's rain, snow or thunderstorm). Pure, because the defect it prevents is not a wrong value in any one layer but the layers disagreeing: rain from an empty sky, or a flash over a dry scene. Three layers, one rule. |
 | `StormAtmosphere.kt` | How much the weather darkens the scene, and what that darkening does to a colour. One pure `strength(...) -> 0..1` feeds sky darkening, cloud darkening and sun attenuation, so the three cannot disagree about how bad the weather is. `dim` pulls a colour toward its own Rec. 601 luminance and then down, which keeps the blend relative to the theme's palette rather than substituting a storm one. Applied *on top of* the day/night colour, so the two are orthogonal and combine. |
 | `SunArc.kt` | How high the sun's and the moon's arc rises for a *Sun/Cloud Height* on a given screen: the slider spread up to where the sun and its ring stay under the status bar. The sun, the moon, the still moon and the clouds read it. |
 | `CloudBand.kt` | Where the cloud band sits and what hangs off it: the clouds, the rain's fall origin, and the lightning's origin. Pure, and separate, so all three are derived from one function and cannot drift apart: a copy of the arithmetic at each call site would let the bolts be born above the band instead of inside it. |
-| `CustomThemeData.kt` | JSON (de)serialisation of custom themes and overrides; a saved theme's `randomSourceId`, the random theme whose month its street follows (decision 139). |
-| `CustomThemeRegistry.kt` | Synchronous in-memory cache of custom themes, with a `generation()` counter used to detect changes; `randomSourceFor`, the random theme whose month a theme's street follows (`SceneObjectCatalog.layoutFor`). |
+| `CustomThemeData.kt` | JSON (de)serialisation of custom themes and overrides; a saved theme's `randomSourceId`, the random theme whose stretches it shows (decision 150); every customization read within its controls (`sceneCustomizationFromJson`, `keptWithinItsControls`, decision 162). |
+| `CustomThemeRegistry.kt` | Synchronous in-memory cache of custom themes, with a `generation()` counter used to detect changes; `randomSourceFor`, the random theme whose stretches a saved theme shows (`EndlessStreets.layoutFor`, decision 150). |
 | `RandomSceneGenerator.kt` | Procedural theme/layout generation for the "Random" theme. A random layout stands at most four places among the houses in a tile (`atMostFourPlaces`), the most the street's rule of four keeps apart on one screen. |
 | `SeasonalThemeRules.kt` | Date-based automatic theme selection (includes a Computus implementation for Easter). Reads its dates from `SeasonalCalendar` rather than holding them. |
 | `SeasonalCalendar.kt` | The calendar as data: the eight `CalendarWindow`s, their factory spans, and the user's edits to them. Stores **only the difference** from the factory, so an untouched install has no document at all. |
-| `SeasonalCalendarCoverage.kt` | Walks the year to find gaps and same-tier overlaps. One enumeration, shared by the settings screen's gate and by the tests. |
+| `SeasonalCalendarCoverage.kt` | Walks the year to find gaps and same-tier overlaps. One enumeration, shared by the settings screen's gate and by the tests; `refusedBySettings`, a calendar the page would refuse, which the store and a backup do not keep (decision 162). |
 | `SunPositionCalculator.kt` | Day phase, sun/moon arc position, moon phase, simplified sunrise/sunset. |
 | `FireworkEffect.kt`, `FireworkDrawer.kt` | The fireworks (decision 118), at night under the theme's switch. `FireworkEffect` is the show's program and its bursts: single bursts 3.5 to 7.5 s apart, a salvo of three after every five, a finale of seven every 180 s of fireworks (the first at 40 s), each burst with its rocket a second before it, one of four styles dealt never the same twice in a row (paper flower, flying paper, sparks, sparks with light), one of five kinds and its colours from six paper colours; the show's clock runs only while the fireworks are on. Every burst and piece lives in fixed arrays (12 bursts of at most 64 pieces, 24 pending launches), so nothing is allocated after construction. `FireworkDrawer` draws what the effect holds with two kinds of mark -- discs of the atlas (`SpriteBlitter.drawDisc`) and four-point convex shapes (`SceneCanvas.drawShape`) for the rockets, pieces, streaks and petals -- and, for the sparks with light, two radial glows (`SceneCanvas.drawFadingGlow`), all in the frame's one batch on the GPU; no sprite of its own. The gallery card's three flowers are built by the same `petalCorners`. |
 | `SantaSleighEffect.kt` | Santa's sleigh as a self-contained timed effect. |
@@ -104,8 +104,10 @@ pixel-identical pair** -- the same pixels, however compressed (`validate` and `S
 | `GroundSnow.kt` | The snow's colour under the winter palette (decision 117), as pure arithmetic over `SceneColour`: the snow's day/night pair (the theme's own hills when its day ground is snow -- `encodedLuminance` 200 or more and channels within 24 -- else Winter's `#E9F1F7`/`#27364A`), the hills drawn in it (`hillsDay`, `hillsNight`), the frame's colour of the lying snow and the front mountains (`snowAt`: the pair on the day blend, a quarter of the way to white), the back mountains 12 % darker (`backMountains`). The lying-snow sprites stay fixed art and are multiplied by `snowAt`, asked once a frame by `PaperRenderer` and `SceneObjectRenderer` and once by the gallery card. **Computed, nothing stored**: the store, the backup, the theme files and the saved themes keep the user's hills and mountains colours, drawn again with the palette off; the settings show the snow read-only (`SettingsUiModel.winterLandscape`). |
 | `HeadlessHorsemanEffect.kt`, `HeadlessHorsemanDrawer.kt`, `HorsemanTable.kt` | The Headless Horseman, on the sleigh's pattern: `HorsemanFlight` (pure, JVM-tested) is the flight -- the sleigh's rhythm, the crossing, the fade; handed each frame how soon the sleigh flies (`SantaSleighEffect.secondsToFlight`, infinite with *Santa* off), it sets off only with the sky its own for the whole crossing, so the two are never in the sky together -- but for *Santa* turned on while he flies -- and his throw: the arm's angle for each pumpkin (wound back, swung forward, let go, back: `armDegrees`), the pumpkin in his hand gone and growing again (`handPumpkinScale`), and the pumpkin thrown from where his hand lets it go (`handX`/`handY`, from the seat as last drawn) with the group's speed and a push, up a few pixels and down to the pavement, from a **fixed pool** of primitive arrays, a slot taken and given back, so a frame that throws one allocates nothing; the effect hands the group to the drawer, then draws the pumpkins in the air in front of it -- their flames itself, the pumpkin through the drawer --; the drawer lays its pieces (the cape swinging about the shoulders, the legs, the horse in four poses, the reins, the rider's body, his near arm turned about the shoulder with the pumpkin in its hand) at `HeadlessHorsemanScale.pxPerUnit` -- the rider as tall against a pedestrian as Santa -- from `HorsemanTable`, written by `tools/assets/horseman/build_horseman.py`. |
 | `SantaSleighDrawer.kt`, `SantaSleighTable.kt` | Santa's sleigh group: the drawer lays its pieces -- the sleigh, two reindeer in four poses, the cords, Rudolph's nose -- at `SantaSleighScale.pxPerUnit`, in the order that keeps every detail whole: the traces behind everything, then the sleigh, the reins from the top of Santa's fist to the front of each collar, the reindeer over them, Rudolph's nose; the table, generated by `tools/assets/sleigh/build_sleigh.py`, is where each piece and each cord's end stands. |
-| `SceneSpace.kt` | **The one place the world's size is stated.** The horizon, the ground plane's projection, the road's lanes and edges, and every category's real height in metres against the local units its art occupies. Every base scale is derived here, so the ratios between objects cannot be edited one at a time. The hills' crest too (`hillCrestFraction`, three waves a tile, decision 139), which the hills are drawn with and the towers planted by. |
-| `SceneDay.kt` | The scene's day and month (decision 139): the count the wallpaper keeps in its store, turned the first time the screen shows it on a new local date (`turn`, handed today's date by the service, no clock read here), and the salts drawn from it -- the sky's and the far's (`skySalt`), the street's and the people's (`streetSalt`), which of the theme's 30 streets (`street`, `planSalt`), a random theme's street each calendar month (`monthOf`, `monthSalt`). Every salt is 0 on day 0 and month 0. The hills take none (`SceneSpace.hillCrestPhase`). |
+| `SceneSpace.kt` | **The one place the world's size is stated.** The horizon, the ground plane's projection, the road's lanes and edges, and every category's real height in metres against the local units its art occupies. Every base scale is derived here, so the ratios between objects cannot be edited one at a time. The hills' crest's waves too (`hillCrestWave`: three sines of 2, 3 and 5 waves a stretch, decision 139), which `EndlessHills` blends across each stretch and draws the hills, plants the towers and stands the parasols by. |
+| `SceneState.kt` | The scene's seed and position (decision 148): read once from the app's own file (`files/scene_state.txt`, never the backup nor a theme's file) when the first renderer is built, a new seed (`SecureRandom`, never 0) and position 0 when there is none or it does not read; handed every 30 s of the scene's time, when the wallpaper is hidden, when the theme changes, when a new *Parallax strength* rescales the position and by the render thread's last act when its engine ends, to a thread of its own (`PaperScrapeSceneState`), which writes the file only when its text would change: the seed or the position (its bits: `-0.0` is not `0.0`) differs from what it last wrote, or from what it read where the file held exactly the text it writes (a file that reads the same in other words is written once); a scene at *Scroll speed* 0 leaves it as it is; a write or a rename that fails is not counted, and the next save writes. `shownStretch` is the stretch under the screen's middle, which the gallery card draws (decision 149). The system picker's preview reads all of it and writes none (`PaperRenderer.keepsScene`). |
+| `SceneStreets.kt` | The buildings of the streets, kept beside the scene's place (decision 169): what the dice of each of the last 16 themes drawn holds (`BuildingDice.keep`: slot, stretch, population, value), handed over by the drawing thread with the place (`PaperRenderer.keepScene`, nothing allocated) and when the theme changes, given to a new street's dice (`BuildingDice.take`). In a file of the app's own (`files/scene_streets.txt`), read once a process, written by `SceneState`'s thread only when a building has changed; one that begins with another scene's seed, or a line that does not read, gives nothing and the dice rolls. |
+| `SceneSalt.kt` | The salts of the scene (decision 143): the sky's and the far's from the scene's seed (`skySalt`), and each stretch's, a layer each -- the street, the near row, the hills, the two rows of mountains, the ground -- from the seed and the stretch's number (`stretchSalt`). |
 | `SceneTime.kt` | Scene time as a `@JvmInline value class` over `Double`, with every read bounded at the point of use. A `Float` accumulator would stop advancing after ~12 days of visible uptime. |
 | `SwipeReport.kt` | Whether the home screen has moved the wallpaper with a swipe: the offset moving between pages (a step above 0) away from the first one an engine that is not a preview received. *Swipe scroll* reads on only after that (`WallpaperSettings.swipeReported`); many home screens never report a swipe, the BV6600's among them. Pure, JVM-tested. |
 | `SolarDaySchedule.kt` | When the wallpaper's loop works the sunrise and sunset out again (`onTick`): a stale day -- another day or another UTC offset than the times were worked out for -- recomputed from a Custom position, and asked of the phone for a position from it; the phone asked for its position when a weather refresh that would be sent is due (`LiveWeatherSchedule.wouldFetch`), while no position from it is held, and when a try after a search that found nothing is due, held position or not; a phone position forgotten the moment the phone stops allowing it; nothing asked at a fixed hour, where the scene draws the default 6:00 and 20:00 (`sceneDay`); and the scene's hour, read on the UTC offset the times held were worked out for (`sceneHour`), so the hour and the two times move together across a change of the clocks. Pure, JVM-tested. |
@@ -121,15 +123,18 @@ pixel-identical pair** -- the same pixels, however compressed (`validate` and `S
 | `WindowRoster.kt` | Who stands at a building's windows and, in a house, which are lit at night, at each moment of the scene's clock: half a house's windows lit, theirs among them, the light going with the person; the number of people the one each building had (one where a house, a station or a hospital was dealt nobody, `neverEmpty`), in a house one of them now and then in the room out of sight, each one the same person from window to window; one change at a time every 30 to 60 s -- a person who moves, a light that fades to another -- walked forward through a building's own 240 states and back. Worked out once per building when the scene's objects are built, read per frame without allocating. |
 | `HalloweenDecorations.kt`, `HalloweenDecorationTable.kt` | Where a house's or a shop's Halloween decorations hang, the one sequence the wallpaper and the gallery card both draw: one cobweb at an end of the top piece's roofline the drawing chooses (`cobwebCorner`, the right one mirrored), tinted by the building's walls (`webTintOn`: dark on a light wall, light on a dark one, at rest; `webTintAt`: across the dusk and the dawn the one turned into the other while the wall's luminance crosses 0.43 to 0.47, worked out from the walls' colours by day and at night and the frame's `dayBlend`, which the renderer and the card pass), and a jack-o'-lantern by every front door -- the generator's points, as the Christmas ones; which buildings wear them (the houses and the three shops). The pieces' origins are `HalloweenDecorationTable`, written by `tools/assets/halloween/build_halloween_deco.py`. |
 | `NightOverDay.kt`, `LaughingMoon.kt`, `StillMoon.kt` | Halloween's moon, as arithmetic: the night by day -- the frame's phase made full night, the moon on the sun's path, the clock's hour kept for the opening hours --, the laugh, once a minute of the scene's clock for two seconds, its shake and its hop, and the still moon -- the phase with the moon in the middle, under the cloud band, on the arc's own terms, and how much of it is out without the night by day. The renderer keeps one night phase and one still phase a phase it is given (`PaperRenderer.nightOverDay`, then `stillMoon` through `StillMoonFrame`, which holds how much of the moon is out too), so a frame makes none. |
-| `GroundedPrecipitation.kt` | The rain and the snow stopping on the ground of their distance (decision 138): each of the 240 candidates dealt, once, its landing (`CH_LAND`, the far share on the hills or the lake worked out per frame, the near share on a fixed line sorted once), its fall cut at its ground, the splash, the ring on the water, the flake lying a moment. `PaperRenderer.drawPrecipitation` hands it the frame after the hills (`beginFrame`, the far drops), `SceneObjectRenderer` draws the near ones back to front (`drawUpTo`, before each object, the road and the near row), `PaperRenderer` the rest at the end (`endFrame`). Nothing allocated per frame. |
-| `LakeParasols.kt` | The parasols on the lake's shore, as arithmetic (decision 137): whether the lake has a shore (`shore`, the water 2.6 m above the crest's valley, the `Shore` *Show Parasols* reads), how many a group at an amount (`count`), each group's number at a hump of the crest (`groupNumber`: a group at every hump, `SceneSpace.HillCrestShape.humpTileX`), each parasol's deckchair or towel and its cloth, and who is under it at a moment (`visit`, a stay of 4 to 10 minutes, a gap of 2 to 5, walking up from behind the dune and back down, a friend standing beside a deckchair now and then). `SceneObjectRenderer.drawLakeParasols` draws them, `ThemePreviewScene.shoreParasols` the card's. |
-| `BarTerrace.kt` | The bar's two tables before its shop window, as arithmetic (decision 136): where the tables and chairs stand from the door, who sits at each chair at a moment (`chair`, on the bar's own hours and the rain, `RESUME_SECONDS`), who stands at the shop window while a table is empty, the bar's people on its first floor only (`upperFloors`), the papers' colours at an hour (`shade`). `SceneObjectRenderer.drawBarTables`/`drawBarShowcase` draw them, `ThemePreviewScene.barTables` the card's. |
-| `PaperGrain.kt`, `PaperGrainTile.kt` | *Paper grain* (decision 2): the crumpled paper over the whole frame as an overlay around the middle grey, equal on average over every 240 x 240 tile, moved with the street; on the GPU read by the one shader from a second texture (`glTile`, 121 x 121), on the Canvas one rectangle with the tile as its shader. The tile is **generated** by `tools/assets/paper/build_paper_grain.py`. |
+| `GroundedPrecipitation.kt` | The rain and the snow stopping on the ground of their distance (decision 138): each of the 240 candidates dealt, once, its landing (`CH_LAND`, the far share on the hills or the lake worked out per frame, the near share on a fixed line sorted once), its fall cut at its ground, the splash, the ring on the water, the flake lying a moment, still where it fell (`flakeSway`). `PaperRenderer.drawPrecipitation` hands it the frame after the hills (`beginFrame`, the far drops), `SceneObjectRenderer` draws the near ones back to front (`drawUpTo`, before each object, the road and the near row), `PaperRenderer` the rest at the end (`endFrame`). Nothing allocated per frame. |
+| `LakeParasols.kt` | The parasols on the lake's shore, as arithmetic (decision 137): whether the lake has a shore (`shore`, the water 2.6 m above the crest's valley, the `Shore` *Show Parasols* reads), how many a group at an amount (`count`), each group's number at a hump of the crest (`groupNumber`: a group at every hump, the humps found once a stretch, `EndlessHills.Humps`), each parasol's deckchair or towel and its cloth, and who is under it at a moment (`visit`, a stay of 4 to 10 minutes, a gap of 2 to 5, walking up from behind the dune and back down, a friend standing beside a deckchair now and then). `SceneObjectRenderer.drawLakeParasols` draws them, `ThemePreviewScene.shoreParasols` the card's. |
+| `BarTerrace.kt` | The bar's two tables before its shop window, as arithmetic (decision 136): where the tables and chairs stand from the door, who sits at each chair at a moment (`chair`, on the bar's own hours and the rain, `RESUME_SECONDS`; `Flips` remembers the last changes, so who is walking when the weather turns, even twice in a minute, finishes that walk), who stands at the shop window while a table is empty, the bar's people on its first floor only (`upperFloors`), the papers' colours at an hour (`shade`). `SceneObjectRenderer.drawBarTables`/`drawBarShowcase` draw them, `ThemePreviewScene.barTables` the card's. |
+| `PaperGrain.kt`, `PaperGrainTile.kt` | *Paper grain* (decision 2): the crumpled paper over the whole frame as an overlay around the middle grey, equal on average over every 240 x 240 tile, moved with the street; on the GPU read by the one shader from a second texture (`glTile`, 121 x 121), on the Canvas one rectangle with the tile as its shader, the canvas moved under it (a shader's own matrix set again would make new objects each frame). The tile is **generated** by `tools/assets/paper/build_paper_grain.py`. |
 | `VehicleDeck.kt` | The fleet's deck of ten cards (decision 123): a cyclic order shuffled from the deck's seed, a card taken at the wrap off screen, so every vehicle drives at every amount and never two of a special one. |
 | `HeadlightCone.kt` | The headlights' light: three convex papers of warm light ahead of each moving vehicle's front lamp, with its lit lamps, none on a parked car. |
 | `FallingGiftDrawer.kt` | The gifts Santa drops: four shapes with ribbon and bow, tumbling, landing with a squash and a shadow, resting and fading; their shape and paper from the fall already drawn, so the flights take no draw more. |
 | `SwallowFlight.kt` | How the swallows fly (decision 107): the six poses of `tools/assets/birds/build_birds.py` in bursts and glides, a new height and way at every crossing, from beyond one edge to beyond the other. |
-| `ShopPlans.kt`, `ShopPlanDays.kt` | The thirty streets of each built-in theme: street 0 is `ShopPlanTable`, streets 1 to 29 **generated** with it by `ShopPlanTableTest` into `ShopPlanDays`, read a street at a time when the scene first shows it. Which candidate street each of the 29 is (`ShopPlanDays.CANDIDATES`) comes from two searches run by hand: `StorefrontFrontVisibilityTest`'s (every front of the seven buildings in every place) and then `ShopFrontVisibilityTest`'s, which keeps the first 29 that pass both. |
+| `EndlessStreets.kt` | The street of a stretch (decisions 143, 144, 150): the theme's street laid again from the stretch's salt with its places free, every front of the seven kept clear of the crowns drawn and of the houses in front (`layoutWithin`, `FRONT_LIMIT`), at most twelve tries (`FRONT_TRIES`), each from the theme's candidates made with the try's salt (`sourceOf`, `builtInStreet`) and spread anew (`freed`); when every try fails the least covered stands, logged and counted (`fallbacks`); a saved theme's from the built-in or the random theme it came from, or from its own street. |
+| `EndlessStreet.kt` | The endless street of one renderer: a ring of four stretch renderers by stretch number, the next built on a thread of its own (`PaperScrapeStretches`) before the scroll reaches it and handed to the drawing thread by one reference; a stretch not ready built on the drawing thread and counted (`misses`), one being built waited for. The stretches a new street's first frame shows are asked for where that frame starts (`warm`, from `PaperRenderer.syncObjectRendererWithTheme`), so the builder works on them while the frame draws what is behind the street. The stretches the ring holds off the screen move their doorways and bar tables on with every frame (`keptOffScreen`, `SceneObjectRenderer.endlessKeepHours`, decision 154), and every stretch's renderer takes the scene's rain and snow (decision 153). A stretch a jump puts out of the ring leaves the renderers built ahead (`ready`) too: it comes back built again and takes the hour at its first frame (decision 154). The scene's dice is shared by the four and keeps a stretch's roll when it comes back (`BuildingDice.keepOnReturn`, decision 145), as long as no stretch `RING` on or back has been drawn meanwhile: those roll in the same slots (`SceneObjectRenderer.endlessDiceBase`), and once one has been drawn the stretch's houses' shapes, places' buildings and towers' crowns roll again when it comes back -- written down and left as it is (decision 145). Neither a swipe nor the drift alone gets there (a swipe moves the street at most `PaperRenderer.HILL_PARALLAX` times `WallpaperSettings.PARALLAX_STRENGTH_MAX` of a screen, where a stretch is two; the drift never runs back: *Scroll speed* is read from the store and from a backup within `WallpaperSettings.SCROLL_SPEED_MIN`..`SCROLL_SPEED_MAX`, decision 162); home-screen swipes alternated with *Parallax strength* changes do, since a change keeps the street where it stands (`PaperRenderer.driftKeptAcross`): each round leaves it up to `HILL_PARALLAX` times (`PARALLAX_STRENGTH_MAX` less `PARALLAX_STRENGTH_MIN`) of a screen back, and some twenty rounds, more while the drift runs forward, bring it back. |
+| `EndlessNearRow.kt` | The row below the road of a stretch, planned with its street (decision 147, `planTogether`): its own houses, trees, places and decorations, decision 105's quantities, its places free. |
+| `EndlessHills.kt` | The hills of each stretch (decision 139): a phase of the three waves from the seed and the stretch, blended smoothly into the next; the lowest valley any crest can reach (`VALLEY_WAVE_BOUND`), which the parasols' switch reads (decision 137); the skyline's path built once a stretch (`buildPath`) and its humps (`Humps`). |
 | `RainToSnow.kt` | *Turn rain to snow* (decision 140): the one rule by which the renderer holds its settings and its forecast with the rain read as snow and not as a thunderstorm (`scene`, `forecast`), and the exclusion with *Blood rain* (`allowed`, `bloodRainAllowed`, `resolved`: the first on stays; data with both keeps the theme's own side). |
 | `PrecipitationLook.kt` | What falls in a frame and how it looks, as arithmetic: the forecast's rain or snow while Live Weather drives the scene, else the theme's; the blood rain's red and its double thickness on rain of either; the colour before the contrast rule. `drawPrecipitation` draws by it; `BloodRainLiveWeatherTest` makes it rain from an answer in Open-Meteo's format. |
 | `ScarecrowTable.kt` | The scarecrow's drawing, **generated** by `tools/assets/scarecrow/build_scarecrow.py`: where its two pieces blit -- the scarecrow on its pole, the light of its carved head -- and its size, 2.4 m and 56.94 units tall, which the size table's `SCARECROW` row reads. Its candidates are the snowmen's (`SceneObjectCatalog.scarecrowsAt`), kept by a draw of their own (`scarecrowFraction`), and never written into a saved layout (`SceneObjectLayout.asSaved`, `CustomThemeData.kt`): the catalogue lays them again on the snowmen the street stands at every load (a saved copy's are those of the theme it was saved from: `SceneObjectCatalog.withSeasonalDecorations`). |
@@ -147,17 +152,17 @@ pixel-identical pair** -- the same pixels, however compressed (`validate` and `S
 | `SpriteCache.kt` / `SpriteCacheIndex.kt` | The bitmap cache and its bookkeeping. The index is `SpriteCache`'s own `private val` — ids, byte counts and LRU order in `IntArray`s, deliberately free of Android types so the eviction logic is unit-testable, and cleared by the same `clear()` the memory-pressure path calls. |
 | `MemoryPressurePolicy.kt` | What an `onTrimMemory` level means for a wallpaper, as a pure decision. Notably `TRIM_MEMORY_UI_HIDDEN` is *not* treated as pressure, though its numeric value sits above `RUNNING_CRITICAL`: for a wallpaper it only means the settings screen closed. |
 | `TintFilterCache.kt` / `IntLruSlots.kt` | A bounded, exact-LRU cache of `PorterDuffColorFilter`s keyed by colour, so a tinted blit does not allocate a filter per sprite per frame. Global, and therefore `@Synchronized`; released on `RELEASE_ALL`. |
-| `GradientShaderCache.kt` / `IntKeyLruSlots.kt` | The same pattern for gradient `Shader`s, with a multi-component key because a gradient is four or five numbers rather than one. Owned **per `CanvasSceneTarget`** rather than globally, so a draw call takes no monitor. `CanvasGradientAllocationTest` checks that it builds one `Shader` per distinct gradient. |
+| `GradientShaderCache.kt` / `IntKeyLruSlots.kt` | The same pattern for gradient `Shader`s, with a multi-component key because a gradient is three to five numbers rather than one; a radial glow's centre is not among them, since the canvas is moved to it and a glow that travels keeps its shader. Owned **per `CanvasSceneTarget`** rather than globally, so a draw call takes no monitor. `CanvasGradientAllocationTest` checks that it builds one `Shader` per distinct gradient. |
 | `CircleTable.kt` | The cosine and sine of every angle a tessellated circle is cut at, 8 to 64 slices, built once with the loop's own expression: the same floats the loop computed, without a `cos`/`sin` per slice per frame. |
 | `SpriteEntryIndex.kt` | `GlTextureCache`'s `(resId, level)` → entry lookup, an open-addressing hash in primitive arrays; `SpriteEntryIndexTest` holds it to the answers of a linear scan. |
 | `WakeLatch.kt` | Where the render thread waits while hidden: a count bumped by every wake and read before the inputs, so no wake is lost and the park needs no deadline. |
 | `PaintAlpha.kt` | `setAlphaWithoutAllocating`: `Paint.setAlpha` as a write of the colour's alpha byte, because Android 10's `setAlpha` allocates on every call; `setColourWithAlpha`: a colour and its alpha in one `setColor`, the state the colour and then `setAlphaWithoutAllocating` leave. |
 | `DayPhaseCache.kt` | The engine's day phase, recomputed only when the hour or the sun's times change; the moon's phase is written into the one it holds. |
 | `FirstFrameGate.kt` | Holds an engine's first frame until its settings and saved themes have arrived, or 2 s. |
-| `ShopPlanTable.kt` | **Generated** (`ShopPlanTableTest`): where the twelve built-in streets' five places among the houses stand, and where each tree the plan moved stands -- the plan's answer computed when the table is written instead of at every start. |
+| `ShopPlanTable.kt` | **Generated** (`ShopPlanTableTest`): where the twelve built-in themes' own streets' five places among the houses stand, and where each tree the plan moved stands. A saved built-in theme is recognised by its places (`StorefrontStreet.builtInStreetOf`); the stretches do not read it. |
 | `CloudCoverFade.kt` | How the sky gets from one cloud cover to the next without the change being a single frame: the cover itself moves at a fixed rate, and each cloud's opacity eases in or out. Both eases are linear, so they arrive and stop, and the first frame snaps, so a fresh engine and every golden draw the sky they were handed; after a frame with no cloud placed or showing (`clearSkyDrawn`) a cloud seen for the first time fades in from nothing. While any cloud is still drawn (`anythingVisible`) the sky is not cloudless, so the rain stops with the last one. |
 | `RainbowFade.kt` | How much of the rainbow Live Weather lets through, eased (decision 110): when the forecast starts or stops rain, snow or a thunderstorm, or leaves the scene, the level moves linearly to 0 or 1 over `CloudCoverFade.FADE_SECONDS`, the clouds' own constant; it arrives exactly, the first frame snaps, and it runs on the scene's clock. `PaperRenderer.drawRainbow` asks it every frame, whether or not the rainbow is drawn, and multiplies the rainbow's visibility by it; the switch and the opacity act at once, and the day/night fade is applied beside it. One float. |
-| `GlLifecyclePolicy.kt` | The GL backend's lifecycle rules as pure decisions: one render thread per engine rather than per surface, how many times a working context may be rebuilt before the engine falls back to `Canvas`, and when a memory trim may run (only with a context current); when the `Canvas` loop may run (`canvasLoopMayRun`), whether a fall-back to `Canvas` is taken (`mayFallBackToCanvas`) and what counts as visible (`countsAsVisible`). |
+| `GlLifecyclePolicy.kt` | The GL backend's lifecycle rules as pure decisions: one render thread per engine rather than per surface, how many times a working context may be rebuilt before the engine falls back to `Canvas`, when a memory trim may run (only with a context current) and when a frame that failed is no failure of the GPU's, its window gone or changed meanwhile (`windowChangedMeanwhile`); when the `Canvas` loop may run (`canvasLoopMayRun`), whether a fall-back to `Canvas` is taken (`mayFallBackToCanvas`) and what counts as visible (`countsAsVisible`). |
 | `PeopleColours.kt` | What colour each of a person's four regions wears, dealt afresh each time a walker crosses the scene and deterministic in theme, person and crossing. |
 | `PeopleLayerTable.kt` | **Generated** (`tools/generate_people_layers.py`, which also writes the artwork): which drawables make up each person, the fixed art and one weight mask per colourable region. |
 | `PrecipitationContrast.kt` | The rule that carries the rain's colour away from the sky it falls across (`standOffFromSky`), kept outside the renderer so the JVM test measures the function the renderer draws with. |
@@ -171,7 +176,7 @@ pixel-identical pair** -- the same pixels, however compressed (`validate` and `S
 | `VehicleShapeTable.kt` | Where every part of the cars and the bus stands, written by `tools/assets/vehicles/build_cars.py`; `CarShell` reads it. The numbers the generator draws with and the renderer places with in its own constants (the road, the wheels' radii, the frame's width and colour, the seats) are held equal by `VehicleDrawingNumbersTest`, which also measures the drawings where the renderer puts them: each wheel a disc of its radius about its turning point, each car's frame centred on its panes' edges. |
 | `ClothesCalendar.kt` | The clothes calendar (decision 130) and `dressedFor`, which the service asks with the date. |
 | `BuildingGroundContrast.kt` | The measure the towers', shops' and public buildings' starting colours are judged by: CIE76 ΔE against the ground behind them, at least 20 by day and 10 by night. Read by the tests and by `BuildingColourDice`; never by the drawing: a colour the user picks is drawn whatever it measures. |
-| `BuildingColourDice.kt` | The starting colours of the towers, the shops and the public buildings of a theme that is not built in and not a copy of one (decision 53): one pair a group rolled from the theme's id, thrown again while `BuildingGroundContrast` does not clear it, at most 64 times; `rerolledOver` rolls again, on a new ground, a group whose colours are still the die's (`WallpaperPrefs.editingGround`), and `WallpaperPrefs.resetCategory` rolls it on the ground there is now. |
+| `BuildingColourDice.kt` | The starting colours of the towers, the shops and the public buildings of a theme that is not built in and not a copy of one (decision 53): one pair a group rolled from the theme's id, thrown again while `BuildingGroundContrast` does not clear it, at most 64 times; `rerolledOver` rolls again, on a new ground, a group whose colours are still the die's, on this ground or as the 6.0 read it (`groundAsItWasRead`; `WallpaperPrefs.editingGround`), and `WallpaperPrefs.resetCategory` rolls it on the ground there is now. |
 | `SilhouetteDeal.kt` | Which of its category's silhouettes each building slot was dealt: a stratified deal over the slots (`SeededBalance.rankOf`) rather than a hash per slot, so a street shows a spread of silhouettes rather than a clump. |
 
 ### Other packages
@@ -192,11 +197,15 @@ pixel-identical pair** -- the same pixels, however compressed (`validate` and `S
   screen is one function and takes what its page shows: `resetCategory` (the Trees page's
   takes the palms too), `resetDecorations` (Seasons & decorations, the snow and leaf piles included,
   the palms not), `resetAllCategories` (the theme's whole scene; Motion is every theme's and stays).
-  An edit to a theme saved in the gallery starts from its saved look (`savedLookFor`). `readSettings`
+  An edit to a theme saved in the gallery starts from its saved look (`savedLookFor`). A saved theme deleted takes its edits
+  and the choice of it (`forgetSavedTheme`), and choosing a theme removes the edits of every random theme but the one chosen
+  (`chooseTheme`). A density moved by day first writes the night's where it was read (`pinNightDensity`). `readSettings`
   reads the store once and gives `null` when it cannot be read just now (an `IOException`), where
   `settingsFlow` would serve a fresh install's settings: a backup, a restore and the settings' icon at
-  their opening read it. A place's name and the three API keys are kept up to
-  `AppBackup.MAX_TEXT_SETTING_CHARS` (4 096) characters (`keptText`), so a backup gives back each.
+  their opening read it. A setting outside its control's limits is read from the store as the control
+  would write it (`settingsOf`, decision 162; §4, "Backup and theme-share formats"). A place's name and
+  the three API keys are at most `AppBackup.MAX_TEXT_SETTING_CHARS` (4 096) characters, cut by one function
+  where they are written and where the store and a backup are read (`keptText`), so a backup gives back each.
 - `prefs/CustomThemeStore.kt` — separate DataStore for custom themes/overrides; `readOnce`, the
   saved themes read once, or `null` when the store cannot be read just now.
 - `prefs/PrefsRecovery.kt` — what every DataStore does when its file cannot be read: a corrupt file
@@ -204,6 +213,8 @@ pixel-identical pair** -- the same pixels, however compressed (`validate` and `S
   I/O reason serves defaults for that emission only and touches nothing; anything else is rethrown.
 - `prefs/BoundedImport.kt` — reads the document a user picks for an import through `readAtMost`, with
   a cap far above anything the app writes.
+- `prefs/WholeFileExport.kt` — writes a backup or a theme file as the whole of the document the user picked: the file
+  emptied first (`"wt"`), or with `"w"` where its provider does not know it.
 - `location/DeviceLocationKind.kt` — the two device positioning systems, each bound to exactly one
   `LocationManager` provider and one permission. `NETWORK` is cell/Wi-Fi with
   `ACCESS_COARSE_LOCATION` and **never** substitutes GPS; `GPS` is the GNSS receiver with
@@ -213,8 +224,8 @@ pixel-identical pair** -- the same pixels, however compressed (`validate` and `S
   position for one kind, read from the phone (the two permissions and the location switch), never
   from the preferences: `ALLOWED`, `NOT_ALLOWED`, `APPROXIMATE_ONLY` (GPS with only the approximate
   location), `LOCATION_OFF`. `mayUsePosition`: no position from the phone at all without the
-  permission, and the last saved one while the location switch is off. Also here,
-  `LocationRequestThrottle`: one real request for the phone's position an hour while the phone answers,
+  permission, and the last saved one while the location switch is off.
+- `location/LocationRequestThrottle.kt` — one real request for the phone's position an hour while the phone answers,
   process-wide; after a request that brings nothing, tries 5, 15 and 30 minutes later, then the hour,
   and round again (a cancelled request counts as one
   that brought nothing, `counted`); a source the user has just chosen, and the settings page's *Update location
@@ -225,7 +236,7 @@ pixel-identical pair** -- the same pixels, however compressed (`validate` and `S
   makes one bounded `getCurrentLocation` request (API 30+) or a self-removing single update below
   that -- only if `LocationRequestThrottle` allows it (the decision is `plan`, pure:
   the permission, the system's cached position, the provider, then the throttle) -- and returns `null` rather than
-  trying a different provider. `heldFix` reads the position the phone already holds for the source, with no request and
+  trying a different provider. A position older than the one saved is not taken over it (`DeviceFixAnswer.savedIsNewer`). `heldFix` reads the position the phone already holds for the source, with no request and
   no radio (decision 101). `access` reads the phone's answer for a kind (`DeviceLocationAccess`). `positionNow` is
   *Update location now* (decision 111): asked by the *Weather & time* page itself, which is on screen, past the
   throttle's wait, at most 60 s from the tap with the wait for the lock included (`TAP_TIMEOUT_MS`, `tapTimeoutAfterWait`;
@@ -275,9 +286,9 @@ pixel-identical pair** -- the same pixels, however compressed (`validate` and `S
     its endpoint, its query and its response shape and nothing else: not the schedule, not the
     cache, not the preferences, not the renderer.
   - `WeatherObservation.kt` — the normalised model every provider produces: temperature, cloud
-    cover, precipitation, rain, showers, snowfall, a normalised `WeatherCondition`, a timestamp,
-    and the provider it came from. Every field is nullable because "not reported" and "reported
-    zero" are different facts the mapping depends on.
+    cover, precipitation, rain, showers, snowfall, a normalised `WeatherCondition` and when it
+    was received (`observedAtMillis`). Every measurement is nullable because "not reported" and
+    "reported zero" are different facts the mapping depends on.
   - `OpenMeteoProvider.kt` — **the default, and the reason Live Weather works out of the box.**
     Keyless free tier; a key only upgrades the endpoint, and neither state is a failure. Splits
     precipitation into rain/showers/snowfall, which is why the model has room for it. Its free
@@ -308,11 +319,27 @@ pixel-identical pair** -- the same pixels, however compressed (`validate` and `S
     selection stands and the failure is reported, because silently answering from a different
     service makes "which provider am I using" unanswerable.
   - `HiddenWeather.kt`, `HiddenWeatherJobService.kt`, `HeldWeatherStore.kt` — **the hidden hour's weather**
-    (decision 99): a job of the phone's scheduler (1517, every hour, with a network, not persisted: the wallpaper's
-    service puts it back at each start of its process) asks the selected provider from the last position known, no
-    position asked for; `HiddenWeather.skip` holds every reason it asks nothing, as arithmetic (`HiddenWeatherTest`).
-    Every real answer is kept in one small file of the app's, and `WeatherRepository.fetchCurrentConditions` hands back
-    an answer under an hour old for the same place, provider and key instead of asking; the loop's timer counts from it.
+    (decision 99): a job of the phone's scheduler (1517, every hour, with a network) asks the selected provider from the
+    last position known, no position asked for; `HiddenWeather.skip` holds every reason it asks nothing, as arithmetic
+    (`HiddenWeatherTest`). A key rejected again and again is one: its rejections in a row are kept beside the answers
+    (`KeyRejection`, with a mark of the key), and the job waits 2, 4, 8 and 16 hours, then a day (`rejectedWaitMillis`). **It stays in the calendar only while Live Weather is on at the real time and PaperScrape is the
+    wallpaper** (decision 163). Not persisted, it is put in each time the wallpaper's service starts (`onCreate`,
+    `HiddenWeatherJobService.reconcile`: put in unless there, and a job put in is due at once). A run that finds Live
+    Weather off or a fixed hour, or another wallpaper (`OFF_OR_FIXED_HOUR`, `NOT_THE_WALLPAPER`,
+    `HiddenWeather.cancelsTheJob`; the wallpaper read off `WallpaperManager`, `isTheWallpaper`), takes it out once it is
+    finished: the cancel is posted to the main thread behind `jobFinished`. The engine takes it out when applied settings
+    go from wanted to not wanted (`HiddenWeather.wanted`, `HiddenWeatherJobService.cancel`), and puts it back
+    (`putHiddenWeatherBack`, `reconcile` with `onlyAsTheWallpaper`) at its loop's first park after a showing and when the
+    screen goes off with no showing since that park (`screenOffReceiver`, `PaperEngine.onScreenOff`) -- never as the
+    picker's preview, and only once its first settings are applied. The log's "job: cancelled" says a cancel was asked,
+    whether or not the job was there; the calendar itself is read with `adb shell dumpsys jobscheduler`. A run that finds
+    the job not needed by mistake (the phone not saying which wallpaper is set, or Live Weather turned on and the screen
+    off at the instant a run reads it off) leaves it out until the next hiding after a showing or the next screen off --
+    written down and left as it is (decision 163). `HiddenWeatherCalendarTest` holds the rules,
+    `HiddenWeatherCalendarWiringTest` the job's and the engine's lines, `HiddenWeatherJobCalendarTest` the phone's own
+    scheduler. Every real answer is kept in one small file of the app's, and `WeatherRepository.fetchCurrentConditions`
+    hands back an answer under an hour old for the same place, provider and key instead of asking; the loop's timer
+    counts from it. After *Update weather now*, only one from after the tap (`weatherKeptSince`).
   - `WeatherSnapshotMapper.kt` — observation → `LiveWeatherSnapshot`, the renderer's vocabulary.
     **A measurement, where one exists, is the answer.** The summary code only chooses the *kind*
     when a positive total has no breakdown to explain it, and only decides whether anything falls
@@ -321,7 +348,8 @@ pixel-identical pair** -- the same pixels, however compressed (`validate` and `S
     `isThunderstorm` carries the same requirement: it means "the scene should storm", so the
     lightning flash cannot fire over a scene with nothing falling in it.
   - `WeatherRepository.kt` — dispatches to the selected provider. **No silent fallback between
-    providers:** a failure is reported as one and the selection stands.
+    providers:** a failure is reported as one and the selection stands. One request at a time in the process
+    (`oneAtATime`): the second of two that begin together, an engine's and the job's, finds the first one's answer kept.
   - `LiveWeatherStatus.kt` — what Live Weather is actually doing (`OFF`, `OK`, `NO_LOCATION`,
     `MISSING_API_KEY`, `REJECTED_API_KEY`, `FAILED`, `STALE`, `RATE_LIMITED`, `RATE_LIMITED_STALE`,
     `REFUSED`, `REFUSED_STALE`), written by the service and read by the settings screen. `RATE_LIMITED`
@@ -371,7 +399,9 @@ pixel-identical pair** -- the same pixels, however compressed (`validate` and `S
   `X-RateLimit-Remaining: 0` and `X-RateLimit-Reset` (`rateLimitedUntil`), is `Unreachable(RATE_LIMITED)` with the
   moment it ends when GitHub gives one (`Retry-After`, or `X-RateLimit-Reset`; a 403 with no requests left and no reset
   is the limit too, with no moment), kept in `UpdatePrefs`' own store (`paperscrape_update_prefs`,
-  `update_limited_until_millis`), and no check is made before that moment (`honourLimit`); the button of *Advanced &
+  `update_limited_until_millis`), and no check is made before that moment (`honourLimit`). A reset, a moment of GitHub's clock, is
+  taken as at most an hour ahead (`LIMIT_LASTS_MILLIS`), a `Retry-After`, a length of time, as at most a day
+  (`LONGEST_WAIT_MILLIS`): a phone's clock days behind does not stop the checks for those days. The button of *Advanced &
   about* and a tap on the notification ask anyway, and the button's message gives the hour (or "Try again later" when
   GitHub gave none). Every call writes one line under the log tag `PaperScrapeUpdate` (`UpdateCheckLog`), in the release
   build too: the outcome, the last reply's HTTP code and the requests GitHub says are left -- `update check: up to date
@@ -410,11 +440,12 @@ pixel-identical pair** -- the same pixels, however compressed (`validate` and `S
   the status bar, the shade and on the lock screen. The channel of before, `update_available` (`IMPORTANCE_LOW`:
   folded among the silent ones at the bottom of the shade, not on the lock screen), is deleted when the new one is made, and a user who had turned it off finds the new one off
   (`channelImportance`): a channel's importance cannot be raised by the app, only a new channel can start higher.
-  The small icon is `ic_stat_update`, in the app's colour. The policy also draws the *Notify me about new versions*
+  The small icon is `ic_stat_update`, in the app's colour. A notification takes back the ones of other releases, and the
+  update dialog opening in the app takes back all of them (`UpdateNotifier.cancel`). The policy also draws the *Notify me about new versions*
   row (`notifyRow`): on only when a notification can arrive -- the automatic check on and the phone letting
   PaperScrape post -- and otherwise off, with the line and the tap (the permission dialog, the phone's notification
   or channel page from `UpdateNotifier`) for what is missing. It asks for no wallpaper.
-- `update/ReleaseNoteParts.kt` — a release note's two parts from v5.22 (decision 131): the short part before `<details>`, the whole note inside it, the markup's lines taken out; the form's limits (six lines, 500 characters), which the release workflow checks too.
+- `update/ReleaseNoteParts.kt` — a release note's two parts from v5.22 (decision 131): the short part before `<details>`, the whole note inside it, the markup's lines taken out. The form's limits (six lines, 500 characters) are `ReleaseNoteFormTest`'s, and the release workflow checks them too.
 - `update/ReleaseAssets.kt` — which attachment is the APK and which is its checksum (exact names),
   how a `sha256sum` file is read, and whether a downloaded package may be installed. All pure, all
   unit-tested: these are the parts that fail silently.
@@ -453,7 +484,8 @@ pixel-identical pair** -- the same pixels, however compressed (`validate` and `S
     opening. Pure, JVM-tested.
   - `SettingsScreen.kt` — the home screen and the routing between the six destinations. It counts the
     openings and reads the date at every ON_START and at midnight, and hands that date to the
-    destinations that show one (the Holiday calendar's window of today and its Easter dates). It draws
+    destinations that read one: the Holiday calendar's window of today and its Easter dates, and World &
+    scene, whose People page asks `SettingsUiModel.winterClothes` for that day (decision 160). It draws
     nothing until the stored settings and the saved themes have been read, or 2 s, as an engine's first
     frame waits (`FirstFrameGate.WAIT_LIMIT_MS`); the logic under it starts from a fresh install's settings.
   - `WeatherTimeScreen.kt`, `SeasonsScreen.kt`, `WorldSceneScreen.kt`, `AdvancedScreen.kt`,
@@ -463,7 +495,9 @@ pixel-identical pair** -- the same pixels, however compressed (`validate` and `S
     phone can open says so in a line, instead of closing the settings.
   - `SettingsComponents.kt` — the shared Material 3 vocabulary (section header, grouped
     container, row, switch row, navigation row, segmented choice, banner, caption, screen
-    shells, slider, colour picker), and the menu's rules (decision 113): a row's long supporting line collapsed to
+    shells, slider -- `PreferenceSlider`, which commits once at the end of a drag and shows what its `storedAs` says
+    the write comes back as until the store reads it, and its row `SettingsSliderRow`, which hands a caller's `storedAs`
+    on --, colour picker), and the menu's rules (decision 113): a row's long supporting line collapsed to
     three lines with "More"/"Less" (`SupportingLine`; an accent line and a group's caption stay whole), a swatch's
     `outline` border, a slider's value on one line, and a page entering from a quarter of its width to the right while
     it fades in, over `PAGE_ENTER_MILLIS` (220 ms), leaving at once.
@@ -501,6 +535,12 @@ pixel-identical pair** -- the same pixels, however compressed (`validate` and `S
     their source.
   - `SceneCategorySections.kt` — the per-category and per-mountain-layer editors.
   - `ThemePreview.kt` — draws a theme's preview scene; see `engine/ThemePreviewScene.kt`.
+  - `DateEntry.kt` — a day and month typed as digits, the calendars' dates (§7, *Continuous controls, and what is not
+    one*).
+  - `SliderDragState.kt` — the handover between a slider's value under the finger and the stored one, pure (§7, the
+    same section).
+  - `icons/` — the icons the settings draw beyond the core set: Material's paths copied (`filled/`, `outlined/`,
+    `automirrored/`) and the app's own two, `Swallow.kt` and `Hills.kt` (§8, the libraries).
   - `SettingsInsets.kt` — how a settings destination is **sized**. Every destination is a
     full-screen `Dialog`, and with `usePlatformDefaultWidth = false` Compose measures the dialog's
     content against the *display* while the window manager sizes the window to the space between
@@ -601,7 +641,8 @@ stops: a preview engine of the system picker, left open on a package the firmwar
 surface when the package comes back and, with the screen on, is told it is visible; a loop on it would ask `lockCanvas`
 ten times a second, an error each time and the main thread inside the call almost all the time, for as long as the
 process lived. The GL thread's start takes a Canvas loop off the queue, and a fall-back
-that arrives after `onDestroy` is ignored. **An engine without a surface does not count as on screen**
+that arrives after `onDestroy` is ignored. The fall-back keeps the same renderer, so the events the render thread had not
+taken yet (a setting, a forecast) are run by the engine before the first Canvas frame (`GlRenderThread.runWhatIsLeft`). **An engine without a surface does not count as on screen**
 (`GlLifecyclePolicy.countsAsVisible`): it does not run the weather loop and it does not count among the visible
 engines the memory policy reads.
 
@@ -684,10 +725,11 @@ the near row below the road -- is one draw everywhere over the street and twelve
 is it with the snow at 100 %, every star and the distant houses at 100 %; the most corners a frame takes there are printed
 by `GlDrawCallTest` (the log line `GlDrawCallTest Christmas`). A circle is a segment every 3 px of the screen, so a larger
 screen takes more. With the fireworks' finale over it, the stars at their most, the village at 100 %, the parked cars and the
-street warmed up so the cars are on the road, Christmas at night with everything on takes at most 20 613 corners of the
-24 576 at 360 x 800, 21 114 at the BV6600's 720 x 1440 and 21 936 at 1080 x 2340, in one call at each; at 1440 x 3200 it is
-drawn in 8 to 15 calls a frame (a probe, the BV6600, 2026-11-30, with the cars' frames, the wheels and the paper stars as
-drawings; decision 70). The fireworks are atlas discs, four-point
+street warmed up so the cars are on the road, Christmas at night with everything on takes at most 24 042 corners of the
+24 576 at the BV6600's 720 x 1440, in one call; at 1080 x 2340 and 1440 x 3200 it reaches 25 170 and 25 980, and the frames past the
+batch, 2 and 9 of 180, are drawn in two calls, the others in one; with the fireworks off, 22 746 and 23 556, one call in every
+frame (a probe, the BV6600, 2026-12-26, the 6.1's seal). With the 2048 x 2048 page the same frames take 10 to 20 calls at 1080 x 2340 and 13 to 30 at
+1440 x 3200: the drawings it has no room for (§9, item 11; decisions 70 and 170). The fireworks are atlas discs, four-point
 shapes and fans from the atlas's white point for their glows, so they add no texture and no state change. `GlDrawCallTest` sweeps the street, because one frame does not see it, and holds the corners and the vertices written
 of each primitive and of a crowded frame.
 
@@ -709,7 +751,7 @@ bilinear tap reads just outside the ink, and there it reads the transparent texe
 `GlTextureCache` decides placement per sprite: into the atlas when it fits, into a
 texture of its own when it does not. Callers get a handle and a UV rectangle either
 way, so a standalone texture is just the `0..1` case. Large sprites are excluded on
-purpose — a 1024-square entry would be a quarter of the whole atlas and would push
+purpose — a 1024-square entry would be a quarter of a square page and would push
 out the small sprites that actually repeat per frame, while itself costing only one
 batch break because it is drawn once. **No shipped sprite is large enough for that
 gate**: the largest dimension in the set is `cloud_body`'s, well under it. It is kept as a
@@ -883,6 +925,29 @@ around the renderer: a lock would put every settings write in contention with th
 frame loop. On the `Canvas` fallback the main looper owns the scene and the same
 helper runs the update inline.
 
+**Two more threads of ours, both daemons** (decisions 143 and 148), so a CPU figure taken for the process counts them
+too: the stretches' builder at the lowest priority (raised to the drawing thread's for a street's first frame), the state
+writer at the priority of the thread that first asks it to write:
+
+- `PaperScrapeStretches`, one a process (`EndlessStreet.builder`), serving every endless street alive and not
+  retired -- the wallpaper's, a system picker preview's -- held weakly, so a street dropped without `retire` goes with
+  its renderer: builds the stretch each drawing thread asks for next -- its street, the masks of the houses before its
+  places, the row below the road, its windows and people -- and hands the finished renderer back by one reference
+  (`AtomicReferenceArray`); the drawing thread writes the number it wants and wakes it
+  (`LockSupport.unpark`). A stretch needed and not ready is built on the drawing thread and counted
+  (`misses`); the one the builder is building at that moment is waited for (`LockSupport.parkNanos`, nothing
+  allocated), after the drawing thread has built the others. That happens only when a street starts: the
+  first frame of the wallpaper or of a new theme asks for its stretches where it starts (`EndlessStreet.warm`),
+  and its two stretches are built side by side, one on each thread, the builder at the drawing thread's priority until that
+  first frame is drawn; neither builds the stretch the other is building. A street left for a new theme, or the street of an
+  engine destroyed (`PaperRenderer.retireStreet`), is retired and asks for nothing more (`EndlessStreet.retire`), so the
+  new one's stretches come first. It parks when nothing is asked.
+- `PaperScrapeSceneState`, one a process (`SceneState`): writes the scene's seed and position to
+  `files/scene_state.txt`, and the streets' buildings to `files/scene_streets.txt` (`SceneStreets`), when asked (every 30 s of the
+  scene's time, when the wallpaper is hidden, when a new *Parallax strength* rescales the position, when the theme changes, and
+  by the render thread's last act when its engine ends) and their text would change, off the drawing thread, each file written
+  whole to a temporary one and renamed.
+
 Two process-wide objects are multi-threaded as a result, because a
 process can host two engines (the picker's preview and the live wallpaper) and
 therefore two render threads: `SpriteCache` and `TintFilterCache` are synchronised.
@@ -929,19 +994,19 @@ dropping it would re-create the page at once for the white pixel and upload ever
 sprite again -- nothing given back, and a frame of 700 ms on the BV6600. **A hidden
 engine gives back everything, the white pixel included, packed back only when the next
 frame is prepared** (`GlSceneTarget.trimTexturesWhileHidden`): packing even that one
-texel re-creates the whole 2048² page, which would give back nothing; owed to the next
-frame, a trim at screen-off gives back the page's 16 MB.
+texel re-creates the whole page, which would give back nothing; owed to the next
+frame, a trim at screen-off gives back the page's memory, 32 MB (16 where it is square).
 
 ### Sprite memory
 
 | | |
 |---|---|
 | Whole sprite set, decoded | printed on every build by `SpriteGeometryTest` (`decodedByteBudget: … B of …`), and by `python -m paperscrape_assets inventory` |
-| Atlas texture | 2048² RGBA = 16 MiB, one page of a fixed size, allocated when the context is created and the white pixel is packed into it (`GlSceneTarget.onContextCreated`); a trim while the wallpaper is hidden gives it back, and the next frame allocates it again |
+| Atlas texture | 2048 x 4096 RGBA = 32 MiB, or 2048² = 16 MiB where the device takes no more (§9, item 11), one page, allocated when the context is created and the white pixel is packed into it (`GlSceneTarget.onContextCreated`); a trim while the wallpaper is hidden gives it back, and the next frame allocates it again |
 | CPU bitmaps retained by the wallpaper | none, once uploaded. The settings screen's cards decode into the same `SpriteCache` in this process, and the screen clears it when it stops (`SettingsActivity.onStop`, unless an engine draws with `Canvas`) |
 
 The atlas is an addition to the sprite budget, not a rearrangement of it: the page costs
-its 16 MiB however little of it a scene fills (§9, item 11). What the set uploads and
+its memory however little of it a scene fills (§9, item 11). What the set uploads and
 decodes is printed by `SpriteDrawScaleTest.uploadedTexelBudget` and
 `SpriteGeometryTest.decodedByteBudget`. On the heap side it is a reduction — decoded
 bitmaps are released once uploaded — and heap is what makes a process a preferred
@@ -997,6 +1062,8 @@ context, the state the call would have left.
 | `StarField`'s turn of each paper star as its cosine and sine (`turnCos`, `turnSin`), passed to `SceneCanvas.rotate(degrees, cos, sin)`, whose degrees, which the Canvas turns by, are `turnOf`'s | the pool is laid out again: a new screen size or a new sky (a theme or a random theme, `theme.starSky`) | `StarTurnTest` |
 | `DistantVillage`'s colours (the two walls, glass, roofs, doors, the snow on the roofs, the lit windows' alpha) | the mountain's colour, the night, the snow or one of the two wall colours changes (`palette` compares all five; the wall colours are the houses' pairs or the village's own, decision 135) | `VillagePaletteTest` |
 | `PaperMountain.FOLD_SINES`, the fold's bow at each step | never: a constant of the drawing | `PaperMountainFoldTest` |
+| `EndlessStreet`'s ring of four stretch renderers (decisions 143, 145 and 154): each stretch's street, row below the road, masks, windows and dice slots, built once on the stretches' thread; the ones off the screen move their doorways and bar tables on with every frame (`keptOffScreen`) | the slot is taken by a stretch four or more away, and the renderer leaves the ones built ahead (`ready`) too, so it comes back built again and takes the hour at its first frame; or the theme, its street or the saved themes' generation changes (a new `EndlessStreet`, the old one `retire`d); a new customization is handed to every renderer of the ring as it is, and a rebuilt list hands each tower alternative's doorway on (`rebuildStaticRuntimes`) | `EndlessFirstStretchesTest`, `FrameAllocationTest`, `BuildingDiceTest`, `EndlessOffScreenDoorwaysTest`, `EndlessJumpBackDoorwaysTest`, `RebuiltListDoorwaysTest` |
+| `PaperRenderer`'s four hills' skylines, by stretch number (`endlessHillPath`: 128 samples into a shape made once) | a stretch not among the four shows, the screen's size, the hill's height or the crest's variation changes | `SceneShapeFanContractTest`, `TowerSkylineTest` |
 
 Within a frame, the wheels of one vehicle share the cosine and the sine of their turn (`SceneObjectRenderer.drawWheel`),
 and a paint coloured afresh before each shape takes its colour and alpha in one call (`setColourWithAlpha`).
@@ -1089,16 +1156,25 @@ decides each copy; the range only bounds which copies are offered to it.
 
 Each copy's x is recomputed as `x + tileIndex * tileWidth` rather than accumulated.
 
+**On the wallpaper each copy is a stretch of its own** (decision 143): the scene's renderer draws through
+`drawEndless`, which asks `EndlessStreet.prepare` for the stretches the screen can show this frame (`firstOnScreen` to
+`lastOnScreen`, on the same `floor` bounds, at most the ring's four) and the renderer of each; every renderer then draws
+its own objects at its own copy, the stretches' objects merged in depth order, so the street, the row below the road
+and the meadow of each stretch stand at `copy * tileWidth`. `drawEndless` hands every stretch's renderer of the ring, on
+the screen or kept off it, the scene's rain and snow (`rainingNow`, `snowingNow`, decision 153), and moves on the hours of
+the ones kept off the screen (`EndlessStreet.keptOffScreen`, `endlessKeepHours`, decision 154). The scene's renderer, made
+with `streetDrawnByStretches` (decision 143), builds no street of its own: it draws the road, the people and the cars and
+lends the stretches its dice. The system picker's preview and the goldens draw the same way.
+
 In practice the range holds fewer than two tiles on average and never more than 3.
-`draw()` guards
-`tileWidth <= 0f` and falls back to a single copy. That guard is a correctness
-condition rather than padding: the bounds divide by `tileWidth`, and zero is a
-reachable value — `tileWidth` is `screenWidth * 2f` and `screenWidth` comes from
-`holder.surfaceFrame`, which is 0 until the surface has been sized. `PaperRenderer`'s
-placeholder `GroundGeometry` carries `tileWidth = 0f` for the same reason, so the
-placeholder and an unsized surface are one state under one condition; a positive
-but meaningless period such as `1f` would pass the guard and produce a range of
-roughly `screenWidth + 2 * halfWidth` entries per object.
+`draw()` guards `tileWidth <= 0f` and falls back to a single copy. On the wallpaper `EndlessStreet.prepare` lays out no
+stretch and `drawPeople` returns while `tileWidth` is 0 or less, and `drawParkedCars` while it is not above 0, NaN
+included (`ParkedCarsUnsizedSurfaceTest`). That guard is a correctness condition rather than padding: the bounds divide
+by `tileWidth`, and zero is a reachable value — `tileWidth` is `screenWidth * 2f` and `screenWidth` comes from
+`holder.surfaceFrame`, which is 0 until the surface has been sized. `PaperRenderer`'s placeholder `GroundGeometry`
+carries `tileWidth = 0f` for the same reason, so the placeholder and an unsized surface are one state under one
+condition; a positive but meaningless period such as `1f` would pass the guard and produce a range of roughly
+`screenWidth + 2 * halfWidth` entries per object.
 
 ### The sky layer: one tiled pattern and one singleton
 
@@ -1259,9 +1335,10 @@ the seat put it.
 **Draw order is depth order for people and traffic too.** The street's `drawPeople` runs *before* the
 vehicle loop, and the near pavement's after it, with the near row. Every pavement row of the street including its jitter is above 0.739 of screen height and every
 lane is at 0.754 or 0.782 -- `SceneObjectCatalog` snaps persisted lanes onto those two -- so a
-walking figure of the street is always the farther object. A car's identity -- its colour coin, and the frozen selection an older save
-path filtered with -- reads its lane as the lanes stood before the ground was lifted, 0.862 and 0.834
-(`SceneObjectCatalog.identityLaneOf`), so the lift moved where the cars drive and not which car is which.
+walking figure of the street is always the farther object. A car's identity -- its colour coin, and the frozen
+selection of `legacyKeepCar`, the repair's proof of authorship -- reads its lane as one of two fixed heights, 0.862 and
+0.834 (`SceneObjectCatalog.identityLaneOf`), whatever height the lanes are drawn at: moving the lanes moves where the
+cars drive, not which car is which.
 
 A category's base scale is **derived**, not authored: each declares the real
 height it should read as and the local-unit height its own drawing occupies
@@ -1388,7 +1465,7 @@ on) for a release that knows the one switch.
 ### Stateful vs. stateless drawing
 
 - **Cached**: star field (`StarField.ensure`, laid out again only on a new screen or sky), hill silhouettes
-  (`baseHillShapes` + `cachedPathsThemeId/Width/Height/Variation`), static object
+  (`PaperRenderer.endlessHillPath`, four stretches' skylines kept by stretch number), static object
   runtimes, car runtimes. These build `SceneShape`s and object graphs, so rebuilding
   them per frame would be expensive.
 - **Stateless, addressed**: clouds, precipitation, falling leaves, birds,
@@ -1468,9 +1545,10 @@ candidate sets at most densities.
 density is above zero (`fallbackIndexFor`), so a four-candidate category turned
 down low reads as sparse rather than switched off.
 
-Seeds come from `seedFor(ordinal) = theme.id.hashCode() xor (ordinal × 0x9E3779B9)`.
-`String.hashCode` is specified exactly by the Java language, so a theme produces
-the same scene on every device and every run.
+Seeds come from `seedFor(ordinal) = theme.id.hashCode() xor (ordinal × 0x9E3779B9) xor SceneSalt.skySalt(skyNumber)`,
+where `skyNumber` is the scene's seed's (`SceneState`), never 0, so the sky is the scene's own. `String.hashCode` is
+specified exactly by the Java language, so a theme with the same scene seed produces the same values on every device and
+every run.
 
 Nothing here is cached, so nothing needs invalidating: a theme, size or
 customization change simply produces different values on the next frame.
@@ -1564,8 +1642,9 @@ separate `kind` markers**. They are not variants of one format: a backup is one 
 and carries their API keys; a theme file is one look meant for a stranger and carries nothing
 personal. Merging their versions would mean neither could change alone, and importing one where
 the other is expected is refused by name rather than by a parse failure. Both carry a theme's `randomSourceId`
-(decision 139), an additive field: a theme saved, restored or imported with it follows that random theme's month, one without
-it keeps its saved street.
+(decision 150), an additive field: a theme saved, restored or imported with it shows that random theme's stretches, one without
+it its own street's, freed. Neither carries the scene's seed or position (`files/scene_state.txt`, decision 148) nor its buildings
+(`files/scene_streets.txt`, decision 169).
 
 Both parse into a whole document or an error, never a partial one, so validation and application
 are separate steps. `prefs/BackupRepository.kt` supplies what DataStore cannot: the two stores have
@@ -1577,13 +1656,57 @@ snapshot back if the second write fails.
 cannot be read just now (an `IOException`), the flows would serve a fresh install's values, so
 `export` gives nothing and writes nothing, and `import` is refused (`BackupImportError.Unreadable`)
 before it writes: no backup holds a fresh install's settings, and no rollback writes them back. The
-screen says so (*Advanced & about*, Backup).
+screen says so (*Advanced & about*, Backup). A first write that fails has changed nothing, and the screen says that too.
 
-**Two lengths are bounded.** A text setting -- a place's name, an API key -- comes back from a backup up
-to `AppBackup.MAX_TEXT_SETTING_CHARS` (4 096 characters), as many as the app keeps (`keptText`); a
-longer one leaves the setting as it was. A theme's name is at most `ThemeShare.MAX_NAME_CHARS` (100),
-typed in the name field or read from a theme file, cut there without a line (`cutToName`, never between
-the two halves of a surrogate pair).
+**Two lengths are bounded.** A text setting -- a place's name, an API key -- is at most
+`AppBackup.MAX_TEXT_SETTING_CHARS` (4 096 characters) wherever it comes from: the setter, the store and a backup cut a
+longer one with one function (`keptText` over `cutWhole`, never between the two halves of a surrogate pair); one a backup
+lacks leaves the phone's. A theme's name is at most `ThemeShare.MAX_NAME_CHARS` (100), typed in the name field or read
+from a theme file, cut there without a word (`cutToName`, never between the two halves of a surrogate pair); in the saved
+themes and a backup a longer name -- `uniqueThemeName`'s " (2)" can make one -- reads whole (decision 162). The document
+itself is refused past `BoundedImport.MAX_IMPORT_CHARS`, never cut.
+
+**Every value is read within its control** (decision 162). A backup, a theme file, the saved themes and the store give a
+value no control writes as the control would write it, except these, which read as written: a theme's long name in the
+saved themes and a backup, a chosen theme that does not exist, the people's and the scarecrows' colours, the village's
+own amount inside its colours, the theme's palette and the street's cars. A value within its control's limits, and on
+its step where the control has one (the hours), reads bit for bit.
+
+- *Customizations*: every reader (`sceneCustomizationFromJson`, `WallpaperPrefs.readFlatCustomization`) passes what it
+  reads through `SceneCustomization.keptWithinItsControls` before `DecorationExclusion` and `RainToSnow`: every amount a
+  slider sets, *Intensity*, *Opacity*, *Variation*, the piles and the birds' weights within `AMOUNT_MIN`..`AMOUNT_MAX`;
+  *Sun/Cloud Height* within `SUN_CLOUD_HEIGHT_MIN`..`SUN_CLOUD_HEIGHT_MAX`; the six opening hours at the quarter hour
+  (`openingHourAsTheSceneKeepsIt`: one outside `OPENING_HOUR_MIN`..`OPENING_HOUR_MAX` taken round the clock first, 24
+  kept as 24); the birds with `BIRD_COLOUR_COUNT` colours, the first ones kept and any missing as the theme starts them;
+  every colour the picker sets opaque (`opaqueAsThePickerWrites`); the people's and the scarecrows' colours, which no
+  picker sets, and the village's own amount inside its colours (`DistantHousesConfig.colours`), which nothing reads, as
+  written; *Fall Colors* off under *Winter Colors* (`fallColoursKept`). A number that is not finite reads
+  as the theme starts it in the flat live edit, and in a JSON payload as absent, as one past a `Float`'s range does
+  (`optFinite`). A customization with nothing outside its controls comes back as the same object.
+- *Settings*, from the store (`WallpaperPrefs.settingsOf`) and from a backup (`parseAppBackup`), the limits in
+  `WallpaperSettings`: *Scroll speed* within `SCROLL_SPEED_MIN`..`SCROLL_SPEED_MAX` (`keptScrollSpeed`) and *Parallax
+  strength* within `PARALLAX_STRENGTH_MIN`..`PARALLAX_STRENGTH_MAX` (`keptParallaxStrength`); the *Location* pair with
+  both on as the device's (`keptCustomLocation`); a device location kind no choice writes (`wifi`, `GPS` in capitals,
+  ` gps` with a space) as `network`, as the store reads it (`keptDeviceLocationKind`, `DeviceLocationKind.fromStorageId`),
+  which a backup then writes; a latitude outside `LATITUDE_MIN`..`LATITUDE_MAX` or a longitude outside
+  `LONGITUDE_MIN`..`LONGITUDE_MAX`, each on its own, as a fresh install's in the store and the phone's in a
+  backup (`keptLatitude`, `keptLongitude`); the fixed hour at the nearest whole hour (`keptFixedHour`: taken round the
+  clock first only outside 0..24, one that rounds past `FIXED_HOUR_MAX` as `FIXED_HOUR_MIN`, so 6.9999995 reads 7 and
+  23.6 reads 0); the weather provider as the page shows it (`keptWeatherProviderId`: an id no choice writes,
+  `visual_crossing` among them, reads Open-Meteo's, which a backup then writes, so a tap on Open-Meteo, shown chosen,
+  over such an id changes nothing `LiveWeatherInputs.changed` compares and reloads no weather); a place's label and the
+  three keys at most `AppBackup.MAX_TEXT_SETTING_CHARS` (`keptText`, above); a holiday calendar the page refuses
+  (`SeasonalCalendar.refusedBySettings`) as the factory one in the store and as the phone's in a backup, judged before a
+  backup's document longer than `AppBackup.MAX_CALENDAR_CHARS` is written again. A number that is not finite reads as a
+  fresh install's in the store and as the phone's in a backup. A chosen theme that does not exist (one a
+  backup names and does not carry) reads as its id, and the engine and the settings take it as Sunset (`ThemeCatalog.knownId`), and a theme's long name whole (above).
+- *Controls*: every slider whose value a read keeps states its range with the readers' constants, the opening-hours
+  sliders store the quarter hour (`quantiseToQuarterHour`) and the *Fixed time* slider the whole hour
+  (`fixedHourAsTheSliderWrites`), each awaiting what it stores (`storedAs`), the coordinate fields accept the latitudes
+  and longitudes the readers keep, and the *Hex* field gives a colour as the readers keep a picker's
+  (`opaqueAsThePickerWrites`); the *Sun/Cloud Height* slider moves a fraction of its stored range
+  (`sunCloudHeightFraction`), and the *Fixed time* slider's `0f..23f` is held to `FIXED_HOUR_MIN`..`FIXED_HOUR_MAX`
+  (`ControlLimitsSharedTest`, `FixedTimeWrittenAtTheHourTest`).
 
 **And the staging is uncancellable.** Snapshotting and parsing may be abandoned freely --
 they change nothing on disk -- but from the first `replaceAll` onward the only states worth being
@@ -1609,16 +1732,17 @@ exported today still renders when that built-in is redrawn; `sourceThemeId` is p
 display and is never resolved against.
 
 **What a backup leaves out is what the app worked out, not what the user chose**: the updater's state, the phone's
-saved position and its two times (`resolved_gps_lat`/`_lon`, `device_fix_at`, when it was saved, and
-`device_fix_taken_at`, when the phone took it), the settings page's last ask for a refresh now (`refresh_asked_at`: an
-event for this phone's wallpaper, not a setting, so a restore leaves it as it is and asks nothing), and the Live
-Weather status line. Restored onto another phone, a position would place it where it has never been.
+saved position and when the phone took it (`resolved_gps_lat`/`_lon`, `device_fix_taken_at`), the settings page's last
+ask for a refresh now (`refresh_asked_at`: an event for this phone's wallpaper, not a setting, so a restore leaves it as
+it is and asks nothing), and the Live Weather status line. Restored onto another phone, a position would place it where
+it has never been.
 
-**The position's age** is `device_fix_taken_at`: the moment the position was saved less its age when the phone handed
-it over (`fixTakenAt`; a negative age, the clock moved back, is taken as just taken), written with every device fix by
-the engine (`setResolvedGpsLocation`) and by *Update location now* (`setDevicePositionFoundNow`). A store from 5.20 or
-earlier has `device_fix_at` and no `device_fix_taken_at`: its position is shown with no age until the next fix, and
-nothing is written at the upgrade.
+**The position's age** is `device_fix_taken_at`: the moment the position was saved less its age when the phone handed it
+over (`fixTakenAt`; a negative age, the clock moved back, is taken as just taken), written with every device fix by the
+engine (`setResolvedGpsLocation`) and by *Update location now* (`setDevicePositionFoundNow`), each fix saved as the
+position and that moment and nothing else (`putDeviceFix`). `device_fix_at` is neither read nor written (decision 166):
+a store written before that holds it keeps it, and nothing deletes it (`DeviceFixAtNotWrittenTest`); such a store
+without `device_fix_taken_at` shows its position with no age until the next fix, and nothing is written at the upgrade.
 
 **The shooting stars' switch** is `StarsConfig.shooting`: the flat key `shooting_stars_visible` in the live edit, the
 field `shooting` of the `stars` block in a theme's JSON (archive, saved theme, backup, theme file). A store, a saved
@@ -1704,7 +1828,9 @@ scene passes `forceNight` to see night colours; the gallery never does.
 
 `ui/ThemePreview.kt` replays that description into a Compose `Canvas` through `CanvasSceneTarget`
 and the same `SpriteBlitter` the wallpaper uses. There is no GL context, no animation, no timer and
-no per-card bitmap: the description is built once and kept by `remember`, sprite pixels come from
+no per-card bitmap: the description is built by `ThemePreviewScenes.forScene` for the scene's seed and the stretch under
+the wallpaper's middle (`SceneState.shownStretch`, decision 149), off the main thread (`produceState` on
+`Dispatchers.Default`), the card blank until the first is ready and kept until a new one is; sprite pixels come from
 the process-wide `SpriteCache`, and a card costs one static blit per sprite part it lists (the
 dealt buildings are most of them) on composition and on scroll, and nothing at rest. Rain, snow and falling leaves
 are painted over the whole card, as the wallpaper paints them; stars stay in the sky.
@@ -1787,6 +1913,10 @@ not this app runs none of it and corrects itself the next time the wallpaper or 
 starts; the settings screen reads its icon's settings with `readSettings`, and leaves the icon as it
 is when they cannot be read just now.
 
+A second receiver, for `ACTION_SCREEN_OFF` (`PaperWallpaperService.screenOffReceiver`, registered in code: a manifest
+receiver cannot have this broadcast), does one thing: each engine not shown since its loop's last park puts the hidden
+hour's weather job back (`PaperEngine.onScreenOff`, decision 163).
+
 ### Theme resolution
 
 ```
@@ -1825,9 +1955,11 @@ once the last is out, and walk in at the opening minute, the glass lit over two 
 (`drawShut`). **A house lights half its windows at
 night**: its glass mask is drawn in the dark glass and each lit pane is a flat card laid over
 it, the pane less `LIT_PANE_INSET` (`drawLitPanes`), at the panes the generator lists for each house
-piece (`BuildingPiece.panes`). Which panes are lit, and who stands at the windows of a building, is the building's `WindowRoster` -- and at the hours how many of them are in, its
-doorway: worked out once when the scene's objects are built
-(`giveRosters`) and read every frame from the scene's clock, so it changes one thing at a time, every
+piece (`BuildingPiece.panes`). Which panes are lit, and who stands at the windows of a building, is the building's
+`WindowRoster` -- and at the hours how many of them are in, its doorway: worked out once when the scene's objects are
+built -- for each alternative a house or a tower is drawn as (`giveAlternatives`), for each of the seven buildings in the
+places (`storefronts`) and for the near row's seven (`nearShops`); the runtime that holds alternatives has none -- and
+read every frame from the scene's clock, so it changes one thing at a time, every
 half minute to a minute, and allocates nothing. By day both colours are the day's glass. The lamp by a door lights with the building's
 `glassNight`: unlit paper
 by day, lit at night, dark while its building is closed. The houses' windows never consult the
@@ -1843,7 +1975,9 @@ windows of the move, and one walking into the room only through the window left,
 narrower than a person, so its walker is seen through every window of the floor they pass. At the hours, each business's `WindowWalk.Doorway`
 walks its people out, the last in the order of before first, and in, one at a time -- the one part of
 the windows that remembers, because the hours move a minute at a time and a walk takes seconds; it is
-kept on the building's runtime and handed on when the list is rebuilt. A cut -- the hour jumping more
+kept on the building's runtime -- for a tower on the alternative it is drawn as -- and handed on when
+the list is rebuilt, each alternative's to the same silhouette's (`rebuildStaticRuntimes`, decision 154;
+`RebuiltListDoorwaysTest`, `DrawnRostersOnlyTest`). A cut -- the hour jumping more
 than five minutes between two frames (the screen off for an hour, a fixed hour moved, the clock set),
 or the opening hours changed (`SceneCustomization.sameOpeningHours`) -- settles the doorways at once,
 as the sky and the glass change at once; any other change of the settings leaves a walker walking.
@@ -1936,9 +2070,10 @@ compared then, and only then. Everything
 else — every category colour, the sky/stars/clouds/precipitation/rainbow/
 mountain/lake/bird sections, hill variation, the seasonal palette flags — is
 consumed at draw time.
-`SceneCustomization.staticStructurallyEquals` and `.carsStructurallyEquals`
-encode that distinction as pure, allocation-free field comparisons (not a hash:
-a collision would silently skip a needed rebuild).
+`SceneCustomization.staticStructurallyEquals` encodes that distinction and decides the static list's
+rebuild, as a pure, allocation-free field comparison (not a hash: a collision would silently skip a needed
+rebuild). `.carsStructurallyEquals` decides no rebuild: it states, and `SceneCustomizationStructureTest`
+pins, which fields of the cars can change the set of cars drawn at any hour.
 
 The static and car lists are compared separately so that changing, say, house
 density rebuilds the static objects **without** resetting every car's in-flight
@@ -2107,12 +2242,12 @@ authored, and the crop is not what did it.
 |---|---|---|
 | `tools/assets` `normalize --apply` | crops the shipped PNG | **yes** — `normalised_box` steps one grid cell out on any trimmed side |
 | `GlTextureCache.cropToContent` → the atlas | crops the *reduced* bitmap to zero margin before upload | **yes** — `GlTextureAtlas.add` uploads every entry inside a one-texel transparent border, which its own "Bleeding" note exists for: *"a bilinear sample that strays past an edge finds transparency rather than the neighbouring sprite"*. The guard pixel `cropToContent` removes is put back before any sampler sees it |
-| `GlTextureCache.uploadStandalone` | same crop, no atlas | **no** — `GL_CLAMP_TO_EDGE` with `GL_LINEAR` is exactly the clamp described above. Currently unreached: the twelve-theme census finds **zero** standalone entries at full density. The path exists and the day a sprite spills into it, its edge is the heavier one |
+| `GlTextureCache.uploadStandalone` | same crop, no atlas | **no** — `GL_CLAMP_TO_EDGE` with `GL_LINEAR` is exactly the clamp described above. Reached only where the device keeps the square page (§9, item 11): with the tall one `GlAtlasOccupancyTest` finds **zero** standalone entries, after a long use too. Where a sprite spills into it, its edge is the heavier one |
 | `CanvasSceneTarget` | blits the PNG as it ships | **the PNG is the only guard it has**, which is why the asset-side rule is where this had to be fixed |
 
 The atlas's border and the asset tool's guard pixel are the same invariant one layer
-apart. Two of the four rows above solve it independently and one is covered only because it
-is not reached, so a change to any of them has to keep the others in view.
+apart. Two of the four rows above solve it independently and one is not covered, only
+seldom reached, so a change to any of them has to keep the others in view.
 
 ### Checks on the sprite set
 
@@ -2207,7 +2342,7 @@ See `tools/assets/README.md` for the authoring conventions and the commands.
 | People | Four group slots, each a group of one to three, walking a whole tile per loop at their row's speed (`SceneTime.cycle`); a 4-frame walk cycle stepped by elapsed time. |
 | Precipitation / leaves | Stateless: each candidate's phase re-derived from `elapsedSeconds` every frame. |
 | Fireworks / sleigh | Self-contained effect classes with their own timers; the fireworks' show clock runs only while they are on, and their randomness, the sleigh's and the Horseman's come from `SceneRandom.source`. |
-| Shooting stars | Stateless: which star, when and where are pure functions of the scene clock (`PaperRenderer.shootingStar*`). |
+| Shooting stars | Stateless: which star, when and where are pure functions of the scene clock (`ShootingStars` in `StarField.kt`). |
 | Day/night | `SunPositionCalculator` produces a normalised `DayPhase`; every colour is a blend between a day and a night value by `dayBlend`. |
 
 **Time base:** scene time is `SceneTime`, a `@JvmInline value class` wrapping a
@@ -2227,7 +2362,10 @@ cloud, raindrop, bird and leaf jump at the wrap instant.
 goes through `wrappedScrollShift`, which multiplies and wraps in `Double` and
 narrows only the wrapped result. Wrapping `scrollProgress` itself is impossible
 for the same reason: every layer applies a different parallax factor and the
-user-set `parallaxStrength` is continuous over `0.5..2`.
+user-set `parallaxStrength` is continuous over `0.5..2`: the slider's range
+(`WallpaperSettings.PARALLAX_STRENGTH_MIN..PARALLAX_STRENGTH_MAX`), and what a read of the store or of a backup gives,
+a value outside taken to the nearer limit and one not finite to the fallback (`WallpaperSettings.keptParallaxStrength`,
+decision 162; `ParallaxStrengthWithinLimitsTest`).
 
 ---
 
@@ -2243,6 +2381,12 @@ One DataStore Preferences instance per file:
   the moment GitHub's limit lifts (`update_limited_until_millis`).
 - `paperscrape_update_reply` — `UpdatePrefs`, GitHub's last reply to an update check, kept apart so
   the small file the snooze lives in does not have to parse it.
+
+And two plain files, not DataStores. `files/scene_state.txt` — `SceneState`, the scene's seed and position (decision 148),
+`seed=` and `position=` a line each, read once a process with a limit of 4 096 characters, written whole to a temporary
+file and renamed by its own thread, only when its text would change. `files/scene_streets.txt` — `SceneStreets`, the
+buildings on the streets of the last 16 themes (decision 169), written the same way by the same thread: `seed=`, then a line
+a theme. Neither is in the backup nor in a theme's file.
 
 Both the Compose UI and the wallpaper engine collect the same flows, which is
 what makes settings apply live without a restart.
@@ -2272,8 +2416,8 @@ compromise.
 
 **Every** `Slider` call site goes through `PreferenceSlider`, which holds the
 in-flight value in local Compose state for the duration of the drag and writes
-to DataStore **once**, from `onValueChangeFinished`, and only when the value
-actually changed. To count the call sites, run
+to DataStore **once**, from `onValueChangeFinished`, and only when what the write comes
+back as (`storedAs`) differs from the stored value. To count the call sites, run
 `grep -rhoE 'PreferenceSlider\(|SettingsSliderRow\(' app/src/main/kotlin`
 and subtract the two declarations. Value captions are rendered by the same composable from the
 displayed value, so they stay live during a drag without any write.
@@ -2281,8 +2425,9 @@ displayed value, so they stay live during a drag without any write.
 The handover between the local value and the persisted value arriving back
 through the flow is in `SliderDragState` — pure functions, no Compose or
 Android types, so it is unit tested directly. The local value is held until the
-persisted value matches what was committed, otherwise the thumb would snap back
-to a stale value for the frames between the finger lifting and the write
+persisted value matches what the write comes back as -- the committed value, or what the slider's `storedAs` makes of it
+for a value written transformed (the opening hours' quarter hour, *Sun/Cloud Height*'s fraction, *Fixed time*'s whole
+hour) --, otherwise the thumb would snap back to a stale value for the frames between the finger lifting and the write
 landing.
 
 Text fields (custom location, hex colour, theme name) follow the same pattern
@@ -2305,8 +2450,9 @@ saved theme when a user installs an older APK over a newer one. The accepted
 cost is that re-saving such a payload drops the fields the older build did not
 understand.
 
-`readCustomThemeSchemaVersion(raw)` reports a payload's version without parsing
-the rest of it, and returns `null` for absent or unparseable data.
+`readCustomThemeDocument` reads the version with `optInt` and that default
+(`CUSTOM_THEME_SCHEMA_VERSION_LEGACY`): a payload with no key is migrated from 0, and an entry of it that does not read
+is kept at 0 (`CustomThemeDataJsonTest`).
 
 Individual field reads remain defensive (`opt*` with defaults), so purely
 additive changes still do not require a version bump.
@@ -2357,12 +2503,15 @@ Lint's `OldTargetApi` would report a target that lags the compile SDK.
 Dependencies are declared as hardcoded version strings; there is no Gradle
 version catalog:
 Compose BOM `2026.12.00` (`ui`, `ui-graphics`, `material3` and `material-icons-core`),
-`core-ktx 1.19.1`, `lifecycle 2.11.1`, `activity-compose 1.13.0`,
+`core-ktx 1.20.0`, `lifecycle 2.11.1`, `activity-compose 1.13.1`,
 `datastore-preferences 1.3.0`, `coroutines 1.11.0`. Nothing is on an alpha, beta or rc.
 There is no `appcompat`, no `ui-tooling` (the project has no `@Preview`) and no
 `material-icons-extended`: the icons the settings draw beyond the core set are
 `ImageVector`s of the app's own in `ui/icons/` -- Material's paths copied from `material-icons-extended` 1.7.8, with
-its licence, and *Birds*' swallow, drawn from a pose of the scene's own swallow by `tools/assets/birds/build_birds.py` (`ui/icons/Swallow.kt`).
+its licence (`Icons.Outlined.Terrain` there is `Icons.Outlined.Landscape`, the library's one path for both) -- and two
+of the app's own drawings: *Birds*' swallow, drawn from a pose of the scene's own swallow by
+`tools/assets/birds/build_birds.py` (`ui/icons/Swallow.kt`), and *Hills*' two hills, a stroked path (`ui/icons/Hills.kt`,
+decision 161; `HillsIconTest`).
 
 ### Build types
 
@@ -2390,9 +2539,14 @@ and asserts that no workflow builds it.
 ### Workflows
 
 `.github/workflows/android-build.yml`
-- `build` job on a push to `main` or of a `v*` tag, a pull request to `main`, and a manual run: lint, unit tests, `assembleDebug`, artifact
-  upload. Never sees release secrets.
-- `release` job, only on a pushed `v*` tag -- never on a merge to `main`: before the build it
+- three checks, side by side on three runners, on a push to `main` or of a `v*` tag, a pull request to `main`, and a manual run
+  (decision 151): `lint` (`./gradlew lint`), `test` (`./gradlew test --no-build-cache`, every unit test, its results
+  never taken from Gradle's build cache (decision 168), in four processes on GitHub's runner
+  -- `maxParallelForks` set in `app/build.gradle.kts` where `GITHUB_ACTIONS` is, one process here -- with its report uploaded
+  on a failure; a run that finds no test fails) and `debug-apk` (`./gradlew assembleDebug`, uploaded as an artifact). A push
+  waits for the longest of the three, not their sum. None sees release secrets, and none can write.
+- `release` job, only on a pushed `v*` tag -- never on a merge to `main` -- and only after all three checks passed
+  (`needs: [lint, test, debug-apk]`): before the build it
   validates the tag against `versionName` (not `versionCode`), fails if `release-notes/<tag>.md` is
   missing or empty, refuses to overwrite an existing release -- one `gh api --include` request for the
   release under the tag, and only an HTTP 404 lets it go on; any other answer or failure (the network,
@@ -2410,7 +2564,7 @@ and asserts that no workflow builds it.
   Every checkout is made with
   `persist-credentials: false`.
 
-There is **no third job**: CI runs no emulator, and **the instrumented tests are run on a phone
+There is **no other job**: CI runs no emulator, and **the instrumented tests are run on a phone
 instead** — see *Testing* below.
 
 The workflows set up a Temurin JDK 17, which builds
@@ -2419,20 +2573,28 @@ publishes for 9.9.4 so wrapper validation passes, and `compileSdk 37.2`
 is installed by each job before Gradle runs (the step "Install the Android platform the build compiles against", which
 stops the job plainly if the platform is missing; the `ubuntu-24.04` image of 2026-11-22 already ships
 `android-37.2` revision 2 beside `android-37.0` and `android-36`), and build-tools 36.0.0, which is what
-AGP 9.5.3 selects by default. The three jobs of the two workflows -- `build` and `release` above and
+AGP 9.5.3 selects by default. The five jobs of the two workflows -- the four above and
 `dependency-submission.yml`'s -- name that image (`runs-on: ubuntu-24.04`), the
 maintainer's *«Ubuntu 24»* (2026-10-18): `ubuntu-latest` moves to Ubuntu 26.04
 between 2026-10-19 and 2026-11-19 (GitHub's announcement, `actions/runner-images#14748`), and the
 Android SDK is the image's, not something a step installs -- the JDK and Gradle are fetched by
-`setup-java` and the wrapper on any image.
+`setup-java` and the wrapper on any image, Gradle's distribution from the cache below when its key matches.
 
 `.github/workflows/dependency-submission.yml`
 - Submits the resolved dependency graph on push and weekly, feeding Dependabot
   alerts. Note: this raises alerts but does **not** open update PRs; there is no
   `dependabot.yml`.
 
-All actions are pinned to full commit SHAs. `gradle/actions` is deliberately
-held at v5.x for licensing reasons documented inline.
+All actions are pinned to full commit SHAs. `gradle/actions` (`setup-gradle` in every job, `dependency-submission`)
+runs with `cache-provider: basic` (decision 168), the open-source cache, MIT-licensed, built on GitHub Actions' own cache:
+the action's default cache is a commercial component under Gradle's own Terms of Use, and with the basic one it is not
+loaded. It keeps `~/.gradle/caches` (the dependencies, the compiled build scripts, the transforms and Gradle's local
+build cache) and `~/.gradle/wrapper`, under a key made from the build files, restored only when the key matches exactly;
+only a run on the default branch writes an entry, at the end of the job and only when none exists for its key (an entry
+is never overwritten), and the others (tags, pull requests) only read. With `org.gradle.caching=true`
+(`gradle.properties`) a task whose inputs match an entry of that local build cache is taken from it, so the `test` job
+leaves it out (`--no-build-cache`) and every unit test runs, every time, while the libraries still come from the cache.
+`GradleActionsCacheTest` holds both.
 
 ### Dependency security
 
@@ -2529,11 +2691,19 @@ The two tables below are a selection, not the whole suite: the JVM layer first, 
 | `CandidateSystemTest` | The candidate-system invariants: determinism per theme, density-independent attributes, stability of survivors across density, monotonicity in both directions, independence from filtered-out candidates, effect decorrelation, the small-pool guarantee, and distribution quality |
 | `MemoryPressurePolicyTest` | Trim-level mapping, including that `TRIM_MEMORY_UI_HIDDEN` never evicts despite its numeric value exceeding `TRIM_MEMORY_RUNNING_CRITICAL`; unknown-level handling; mirrored constants match the platform |
 | `SpriteCacheIndexTest` | Cache bookkeeping: byte accounting, LRU eviction order, eviction to a byte budget, slot reuse, growth, repeated fill/release cycles |
-| `SceneDayTest` | The scene's day: day 0 salts nothing, every other day of a year salts every seed in its own way, the thirty streets come round after thirty days each with its own plan, the count turns once a new date and never goes back. |
-| `SceneMonthTest` | The scene's month: the calendar month of a date as Java's from 1900 to 2200, the count turning in a new month only, a random theme's street made again each month with its cars kept, a built-in street that does not read it, and the renderer and the service wired to it. |
-| `SavedRandomThemeMonthTest` | A theme saved from a random theme (decision 139): its `randomSourceId` through the saved theme's JSON, a theme's file and its import, a save of a save and an override; its street the random theme's in every month; a theme without it keeping its saved street. |
+| `SceneStateTest` | The scene's state (decision 148): a first start writes a new seed at position 0, twenty first starts twenty seeds, a later start goes on from the file, bad files read as none, a fixed seed writes nothing; the backup, the themes' files and the store never name it. |
+| `SceneStateWrittenWhenChangedTest` | The scene's file is written only when it changes (decision 148): the same position twice is written once, another position or seed is written, 120 saves of a scene that does not move write nothing; the position read from the file is not written again, a file that reads the same but holds other text is written once; a write or a rename that fails is not counted; what is remembered is the seed and position written, not where the scene has gone meanwhile; `-0.0` and `0.0` are two positions, every NaN one. |
+| `StreetBuildingsKeptTest` | The buildings a street shows stay the ones it showed (decisions 60 and 169): the process started again, another theme and back, the trees or the towers out, over twenty scenes; every building's number within its stretch's slots; the last sixteen themes kept; the file written only when a building changed, one of another scene or unreadable giving nothing. |
+| `ThemeGoneTakesItsEditsTest`, `NightKeptApartFromTheDayTest` | Decision 43 through the store: a deleted theme takes its edits and the choice of it, a random theme's edits go when another is picked, an unknown chosen theme is Sunset; a density moved by day leaves the night's, a colour whose night follows the day is saved as it was set. |
+| `SentencesSayWhatIsTrueTest`, `FinishedAnswersGoWhenLeftTest`, `WholeFileExportTest` | The percentages rounded, "1 day", the resets' and the imported theme's sentences; a finished answer of the update check gone once its page is left; an export written as the whole of the file, on a provider that knows "wt" and on one that does not. |
+| `EndlessStretchesTest`, `EndlessFrontsTest`, `EndlessOverlapTest`, `EndlessNearRowTest` | The endless street (decisions 143, 144, 147): no two screens alike over 60 stretches of every built-in and three random themes, the points off any street's slots, two seeds two streets (the long count of 30 days with `PAPERSCRAPE_LONG_STRETCHES=1`, out of the CI); every front of the seven within decision 102's rule with the crowns drawn, above and below the road; nothing standing on another; the fallback counted. |
+| `EndlessPrecisionTest`, `ParallaxStrengthKeepsStretchesTest`, `ParallaxStrengthWithinLimitsTest` | The scroll after 30 days, a year, 10 and 100 years at the fastest settings: the step, the copy number, the crest's seam, the state's round trip; a change of *Parallax strength* keeps the stretch on the screen and the shift; *Parallax strength* is read within 0.5 .. 2 from the store and from a backup, and the slider offers the same limits (decision 162). |
+| `WrittenValuesReadToTheBitTest`, `SceneWithinItsControlsTest`, `SceneWithinItsControlsStoreTest`, `SceneWithinItsControlsCompletenessTest`, `SettingsWithinTheirControlsTest`, `ControlLimitsSharedTest`, `FixedHourReadAtTheHourTest`, `WeatherProviderReadAsThePageShowsTest`, `TextSettingsCutWhenReadTest`, `ReadAsWrittenGuardsTest`, `BirdColourCountTest` | Every number, switch and text of the files the releases wrote that the tests keep among their resources (backups, saved-theme stores, shared themes, saved streets and the 6.0's preference store) reads back with the same bits but a fixed hour off the whole hour, and the colours among them that are not opaque are the people's and the scarecrows'; a value outside a control, from a theme file, a backup, the saved themes (read once and followed) or the store, reads as the control writes it, one not finite in the store as the theme starts it; every number of a customization is kept within a control or read as written, never both; the settings' *Scroll speed*, coordinates, *Location* pair and holiday calendar, the fixed hour at the nearest whole hour, the provider as the page shows it, the place's label and the keys cut at `AppBackup.MAX_TEXT_SETTING_CHARS`, store and backup alike; a long theme name and a chosen theme that does not exist read as written; the birds' colour count of the factory customization and every built-in theme; the sliders and the fields state the readers' limits (decision 162). |
+| `DeviceLocationKindReadAsThePageWritesTest` | The device's location kind reads as the page writes it, from the store and from a backup: an id the page never writes (`wifi`, `GPS` in capitals, ` gps` with a space) reads `network`, and a backup written again and the store a restore writes carry `network`; `network` and `gps` read the same, a backup without the key as the phone's (decision 162). |
+| `EndlessDayChangesNothingTest`, `EndlessSavedThemesTest`, `EndlessShoreTest` | No file of the stretches reads the date, the same seed and stretch the same street, every street renderer endless (decision 146); the streets saved by the 5.12, the 5.13B and the 5.16-5.17 read, recognised and freed into stretches of their own (decision 150); the crest's lowest valley within its bound and the built-ins' shores (decision 137). |
 | `SceneTimeTest` | Bounded time base: accumulation past the 12.14-day Float freeze point, range and smoothness of every helper at one-day/twelve-day/one-year uptime, cycle continuity across wraps, walk-frame ordering, absence of NaN/infinity |
-| `SliderDragStateTest` | Slider drag handover: thumb tracks the finger, exactly one commit per drag, no commit when a drag returns to its origin, no snap-back while a write is in flight, correct ordering for two rapid drags |
+| `SliderDragStateTest` | Slider drag handover: thumb tracks the finger, exactly one commit per drag, no commit when a drag returns to its origin, no snap-back while a write is in flight, correct ordering for two rapid drags; every slider of the settings pages that writes a transformed value (the opening hours' two, *Sun/Cloud Height* and *Fixed time*: four in the code) declares a `storedAs` naming the same transform |
+| `FixedTimeWrittenAtTheHourTest` | The *Fixed time* slider writes and awaits the whole hour (`fixedHourAsTheSliderWrites`): the crumbs material3's set-progress hands it (6.9999995 for 7, 13.999999 for 14, 15.000001 for 15) are written whole, a whole hour with the same bits; the row stays as it is drawn, line for line, `SettingsSliderRow` passes `storedAs` and `PreferenceSlider` awaits what `storedAs` gives, shows it, and lets it go when the store reads it (its lines compared whole); an hour set from TalkBack comes back from the store as the slider awaits it, the label says it at once, and the same hour again writes nothing (decision 162). |
 | `SceneCustomizationStructureTest` | Structural vs cosmetic classification for all 14 categories (the shops' and the public buildings' colours-only ones among them), the static/car separation that keeps cars running, and a reflection guard that fails if a new category is added without updating the comparison |
 | `IntLruSlotsTest` | Bounded LRU slot allocation: capacity is never exceeded under a continuous stream of new keys, exact LRU eviction order, slot recycling, hot-key retention |
 | `SceneObjectCullingTest` | Off-screen culling: no early clipping at either edge and continuous visibility while scrolling |
@@ -2545,22 +2715,30 @@ The two tables below are a selection, not the whole suite: the JVM layer first, 
 | `BarTerraceTest` | The bar's tables (decision 136): nobody appears or disappears but at the door and nobody jumps, the chairs emptied by walking in when the terrace goes out of use, in the rain and in the snow; the shop window's customer, one at each table's window in the rain, nobody while shut; a cut of the hour walks nobody; the tables on the side of the wall, a chair each side facing its table. |
 | `StartingBuildingColoursTest` | The die of decision 53: a copy of a built-in starts from its colours, any other theme from the die, the same roll on the same ground, a roll that stands out from the hills and the mountains by night and by day. |
 | `BuildingColourDiceStoreTest` | Through the store: new hills roll the die again for the die's colours and leave the user's; a reset rolls it on the hills there are now; a built-in theme rolls nothing. |
-| `LakeParasolsTest` | The shore's parasols (decision 137): the shore rule against a sampled crest at every phase, a group at every hump (three a tile, four on City) with a number of its own and the renderer's loop over the humps, the lake band laid out by the renderer's share, only Beach ships them on and Beach has a shore, nobody appears or vanishes or jumps, who comes dealt by the families' shares with the friend only beside a deckchair, the towels' share and the amount, the stays' and gaps' lengths. |
+| `LakeParasolsTest` | The shore's parasols (decision 137): the shore rule against the stretches' bound, a group at every hump of every stretch, at its high point or down the slope, with a number of its own kept when the hills' scroll wraps, and the renderer's loop over the humps, the lake band laid out by the renderer's share, only Beach ships them on and Beach has a shore, nobody appears or vanishes or jumps, who comes dealt by the families' shares with the friend only beside a deckchair, the towels' share and the amount, the stays' and gaps' lengths. |
 | `PaperGrainTest` | The paper grain (decision 2): its mean is the colour without it over a whole tile, its GPU copy wraps without a seam, the Canvas's grey is neutral on average. |
 | `VehicleDeckTest` | The fleet's deck (decision 123): ten cards, every vehicle at every amount, never two of a special one, the order the seed's. |
-| `SwallowFlightTest` | The swallows (decision 107): every crossing from beyond one edge to beyond the other, in the upper sky, a route of its own, the six poses, the day's salt. |
-| `SavedStreetFollowsTest` | A theme saved from a built-in follows its thirty streets (decision 60); one of no built-in does not. |
+| `SwallowFlightTest` | The swallows (decision 107): every crossing from beyond one edge to beyond the other, in the upper sky, a route of its own, the six poses, the scene's sky salt. |
 | `RainToSnowTest` | *Turn rain to snow* (decision 140): the scene's and the forecast's rain read as snow with no lightning, the forecast's own snow and dry storm as they came, the renderer's two setters through the one rule, off in every theme, the exclusion with *Blood rain* in the rule, the store and a theme's file, and the settings' lines. |
 | `GroundedPrecipitationTest` | The rain and snow on the ground (decision 138): every drop lands once, the far share by the ground's rows, the near ones between the street's top and the bottom in the order they are drawn; the chosen times; the far drops drawn after the hills, the near ones before each object of the street and of the near row, before the road, the rest after the sky's visitors (whole lines of the sources). |
-| `BuildingDiceTest` | The dice: a slot keeps its roll while drawn and rolls again when it comes back; the same history the same street; never a value on the screen while the catalogue has one free; half an hour of the twelve streets and their near rows forward and back on the BV6600's screen, the renderer's own numbering and cull, nothing changing on the screen, never two of the seven buildings alike, two houses alike only about the moments the screen holds more of a size than its shapes (printed theme by theme); the renderer's calls read as whole lines |
-| `StorefrontStreetTest`, `StorefrontFrontVisibilityTest`, `StorefrontDetailTest`, `StreetPlanMovesTest` | The places and the card's street of seven buildings in five places a tile: every deck of seven places holds the seven, no building twice in four places in a row, one anchor a street and every building the anchor of some; coming back into view rolls the street nothing new (no round is counted anywhere, the dice's frame starts only in the draw, and the scroll the copies are counted from only grows with the frames' time); the twelve streets scrolled for eight copies on three screen shapes, each copy numbered as the physical one, never more than four places on screen; how many buildings a screen shows; each of the seven keeps the 40 % rule and no trunk across in each place of every built-in street (with the trees, with the palms, and on Beach and Desert with the trees put back), and on the streets the 5.12 and the 5.13B saved once the loader has moved what it must, a moved place keeping its buildings' identities and saved where it was stored; the widths the planner reads re-measured off the PNGs; a detail of 2.4 units at 2 px or more in every place, and the floor that keeps a random theme's places there; only places and trees moved by the plan, each tree the one it was, the towers left v5.13B's |
+| `BuildingDiceTest` | The dice: a slot keeps its roll while drawn and rolls again when it comes back, but on the endless street, where it shows what it showed (`keepOnReturn`, decision 145); the same history the same street; never a value on the screen while the catalogue has one free; half an hour of the twelve streets and their near rows forward and back on the BV6600's screen, the renderer's own numbering and cull, nothing changing on the screen, never two of the seven buildings alike, two houses alike only about the moments the screen holds more of a size than its shapes (printed theme by theme); the renderer's calls read as whole lines |
+| `SceneRendererBuildsNoStreetTest`, `EngineDestroyRetiresStreetTest`, `EndlessStreetFieldsFirstTest` | The scene's renderer, made with `streetDrawnByStretches`, builds no street, neither when it is made nor at a settings change, while a stretch's renderer builds its own (decision 143); a destroyed engine's street is retired and asks the stretches' builder for nothing more; no field of `EndlessStreet` is declared after the `init` that hands the street to the builder. Read off the sources as whole lines. |
+| `ParkedCarsUnsizedSurfaceTest` | `drawParkedCars` ends on a surface not yet sized, drawing no parked car while the street's period is not above 0, and draws both on a sized one (decision 124). |
+| `CrownLeafStripTest` | The strip a tree's autumn leaves fall from is no wider than its crown is drawn, read off the shipped drawings (decision 156). |
+| `SceneTransformResetTest` | `SceneTransform.reset` starts a frame from nothing: saves past the stack's depth left unrestored in one frame leave the next frame's restores their own. |
+| `StorefrontStreetTest`, `StorefrontFrontVisibilityTest`, `SavedStreetFrontVisibilityTest`, `StorefrontDetailTest`, `StreetPlanMovesTest` | The places and the card's street of seven buildings in five places a street (on the endless street, five a stretch where they fall, decision 144): every deck of seven places holds the seven, no building twice in four places in a row, one anchor a street and every building the anchor of some; coming back into view rolls the street nothing new (no round is counted anywhere, the dice's frame starts only in the draw, and the scroll the copies are counted from only grows with the frames' time); the twelve streets scrolled for eight copies on three screen shapes, each copy numbered as the physical one, never more than four places on screen; how many buildings a screen shows; each of the seven keeps the 40 % rule and no trunk across in each place of every built-in street (with the trees, with the palms, and on Beach and Desert with the trees put back), and on the streets the 5.12 and the 5.13B saved once the loader has moved what it must, a moved place keeping its buildings' identities and saved where it was stored; the widths the planner reads re-measured off the PNGs; a detail of 2.4 units at 2 px or more in every place, and the floor that keeps a random theme's places there; only places and trees moved by the plan, each tree the one it was, the towers left v5.13B's |
 | `PublicBuildingsPreferenceStoreTest`, `PublicBuildingsMigrationTest` | A preference store, a saved theme, a theme file and a backup written without the public buildings' block (as the 5.12 wrote them), read today: the shops' colours changed by hand carried to the public buildings, the shops' hours on found on in both groups, each reset its own group |
 | `ShopPlanTableTest` | The generated plan is `planStreets`'s output to the bit, the places and the moved trees, and the twelve streets laid out from it are the planner's; on a mismatch it writes the table it should be |
 | `ApkCachePruneTest` | An installed or older APK in the downloads folder is deleted, a newer one kept |
 | `SunPositionCalculatorTest` | Day/night classification, `progress` and `dayBlend` contracts, the celestial arc, sunrise/sunset approximation (equinox day length, hemispheric asymmetry, polar clamping, longitude offset), moon phase cycling, and the clock reading, pinned against `Calendar` at tolerance `0f` across eight time zones, a year of non-hour-aligned samples, and pre-epoch instants |
-| `SeasonalThemeRulesTest` | Computus against published Easter dates 1900–2100, the Sunday and 22 Mar–25 Apr invariants across 1900–2200, window boundaries and precedence, and that every rule resolves to an id present in `ThemeCatalog` |
-| `SeasonalCalendarIdentityTest` | Transcribes the v5.0 table and walks it against the factory calendar for fifteen years, allowing exactly one difference — 1 March — and asserting it is present in every year and is `winter`→`spring`. Also walks the continuous autumn against a split one for ten years |
+| `SeasonalThemeRulesTest` | Computus against published Easter dates 1900–2100, the Sunday and 22 Mar–25 Apr invariants across 1900–2200, the label the settings show is the window's that picks the theme on the calendar handed in (a gap a user opened, a shortened Halloween), and no date from 2020 to 2035 throws |
+| `SeasonalCalendarIdentityTest` | Transcribes the v5.0 table and walks it against the factory calendar for fifteen years, allowing exactly one difference — 1 March — and asserting it is present in every year and is `winter`→`spring`. Also that the factory calendar's four seasons cover every day of the year exactly once, 29 February included |
 | `SeasonalCalendarStorageTest` | The calendar as a document: that the factory calendar stores nothing, that an edit back to a factory value stops being an override, the JSON round trip (wrapping spans and 29 February included), unreadable and partly-unknown documents falling back whole rather than in part, the same-tier overlap gate, Easter's exemption from it, and that a gap costs the day rather than breaking the calendar |
+| `DeviceFixAtNotWrittenTest` | A device fix is saved with the moment the phone took it and nothing else, and a `device_fix_at` a store holds is neither read nor touched, through every write and a restored backup (decision 166). |
+| `UpdateFromV60Test` | Who updates from the 6.0: a preference store, a backup, the saved-theme store and a shared theme written by the 6.0's own code, read by this release, every value as the 6.0 wrote it but the fixed hour, 7.5, read at the nearest whole hour, 8 (decision 162), and the store's `scene_day`, `scene_day_date` and `scene_month` left where the 6.0 left them (decision 148). |
+| `PeopleClothesReadTheSettingsDateTest`, `CalendarRowSummaryTest`, `DateEntryWithoutZeroTest`, `HexColourFieldTest` | The People page asks *Winter clothes*' rule for the settings' date (decision 160); the line under *Holiday calendar* counts the days left with no season in words that agree (decision 158); a day or a month typed without its zero never reddens the date field (decision 157); the colour picker's *Hex* field moves the colour on six hexadecimal digits and on nothing else (decision 159). |
+| `HillsIconTest` | *Hills*' icon is its own drawing, call for call and number for number, one stroke 2 units wide, and the *Mountains* row draws Material's outlined Terrain (decisions 107 and 161). |
+| `GradleActionsCacheTest` | Every `gradle/actions` step of the workflows names `cache-provider: basic`, and the `test` job's Gradle command, and only that one, carries `--no-build-cache` (decision 168). |
 | `CustomThemeDataJsonTest` | Serialisation round trips (including all built-in themes), schema versioning and legacy compatibility, and defensive parsing of corrupt input |
 | `UnreadableSavedThemeTest` | One saved theme that cannot be read hides none of the others, an edit is applied rather than dropped, and the unreadable entry's text survives every write byte for byte; a kept entry comes back migrated from its own schema, never over a newer save; a document with nothing unreadable carries no section for it |
 | `JsonSpansTest` | The strict scanner that finds an unreadable entry's own text, and that it refuses the syntax `org.json` tolerates rather than guessing |
@@ -2570,10 +2748,11 @@ The two tables below are a selection, not the whole suite: the JVM layer first, 
 | `IntKeyLruSlotsTest` | The multi-component key table `GradientShaderCache` runs on: exactness (a difference in *any* of the five components, including the zero padding, must miss), the capacity bound under a continuous stream of new keys, exact LRU order, slot recycling, and that two floats one ULP apart are distinct keys |
 | `SolarDayPublicationTest` | That three separately-published fields can be read half-updated — demonstrated deterministically with a barrier, and with the fields already `@Volatile`, so it is a statement about the shape and not about a missing annotation — and that one immutable snapshot behind one `@Volatile` cannot be, under the identical interleaving and under 200 000 unsynchronised sampled reads |
 | `RoadVehicleGeometryTest` | The road/vehicle ratios measured from `SceneSpace`'s own constants: lanes about one vehicle apart, the carriageway between 1.5 and 4 car-heights deep, the fire engine fitting inside it, the strip symmetric about the lane pair, and a degenerate lane pair still painting a full-width road |
-| `CacheLifecycleTest` | The memory bound of every cache in the render path, which is why those caches need no `onTrimMemory` of their own: both key tables bounded whatever they are fed, the gradient cache's bookkeeping under a kilobyte, and `SpriteCacheIndex` accounting for megabytes of pixels it does not hold and releasing them on `clear()` |
 | `PreviewRendererAgreementTest` | That the gallery preview and the wallpaper place a tree's and a palm's parts identically, across every theme, and that every building the gallery draws is a deal `NeighbourhoodComposer` makes for its declared identity |
-| `WeatherApiComProviderTest` | The second weather provider: every published condition code resolves, and resolves to the right *side* (frozen / liquid / thunder / obscuring) as judged against the official English text, walked from the committed `conditions.json`; parsing of a full response, a sparse one, an error body and a snow code; and that a blank key makes no request |
+| `WeatherApiComProviderTest` | The second weather provider: every published condition code resolves, and resolves to the right *side* (frozen / liquid / thunder / obscuring) as judged against the official English text, walked from the committed `weather/weatherapi-conditions.json`; parsing of a full response, a sparse one, an error body and a snow code; and that a blank key makes no request |
 | `WeatherProviderSelectionTest` | **That Open-Meteo is the default**, that the default needs no key, that an install which had chosen the removed provider falls back to it, and that switching provider disturbs no other weather setting |
+| `HiddenWeatherCalendarTest`, `HiddenWeatherCalendarWiringTest` | The hidden hour's job is kept in the calendar only while Live Weather is on at the real time and PaperScrape is the wallpaper (decision 163): which outcomes of a run take it out and when the settings want it, on the JVM; the job's finish before its cancel, and the engine's cancel and put-back, on the sources as whole lines. |
+| `HeldWeatherFileTest`, `WeatherFetchObservationTest` | The held answer's file holds exactly the entries spelt out and reads back as the answer kept, the showers and the snow each in its own entry and read back from it, a file of another schema or missing a part not read; a provider's fetch makes one thing of an answer for the three providers -- the observation, a malformed response, or the request's failure -- against a server on this machine. |
 
 One non-obvious dependency: `org.json` ships inside the Android framework, so
 under local unit tests it resolves against the *mockable* `android.jar` where
@@ -2606,8 +2785,11 @@ spans three days either side.
 | `SavedThemeRenameStoreTest` | The real `CustomThemeStore.renameCustomTheme` on DataStore and Android's `org.json`: the new name is what the gallery card and `ThemeCatalog.byId` read back, and it is the theme's `displayName` in the file; a theme renamed by an earlier build is read with its new name |
 | `OccupantFacingTest` | Every occupant looks the way their vehicle travels, for four vehicle types in both directions: the direction read off two frames of the real `SceneObjectRenderer`, the artwork's facing off the adult seated heads' hair masks, and the bust's blit off the transform a matrix-keeping `SceneCanvas` records. Reversing the mirror turns it red |
 | `LakeWaterlineOrderTest` | A frame of Beach at its factory settings, in a thunderstorm, on a 720x1440 surface, 80.37 s in -- walked up to at 30 fps through the real `PaperRenderer` and recorded as a draw sequence: the wave and the boat whose waterlines are nearer than the leaping dolphin's belly must be painted after it |
-| `FixedDeckListener`, `FixedDeckTest` | The instrumented run's fleet deals from one seed (`SceneRandom.deckSeed`), installed by the test APK's manifest: a golden or a count compares frames with the same vehicles, rather than widening a tolerance; the test holds that the listener ran. |
+| `FixedDeckListener`, `FixedDeckTest` | The instrumented run's fleet deals from one seed (`SceneRandom.deckSeed`), installed by the test APK's manifest: a golden or a count compares frames with the same vehicles, rather than widening a tolerance; every test starts from the scene's seed at position 0, wherever the one before scrolled to (the place is kept in the process, decision 148); the test holds that the listener ran. |
 | `FrameAllocationTest` | A steady frame allocates nothing: every built-in theme, rain, snow, a Live Weather storm, the busiest lake, the sleigh and the fireworks, 150 frames each after a warm-up, counted by ART, with a positive control for the counter |
+| `EndlessOffScreenDoorwaysTest`, `EndlessJumpBackDoorwaysTest`, `EndlessBarWeatherTest`, `RebuiltListDoorwaysTest`, `DrawnRostersOnlyTest` | The stretches' hours (decisions 153 and 154), on scenes drawn by `StretchHours`: a stretch scrolled off and back, or put out of the ring by a jump and back, shows its doorways and bar tables where the clock says, and takes the rain and the snow while away; the bars' tables of every stretch empty in the rain and the snow at the frame it begins; a rebuilt list keeps whoever walks out of a tower walking; a house or a tower holds the rosters it is drawn with, and no other. |
+| `HiddenWeatherJobCalendarTest` | The hidden hour's job goes in and out of the phone's own scheduler: `reconcile` puts it in, `cancel` takes it out, and the engine's `reconcile` puts nothing in while the package is not the wallpaper (decision 163). |
+| `CityNullFieldsDeviceTest` | A geocoding field sent as JSON `null` is no text, on the phone's own `org.json`, where `optString` gives the word "null" (decision 165). |
 | `PaintAlphaEquivalenceTest` | `setAlphaWithoutAllocating` leaves the paint as the platform's `setAlpha` does for all 256 values: colour, alpha, `colorLong` and the pixel drawn; `setColourWithAlpha` leaves it as the colour and then the platform's `setAlpha` do, on a fresh paint and on one reused |
 | `CanvasGradientAllocationTest` | Records the full argument tuple of every gradient the real renderer asks for over 60 animated frames, and checks the cache builds one `Shader` per *distinct* gradient rather than one per request. |
 | `TrafficGoldenTest` | That the traffic goldens actually contain traffic, measured off the finished frame by `VehiclePresence` rather than inferred, that both lanes are occupied, that the frame is bit-identical across two renders, and that three plausible traffic regressions each move more of the frame than the golden's own budget. |
@@ -2715,37 +2897,28 @@ decision**: none is visible on the phone, and working on one is new work.
     and water to the scene.
 11. **The atlas cannot reclaim space.** The skyline packer (§3)
     has no way to free a single entry; it is only ever added to, and reset
-    wholesale. It also fills in first-draw order, so a scene whose sprite set exceeds
-    2048² pushes its *later* sprites — the objects and people, which benefit most —
-    out to standalone textures. `GlAtlasOccupancyTest` sweeps every built-in theme with the people at their
-    fullest and *Distant houses* (the villages) at 100 % into one atlas -- with Santa's sleigh held in flight by
-    day and at night, in two frames a pose apart so the reindeer's four poses are all in it, the Halloween moon with
-    its light at night, and Halloween with everything on (the Horseman in flight through his four poses and his
-    pumpkin, the moon laughing, the scarecrows and the decorations), at night and at noon under the night by day:
-    692 of the page's 2048 rows in use (434 sprite-and-level entries) and no sprite standalone (measured on the
-    BV6600, 2026-10-25, on the 80 / "5.17" APKs of the 5.17's first seal).
-    It draws at 360 x 800 (`GlGolden.WIDTH` x `HEIGHT`), and a sprite is uploaded at the detail level its drawn
-    size asks for, so a larger screen fills more of the page. **With the dice putting every building and every house shape of a
-    theme on a scrolling street (decision 60), one page does not hold a theme at the large screens' sizes**: measured on the
-    BV6600 on 2026-12-15, on a pbuffer of each size by a probe, Christmas with everything on at night, the fireworks on, 400 stars, the
-    village at 100 %, swept along three tiles in a context of its own at each size, draws **1 call a frame at 360 x 800 and at
-    the BV6600's 720 x 1440, 1 to 3 at 1080 x 2340 (more than one in 159 frames of 180) and 18 to 40 at 1440 x 3200**, at most
-    21 627, 22 290, 23 004 and 23 784 triangle corners of `MAX_VERTICES`' 24 576: the extra calls are drawings left out of the
-    page, not the batch's size. The twelve themes swept into one process fill the page from 720 x 1440 up: 885 rows of 2048 and
-    none standalone at 360 x 800, 2 045 rows and 109 standalone at 720 x 1440, the whole page and 217 standalone at 1080 x 2340,
-    350 at 1440 x 3200. The maintainer kept it so on these numbers (decision 142), which are larger than those his earlier
-    choice was made on (1 832 rows at 720 x 1440 with none standalone, 3 standalone at 1080 x 2340 and 22 at 1440 x 3200, and
-    each theme alone inside the page at every size). What the extra calls cost at 1080 x 2340 on the BV6600 (`wm size`):
-    on 2026-12-16, by the 6.0's seal, two series, Christmas at midnight with everything on 48.81 % of one core on the 5.23 and
-    52.07 % on the 6.0 (+3.26), Beach at noon 42.66 % and 45.07 % (+2.41), both at 31.2 frames a second; at 720 x 1440 the
-    same Christmas differs by +0.88 (`RELEASE_HISTORY.md`, v6.0, the numbers).
+    wholesale. It also fills in first-draw order, so drawings past the page's room push the
+    *later* sprites out to standalone textures, a draw call each where the draw order crosses them. **The page is
+    2048 x 4096 where the device takes it, 2048 x 2048 elsewhere** (decision 170): textures up to 4096, `highp` in the
+    fragment shaders for the page's last rows, and the memory given (`GlTextureAtlas.pageHeights`, `largestSide`,
+    `ensureTexture`; `GlAtlasPageTest`). A sprite is uploaded at the detail level its drawn size asks for, so a larger
+    screen fills more of the page. `GlAtlasOccupancyTest` holds the entries outside the page to none, two ways: a sweep of
+    one frame a theme at 360 x 800 with everything on -- the people at their fullest, *Distant houses* at 100 %, Santa's
+    sleigh and the Horseman in flight, Halloween whole -- and **a long use** (`GlGolden.longUse`) at 360 x 800, 720 x 1440, 1080 x 2340 and
+    1440 x 3200: forty stretches of Christmas, then the twelve themes in turn, six stretches each by day and at night,
+    then the sweep. Measured on the BV6600 on 2026-12-25: none outside at any of the four, one draw call in
+    every frame, and 858, 2 652, 3 194 and 3 708 rows of the 4 096. At 1440 x 3200 that leaves 388: a theme or a drawing added
+    is measured there.
+    **With the 2048 x 2048 page** the same long use left 217, 269 and 321 drawings outside at 720, 1080 and 1440 px of
+    width. That the page overflowed on large screens was known and accepted (decision 142, on the measurements of
+    2026-12-15); what it costs after a change of theme was measured on 2026-12-25, and is in decision 170. On a device that keeps the square page they stand.
 12. **Each engine has its own EGL context**, so the picker's preview engine and the
     live engine do not share textures the way they share `SpriteCache`'s bitmaps.
-    Measured on the BV6600 on 2026-09-28: `dumpsys meminfo`'s GL memory for the process reads
-    33.0 MB with the wallpaper's engine alone, 61.3 MB with the picker's preview open
-    beside it (reached from the settings screen), and 41.3 MB back on the home screen with the
-    settings screen's own memory still held: the second engine is about 20 MB of GL memory and
-    6 MB of EGL buffers, and only while the picker's preview is open.
+    Measured on the BV6600 on 2026-12-25 (the debug build, 720 x 1440, one run): `dumpsys meminfo`'s GL memory for the
+    process reads 49.2 MB with the wallpaper's engine alone, 59.3 MB with the settings screen in front, 96.1 MB with the
+    picker's preview open over it (reached from there), and 59.4 MB back on the home screen with the settings screen's own
+    memory still held: the second engine is about 37 MB of GL memory, its own atlas page above all, and only while the
+    picker's preview is open. With the 2048 x 2048 page the same four read 33.0, 43.6, 63.4 and 43.5 MB.
 13. **No localisation.** Almost every UI string is a literal in Compose rather than a
     `strings.xml` entry, and the app is English-only by decision;
     `grep -rc stringResource app/src/main --include='*.kt'` counts, file by file, the ones read through `stringResource`.

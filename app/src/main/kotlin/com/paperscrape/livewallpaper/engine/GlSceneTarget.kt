@@ -25,15 +25,15 @@ import kotlin.math.sin
  * **The batch**: vertices go into one interleaved buffer, each triangle names its three corners by index, and
  * one `glDrawElements` draws it. Shared points are written once ([putVertex], [tri]): a quad is 6 corners and 4
  * vertices, a circle's or a wedge's fan of n slices 3n and n + 2, a shape of n points (a fan from its first point)
- * 3(n - 2) and n; the gradient rectangle writes a vertex per corner. The batch is cut on the corners ([MAX_VERTICES],
+ * 3(n - 2) and n. The batch is cut on the corners ([MAX_VERTICES],
  * [ensureRoom]), which the written vertices never exceed, and flushed when the bound texture changes. Every
  * sprite and the flat-fill white pixel share one [GlTextureAtlas], so sprites and solid shapes interleave in
  * one draw; only a standalone texture ends a batch.
  *
  * **Curves** get a segment count from their radius in device pixels, so a shape inside a `scale(1/3)` sprite
  * transform is not tessellated as if three times larger. **Nothing allocates per frame.** A shared point is
- * mapped once, [CircleTable] holds the loop's own `cos` and `sin` bit for bit, and a hill column off the
- * surface is not emitted: the same floats, or no sample, so the same frame.
+ * mapped once, [CircleTable] holds each slice's `cos` and `sin` worked out once, bit for bit, and a hill column
+ * off the surface is not emitted: the same floats, or no sample, so the same frame.
  */
 internal class GlSceneTarget : SceneCanvas {
 
@@ -88,8 +88,7 @@ internal class GlSceneTarget : SceneCanvas {
         .asShortBuffer()
     private var boundTexture = 0
 
-    /** Registry index of the 1x1 white pixel, or -1 before it has been packed. */
-    private var whiteIndex = -1
+    /** The texture holding the 1x1 white pixel, and the UV of its centre ([registerWhitePixel]); 0 while it is not packed. */
     private var whiteTexture = 0
     private var whiteU = 0f
     private var whiteV = 0f
@@ -148,7 +147,6 @@ internal class GlSceneTarget : SceneCanvas {
         paperTexture = 0
         activeProgram = null
         textures.invalidate()
-        whiteIndex = -1
         whiteTexture = 0
         boundTexture = 0
         vertexCount = 0
@@ -166,7 +164,6 @@ internal class GlSceneTarget : SceneCanvas {
         if (paperTexture != 0) GLES20.glDeleteTextures(1, intArrayOf(paperTexture), 0)
         paperTexture = 0
         activeProgram = null
-        whiteIndex = -1
         whiteTexture = 0
         boundTexture = 0
         isUsable = false
@@ -181,23 +178,21 @@ internal class GlSceneTarget : SceneCanvas {
         flush()
         textures.clearStandalone()
         boundTexture = 0
-        // The entries are renumbered, so the white pixel is looked up, and packed back if gone (a flat fill without it
+        // The white pixel is looked up, and packed back if it was a standalone texture and went (a flat fill without it
         // draws black); a failure leaves the target unusable, so the next prepared frame rebuilds it.
-        whiteIndex = textures.find(WHITE_PIXEL_KEY, 0)
-        if (whiteIndex < 0 && !registerWhitePixel()) isUsable = false
+        if (textures.find(WHITE_PIXEL_KEY, 0) < 0 && !registerWhitePixel()) isUsable = false
     }
 
     /**
      * The trim of a wallpaper that is not drawing ([MemoryPressurePolicy.gpuTrimFor]): every texture goes, the atlas
      * and the white pixel included, and the white pixel is packed again only when the next frame is prepared
-     * ([prepareForFrame]). Packing even one texel re-creates the whole 2048x2048 atlas page, so a white pixel packed
-     * straight back would give nothing back (owed instead, the trim gives back about 16 MB on the BV6600).
+     * ([prepareForFrame]). Packing even one texel re-creates the whole atlas page ([GlTextureAtlas.TALL_HEIGHT]), so a white
+     * pixel packed straight back would give nothing back.
      */
     fun trimTexturesWhileHidden() {
         flush()
         textures.clear()
         boundTexture = 0
-        whiteIndex = -1
         whiteTexture = 0
         whitePixelOwed = true
     }
@@ -220,14 +215,14 @@ internal class GlSceneTarget : SceneCanvas {
      * filtering would mix in the transparent padding and make every flat fill half-alpha.
      */
     private fun registerWhitePixel(): Boolean {
-        whiteIndex = textures.registerWhitePixel(WHITE_PIXEL_KEY)
-        if (whiteIndex < 0) {
+        val index = textures.registerWhitePixel(WHITE_PIXEL_KEY)
+        if (index < 0) {
             whiteTexture = 0
             return false
         }
-        whiteTexture = textures.handleAt(whiteIndex)
-        whiteU = (textures.u0At(whiteIndex) + textures.u1At(whiteIndex)) * 0.5f
-        whiteV = (textures.v0At(whiteIndex) + textures.v1At(whiteIndex)) * 0.5f
+        whiteTexture = textures.handleAt(index)
+        whiteU = (textures.u0At(index) + textures.u1At(index)) * 0.5f
+        whiteV = (textures.v0At(index) + textures.v1At(index)) * 0.5f
         return true
     }
 
@@ -368,15 +363,6 @@ internal class GlSceneTarget : SceneCanvas {
 
     // --- Vertex emission ---------------------------------------------------------------------
 
-    private fun vertex(x: Float, y: Float, u: Float, v: Float, r: Float, g: Float, bl: Float, al: Float) {
-        mappedVertex(transform.mapX(x, y), transform.mapY(x, y), u, v, r, g, bl, al)
-    }
-
-    /** A vertex already mapped through [transform], for one triangle corner: written, and its index put in the batch. */
-    private fun mappedVertex(mx: Float, my: Float, u: Float, v: Float, r: Float, g: Float, bl: Float, al: Float) {
-        indexData[indexCount++] = putVertex(mx, my, u, v, r, g, bl, al).toShort()
-    }
-
     /** A vertex written once, for the triangles that name it ([tri]); returns its index in the batch. */
     private fun putVertex(mx: Float, my: Float, u: Float, v: Float, r: Float, g: Float, bl: Float, al: Float): Int {
         var i = writeIndex
@@ -463,16 +449,6 @@ internal class GlSceneTarget : SceneCanvas {
     // --- Primitives --------------------------------------------------------------------------
 
     override fun drawRect(left: Float, top: Float, right: Float, bottom: Float, paint: Paint) {
-        if (paint.style == Paint.Style.STROKE) {
-            val h = paint.strokeWidth * 0.5f
-            if (!beginSolid(paint)) return
-            ensureRoom(24)
-            quad(left - h, top - h, right + h, top - h, right + h, top + h, left - h, top + h)
-            quad(left - h, bottom - h, right + h, bottom - h, right + h, bottom + h, left - h, bottom + h)
-            quad(left - h, top + h, left + h, top + h, left + h, bottom - h, left - h, bottom - h)
-            quad(right - h, top + h, right + h, top + h, right + h, bottom - h, right - h, bottom - h)
-            return
-        }
         if (!beginSolid(paint)) return
         ensureRoom(6)
         quad(left, top, right, top, right, bottom, left, bottom)
@@ -507,11 +483,7 @@ internal class GlSceneTarget : SceneCanvas {
 
     override fun drawCircle(cx: Float, cy: Float, radius: Float, paint: Paint) {
         if (!beginSolid(paint)) return
-        if (paint.style == Paint.Style.STROKE) {
-            fillRing(cx, cy, radius - paint.strokeWidth * 0.5f, radius + paint.strokeWidth * 0.5f)
-        } else {
-            fillDisc(cx, cy, radius)
-        }
+        fillDisc(cx, cy, radius)
     }
 
     override fun drawOval(left: Float, top: Float, right: Float, bottom: Float, paint: Paint) {
@@ -522,19 +494,7 @@ internal class GlSceneTarget : SceneCanvas {
         if (!beginSolid(paint)) return
         val segments = segmentsFor(if (rx > ry) rx else ry)
         ensureRoom(segments * 3)
-        val cosines = CircleTable.cosines(segments)
-        val sines = CircleTable.sines(segments)
-        val mcx = transform.mapX(cx, cy)
-        val mcy = transform.mapY(cx, cy)
-        val c = putVertex(mcx, mcy, whiteU, whiteV, colR, colG, colB, colA)
-        var p = putVertex(transform.mapX(cx + rx, cy), transform.mapY(cx + rx, cy), whiteU, whiteV, colR, colG, colB, colA)
-        for (i in 1..segments) {
-            val x = cx + rx * cosines[i]
-            val y = cy + ry * sines[i]
-            val n = putVertex(transform.mapX(x, y), transform.mapY(x, y), whiteU, whiteV, colR, colG, colB, colA)
-            tri(c, p, n)
-            p = n
-        }
+        fan(cx, cy, rx, ry, segments, colA, colA)
     }
 
     override fun drawWedge(
@@ -650,7 +610,7 @@ internal class GlSceneTarget : SceneCanvas {
         bottomColor: Int,
         alphaScale: Float,
     ) {
-        // Each corner worked out and written once for both triangles, by [gradientVertex]'s expressions.
+        // Each corner worked out ([gradientCorner]) and written once for both triangles.
         gradientCorner(0, x0, y0, gradientTopY, span, topColor, bottomColor, alphaScale)
         gradientCorner(1, x1, y1, gradientTopY, span, topColor, bottomColor, alphaScale)
         gradientCorner(2, x2, y2, gradientTopY, span, topColor, bottomColor, alphaScale)
@@ -693,23 +653,6 @@ internal class GlSceneTarget : SceneCanvas {
         return putVertex(corners[o], corners[o + 1], whiteU, whiteV, corners[o + 2], corners[o + 3], corners[o + 4], corners[o + 5])
     }
 
-    private fun gradientVertex(
-        x: Float,
-        y: Float,
-        gradientTopY: Float,
-        span: Float,
-        topColor: Int,
-        bottomColor: Int,
-        alphaScale: Float,
-    ) {
-        val t = if (span == 0f) 0f else ((y - gradientTopY) / span).coerceIn(0f, 1f)
-        val r = (Color.red(topColor) + (Color.red(bottomColor) - Color.red(topColor)) * t) * INV_255
-        val g = (Color.green(topColor) + (Color.green(bottomColor) - Color.green(topColor)) * t) * INV_255
-        val bl = (Color.blue(topColor) + (Color.blue(bottomColor) - Color.blue(topColor)) * t) * INV_255
-        val al = (Color.alpha(topColor) + (Color.alpha(bottomColor) - Color.alpha(topColor)) * t) * INV_255
-        vertex(x, y, whiteU, whiteV, r, g, bl, al * alphaScale)
-    }
-
     override fun drawVerticalGradientRect(
         left: Float,
         top: Float,
@@ -720,14 +663,8 @@ internal class GlSceneTarget : SceneCanvas {
     ) {
         useTexture(whiteTexture)
         ensureRoom(6)
-        val span = bottom - top
-        // Two triangles, a vertex for each of their six corners, for a full-screen gradient.
-        gradientVertex(left, top, top, span, topColor, bottomColor, 1f)
-        gradientVertex(right, top, top, span, topColor, bottomColor, 1f)
-        gradientVertex(right, bottom, top, span, topColor, bottomColor, 1f)
-        gradientVertex(left, top, top, span, topColor, bottomColor, 1f)
-        gradientVertex(right, bottom, top, span, topColor, bottomColor, 1f)
-        gradientVertex(left, bottom, top, span, topColor, bottomColor, 1f)
+        // One quad, its corners top-left, top-right, bottom-right, bottom-left: the triangles (TL, TR, BR) and (TL, BR, BL).
+        gradientQuad(left, top, right, top, right, bottom, left, bottom, top, bottom - top, topColor, bottomColor, 1f)
     }
 
     override fun drawRadialGlow(cx: Float, cy: Float, radius: Float, color: Int, centerAlpha: Int) {
@@ -736,21 +673,8 @@ internal class GlSceneTarget : SceneCanvas {
         setColor(color)
         val segments = segmentsFor(radius)
         ensureRoom(segments * 3)
-        val inner = centerAlpha * INV_255
-        val cosines = CircleTable.cosines(segments)
-        val sines = CircleTable.sines(segments)
-        val mcx = transform.mapX(cx, cy)
-        val mcy = transform.mapY(cx, cy)
         // A two-stop radial gradient is linear in radius, as is the fan's interpolation: the falloff is exact.
-        val c = putVertex(mcx, mcy, whiteU, whiteV, colR, colG, colB, inner)
-        var p = putVertex(transform.mapX(cx + radius, cy), transform.mapY(cx + radius, cy), whiteU, whiteV, colR, colG, colB, 0f)
-        for (i in 1..segments) {
-            val x = cx + radius * cosines[i]
-            val y = cy + radius * sines[i]
-            val n = putVertex(transform.mapX(x, y), transform.mapY(x, y), whiteU, whiteV, colR, colG, colB, 0f)
-            tri(c, p, n)
-            p = n
-        }
+        fan(cx, cy, radius, radius, segments, centerAlpha * INV_255, 0f)
     }
 
     /**
@@ -978,44 +902,28 @@ internal class GlSceneTarget : SceneCanvas {
         if (radius <= 0f) return
         val segments = segmentsFor(radius)
         ensureRoom(segments * 3)
+        fan(cx, cy, radius, radius, segments, colA, colA)
+    }
+
+    /**
+     * A fan of [segments] slices about ([cx], [cy]) out to the radii [rx] and [ry], in the flat colour [setColor] set:
+     * the centre at [centreAlpha], each rim point at [rimAlpha]. The centre and each rim point written once, the
+     * triangles (centre, previous, next) in order. The caller has made room ([ensureRoom]) for its 3 x [segments] corners.
+     */
+    @Suppress("LongParameterList")
+    private fun fan(cx: Float, cy: Float, rx: Float, ry: Float, segments: Int, centreAlpha: Float, rimAlpha: Float) {
         val cosines = CircleTable.cosines(segments)
         val sines = CircleTable.sines(segments)
         val mcx = transform.mapX(cx, cy)
         val mcy = transform.mapY(cx, cy)
-        val c = putVertex(mcx, mcy, whiteU, whiteV, colR, colG, colB, colA)
-        var p = putVertex(transform.mapX(cx + radius, cy), transform.mapY(cx + radius, cy), whiteU, whiteV, colR, colG, colB, colA)
+        val c = putVertex(mcx, mcy, whiteU, whiteV, colR, colG, colB, centreAlpha)
+        var p = putVertex(transform.mapX(cx + rx, cy), transform.mapY(cx + rx, cy), whiteU, whiteV, colR, colG, colB, rimAlpha)
         for (i in 1..segments) {
-            val x = cx + radius * cosines[i]
-            val y = cy + radius * sines[i]
-            val n = putVertex(transform.mapX(x, y), transform.mapY(x, y), whiteU, whiteV, colR, colG, colB, colA)
+            val x = cx + rx * cosines[i]
+            val y = cy + ry * sines[i]
+            val n = putVertex(transform.mapX(x, y), transform.mapY(x, y), whiteU, whiteV, colR, colG, colB, rimAlpha)
             tri(c, p, n)
             p = n
-        }
-    }
-
-    private fun fillRing(cx: Float, cy: Float, innerRadius: Float, outerRadius: Float) {
-        if (outerRadius <= 0f) return
-        val inner = if (innerRadius < 0f) 0f else innerRadius
-        val segments = segmentsFor(outerRadius)
-        ensureRoom(segments * 6)
-        val cosines = CircleTable.cosines(segments)
-        val sines = CircleTable.sines(segments)
-        var prevOuterX = cx + outerRadius
-        var prevOuterY = cy
-        var prevInnerX = cx + inner
-        var prevInnerY = cy
-        for (i in 1..segments) {
-            val cs = cosines[i]
-            val sn = sines[i]
-            val outerX = cx + outerRadius * cs
-            val outerY = cy + outerRadius * sn
-            val innerX = cx + inner * cs
-            val innerY = cy + inner * sn
-            quad(prevInnerX, prevInnerY, prevOuterX, prevOuterY, outerX, outerY, innerX, innerY)
-            prevOuterX = outerX
-            prevOuterY = outerY
-            prevInnerX = innerX
-            prevInnerY = innerY
         }
     }
 

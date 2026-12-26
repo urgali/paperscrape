@@ -5,7 +5,6 @@ import com.paperscrape.livewallpaper.engine.CustomThemeRegistry
 import com.paperscrape.livewallpaper.engine.DecorationExclusion
 import com.paperscrape.livewallpaper.engine.DistantHousesConfig
 import com.paperscrape.livewallpaper.engine.SceneCustomization
-import com.paperscrape.livewallpaper.engine.RandomSceneGenerator
 import com.paperscrape.livewallpaper.engine.SceneObjectCatalog
 import com.paperscrape.livewallpaper.engine.SceneObjectLayout
 import com.paperscrape.livewallpaper.engine.StorefrontStreet
@@ -18,28 +17,16 @@ import org.junit.Test
 
 /**
  * **The settings, the setters and the reading of stored data agree on the Halloween and the Christmas decorations, on
- * every street tried** (`DESIGN_NOTES.md` §12, decisions 40 and 77): a switch the settings let the user turn on reads on
+ * every street tried** (decisions 40 and 77): a switch the settings let the user turn on reads on
  * after the tap, and no switch is held off by one that cannot be turned off.
  *
- * The streets: `random:<n>` as it was born, built by hand ([randomStreet]) on the JVM with no accent colour (a second car's
+ * The streets: `random:<n>` as it was born, built by hand ([RandomStreets.born]) on the JVM with no accent colour (a second car's
  * colour is Android's HSV, so the ones that need it are passed over), and the twelve built-in ones as the catalogue lays them.
  */
 class DecorationsAgreeOnEveryStreetTest {
 
     @Before
     fun clearRegistry() = CustomThemeRegistry.update(CustomThemeData.EMPTY)
-
-    /**
-     * The street `random:<n>` was born with, built by hand (its own objects, the trees decision 97 gives it through
-     * [SceneObjectCatalog.withTrees], its seasonal decorations): the street the lines of a theme that lacks a category
-     * read, which the catalogue does not lay ([SceneObjectCatalog.withEveryCategory] adds them; the guard that stays).
-     * Null where the JVM cannot build it.
-     */
-    private fun randomStreet(n: Int): SceneObjectLayout? = runCatching {
-        val id = "random:$n"
-        val born = SceneObjectCatalog.withTrees(RandomSceneGenerator.generateLayout(id, 0), id)
-        born.copy(staticObjects = born.staticObjects + SceneObjectCatalog.seasonalDecorationCandidates(id))
-    }.getOrNull()
 
     private fun SceneObjectLayout.hasPlace() = staticObjects.any { StorefrontStreet.isPlace(it) }
 
@@ -57,7 +44,7 @@ class DecorationsAgreeOnEveryStreetTest {
      */
     @Test
     fun `on every street a decoration switch that takes a tap reads on after it, and none is held by one that cannot go off`() {
-        val streets = (1..80).mapNotNull { n -> randomStreet(n)?.let { "random:$n" to it } } +
+        val streets = (1..80).mapNotNull { n -> RandomStreets.born(n)?.let { "random:$n" to it } } +
             ThemeCatalog.ALL.map { it.id to SceneObjectCatalog.layoutFor(it.id, it.accentColor) }
         val noPlace = streets.count { (_, s) -> !s.hasPlace() }
         assertTrue("too few streets with no place: $noPlace", noPlace >= 5)

@@ -3,6 +3,7 @@ package com.paperscrape.livewallpaper.prefs
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import com.paperscrape.livewallpaper.engine.AutoColorMode
 import com.paperscrape.livewallpaper.engine.BuildingColourDice
 import com.paperscrape.livewallpaper.engine.CustomThemeData
 import com.paperscrape.livewallpaper.engine.CustomThemeEntry
@@ -10,6 +11,7 @@ import com.paperscrape.livewallpaper.engine.CustomThemeRegistry
 import com.paperscrape.livewallpaper.engine.SceneObjectCatalog
 import com.paperscrape.livewallpaper.engine.ThemeCatalog
 import com.paperscrape.livewallpaper.engine.defaultCustomizationFor
+import com.paperscrape.livewallpaper.engine.withResolvedDayNightColors
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,7 +27,8 @@ import org.junit.Test
 
 /**
  * **The hills changed, the die is thrown again** (decision 53): on a theme of its own saved as it started, whose three
- * groups wear the die's colours, a new colour of its hills, or its mountains switched off or on, rolls again every
+ * groups wear the die's colours, a new colour of its hills or its mountains, their automatic mode, or its mountains switched
+ * off or on or brought to 0 %, rolls again every
  * group whose colours are still the die's, against the new hills; a group whose colours the user chose stays; on a
  * built-in theme nothing is rolled. Through [WallpaperPrefs] over a scratch store, as `WinterPaletteStoreTest`.
  */
@@ -144,6 +147,67 @@ class BuildingColourDiceStoreTest {
         val back = now()
         assertEquals("on again: the colours from before", towers(shown), towers(back))
         assertEquals("the shops' colour the user chose still stays", chosen, back.shops.colorDay1)
+    }
+
+    /**
+     * **The ground is the one on the screen**: hills or mountains whose night is worked out from the day (or the other way
+     * round), and mountains brought to 0 % and back, count as changed; the towers stand out from what is drawn, and the mode
+     * put back brings the colours from before.
+     */
+    @Test
+    fun `colours worked out and mountains at zero count as changed`() = runBlocking {
+        val start = defaultCustomizationFor(id)
+        fun towers(c: com.paperscrape.livewallpaper.engine.SceneCustomization) =
+            listOf(c.buildings.colorDay1, c.buildings.colorNight1, c.buildings.colorDay2, c.buildings.colorNight2)
+        suspend fun theDiesOnWhatIsDrawn(what: String): com.paperscrape.livewallpaper.engine.SceneCustomization {
+            val c = now()
+            assertEquals(what, BuildingColourDice.pair(id, BuildingColourDice.TOWERS, c.withResolvedDayNightColors()).toList(), towers(c))
+            return c
+        }
+        // The stored night of the hills is the towers' own: with the night worked out from the day it is not drawn.
+        prefs.setHillsColorNight(start.buildings.colorNight1, id)
+        val byHand = theDiesOnWhatIsDrawn("hills by hand")
+        prefs.setHillsAutoMode(AutoColorMode.FROM_DAY, id)
+        val workedOut = theDiesOnWhatIsDrawn("hills worked out")
+        assertNotEquals("the mode moved the roll", towers(byHand), towers(workedOut))
+        prefs.setHillsAutoMode(AutoColorMode.MANUAL, id)
+        assertEquals("by hand again: the colours from before", towers(byHand), towers(theDiesOnWhatIsDrawn("by hand again")))
+
+        prefs.setHillsColorNight(start.hillsColorNight, id)
+        for (front in listOf(true, false)) {
+            prefs.setMountainVisible(front, true, id)
+            prefs.setMountainColorDay(front, start.hillsColorDay, id)
+            prefs.setMountainColorNight(front, start.buildings.colorNight1, id)
+        }
+        val mountains = theDiesOnWhatIsDrawn("mountains by hand")
+        for (front in listOf(true, false)) prefs.setMountainAutoMode(front, AutoColorMode.FROM_DAY, id)
+        assertNotEquals("the mountains' mode moved the roll", towers(mountains), towers(theDiesOnWhatIsDrawn("mountains worked out")))
+        for (front in listOf(true, false)) prefs.setMountainAutoMode(front, AutoColorMode.MANUAL, id)
+        for (front in listOf(true, false)) prefs.setMountainDensity(front, 0f, id)
+        assertNotEquals("at 0 % no mountain is behind them", towers(mountains), towers(theDiesOnWhatIsDrawn("mountains at 0 %")))
+        for (front in listOf(true, false)) prefs.setMountainDensity(front, 0.5f, id)
+        assertEquals("back above 0 %", towers(mountains), towers(theDiesOnWhatIsDrawn("mountains back")))
+    }
+
+    /**
+     * Towers the 6.0 rolled on hills whose night is worked out from the day wear the roll against the hills' stored night,
+     * which is not the one drawn: they are still the die's, and new hills roll them again.
+     */
+    @Test
+    fun `a pair the releases to 6-0 rolled on the stored ground is still the die's`() {
+        val start = defaultCustomizationFor(id)
+        // The stored night is the towers' own, so the 6.0's roll is not today's.
+        val read = start.copy(hillsColorNight = start.buildings.colorNight1)
+        val rolled = BuildingColourDice.pair(id, BuildingColourDice.TOWERS, read)
+        val before = read.copy(
+            hillsAutoMode = AutoColorMode.FROM_DAY,
+            buildings = read.buildings.copy(colorDay1 = rolled[0], colorNight1 = rolled[1], colorDay2 = rolled[2], colorNight2 = rolled[3]),
+        )
+        assertNotEquals("today's roll is another", BuildingColourDice.pair(id, BuildingColourDice.TOWERS, before).toList(), rolled.toList())
+        val after = before.copy(hillsColorDay = rolled[0])
+        val now = BuildingColourDice.rerolledOver(before, after, id).buildings
+        assertEquals(BuildingColourDice.pair(id, BuildingColourDice.TOWERS, after).toList(), listOf(now.colorDay1, now.colorNight1, now.colorDay2, now.colorNight2))
+        assertNotEquals("rolled again", rolled.toList(), listOf(now.colorDay1, now.colorNight1, now.colorDay2, now.colorNight2))
     }
 
     @Test

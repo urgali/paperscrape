@@ -44,12 +44,12 @@ import org.json.JSONObject
  * A theme exported today has to keep working when the built-in it came from is redrawn. So the
  * package carries the **resolved** theme and layout — the actual objects and colours at export
  * time — rather than a reference to a built-in id that a future release may define differently.
- * [sourceThemeId] is recorded for provenance only: it is displayed, never resolved against. That
- * is the difference between "a copy of Beach as it looked when I shared it" and "whatever Beach
- * happens to be on your phone", and only the first is shareable.
+ * [sourceThemeId] is recorded for provenance only: it is displayed, never resolved against. The
+ * colours and the switches are the file's; the stretches are [randomSourceId]'s or, as for any saved
+ * theme, those of the built-in its layout is recognised as, else its own street's (decision 150).
  *
- * **One id is used**: [randomSourceId], the random theme the look's street follows the month of, which the imported
- * theme follows too (decision 139). A random theme's street is made from its id
+ * **One id is used**: [randomSourceId], the random theme whose stretches the look has, which the imported theme has too
+ * (decision 150). A random theme's street is made from its id
  * alone, so it is the same on every phone.
  *
  * ### A file without the buildings' colours
@@ -70,7 +70,7 @@ data class ThemeShare(
     val theme: SceneTheme,
     val layout: SceneObjectLayout,
     val customization: SceneCustomization,
-    /** The random theme whose month the street follows ([CustomThemeEntry.randomSourceId]), or null. */
+    /** The random theme whose stretches the look has ([CustomThemeEntry.randomSourceId]), or null. */
     val randomSourceId: String? = null,
     /**
      * The groups the file gives no colours to, a bit each ([BuildingColourDice.TOWERS], [BuildingColourDice.SHOPS],
@@ -131,7 +131,7 @@ data class ThemeShare(
      * entry carries the packaged theme and layout rather than a pointer to a built-in. The format
      * records [sourceThemeId] as where the theme came from, and an import never uses it to replace
      * that theme: a replacement would have to be a thing the user asks for. [randomSourceId] goes with
-     * it, so the new theme's street follows that random theme's month.
+     * it, so the new theme has that random theme's stretches (decision 150).
      */
     fun asNewCustomTheme(id: String, displayName: String = name): CustomThemeEntry {
         val newTheme = theme.copy(id = id, displayName = displayName)
@@ -145,10 +145,11 @@ data class ThemeShare(
         )
     }
 
-    /** A short line for the import confirmation: what this file is, without touching the app. */
-    fun summary(): String =
-        "\"$name\" — ${layout.staticObjects.size} objects, ${layout.cars.size} vehicles" +
-            if (sourceThemeId.isNotBlank()) " (from $sourceThemeId)" else ""
+    /** A short line for the import confirmation: the theme's name, and the one of the twelve it was made from, if any. */
+    fun summary(): String {
+        val from = ThemeCatalog.ALL.firstOrNull { it.id == sourceThemeId }?.displayName
+        return "\"$name\"" + if (from != null && from != name) " (from $from)" else ""
+    }
 }
 
 /**
@@ -271,14 +272,10 @@ fun parseThemeShare(raw: String?): ThemeParseResult {
 }
 
 /**
- * [name] at most [ThemeShare.MAX_NAME_CHARS] characters long, cut without a word. Never between the two halves of a
- * character outside the basic plane (an emoji), which cut there would end in half a character.
+ * [name] at most [ThemeShare.MAX_NAME_CHARS] characters long, cut without a word ([cutWhole]): never between the two
+ * halves of a character outside the basic plane (an emoji).
  */
-fun cutToName(name: String): String {
-    if (name.length <= ThemeShare.MAX_NAME_CHARS) return name
-    val end = if (Character.isHighSurrogate(name[ThemeShare.MAX_NAME_CHARS - 1])) ThemeShare.MAX_NAME_CHARS - 1 else ThemeShare.MAX_NAME_CHARS
-    return name.substring(0, end)
-}
+fun cutToName(name: String): String = cutWhole(name, ThemeShare.MAX_NAME_CHARS)
 
 /**
  * A name that does not collide with a theme the user already has.

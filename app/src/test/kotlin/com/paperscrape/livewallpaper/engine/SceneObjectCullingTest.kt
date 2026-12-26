@@ -5,8 +5,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Tests for the off-screen culling predicate that replaced the hardcoded
- * `x < -200f || x > 3000f` skip in `SceneObjectRenderer.drawStaticObject`.
+ * Tests for the off-screen culling predicate, [SceneObjectRenderer.isHorizontallyVisible], which
+ * decides whether a copy of a static object is drawn.
  *
  * The requirement is asymmetric, and these tests are written around that asymmetry:
  *
@@ -19,10 +19,9 @@ import org.junit.Test
  */
 class SceneObjectCullingTest {
 
-    /** Typical scaled half-widths: MAX_OBJECT_HALF_WIDTH_UNITS (96) x a category's own scale x the
-     * depth scale, which together span roughly 0.4x to 6x -- see [SceneSpace]. */
-    private val smallestHalfWidth = 96f * 2f * 0.55f // farthest object  = 105.6
-    private val largestHalfWidth = 96f * 2f * 1.30f  // nearest object   = 249.6
+    /** Two half-widths for the predicate, in pixels: MAX_OBJECT_HALF_WIDTH_UNITS (96) at a scale of 1.1 and of 2.6. */
+    private val smallestHalfWidth = 96f * 2f * 0.55f // 105.6
+    private val largestHalfWidth = 96f * 2f * 1.30f  // 249.6
 
     private val screenWidths = floatArrayOf(720f, 1080f, 1440f, 2160f, 2560f, 3200f)
 
@@ -94,16 +93,10 @@ class SceneObjectCullingTest {
         assertTrue("object never left the screen", seenHiddenAfterVisible)
     }
 
-    // --- Relationship with the v73 behaviour it replaces ---------------------------------------
-
-    /** The predicate this replaced, kept here purely so the comparison below is exact. */
-    private fun legacyVisible(x: Float): Boolean = !(x < -200f || x > 3000f)
-
     @Test
-    fun `new culling draws everything the old constant drew that could actually be seen`() {
+    fun `culling draws every object that could actually be seen`() {
         // The safety property: for every position and every screen size, if an object has any
-        // pixel on screen then the new predicate keeps it. Framed against the old behaviour so a
-        // regression relative to v73 is impossible to miss.
+        // pixel on screen then the predicate keeps it.
         for (screenWidth in screenWidths) {
             for (halfWidth in floatArrayOf(smallestHalfWidth, largestHalfWidth)) {
                 var x = -3000f
@@ -119,47 +112,6 @@ class SceneObjectCullingTest {
                 }
             }
         }
-    }
-
-    @Test
-    fun `new culling is more permissive than the old constant at the left edge`() {
-        // The old skip cut at a fixed -200. The nearest, largest objects extend 249.6 units
-        // either side, so the old constant could clip a large object that still had pixels on
-        // screen. The new predicate does not.
-        val x = -240f
-        assertFalse("old behaviour clipped it", legacyVisible(x))
-        assertTrue("new behaviour must keep it", SceneObjectRenderer.isHorizontallyVisible(x, largestHalfWidth, 1080f))
-    }
-
-    @Test
-    fun `new culling skips the dead zone the old constant kept drawing`() {
-        // On a 1080px phone the old constant kept drawing everything out to x = 3000, roughly
-        // 1700px of guaranteed-invisible objects, every frame, for every wrap tile.
-        val screenWidth = 1080f
-        var wastedPositions = 0
-        var x = screenWidth + largestHalfWidth + 1f
-        while (x <= 3000f) {
-            assertTrue("old behaviour drew it", legacyVisible(x))
-            assertFalse(
-                "new behaviour must skip it",
-                SceneObjectRenderer.isHorizontallyVisible(x, largestHalfWidth, screenWidth),
-            )
-            wastedPositions++
-            x += 1f
-        }
-        assertTrue("expected a substantial skipped range, got $wastedPositions", wastedPositions > 1000)
-    }
-
-    @Test
-    fun `wide displays no longer lose objects the old constant would have culled`() {
-        // A display wider than 3000px made the old constant cull genuinely visible objects.
-        val screenWidth = 3200f
-        val x = 3100f
-        assertFalse("old behaviour would have culled a visible object", legacyVisible(x))
-        assertTrue(
-            "new behaviour must draw it",
-            SceneObjectRenderer.isHorizontallyVisible(x, largestHalfWidth, screenWidth),
-        )
     }
 
     // --- Degenerate inputs ----------------------------------------------------------------------
@@ -180,16 +132,40 @@ class SceneObjectCullingTest {
         assertFalse(SceneObjectRenderer.isHorizontallyVisible(-4001f, halfWidth, 1080f))
     }
 
+    /**
+     * [SceneObjectRenderer.MAX_OBJECT_HALF_WIDTH_UNITS] covers the widest static object, measured: each dealt building's
+     * pieces off their PNGs (every part drawn, snow and lamps included) and its ground shadow, at its place's scale
+     * (`spriteUnitsTall / unitsTall`, as the renderer draws them), any of the seven in a place's row; and the trees' and
+     * palms' crowns ([SpriteOccluderTable]). Below the widest, an object is clipped at a screen edge.
+     */
     @Test
     fun `measured object extent stays within the declared bound`() {
-        // MAX_OBJECT_HALF_WIDTH_UNITS is documented as an upper bound derived from measuring the
-        // widest sprite blit (house_large_roof, +/-75 units) and the widest procedural primitive
-        // (skyscraper ground shadow, +/-54). Pin that relationship so shrinking the constant
-        // below the measured extent fails here rather than silently clipping on a device.
-        val widestMeasuredExtent = 75f
+        val png = object : StorefrontFrontVisibilityBase() {}
+        val placeFamilies = Storefront.ALL.map { it.family }.toSet()
+        val unit = SpriteBlitter.SPRITE_PIXELS_PER_UNIT
+        var widest = 0f
+        var widestName = ""
+        fun reach(name: String, units: Float) {
+            if (units > widest) { widest = units; widestName = name }
+        }
+        for ((variant, own) in NeighbourhoodTable.FAMILIES) {
+            val scale = variant.spriteUnitsTall / own.unitsTall
+            val standing = if (own in placeFamilies) Storefront.ALL.map { it.name to it.family } else listOf(variant.name to own)
+            for ((name, family) in standing) {
+                reach("$name in the $variant row, its shadow", family.shadowHalf * scale)
+                for (slot in family.slots) for (piece in slot.options + slot.heights) for (part in piece.parts) {
+                    if (part.res == 0) continue
+                    val (left, right) = png.inkColumns(part.res) ?: continue
+                    reach("$name in the $variant row, ${png.names.getValue(part.res)}", maxOf(-(part.x + left / unit), part.x + right / unit) * scale)
+                }
+            }
+        }
+        for (crown in SpriteOccluderTable.TREE_CROWN + SpriteOccluderTable.PALM_CROWN) reach("a crown", maxOf(-crown.contentLeft, crown.contentRight))
+        println("WIDEST_STATIC_OBJECT ${"%.1f".format(widest)} units: $widestName")
+        assertTrue("measured nothing: $widest", widest > 50f)
         assertTrue(
-            "MAX_OBJECT_HALF_WIDTH_UNITS must stay above the measured extent",
-            SceneObjectRenderer.MAX_OBJECT_HALF_WIDTH_UNITS >= widestMeasuredExtent,
+            "$widestName reaches ${"%.1f".format(widest)} units, past MAX_OBJECT_HALF_WIDTH_UNITS",
+            SceneObjectRenderer.MAX_OBJECT_HALF_WIDTH_UNITS >= widest,
         )
     }
 }

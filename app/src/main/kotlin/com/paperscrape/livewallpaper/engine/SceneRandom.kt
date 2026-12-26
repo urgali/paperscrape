@@ -19,4 +19,12 @@ internal object SceneRandom {
      */
     @JvmField
     var deckSeed: Int? = null
+
+    /**
+     * The scene's seed every renderer built from now on draws with ([SceneState]), or null for the one kept in the app's file
+     * (the app). The instrumented tests fix it, as they fix [deckSeed], so the endless scene's stretches are the same at every
+     * run: a seed, not a tolerance, because another seed is another scene. With it set no file is read or written.
+     */
+    @JvmField
+    var sceneSeed: Int? = null
 }

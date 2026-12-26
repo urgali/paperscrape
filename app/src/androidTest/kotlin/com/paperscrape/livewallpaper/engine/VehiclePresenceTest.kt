@@ -2,7 +2,6 @@ package com.paperscrape.livewallpaper.engine
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.os.Debug
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -107,17 +106,6 @@ class VehiclePresenceTest {
         frame.recycle()
         assertTrue("the frame measured has a vehicle on the road: $first", first.runs.isNotEmpty())
         assertTrue("measuring a traffic frame allocated $objects objects", objects < FEWER_OBJECTS_THAN)
-    }
-
-    /** Objects this thread allocated while [block] ran. */
-    @Suppress("DEPRECATION")
-    private inline fun allocationsDuring(block: () -> Unit): Int {
-        Debug.startAllocCounting()
-        Debug.resetThreadAllocCount()
-        block()
-        val count = Debug.getThreadAllocCount()
-        Debug.stopAllocCounting()
-        return count
     }
 
     /**

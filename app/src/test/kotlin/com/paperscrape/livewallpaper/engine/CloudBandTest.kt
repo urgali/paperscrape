@@ -61,14 +61,10 @@ class CloudBandTest {
      * the screen leaves the band somewhere on the slider: it has to be read off the band.
      */
     @Test
-    fun `rain and lightning are both born inside the band`() {
+    fun `lightning is born inside the band`() {
         for (arc in arcHeights) {
             val top = CloudBand.topFor(screenWidth, screenHeight, arc)
             val bottom = top + CloudBand.heightFor(screenHeight)
-
-            val rain = CloudBand.precipitationOriginY(screenWidth, screenHeight, arc)
-            assertTrue("rain starts above the clouds at arc $arc", rain > top)
-            assertTrue("rain starts below the clouds at arc $arc", rain < bottom)
 
             val bolt = CloudBand.lightningOriginY(screenWidth, screenHeight, arc)
             assertTrue("bolt starts above the clouds at arc $arc", bolt > top)

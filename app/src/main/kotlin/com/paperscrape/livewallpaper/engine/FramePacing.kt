@@ -31,7 +31,7 @@ internal object FramePacing {
     /** The cadence the scene was tuned at: 30 frames a second. */
     const val FRAME_INTERVAL_NANOS = 1_000_000_000L / 30
 
-    /** What the loop sleeps when it has no grid to pace against: `33 ms - cost`. */
+    /** `33 ms - cost`: what the render loop sleeps with no grid to pace against, and the `Canvas` loop every frame. */
     const val FALLBACK_INTERVAL_MS = 33L
 
     /** How many refresh ticks one frame lasts: the whole number nearest 30 frames a second. */

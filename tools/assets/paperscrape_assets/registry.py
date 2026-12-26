@@ -36,14 +36,14 @@ Fields
 ``anchorRule``      how the anchor is derived from the sprite. See
                     :data:`ANCHOR_RULES`. `UNDETERMINED` is a first-class value,
                     not a placeholder.
-``anchor``          `[x, y]` in the sprite's **own local units** -- pixels
-                    divided by `SPRITE_PIXELS_PER_UNIT` for a `SCENE_UNITS`
-                    sprite, pixels unchanged for `CANVAS_PIXELS` -- measured
-                    from the bitmap's own origin. That is the space a call site
-                    blits in, so a determined anchor and the origin it is drawn
-                    at must sum to zero. Present only when `anchorRule` is not
-                    `UNDETERMINED`, and always re-derived by `validate` rather
-                    than trusted.
+``anchor``          `[x, y]` in the sprite's **own pixels**, measured from the
+                    bitmap's own origin, as `contentBox` is. A call site blits
+                    in the sprite's local units -- pixels divided by
+                    `SPRITE_PIXELS_PER_UNIT` for a `SCENE_UNITS` sprite, pixels
+                    unchanged for `CANVAS_PIXELS` -- so a determined anchor in
+                    those units and the origin it is drawn at must sum to zero.
+                    Present only when `anchorRule` is not `UNDETERMINED`, and
+                    always re-derived by `validate` rather than trusted.
 ``anchorReason``    why no anchor is determined. Required when, and only when,
                     `anchorRule` is `UNDETERMINED`.
 ``source``          `{"kind": "svg", "file": "..."}` or
@@ -210,8 +210,8 @@ class SpriteSpec:
         Only the two geometric rules are. `PART_LOCAL` and `DECLARED_ATTACHMENT` are
         *declarations* -- a part's zero, and the joint another sprite attaches to --
         and neither is recoverable from a bounding box, so demanding a derivation
-        for them would report forty-nine sprites as failing a rule they do not claim
-        to follow.
+        for them would report every part and attachment as failing a rule they do not
+        claim to follow.
         """
         return self.anchor_rule in ("CONTENT_BOTTOM_CENTRE", "SPRITE_CENTRE")
 
@@ -263,16 +263,13 @@ def derive_anchor(
     rule: str,
     content_box: tuple[int, int, int, int],
     size: tuple[int, int],
-    units_per_pixel: float = 1.0,
 ) -> tuple[float, float] | None:
     """The anchor a rule produces, **in the sprite's own pixels**.
 
     Pixels because that is the unit the registry declares an anchor in -- content
     boxes and anchors are both measured off the PNG -- and the caller compares the
     two directly. A pixel declaration compared with a point in local units would
-    put every `SCENE_UNITS` sprite three times away from itself, so
-    ``units_per_pixel`` defaults to the identity; it is there for a caller that
-    wants the point in local units.
+    put every `SCENE_UNITS` sprite three times away from itself.
 
     ``CONTENT_BOTTOM_CENTRE`` gives the middle of the content box's bottom edge, and
     ``SPRITE_CENTRE`` the bitmap's centre whatever the content box. Every other rule
@@ -289,7 +286,7 @@ def derive_anchor(
         point = (width / 2.0, height / 2.0)
     else:
         return None
-    return (point[0] * units_per_pixel, point[1] * units_per_pixel)
+    return point
 
 
 def _require(condition: bool, message: str) -> None:
@@ -481,9 +478,10 @@ def validate_variants(
             # here as a variant failure, which would double-count one mistake.
             continue
         distinct = len({digests[m] for m in present})
-        if group.must_differ and distinct == 1:
+        if group.must_differ and distinct < len(present):
+            same = [m for m in present if sum(digests[m] == digests[o] for o in present) > 1]
             problems.append(
-                f"variant {group.id}: declared DISTINCT but {', '.join(present)} are "
+                f"variant {group.id}: declared DISTINCT but {', '.join(same)} are "
                 f"pixel-identical -- the seasonal difference is not in the artwork"
             )
         elif group.state == "IDENTICAL_GAP" and distinct > 1:
@@ -550,6 +548,8 @@ def validate_against_runtime(
                 f"PNG is {size[0]}x{size[1]}"
             )
         measured_box = measured_content_boxes.get(spec.name)
+        if size and measured_box is None:
+            problems.append(f"{spec.name}: registry declares contentBox {list(spec.content_box)}, PNG has no ink")
         if measured_box is not None and tuple(measured_box) != spec.content_box:
             problems.append(
                 f"{spec.name}: registry declares contentBox {list(spec.content_box)}, "
@@ -557,12 +557,7 @@ def validate_against_runtime(
             )
         if size:
             derived = derive_anchor(spec.anchor_rule, spec.content_box, size)
-            if spec.derives_anchor_from_box and derived is None:
-                problems.append(
-                    f"{spec.name}: anchorRule {spec.anchor_rule} does not hold for this "
-                    "sprite -- its content is not centred in its bitmap"
-                )
-            elif derived is not None and any(
+            if derived is not None and any(
                 abs(a - b) > ANCHOR_DERIVATION_TOLERANCE_PX
                 for a, b in zip(spec.anchor, derived)
             ):

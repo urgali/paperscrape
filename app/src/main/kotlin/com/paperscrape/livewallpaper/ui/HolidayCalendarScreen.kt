@@ -17,7 +17,6 @@ import com.paperscrape.livewallpaper.ui.icons.outlined.LocalFlorist
 import com.paperscrape.livewallpaper.ui.icons.outlined.Park
 import com.paperscrape.livewallpaper.ui.icons.outlined.WbSunny
 import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -229,49 +228,11 @@ private fun DatedWindowEditor(
         )
 
         SettingsGroup {
-            // Stacked, each at full width, rather than side by side. Two half-width fields fit the
-            // screen and not the label: "Starts (day/month)" wraps onto a second line and runs
-            // through the field's own outline, which a test on the JVM cannot see. The order is
-            // part of the label and cannot be shortened away, so the field gets the width instead.
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                DateEntryField(
-                    label = "Starts (day/month)",
-                    text = startText,
-                    onTextChange = { startText = it },
-                    imeAction = ImeAction.Next,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                DateEntryField(
-                    label = "Ends (day/month)",
-                    text = endText,
-                    onTextChange = { endText = it },
-                    imeAction = ImeAction.Done,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            // The line that makes "day first" safe: whatever the reader assumed the digits meant,
-            // this says in words what the app read them as. It stays put whether or not both ends
-            // have been typed, so it never disappears at the moment it is most needed.
-            SettingsRow(
-                title = "${startDay?.let(::formatDay) ?: "—"} to ${endDay?.let(::formatDay) ?: "—"}",
-                supporting = when {
-                    draft != null -> "${draft.lengthInDays} days" +
-                        if (draft.wraps) ", running through the end of the year" else ""
-                    else -> "Type both dates as two numbers, the day first: 03/05 is 3 May."
-                },
-            )
+            DateSpanFields(startText, endText, { startText = it }, { endText = it }, startDay, endDay, draft)
         }
 
         if (badEntries.isNotEmpty()) {
-            SettingsBanner(
-                badEntries.joinToString(" and ") { "\"$it\"" } +
-                    (if (badEntries.size > 1) " are not dates. " else " is not a date. ") +
-                    "The day comes first, then the month, so 03/05 is 3 May. This cannot be saved.",
-                isError = true,
-            )
+            SettingsBanner(notADateLine(badEntries), isError = true)
         } else if (conflicts.isNotEmpty()) {
             SettingsBanner(
                 "These dates overlap " + conflicts.joinToString(" and ") { it.label } +
@@ -358,8 +319,8 @@ private fun EasterWindowEditor(
                 onCommit = { after = it.toInt() },
             )
             SettingsRow(
-                title = "In $year: ${formatFullDate(landing.start)} to ${formatFullDate(landing.endInclusive)}",
-                supporting = "${draft.daysBefore + draft.daysAfter + 1} days. " +
+                title = "In $year: ${formatDay(MonthDay.from(landing.start))} to ${formatDay(MonthDay.from(landing.endInclusive))}",
+                supporting = "${dayCount(draft.daysBefore + draft.daysAfter + 1)}. " +
                     "Easter is checked first, so it covers whatever else those dates belong to.",
             )
         }
@@ -382,6 +343,63 @@ private fun EasterWindowEditor(
         SettingsBottomSpacer()
     }
 }
+
+/**
+ * The two typed ends of a span and the line under them, as the holiday calendar's and the clothes calendar's editors show
+ * them: [startDay] and [endDay] are the two texts read as dates, [draft] the span they make (null until both are).
+ *
+ * Stacked, each at full width, rather than side by side. Two half-width fields fit the screen and not the label: "Starts
+ * (day/month)" wraps onto a second line and runs through the field's own outline, which a test on the JVM cannot see. The
+ * order is part of the label and cannot be shortened away, so the field gets the width instead.
+ *
+ * The line under them makes "day first" safe: whatever the reader assumed the digits meant, it says in words what the app
+ * read them as. It stays put whether or not both ends have been typed, so it never disappears at the moment it is most
+ * needed.
+ */
+@Composable
+internal fun DateSpanFields(
+    startText: String,
+    endText: String,
+    onStartText: (String) -> Unit,
+    onEndText: (String) -> Unit,
+    startDay: MonthDay?,
+    endDay: MonthDay?,
+    draft: CalendarSpan?,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        DateEntryField(
+            label = "Starts (day/month)",
+            text = startText,
+            onTextChange = onStartText,
+            imeAction = ImeAction.Next,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        DateEntryField(
+            label = "Ends (day/month)",
+            text = endText,
+            onTextChange = onEndText,
+            imeAction = ImeAction.Done,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+    SettingsRow(
+        title = "${startDay?.let(::formatDay) ?: "—"} to ${endDay?.let(::formatDay) ?: "—"}",
+        supporting = when {
+            draft != null -> dayCount(draft.lengthInDays) +
+                if (draft.wraps) ", running through the end of the year" else ""
+            else -> "Type both dates as two numbers, the day first: 03/05 is 3 May."
+        },
+    )
+}
+
+/** The banner over a draft with an end that cannot become a date ([isDateEntryRejected]): which, and how a date is typed. */
+internal fun notADateLine(badEntries: List<String>): String =
+    badEntries.joinToString(" and ") { "\"$it\"" } +
+        (if (badEntries.size > 1) " are not dates. " else " is not a date. ") +
+        "The day comes first, then the month, so 03/05 is 3 May. This cannot be saved."
 
 /**
  * One end of a window, typed.
@@ -430,13 +448,13 @@ internal fun DateEntryField(
 internal fun formatDay(day: MonthDay): String =
     "${day.dayOfMonth} ${day.month.getDisplayName(TextStyle.FULL, Locale.getDefault())}"
 
-private fun formatFullDate(date: LocalDate): String =
-    "${date.dayOfMonth} ${date.month.getDisplayName(TextStyle.FULL, Locale.getDefault())}"
-
 private fun tierNoun(tier: CalendarTier): String = when (tier) {
     CalendarTier.OCCASION -> "holidays"
     CalendarTier.SEASON -> "seasons"
 }
+
+/** "1 day", "2 days". */
+internal fun dayCount(days: Int): String = if (days == 1) "1 day" else "$days days"
 
 private fun describeBefore(days: Int): String = when (days) {
     0 -> "None"
@@ -458,7 +476,7 @@ private fun supportingFor(window: CalendarWindow, calendar: SeasonalCalendar, to
     }
     val dates = if (window.isComputed) {
         val range = SeasonalThemeRules.easterWindowIn(today.year, calendar)
-        "${formatFullDate(range.start)} to ${formatFullDate(range.endInclusive)} in ${today.year}"
+        "${formatDay(MonthDay.from(range.start))} to ${formatDay(MonthDay.from(range.endInclusive))} in ${today.year}"
     } else {
         val span = calendar.spanFor(window)
         "${formatDay(span.start)} to ${formatDay(span.end)}"
@@ -480,10 +498,7 @@ private fun iconFor(window: CalendarWindow): ImageVector = when (window) {
 /** The icon the settings row for this whole screen uses. */
 internal val holidayCalendarIcon: ImageVector = Icons.Outlined.CalendarMonth
 
-private fun describeRuns(runs: List<ClosedRange<MonthDay>>): String {
-    if (runs.isEmpty()) return "no days"
-    return runs.joinToString(", ") { run ->
-        if (run.start == run.endInclusive) formatDay(run.start)
-        else "${formatDay(run.start)}–${formatDay(run.endInclusive)}"
-    }
+private fun describeRuns(runs: List<ClosedRange<MonthDay>>): String = runs.joinToString(", ") { run ->
+    if (run.start == run.endInclusive) formatDay(run.start)
+    else "${formatDay(run.start)}–${formatDay(run.endInclusive)}"
 }

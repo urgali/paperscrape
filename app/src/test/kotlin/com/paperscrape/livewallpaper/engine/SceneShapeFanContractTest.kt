@@ -1,63 +1,47 @@
 package com.paperscrape.livewallpaper.engine
 
 import java.io.File
-import kotlin.math.PI
-import kotlin.math.sin
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * REN-02: the GPU fan is only used for shapes it is correct for.
+ * The GPU fan is only used for shapes it is correct for.
  *
  * `GlSceneTarget.drawShape` fills a triangle fan from vertex 0, which is correct precisely when the
- * polygon is star-shaped about that vertex. `SceneShape`'s contract claimed that was "true for all
- * three by construction" and it is not -- the hill's ridge is two full sine cycles, so a fan from
- * its base-left corner runs above the crest where the wave dips.
- *
- * The claim was wrong about *which fill the hill uses*. It goes through
- * `drawVerticalGradientShape`, which tessellates columns to the base line and needs no such
- * property. This test holds both halves of that: the hill really is not star-shaped, so the rule is
- * load-bearing rather than vacuous, and the hill really does not reach the fan (since v5.8C not
- * even through its shadow, which was removed -- see the hill case below).
+ * polygon is star-shaped about that vertex. A stretch of the hills' crest can dip so that a fan from
+ * its base-left corner runs above the crest, so the hill goes through `drawVerticalGradientShape`,
+ * which tessellates columns to the base line and needs no such property. This test holds both
+ * halves of that: some stretches' ridges really are not star-shaped, so the rule is load-bearing
+ * rather than vacuous, and the hill really does not reach the fan (see the hill case below).
  */
 class SceneShapeFanContractTest {
 
     /**
-     * The wallpaper's hill ridge, rebuilt from `PaperRenderer.buildBaseHillPath`'s own maths: the
-     * ridge **near the top** of the band (`top + height * frac`), where the renderer puts it -- the
-     * old model put it near the base and so tested a different polygon (v5.8B audit) -- with the
-     * theme's own phase, `(layerSeed(0) % 628) / 100`.
+     * The wallpaper's hill ridge, one stretch of it ([EndlessHills.buildPath]'s own crest, [EndlessHills.crestFraction]): the
+     * ridge **near the top** of the band (`top + height * frac`), where the renderer puts it, for the scene's seed [seed] and the
+     * hill stretch [stretch].
      */
-    private fun hillRidge(themeId: String): List<Pair<Float, Float>> {
+    private fun hillRidge(seed: Int, stretch: Int): List<Pair<Float, Float>> {
         val screenWidth = 1080f
         val width = screenWidth * 2f
         val startX = -screenWidth * 0.5f
         val top = 2424f * SceneSpace.HILL_LAYER_TOP_FRACTION
         val height = 2424f * SceneSpace.HILL_LAYER_HEIGHT_FRACTION
-        val amp = 0.09f
-        val centerFraction = 0.13f
-        val phase = ((themeId.hashCode().toLong() * 31) % 628L) / 100f
         val points = mutableListOf(startX to top + height)
         for (i in 0..64) {
             val f = i / 64f
-            val heightFrac = centerFraction + amp * sin(f * 4f * PI.toFloat() + phase)
-            points += (startX + f * width) to (top + height * heightFrac)
+            points += (startX + f * width) to (top + height * EndlessHills.crestFraction(seed, stretch, f, 1f))
         }
         points += (startX + width) to (top + height)
         return points
     }
 
-    /** A single-peaked face, the shape that does reach the fan. */
+    /** The mountain's paper, a shape that does reach the fan, as [PaperMountain.arch] builds it. */
     private fun mountainFace(): List<Pair<Float, Float>> {
-        val points = mutableListOf(0f to 100f)
-        for (i in 0..32) {
-            val f = i / 32f
-            points += (f * 200f) to (100f - 80f * sin(f * PI.toFloat()))
-        }
-        points += 200f to 100f
-        return points
+        val shape = SceneShape()
+        PaperMountain.arch(shape, cx = 100f, baseY = 100f, half = 100f, height = 80f)
+        return (0 until shape.pointCount).map { shape.xAt(it) to shape.yAt(it) }
     }
 
     /** Whether every vertex is visible from vertex 0 without leaving the polygon. */
@@ -92,38 +76,33 @@ class SceneShapeFanContractTest {
 
     @Test
     fun `the hill ridge is not star-shaped about its first vertex`() {
-        // Beach and Sunset are the two the phone's GPU was photographed spilling on (v5.8C).
-        for (themeId in listOf("beach", "sunset")) {
-            assertTrue(
-                "$themeId: the hill ridge must not be star-shaped, or the fan rule would be vacuous for it",
-                !isStarShapedAboutFirst(hillRidge(themeId)),
-            )
+        // Most stretches of the endless crest are star-shaped about the base's left corner; some are not, and for those a fan
+        // would run above the crest: the rule is load-bearing as long as such stretches exist, whatever the seed.
+        for (seed in listOf(1, 0x6A1B)) {
+            val notStar = (-20 until 20).count { stretch -> !isStarShapedAboutFirst(hillRidge(seed, stretch)) }
+            assertTrue("seed $seed: $notStar of 40 stretches' ridges are not star-shaped", notStar > 0)
         }
     }
 
     @Test
-    fun `a single-peaked mountain face is star-shaped about its first vertex`() {
+    fun `the mountain's arch is star-shaped about its first vertex`() {
         assertTrue(
-            "a single-peaked face is what makes the fan correct for mountains",
+            "the mountain's arch goes to the fan",
             isStarShapedAboutFirst(mountainFace()),
         )
     }
 
     /**
-     * **What this checks, and what its old version could not** (v5.8B, v5.8C). It used to count
-     * `drawShape(hill...)` and `drawShape(baseHill...)` and require zero -- but the renderer names
-     * the hill shape `path` (`val path = baseHillShapes[layer]`), so the pattern matched nothing
-     * whatever the code did, and the hill's shadow, which did reach the fan, passed. v5.8B read the
-     * variable's real name and pinned the shadow as the one known exception;
-     * v5.8C removed the shadow, whose only visible pixels were the fan's spill, so now **no**
-     * `drawShape` in the hill loop may take the hill's shape.
+     * **No `drawShape` in the hill loop takes the hill's shape**: the renderer names it `path` (`val path = endlessHillPath(…)`,
+     * one stretch a copy), fills it with the column-tessellated gradient and never hands it to the fan; and the shape is the one
+     * [EndlessHills.buildPath] builds.
      */
     @Test
     fun `the hill is drawn only through the column-tessellated fill`() {
         val source = File(renderer()).readText()
         val start = source.indexOf("private fun drawHillLayers(")
         val body = source.substring(start, source.indexOf("\n    }\n", start))
-        val hillVariable = Regex("""val (\w+) = baseHillShapes\[""").find(body)?.groupValues?.get(1)
+        val hillVariable = Regex("""val (\w+) = endlessHillPath\(""").find(body)?.groupValues?.get(1)
         assertEquals("the hill shape's variable in drawHillLayers", "path", hillVariable)
         assertTrue(
             "the hill itself must be drawn with the gradient fill",
@@ -131,7 +110,8 @@ class SceneShapeFanContractTest {
         )
         val onTheFan = Regex("""drawShape\(\s*$hillVariable\s*,\s*(\w+)""").findAll(body).map { it.groupValues[1] }.toList()
         assertEquals("hill shapes filled as a fan", emptyList<String>(), onTheFan)
-        assertTrue("buildBaseHillPath must still exist", source.contains("private fun buildBaseHillPath("))
+        val path = source.substringAfter("private fun endlessHillPath(").substringBefore("\n    }\n")
+        assertTrue("endlessHillPath builds the crest of EndlessHills", path.contains("EndlessHills.buildPath("))
     }
 
     @Test

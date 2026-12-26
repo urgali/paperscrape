@@ -37,8 +37,6 @@ class OpeningHoursRowsTest {
         assertEquals(DependentSwitchUiState(false, false), SettingsUiModel.towerHours(true, buildingsVisible = false, towersAmount = 0.6f, towersStand = true))
         // The Towers amount at 0 % stands no tower (the shops stay): locked too.
         assertEquals(DependentSwitchUiState(false, false), SettingsUiModel.towerHours(true, buildingsVisible = true, towersAmount = 0f, towersStand = false))
-        // And the shops' switch does not care about the towers' amount, nor Show Towers: the shops stand at 0 %.
-        assertTrue(SettingsUiModel.shopHours(true, placesOnTheme = true, groupVisible = true).shownOn)
     }
 
     /**

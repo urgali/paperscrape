@@ -11,8 +11,8 @@ import java.io.File
  * ### Why this exists
  *
  * The prefs and saved-theme test classes exercise [WallpaperPrefs] and [CustomThemeStore] against the app's own
- * DataStore files -- deliberately, because what they defend (durability, corruption recovery, renames, backup
- * round-trips) is a property of those stores and not of a fixture. But they run on the phone the photographs and the
+ * DataStore files -- deliberately, because what they defend (durability, renames, backup round-trips) is a property
+ * of those stores and not of a fixture. But they run on the phone the photographs and the
  * measurements are taken with, in its `.debug`: without a restore every `setTheme("beach")` a test makes **stays
  * made** -- a full suite run would leave the phone's selected theme changed to Beach -- and every test that wipes the
  * saved themes would leave the `.debug` with none.
@@ -21,8 +21,7 @@ import java.io.File
  *
  * A byte snapshot of `datastore/<store>.preferences_pb`, taken before each test (before its `@Before`) and written
  * back after it (after its `@After`), as a `@get:Rule`. Bytes rather than a key-by-key replay through the API,
- * because the corruption tests deliberately leave states a replay could not reproduce (including "the file does not
- * exist").
+ * because a replay cannot put back a file that did not exist, nor the exact bytes `RealStoreGuardTest` compares.
  *
  * The write goes behind the instrumentation process's own DataStore singleton, which keeps the contents it last
  * wrote in its cache and does not read the file again: after a restore, that cache and the file disagree until the

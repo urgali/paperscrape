@@ -18,10 +18,11 @@ package com.paperscrape.livewallpaper.engine
  * **When the ground changes** ([rerolledOver]): a group whose four colours are still the die's for the ground before is
  * rolled again for the ground after; a colour the user chose is never touched. Which colours are the die's is told by
  * comparison, with no mark stored (decision 53): a colour chosen by hand equal to the die's
- * is read as the die's.
+ * is read as the die's. The releases to 6.0 read the ground as it was stored, not as it is drawn ([groundAsItWasRead]): a pair
+ * rolled by them is recognised too.
  */
 internal object BuildingColourDice {
-    const val MAX_ROLLS = 64
+    private const val MAX_ROLLS = 64
 
     /** The three groups, in the order of the die's addresses. */
     const val TOWERS = 0
@@ -70,14 +71,23 @@ internal object BuildingColourDice {
         var out = after
         for (group in TOWERS..PUBLICS) {
             val worn = after.groupConfig(group)
-            if (!worn.pairEquals(pair(themeId, group, before))) continue
+            if (!worn.pairEquals(pair(themeId, group, before)) && !worn.pairEquals(pair(themeId, group, groundAsItWasRead(before)))) continue
             val rolled = pair(themeId, group, after)
             out = out.withGroup(group, worn.copy(colorDay1 = rolled[0], colorNight1 = rolled[1], colorDay2 = rolled[2], colorNight2 = rolled[3]))
         }
         return out
     }
 
-    fun SceneCustomization.groupConfig(group: Int): ObjectVariantConfig = when (group) {
+    /**
+     * [c] with the ground the releases to 6.0 judged a roll against: the hills' and the mountains' stored colours, whatever their
+     * automatic mode, and a mountain layer switched on at 0 % counted.
+     */
+    private fun groundAsItWasRead(c: SceneCustomization): SceneCustomization {
+        fun MountainLayerConfig.asRead() = copy(density = 1f, autoMode = AutoColorMode.MANUAL)
+        return c.copy(hillsAutoMode = AutoColorMode.MANUAL, mountainsFront = c.mountainsFront.asRead(), mountainsBack = c.mountainsBack.asRead())
+    }
+
+    private fun SceneCustomization.groupConfig(group: Int): ObjectVariantConfig = when (group) {
         TOWERS -> buildings
         SHOPS -> shops
         else -> publics
@@ -93,7 +103,7 @@ internal object BuildingColourDice {
         colorDay1 == pair[0] && colorNight1 == pair[1] && colorDay2 == pair[2] && colorNight2 == pair[3]
 
     /** The day paper in the dark: 40 % of its light, a sixth of the way to the night blue `#1B1D26`. */
-    fun nightOf(day: Int): Int {
+    private fun nightOf(day: Int): Int {
         val r = ((day ushr 16) and 0xFF) * 0.40f
         val g = ((day ushr 8) and 0xFF) * 0.40f
         val b = (day and 0xFF) * 0.40f

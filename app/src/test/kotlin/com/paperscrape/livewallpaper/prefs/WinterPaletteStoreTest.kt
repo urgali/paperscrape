@@ -24,7 +24,7 @@ import org.junit.Test
  * **Turning the winter palette on and off never rewrites the hills' and the mountains' colours** (decision 117):
  * the snow is drawn from the rule (`GroundSnow`), not stored, so the colours the user chose are in the store untouched
  * while it is on and come back as they were when it is turned off. Nothing new is written for it: the store after the
- * palette's switches holds exactly the keys it held before, but the two palette flags.
+ * palette's switches holds exactly the keys it held before, but the palette's two flags and *Winter clothes*.
  *
  * [WallpaperPrefs] is handed a store over a scratch file, as `ShootingStarsPreferenceStoreTest` does.
  */
@@ -51,10 +51,10 @@ class WinterPaletteStoreTest {
         CustomThemeRegistry.update(CustomThemeData.EMPTY)
     }
 
-    /** Every key of the store by name, but the two palette flags the switch writes. */
     /**
      * The store less the palette's keys and *Winter clothes*', which the first palette edit writes as the clothes the store
-     * read, so the palette stops moving them (decision 130; [clothes stay as they were] holds that value).
+     * read, so the palette stops moving them (decision 130; `clothes stay as they were when the palette changes` holds
+     * that value).
      */
     private suspend fun storeWithoutThePalette(): Map<String, Any> =
         store.data.first().asMap()

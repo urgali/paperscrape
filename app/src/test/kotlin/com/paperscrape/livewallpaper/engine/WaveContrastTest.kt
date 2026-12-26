@@ -11,7 +11,7 @@ import org.junit.Test
  * **foam**. A body carried always toward black by a fixed 40 of luma, and a foam toward white by
  * 60, turns at night into a black silhouette -- a rock. As with the rain, one direction does not
  * hold along the day, and the gaps are placed between a measured floor and a measured signal
- * rather than chosen (DESIGN_NOTES.md §12, decision 32).
+ * rather than chosen (decision 32).
  *
  * **The floor.** The mirror is not one colour: it is a vertical gradient from the sky-share tone
  * at the far edge to the lake colour at the near edge, so the water *under one wave* already
@@ -87,26 +87,21 @@ class WaveContrastTest {
                 val hour = step / 12f
                 val phase = SunPositionCalculator.compute(hour24 = hour)
                 val blend = phase.dayBlend.coerceIn(0f, 1f)
-                val lake = blendARGB(c.lake.colorNight, c.lake.colorDay, blend)
-                // The band the renderer actually draws for this theme: `drawLake`'s own expression.
-                val bandPx = REFERENCE_SCREEN_HEIGHT * 0.16f * c.lake.height.coerceIn(0f, 1f)
+                val lake = SceneColour.blendArgb(c.lake.colorNight, c.lake.colorDay, blend)
+                // The band the renderer draws for this theme: `PaperRenderer.updateLakeBandY`'s own expression.
+                val bandPx = REFERENCE_SCREEN_HEIGHT * LakeParasols.LAKE_BAND_MAX_HEIGHT_FRACTION * c.lake.height.coerceIn(0f, 1f)
                 for ((storm, name) in weathers) {
                     val horizon = StormAtmosphere.dimSky(skyHorizon(c, phase), storm)
-                    out += Situation(theme.id, hour, name, blendARGB(lake, horizon, PaperRenderer.LAKE_MIRROR_SKY_SHARE), lake, bandPx)
+                    out += Situation(theme.id, hour, name, SceneColour.blendArgb(lake, horizon, PaperRenderer.LAKE_MIRROR_SKY_SHARE), lake, bandPx)
                 }
             }
         }
         return out
     }
 
-    private fun skyHorizon(c: SceneCustomization, phase: SunPositionCalculator.DayPhase): Int {
-        val blend = phase.dayBlend.coerceIn(0f, 1f)
-        if (c.horrorSkyEnabled) return blendARGB(0xFFB03A06.toInt(), 0xFFF07A10.toInt(), blend)
-        val twilightWeight = (1f - kotlin.math.abs(blend * 2f - 1f)).coerceIn(0f, 1f)
-        val twilight = if (phase.progress < 0.5f) c.sky.colorSunriseLow else c.sky.colorSunsetLow
-        val nightToTwilight = blendARGB(c.sky.colorNightLow, twilight, blend)
-        return blendARGB(nightToTwilight, c.sky.colorDayLow, (blend - twilightWeight * 0.3f).coerceIn(0f, 1f))
-    }
+    /** The sky's horizon the renderer paints at [phase] ([SkyGradient]), the horror sky's where it is on. */
+    private fun skyHorizon(c: SceneCustomization, phase: SunPositionCalculator.DayPhase): Int =
+        if (c.horrorSkyEnabled) SkyGradient.horrorBottom(phase.dayBlend) else SkyGradient.bottom(c.sky, phase.dayBlend, phase.progress)
 
     // ------------------------------------------------------------------ the derivation
 
@@ -324,7 +319,7 @@ class WaveContrastTest {
         var worstFloor = 0f
         var worstTheme = ""
         for ((id, c) in lakeThemes) {
-            val band = REFERENCE_SCREEN_HEIGHT * 0.16f * c.lake.height.coerceIn(0f, 1f)
+            val band = REFERENCE_SCREEN_HEIGHT * LakeParasols.LAKE_BAND_MAX_HEIGHT_FRACTION * c.lake.height.coerceIn(0f, 1f)
             val fraction = (shippedWaveHeightPx / band).coerceAtMost(1f)
             val span = all.filter { it.theme == id }.maxOf { kotlin.math.abs(luma(it.mirrorTop) - luma(it.lake)) }
             val localFloor = span * fraction
@@ -356,21 +351,7 @@ class WaveContrastTest {
         /** The worst local floor the sweep measures under the largest crest, rounded up to a tenth. */
         const val WORST_FLOOR_PIN = 14.7f
 
-        fun blendARGB(from: Int, to: Int, ratio: Float): Int {
-            val r = ratio.coerceIn(0f, 1f)
-            val inverse = 1f - r
-            val a = (((from ushr 24) and 0xFF) * inverse + ((to ushr 24) and 0xFF) * r).toInt()
-            val rr = (((from shr 16) and 0xFF) * inverse + ((to shr 16) and 0xFF) * r).toInt()
-            val g = (((from shr 8) and 0xFF) * inverse + ((to shr 8) and 0xFF) * r).toInt()
-            val b = ((from and 0xFF) * inverse + (to and 0xFF) * r).toInt()
-            return (a shl 24) or (rr shl 16) or (g shl 8) or b
-        }
-
-        fun luma(color: Int): Float {
-            val r = (color shr 16) and 0xFF
-            val g = (color shr 8) and 0xFF
-            val b = color and 0xFF
-            return (r * 299 + g * 587 + b * 114) / 1000f
-        }
+        /** The luma the renderer reads for the waves, Rec. 601 ([PrecipitationContrast.rec601Luma]): the gates are stated in it. */
+        fun luma(color: Int): Float = PrecipitationContrast.rec601Luma(color)
     }
 }

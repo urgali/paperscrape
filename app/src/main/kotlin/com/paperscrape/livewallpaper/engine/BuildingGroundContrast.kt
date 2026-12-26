@@ -46,26 +46,28 @@ internal object BuildingGroundContrast {
     }
 
     /**
-     * The ground a building of [variant] stands against in [c], at one end of the day: the hills,
-     * and for a tower every mountain layer that is shown. A building among the houses stands below the
+     * The ground a building of [variant] stands against in [c], at one end of the day, **as it is drawn**: the hills,
+     * and for a tower every mountain layer that draws a mountain (on, above 0 %), each in its own colour or in the one worked
+     * out from the other end's (*Day sets night*, *Night sets day*: [DayNightColor.resolve]). A building among the houses stands below the
      * hill's solid line with its roof below the crest, so only the hills are behind it -- in each of the
-     * places alike (five on a built-in street), which is what lets any of the six stand in any of
+     * places alike (five on a built-in street), which is what lets any of the seven stand in any of
      * them.
      */
     fun groundBehind(c: SceneCustomization, variant: SceneSpace.SceneVariant, day: Boolean): IntArray {
-        val hills = if (day) c.hillsColorDay else c.hillsColorNight
+        fun drawn(colorDay: Int, colorNight: Int, mode: AutoColorMode): Int =
+            DayNightColor.resolve(colorDay, colorNight, mode).let { if (day) it.first else it.second }
+        val hills = drawn(c.hillsColorDay, c.hillsColorNight, c.hillsAutoMode)
         if (variant != SceneSpace.SceneVariant.TOWER) return intArrayOf(hills)
         val out = ArrayList<Int>(3)
         out += hills
-        if (c.mountainsFront.visible) out += if (day) c.mountainsFront.colorDay else c.mountainsFront.colorNight
-        if (c.mountainsBack.visible) out += if (day) c.mountainsBack.colorDay else c.mountainsBack.colorNight
+        for (m in arrayOf(c.mountainsFront, c.mountainsBack)) if (m.drawsAny) out += drawn(m.colorDay, m.colorNight, m.autoMode)
         return out.toIntArray()
     }
 
     /**
      * The smallest dE between either of the two colours a building drawn as [variant] wears in [c] and the
      * ground behind it, at one end of the day -- the number the gate is compared with. **A place among the
-     * houses is the worse of its two groups**: any of the six buildings can stand in it, so the
+     * houses is the worse of its two groups**: any of the seven buildings can stand in it, so the
      * shops' colours and the public buildings' both stand against its ground.
      */
     fun worstDeltaE(c: SceneCustomization, variant: SceneSpace.SceneVariant, day: Boolean): Float {
@@ -90,8 +92,9 @@ internal object BuildingGroundContrast {
     /** The same for a [pair] given as day 1, night 1, day 2, night 2, worn or not. */
     fun worstDeltaE(c: SceneCustomization, variant: SceneSpace.SceneVariant, day: Boolean, pair: IntArray): Float {
         val walls = if (day) intArrayOf(pair[0], pair[2]) else intArrayOf(pair[1], pair[3])
+        val grounds = groundBehind(c, variant, day)
         var worst = Float.MAX_VALUE
-        for (wall in walls) for (ground in groundBehind(c, variant, day)) worst = minOf(worst, deltaE(wall, ground))
+        for (wall in walls) for (ground in grounds) worst = minOf(worst, deltaE(wall, ground))
         return worst
     }
 

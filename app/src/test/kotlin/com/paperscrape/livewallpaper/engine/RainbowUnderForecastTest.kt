@@ -1,5 +1,6 @@
 package com.paperscrape.livewallpaper.engine
 
+import com.paperscrape.livewallpaper.ui.SettingsUiModel
 import com.paperscrape.livewallpaper.weather.LiveWeatherSnapshot
 import com.paperscrape.livewallpaper.weather.OpenMeteoProvider
 import com.paperscrape.livewallpaper.weather.WeatherSnapshotMapper
@@ -88,8 +89,7 @@ class RainbowUnderForecastTest {
         }
         assertEquals("drawRainbow sits directly in draw's body, inside no branch", 1, depth)
         // The settings line under the switch says it, whole.
-        val ui = File(repoRoot(), "app/src/main/kotlin/com/paperscrape/livewallpaper/ui/SettingsUiModel.kt").readLines().map { it.trim() }
-        assertTrue(ui.contains("const val RAINBOW_LINE = \"Shown by day, except while Live Weather draws rain, snow or a thunderstorm.\""))
+        assertEquals("Shown by day, except while Live Weather draws rain, snow or a thunderstorm.", SettingsUiModel.RAINBOW_LINE)
         // Under the switch while it reads on, as decision 40's lines say; under a switch reading off, nothing.
         val screen = File(repoRoot(), "app/src/main/kotlin/com/paperscrape/livewallpaper/ui/WorldSceneScreen.kt").readLines()
             .map { it.substringBefore("//").trim() }

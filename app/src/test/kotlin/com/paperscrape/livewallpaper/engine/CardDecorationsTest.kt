@@ -97,6 +97,27 @@ class CardDecorationsTest {
     private val buildingSprites: Set<Int> = identities.flatMap { id -> id.family.slots.flatMap { it.options + it.heights } }
         .flatMap { piece -> piece.parts.filter { it.res != 0 }.map { it.res } }.toSet()
 
+    /**
+     * Which identity the card building [item] is, its paper [drawn] ([winter] its season): by the row the card stands it on
+     * (the same pieces can be dealt on two rows, and the building's seed is its row's), then by its pieces. [deal] is left
+     * dealt to it.
+     */
+    private fun identityOf(
+        item: PreviewItem,
+        drawn: List<Triple<Int, Float, Float>>,
+        winter: Boolean,
+        deal: NeighbourhoodComposer.Deal,
+        where: String,
+    ): Identity {
+        val id = identitiesOn(item).firstOrNull { id ->
+            NeighbourhoodComposer.deal(id.family, id.tileX, id.depth, deal)
+            paper(deal, winter) == drawn
+        }
+        assertTrue("$where: a card building at x=${item.x} is no deal of the card's identities", id != null)
+        NeighbourhoodComposer.deal(id!!.family, id.tileX, id.depth, deal)
+        return id
+    }
+
     /** A decoration: what it is, its numbers (where, how large), its colour. */
     private class Decoration(val what: String, val numbers: FloatArray, val colour: Int? = null) {
         fun matches(o: Decoration): Boolean = what == o.what && colour == o.colour && numbers.size == o.numbers.size &&
@@ -112,10 +133,9 @@ class CardDecorationsTest {
      */
     private fun expected(deal: NeighbourhoodComposer.Deal, kind: WindowBuildingKind, f: Float, idleSeed: Float): List<Decoration> = buildList {
         val k = if (kind == WindowBuildingKind.SKYSCRAPER) 1.5f else 1f
-        val colours = intArrayOf(0xFFE8564F.toInt(), 0xFFFFD54F.toInt(), 0xFF4F8FBF.toInt(), 0xFF6FCF6F.toInt())
         val top = deal[deal.size - 1]
         for (i in top.piece.roofX.indices) {
-            add(line("bulb", top.piece.roofX[i], top.baseY + top.piece.roofY[i], 1.5f * k * f, colour = colours[i % 4]))
+            add(line("bulb", top.piece.roofX[i], top.baseY + top.piece.roofY[i], 1.5f * k * f, colour = LIGHT_COLOURS[i % 4]))
         }
         if (kind == WindowBuildingKind.SKYSCRAPER && top.piece.roofX.isNotEmpty()) {
             val cx = top.piece.topX
@@ -173,14 +193,7 @@ class CardDecorationsTest {
                 if (buildingParts.isEmpty()) continue
                 val drawn = buildingParts.map { Triple(it.resId, it.ox, it.oy) }
                 val deal = NeighbourhoodComposer.Deal()
-                // Which identity, by the row the card stands it on (the same pieces can be dealt on two rows, and the
-                // building's seed is its row's), then by its pieces.
-                val id = identitiesOn(item).firstOrNull { id ->
-                    NeighbourhoodComposer.deal(id.family, id.tileX, id.depth, deal)
-                    paper(deal, c.winterColorsEnabled) == drawn
-                }
-                assertTrue("$where: a card building at x=${item.x} is no deal of the card's identities", id != null)
-                NeighbourhoodComposer.deal(id!!.family, id.tileX, id.depth, deal)
+                val id = identityOf(item, drawn, c.winterColorsEnabled, deal, where)
                 val kind = id.family.kind
                 val k = if (kind == WindowBuildingKind.SKYSCRAPER) 1.5f else 1f
                 val decorations = item.parts.filter { it.decoration }
@@ -219,7 +232,7 @@ class CardDecorationsTest {
                                 val drop = width * 0.16f * (1f - kotlin.math.abs(along - 0.5f) * 2f)
                                 assertEquals("$where: a string's bulb across", left + width * along, bulb.ox, 1e-3f)
                                 assertEquals("$where: a string's bulb hung", sillY + drop + 1.6f, bulb.oy, 1e-3f)
-                                assertEquals("$where: a string's bulb in the lights' colours", intArrayOf(0xFFE8564F.toInt(), 0xFFFFD54F.toInt(), 0xFF4F8FBF.toInt(), 0xFF6FCF6F.toInt())[m], bulb.tint)
+                                assertEquals("$where: a string's bulb in the lights' colours", LIGHT_COLOURS[m], bulb.tint)
                                 assertEquals("$where: every string's bulb the same size", bulbs[0].discRadius, bulb.discRadius, 0f)
                             }
                             got += line("string", left, sillY, width, bulbs[0].discRadius)
@@ -292,15 +305,15 @@ class CardDecorationsTest {
 
     /**
      * **The Halloween decorations on the card** (`DESIGN_NOTES.md` §12 decision 85): on the card's houses and its
-     * restaurant, bar and shop, none on a tower, the school or
-     * a station; where the wallpaper hangs them, worked out here from the table -- one cobweb, at the end of the top piece's
-     * roofline the drawing chooses ([HalloweenDecorations.cobwebCorner]: the left end as drawn, the right one mirrored), tinted
-     * as the building's walls on the card choose ([HalloweenDecorations.webTintOn] of the colour its wall masks carry), no bat,
-     * a jack-o'-lantern 7 units to the left of every front door, its candle lit as the wallpaper lights it at the card's moment
-     * (none by day) -- and drawn the same number of times their size, never less, so the narrowest band, the cobweb's threads
-     * ([HalloweenDecorationTable.DECORATION_BAND_UNITS]), keeps 2 px on the BV6600's gallery card, and no more where they had
-     * to grow. All twelve built-ins with the switch on (and the Christmas lights off: the two never hang together), by day
-     * and at night.
+     * restaurant, bar and shop, none on a tower, the school, the two stations or the hospital; where the wallpaper hangs
+     * them, worked out here from the table -- one cobweb, at the end of the top piece's roofline the drawing chooses
+     * ([HalloweenDecorations.cobwebCorner]: the left end as drawn, the right one mirrored), tinted as the building's walls
+     * on the card choose ([HalloweenDecorations.webTintOn] of the colour its wall masks carry), no bat, a jack-o'-lantern
+     * 7 units to the left of every front door, its candle lit as the wallpaper lights it at the card's moment (none by
+     * day) -- and drawn the same number of times their size, never less, so the narrowest band but the cobweb's threads
+     * (narrower, decision 128), the jack-o'-lantern's ([HalloweenDecorationTable.DECORATION_BAND_UNITS]), keeps 2 px on
+     * the BV6600's gallery card, and no more where they had to grow. All twelve built-ins with the switch on (and the
+     * Christmas lights off: the two never hang together), by day and at night.
      */
     @Test
     fun `the card's houses and shops wear the wallpaper's Halloween decorations, in its places, and keep 2 px`() {
@@ -324,12 +337,7 @@ class CardDecorationsTest {
                 if (buildingParts.isEmpty()) continue
                 val drawn = buildingParts.map { Triple(it.resId, it.ox, it.oy) }
                 val deal = NeighbourhoodComposer.Deal()
-                val id = identitiesOn(item).firstOrNull { id ->
-                    NeighbourhoodComposer.deal(id.family, id.tileX, id.depth, deal)
-                    paper(deal, c.winterColorsEnabled) == drawn
-                }
-                assertTrue("$where: a card building at x=${item.x} is no deal of the card's identities", id != null)
-                NeighbourhoodComposer.deal(id!!.family, id.tileX, id.depth, deal)
+                val id = identityOf(item, drawn, c.winterColorsEnabled, deal, where)
                 val storefront = Storefront.ALL.firstOrNull { it.family === id.family }
                 val wears = id.family.kind == WindowBuildingKind.HOUSE ||
                     storefront == Storefront.RESTAURANT || storefront == Storefront.BAR || storefront == Storefront.SHOP
@@ -480,5 +488,8 @@ class CardDecorationsTest {
          */
         const val GALLERY_CARD_PX = 310f
         const val HOME_CARD_PX = 656f
+
+        /** The lights' four colours, in turn along a roofline and across a string's four bulbs. */
+        val LIGHT_COLOURS = intArrayOf(0xFFE8564F.toInt(), 0xFFFFD54F.toInt(), 0xFF4F8FBF.toInt(), 0xFF6FCF6F.toInt())
     }
 }

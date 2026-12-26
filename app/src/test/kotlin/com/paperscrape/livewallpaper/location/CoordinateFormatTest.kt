@@ -1,5 +1,6 @@
 package com.paperscrape.livewallpaper.location
 
+import com.paperscrape.livewallpaper.engine.TestFiles
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -9,14 +10,13 @@ import java.util.Locale
 /**
  * A coordinate pair has to read the same on every device.
  *
- * The defect was invisible on an en-US emulator and guaranteed on an Italian phone:
  * `"%.3f, %.3f".format(45.4642, 9.19)` follows the *default* locale, so the same call that produces
  * `45.464, 9.190` in California produces `45,464, 9,190` in Milan -- one comma separating the two
  * numbers and one inside each of them, which cannot be read back as a coordinate by a person or
- * pasted into anything that parses one.
+ * pasted into anything that parses one. An en-US emulator never shows it; an Italian phone always does.
  *
- * Every test here sets the default locale first, precisely because that is the input the bug
- * depended on and the one an en-US test machine would otherwise never vary.
+ * Every test here sets the default locale first, precisely because that is the input such a format
+ * depends on and the one an en-US test machine would otherwise never vary.
  */
 class CoordinateFormatTest {
 
@@ -97,7 +97,6 @@ class CoordinateFormatTest {
             country = "Italy",
             admin1 = "Lombardy",
             admin2 = null,
-            countryCode = "IT",
             latitude = 45.4642,
             longitude = 9.19,
         )
@@ -107,16 +106,29 @@ class CoordinateFormatTest {
     /**
      * The other half of the rule, and the reason this is not "stop using the default locale".
      *
-     * A speed multiplier is a quantity being read as language, not an identifier, so it *must*
-     * follow the device -- an Italian phone should say `1,5x`. `WorldSceneScreen` still formats it
-     * with the default locale, and this test is here so that a future tidy-up which "fixes" that
-     * one too fails instead of shipping.
+     * *Parallax strength*'s label (`1.5x`) is a quantity being read as language, not an identifier,
+     * so it *must* follow the device -- an Italian phone should say `1,5x`. `WorldSceneScreen` formats
+     * it with the default locale, and this test reads that line whole, so a tidy-up which "fixes" that
+     * one too fails here instead of shipping.
      */
     @Test
-    fun `a speed multiplier is deliberately still localised`() {
+    fun `the Parallax strength label is deliberately localised`() {
         Locale.setDefault(Locale.ITALY)
         assertEquals("1,5x", "%.1fx".format(1.5f))
         Locale.setDefault(Locale.US)
         assertEquals("1.5x", "%.1fx".format(1.5f))
+        assertEquals(
+            "the Parallax strength slider's label formats with the default locale",
+            listOf("valueLabel = { shown -> \"%.1fx\".format(shown) },"),
+            worldSceneLines().filter { "%.1fx" in it },
+        )
     }
+
+    /** `ui/WorldSceneScreen.kt`'s lines, trimmed, without comments: a line comment cut off, a KDoc or block comment line dropped. */
+    private fun worldSceneLines(): List<String> =
+        TestFiles.locate("src/main/kotlin/com/paperscrape/livewallpaper/ui/WorldSceneScreen.kt").readLines()
+            .map { it.trim() }
+            .filterNot { it.startsWith("*") || it.startsWith("/*") || it.startsWith("//") }
+            .map { it.substringBefore(" //").trim() }
+            .filter { it.isNotEmpty() }
 }

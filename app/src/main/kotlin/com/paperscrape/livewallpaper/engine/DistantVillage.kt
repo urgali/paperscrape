@@ -77,7 +77,6 @@ class DistantVillage {
 
     private val x = FloatArray(MOST)
     private val foot = FloatArray(MOST)
-    private val apexX = FloatArray(MOST)
     private val w = FloatArray(MOST)
     private val h = FloatArray(MOST)
     private val roofH = FloatArray(MOST)
@@ -89,9 +88,6 @@ class DistantVillage {
     internal fun drawOrder(i: Int) = order[i]
     internal fun footOf(k: Int) = foot[k]
     internal fun xOf(k: Int) = x[k]
-
-    /** Where house [k]'s highest point stands across: its middle, or the church's spire over its bell tower. */
-    internal fun apexXOf(k: Int) = apexX[k]
     internal fun widthOf(k: Int) = w[k]
     internal fun topOf(k: Int, unit: Float): Float = foot[k] - reach(k, unit)
 
@@ -139,8 +135,8 @@ class DistantVillage {
             // The highest point is held inside the outline where it stands: a house's ridge over its middle, the church's
             // spire over its bell tower, at the end of the nave its seed picks (as [drawChurch] draws it), where a slope
             // drops the outline lower than over the middle.
-            apexX[k] = if (isChurch) towerCentreX(seed, k, unit, px) else x[k]
-            val apexAlong = ((apexX[k] - cx) / halfWidth).coerceIn(-0.95f, 0.95f)
+            val apexX = if (isChurch) towerCentreX(seed, k, unit, px) else x[k]
+            val apexAlong = ((apexX - cx) / halfWidth).coerceIn(-0.95f, 0.95f)
             val outline = maxOf(surface, DistantHouses.surfaceY(baseY, height, apexAlong))
             val top = footY - reach(k, unit)
             if (top < outline + INSIDE_PX * px) footY += outline + INSIDE_PX * px - top

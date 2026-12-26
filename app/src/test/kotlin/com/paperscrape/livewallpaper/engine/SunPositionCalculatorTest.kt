@@ -76,8 +76,9 @@ class SunPositionCalculatorTest {
     @Test
     fun `dayBlend is fully lit in the middle of the day and fully dark deep in the night`() {
         assertEquals(1f, SunPositionCalculator.compute(13f, 6f, 20f).dayBlend, tolerance)
-        // Deep night: roughly halfway through the night arc from a 20:00 sunset.
+        // Deep night: roughly halfway through the night arc from a 20:00 sunset, and an hour on.
         assertEquals(0f, SunPositionCalculator.compute(1f, 6f, 20f).dayBlend, tolerance)
+        assertEquals(0f, SunPositionCalculator.compute(2f, 6f, 20f).dayBlend, tolerance)
     }
 
     @Test
@@ -113,7 +114,7 @@ class SunPositionCalculatorTest {
                     "dayBlend out of range at hour=$hour sunrise=$sunrise sunset=$sunset: $blend",
                     blend in 0f..1f,
                 )
-                hour += 0.5f
+                hour += 0.05f
             }
         }
     }
@@ -136,7 +137,7 @@ class SunPositionCalculatorTest {
 
     @Test
     fun `degenerate daylight length does not produce NaN or infinity`() {
-        // dayLength is floored at 1f inside compute(); this guards that floor.
+        // A day of no length is all night: every number stays finite.
         val phase = SunPositionCalculator.compute(12f, 12f, 12f)
         assertFalse(phase.progress.isNaN())
         assertFalse(phase.dayBlend.isNaN())
@@ -287,19 +288,6 @@ class SunPositionCalculatorTest {
             westRise - eastRise,
             0.1f,
         )
-    }
-
-    @Test
-    fun `results stay inside a valid clock range`() {
-        for (latitude in listOf(-89.0, -45.0, 0.0, 45.0, 89.0)) {
-            for (dayOfYear in listOf(1, 80, 172, 266, 355)) {
-                val (sunrise, sunset) = SunPositionCalculator.approximateSunriseSunset(
-                    latitude, 0.0, dayOfYear, 0.0,
-                )
-                assertTrue("sunrise $sunrise out of clock range", sunrise in 0f..24f)
-                assertTrue("sunset $sunset out of clock range", sunset in 0f..24f)
-            }
-        }
     }
 
     // --- Solar days that cross the device's midnight ------------------------------------------

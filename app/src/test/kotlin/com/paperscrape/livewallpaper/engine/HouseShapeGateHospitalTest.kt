@@ -13,27 +13,9 @@ import org.junit.Test
  */
 class HouseShapeGateHospitalTest {
 
-    /** Each of the seven buildings' fronts in [place], declared and as drawn, at the reference viewport (1080 x 2340). */
-    private fun fronts(place: StaticSceneObject, buildings: Array<Storefront> = Storefront.values()): List<FloatArray> {
-        val refW = 1080f
-        val refH = 2340f
-        val s = SceneObjectRenderer.effectiveScaleFor(place, refH)
-        val g = refH * SceneSpace.groundYFraction(place.depthFraction)
-        val x = place.tileFractionX * refW * 2f
-        val v = SceneObjectRenderer.variantFor(place)
-        val metre = v.spriteUnitsTall / NeighbourhoodTable.FAMILIES.getValue(v).unitsTall
-        val out = ArrayList<FloatArray>()
-        for (b in buildings) {
-            val half = b.halfWidthUnits * metre * s
-            out += floatArrayOf(x - half, g - b.family.unitsTall * metre * s, x + half, g)
-            out += floatArrayOf(x - half, g - b.inkTallUnits * metre * s, x + half, g)
-        }
-        return out
-    }
-
     @Test
     fun `a small house low in front of a place keeps the hospital's front clear`() {
-        val street = SceneObjectCatalog.layoutFor("autumn", 0xFF8899AA.toInt(), 0).staticObjects
+        val street = SceneObjectCatalog.layoutFor("autumn", 0xFF8899AA.toInt()).staticObjects
         val place = street.filter { SceneObjectCatalog.isShop(it) }.minBy { it.depthFraction }
         val small = street.first { it.type == SceneObjectType.HOUSE && SceneObjectRenderer.variantFor(it) == SceneSpace.SceneVariant.HOUSE_SMALL }
         val sizes = SilhouetteDeal.HOUSES.count { it.variant == SceneSpace.SceneVariant.HOUSE_SMALL }
@@ -42,13 +24,13 @@ class HouseShapeGateHospitalTest {
             val house = small.copy(tileFractionX = (place.tileFractionX + side * k / 8000f).mod(1f), depthFraction = place.depthFraction + dz)
             val objects = listOf(place, house)
             val masks = SceneObjectCatalog.houseShapeMasks(objects)
-            val allowed = SceneObjectCatalog.allowedCovers(objects, masks, ::fronts)
+            val allowed = SceneObjectCatalog.allowedCovers(objects, masks, ::houseGateFronts)
             assertTrue("dz=$dz x=${side * k}: a front past 39 %: ${allowed.max()}", allowed.all { it <= 0.39f + 1e-4f })
             // What makes the case: some shape covers the hospital's front past 39 % and none of the six's.
             for (shape in 0 until sizes) {
                 val one = mapOf(house to (1 shl shape))
-                val hospital = SceneObjectCatalog.allowedCovers(objects, one) { fronts(it, arrayOf(Storefront.HOSPITAL)) }.max()
-                val six = SceneObjectCatalog.allowedCovers(objects, one) { fronts(it, Storefront.PLANNED) }.max()
+                val hospital = SceneObjectCatalog.allowedCovers(objects, one) { houseGateFronts(it, arrayOf(Storefront.HOSPITAL)) }.max()
+                val six = SceneObjectCatalog.allowedCovers(objects, one) { houseGateFronts(it, Storefront.PLANNED) }.max()
                 if (hospital > 0.39f + 1e-4f && six <= 0.39f) hospitalOnly++
             }
         }

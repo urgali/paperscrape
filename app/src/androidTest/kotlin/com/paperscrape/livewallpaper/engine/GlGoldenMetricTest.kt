@@ -2,7 +2,6 @@ package com.paperscrape.livewallpaper.engine
 
 import android.graphics.Bitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -10,10 +9,10 @@ import org.junit.runner.RunWith
 /**
  * The GL comparison ignores where a driver puts an edge, and nothing else.
  *
- * [GlGolden.InteriorMask] exists because the whole-frame count was measuring how much outline a
- * scene contains rather than whether the scene changed: on an Adreno 630, against goldens captured
- * on the reference emulator, 99.8% / 98.2% / 86.4% of the over-threshold pixels sat within one pixel
- * of an edge, and the frames were identical between commits. Masking those pixels is only defensible
+ * [GlGolden.InteriorMask] exists because a whole-frame count measures how much outline a scene
+ * contains rather than whether the scene changed: on an Adreno 630, against goldens drawn on the
+ * reference emulator, 99.8% / 98.2% / 86.4% of the over-threshold pixels sat within one pixel of an
+ * edge, on frames identical between commits. Masking those pixels is only defensible
  * if the mask cannot also hide a real regression, so this test tries to hide six.
  *
  * Each case takes a committed golden, damages it the way a real bug would, and requires the metric
@@ -25,13 +24,6 @@ class GlGoldenMetricTest {
 
     private val channel = GlGolden.Tolerance.GlTarget.CHANNEL
     private val limit = GlGolden.Tolerance.GlTarget.MAX_FRACTION
-
-    private fun golden(name: String): Bitmap {
-        val context = InstrumentationRegistry.getInstrumentation().context
-        return context.assets.open("golden/$name.png").use {
-            android.graphics.BitmapFactory.decodeStream(it)
-        }.copy(Bitmap.Config.ARGB_8888, true)
-    }
 
     /** The metric's verdict: the fraction of judged pixels that differ, and how much was masked. */
     private fun verdict(a: Bitmap, b: Bitmap): Pair<Double, Double> {
@@ -61,7 +53,7 @@ class GlGoldenMetricTest {
 
     @Test
     fun anObjectMovedByThreePixelsIsCaught() {
-        val a = golden("gl-day")
+        val a = GlGolden.committed("gl-day")
         val b = a.copy(Bitmap.Config.ARGB_8888, true)
         // Slide a band of the skyline sideways: the buildings are still there, just not where the
         // golden puts them. This is the "a sprite drifted" regression.
@@ -77,7 +69,7 @@ class GlGoldenMetricTest {
 
     @Test
     fun aFlatAreaPaintedTheWrongColourIsCaught() {
-        val a = golden("gl-day")
+        val a = GlGolden.committed("gl-day")
         val b = a.copy(Bitmap.Config.ARGB_8888, true)
         // A wall tinted wrong: interiors, which is precisely what the mask keeps.
         for (y in 300 until 380) {
@@ -91,9 +83,9 @@ class GlGoldenMetricTest {
 
     @Test
     fun anObjectErasedIsCaught() {
-        val a = golden("gl-day")
+        val a = GlGolden.committed("gl-day")
         val b = a.copy(Bitmap.Config.ARGB_8888, true)
-        // Paint a block of the scene over with the colour just above it: a sprite that stopped
+        // Paint a block of the scene over with a colour of the sky: a sprite that stopped
         // being drawn leaves exactly this.
         val fill = a.getPixel(180, 300)
         for (y in 500 until 600) for (x in 120 until 260) b.setPixel(x, y, fill)
@@ -102,7 +94,7 @@ class GlGoldenMetricTest {
 
     @Test
     fun aGlobalTintShiftIsCaught() {
-        val a = golden("gl-day")
+        val a = GlGolden.committed("gl-day")
         val b = a.copy(Bitmap.Config.ARGB_8888, true)
         // The whole frame 20 levels darker: no edge moves at all, so this is the case a
         // purely edge-based excuse would be most tempted to forgive.
@@ -131,7 +123,7 @@ class GlGoldenMetricTest {
      */
     @Test
     fun anObjectDrawnAtTheWrongScaleIsCaught() {
-        val a = golden("gl-day")
+        val a = GlGolden.committed("gl-day")
         val b = a.copy(Bitmap.Config.ARGB_8888, true)
         val w = GlGolden.WIDTH
         val h = GlGolden.HEIGHT
@@ -160,7 +152,7 @@ class GlGoldenMetricTest {
      */
     @Test
     fun aRearrangedCompositionIsCaught() {
-        val a = golden("gl-day")
+        val a = GlGolden.committed("gl-day")
         val b = a.copy(Bitmap.Config.ARGB_8888, true)
         val left = 60
         val right = 300
@@ -175,9 +167,9 @@ class GlGoldenMetricTest {
     @Test
     fun aOnePixelEdgeDisplacementIsAccepted() {
         // The driver difference itself, reproduced: shift the whole frame by one pixel, which moves
-        // every silhouette by one pixel and nothing else. On the phone this is 1.1-1.7% of the frame
-        // by the old whole-frame count and must not fail here.
-        val a = golden("gl-day")
+        // every silhouette by one pixel and nothing else. On the phone a whole-frame count calls this
+        // 1.1-1.7% of the frame, and it must not fail here.
+        val a = GlGolden.committed("gl-day")
         val b = a.copy(Bitmap.Config.ARGB_8888, true)
         val w = GlGolden.WIDTH
         val row = IntArray(w)
@@ -202,7 +194,7 @@ class GlGoldenMetricTest {
     @Test
     fun theGoldensLeaveEnoughInteriorToJudgeThemBy() {
         for (name in listOf("gl-day", "gl-lake-busy", "gl-thunderstorm")) {
-            val a = golden(name)
+            val a = GlGolden.committed(name)
             val (_, masked) = verdict(a, a)
             assertTrue(
                 "$name is ${"%.1f".format(masked * 100)}% edge, over the " +

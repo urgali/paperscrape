@@ -49,15 +49,6 @@ class PaperGrainTest {
     }
 
     @Test
-    fun `towards black and white the paper fades to nothing`() {
-        for (i in bytes.indices) {
-            val n = u(i) * PaperGrain.STRENGTH
-            assertEquals(0f, overlay(0f, n), 0f)
-            assertEquals(1f, overlay(1f, n), 1e-6f)
-        }
-    }
-
-    @Test
     fun `the GPU copy repeats the first row and column after the last, so its wrap has no seam`() {
         val gl = PaperGrain.glTile()
         val n = PaperGrain.GL_SIDE
@@ -81,6 +72,18 @@ class PaperGrainTest {
             sum += g
         }
         assertEquals(127.5, sum / px.size, 0.1)
+    }
+
+    /** That the canvas moved draws the paper moved is `CanvasGradientAllocationTest`'s, on the phone. */
+    @Test
+    fun `on the Canvas the paper moves with the street and still covers the whole frame`() {
+        val source = listOf("", "app/").map { java.io.File("${it}src/main/kotlin/com/paperscrape/livewallpaper/engine/PaperRenderer.kt") }.first { it.isFile }
+        val lines = source.readLines().map { it.trim() }
+        val at = lines.indexOf("canvas.translate(paperShift, 0f)")
+        assertEquals(
+            listOf("canvas.save()", "canvas.translate(paperShift, 0f)", "canvas.drawRect(-paperShift, 0f, screenWidth - paperShift, screenHeight.toFloat(), paint)", "canvas.restore()"),
+            lines.subList(at - 1, at + 3),
+        )
     }
 
     @Test

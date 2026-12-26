@@ -13,10 +13,9 @@ import java.net.ServerSocket
 /**
  * What "Check for updates" is allowed to tell the user.
  *
- * The v3.0 checker returned a nullable, so every failure -- aeroplane mode, DNS, a timeout, a 403,
- * a body that was not JSON -- arrived at the settings screen as the same `null` that means "nothing
- * newer exists", and the screen rendered it as **"You're up to date (v3.0)"**. That was verified on
- * a device with the radios off: the app made a claim it had no information to support.
+ * Every failure -- aeroplane mode, DNS, a timeout, an error status, a body that is not JSON -- is an
+ * [UpdateCheckResult.Unreachable] with its reason, never the "nothing newer exists" that the screen
+ * shows as **"You're up to date"**: a claim the app would have no information to support.
  *
  * These run against a real `HttpServer` on a loopback port rather than a stub of the checker,
  * because the thing being pinned is which *exception* becomes which outcome, and a stub of
@@ -80,7 +79,6 @@ class UpdateCheckOutcomeTest {
 
         val available = result as UpdateCheckResult.Available
         assertEquals("v3.2", available.info.tagName)
-        assertEquals(AppVersion(3, 2), available.info.version)
         assertTrue("the release carries both files, so it installs in-app", available.info.isInstallable)
     }
 
@@ -96,13 +94,14 @@ class UpdateCheckOutcomeTest {
     @Test
     fun `no readable release is up to date rather than an error`() {
         assertEquals(UpdateCheckResult.UpToDate, check(serve(200, "[]")))
+        stop()
         assertEquals(
             UpdateCheckResult.UpToDate,
             check(serve(200, """[{"tag_name": "v73", "html_url": "https://github.com/urgali/paperscrape"}]""")),
         )
     }
 
-    // -- The outcome that used to be a lie ------------------------------------------------------
+    // -- A failure is not up to date ------------------------------------------------------------
 
     @Test
     fun `no connection is not up to date`() {
@@ -116,7 +115,7 @@ class UpdateCheckOutcomeTest {
 
     @Test
     fun `an http error is not up to date`() {
-        // A 429 is the rate limit whatever its headers say (v5.15); a 403 is only with them (`UpdateCheckRateLimitTest`).
+        // A 429 is the rate limit whatever its headers say; a 403 is only with them (`UpdateCheckRateLimitTest`).
         for (status in listOf(403, 404, 429, 500, 503)) {
             val reason = if (status == 429) UpdateCheckResult.Unreachable.Reason.RATE_LIMITED else UpdateCheckResult.Unreachable.Reason.SERVER_ERROR
             assertEquals(

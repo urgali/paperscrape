@@ -52,7 +52,7 @@ from build_skywater_concepts import (  # noqa: E402
     dolphin, hull, sail, CLOUD_W, CLOUD_H, NOTES,
 )
 from build_skywater_round2 import (  # noqa: E402
-    N1_CREST, N1_BELLY, N1_PUFF, cloud_n1, _intersections, ring_contour, check_extent,
+    N1_CREST, N1_BELLY, cloud_n1, _intersections,
     BODY, FAR_WING_U1, NEAR_WING_U1, FAR_WING, scalloped,
 )
 from paperscrape_assets import raster  # noqa: E402
@@ -66,7 +66,7 @@ SHADE_RISE = 24.0         # how far above the belly line the shade's upper edge 
 # ------------------------------------------------------------------------------ the cloud
 def ring_segments(circles, step_deg=11.0):
     """Per-circle outside arcs of a closed ring of circles -- the same walk as
-    ``ring_contour`` (same joints, same direction) but returned one circle at a time, so a run
+    ``build_skywater_round2.ring_contour`` (same joints, same direction) but returned one circle at a time, so a run
     of them can be taken out: here the belly circles, whose arcs are the cloud's underside."""
     n = len(circles)
     gx = sum(c[0] for c in circles) / n
@@ -107,7 +107,6 @@ def belly_shade(seed="cloud-n1-shade"):
 def cloud(style: str) -> Sprite:
     s = Sprite("cloud_body", CLOUD_W, CLOUD_H, "SCENE_UNITS", "TINTABLE", "sky")
     outline, puff = cloud_n1()          # N1's outline, same seed: the same paper
-    check_extent(outline, "V-" + style)
     s.add(outline, WHITE)
     tone = {"light_shade": SHADE_LIGHT, "full_shade": SHADE_FULL}[style]
     s.add(belly_shade(), tone, clip_to=outline)

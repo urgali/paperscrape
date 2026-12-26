@@ -3,6 +3,7 @@ package com.paperscrape.livewallpaper.prefs
 import com.paperscrape.livewallpaper.engine.toJsonString
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.paperscrape.livewallpaper.engine.CustomThemeData
 import com.paperscrape.livewallpaper.engine.CustomThemeEntry
 import com.paperscrape.livewallpaper.engine.CustomThemeRegistry
 import com.paperscrape.livewallpaper.engine.SceneObjectCatalog
@@ -56,7 +57,7 @@ class BackupRepositoryTest {
 
     private suspend fun wipe() {
         for (id in listOf("beach", "winter", "city", "sunset")) prefs.resetAllCategories(id)
-        store.replaceAll(com.paperscrape.livewallpaper.engine.CustomThemeData.EMPTY)
+        store.replaceAll(CustomThemeData.EMPTY)
         prefs.setLiveWeatherApiKey("")
         prefs.setCustomLocation(45.4642f, 9.19f, "")
         CustomThemeRegistry.update(store.dataFlow.first())
@@ -91,6 +92,7 @@ class BackupRepositoryTest {
     fun anExportedBackupRestoresTheStateItWasTakenFrom() = runBlocking {
         makeItInteresting()
         val before = repo().snapshot()!!
+        assertTrue("too few themes were customised to test", before.themeCustomizations.size >= 2)
         val file = repo().export()!!
 
         // Wipe everything the way a fresh install would look, then restore.
@@ -100,6 +102,7 @@ class BackupRepositoryTest {
 
         val result = repo().import(file)
         assertTrue("import was refused: $result", result is BackupRepository.ImportResult.Applied)
+        assertEquals("a clean import must clear its own staging", null, prefs.pendingImportThemes())
 
         val after = repo().snapshot()!!
         assertEquals("global settings", before.settings, after.settings)
@@ -117,20 +120,6 @@ class BackupRepositoryTest {
         )
     }
 
-    /** The per-theme customizations are part of the user's state; they must travel too. */
-    @Test
-    fun everyThemesOwnCustomizationSurvivesTheRoundTrip() = runBlocking {
-        makeItInteresting()
-        val before = repo().snapshot()!!
-        assertTrue("nothing was customised to test", before.themeCustomizations.size >= 2)
-        val file = repo().export()!!
-        wipe()
-        repo().import(file)
-        for ((id, customization) in before.themeCustomizations) {
-            assertEquals("$id did not come back", customization, repo().snapshot()!!.themeCustomizations[id])
-        }
-    }
-
     // ------------------------------------------------------------------ refusals change nothing
 
     @Test
@@ -145,6 +134,8 @@ class BackupRepositoryTest {
             """{"kind":"paperscrape-theme","schemaVersion":1,"name":"x"}""",
             """{"kind":"paperscrape-app-backup","schemaVersion":99,"settings":{}}""",
             """{"kind":"paperscrape-app-backup","schemaVersion":1}""",
+            // A whole backup of a future build.
+            org.json.JSONObject(repo().export()!!).put("schemaVersion", AppBackup.SCHEMA_VERSION + 1).toString(),
         )
         for (raw in rubbish) {
             val result = repo().import(raw)
@@ -158,18 +149,6 @@ class BackupRepositoryTest {
                 after.customThemeData.customThemes.map { it.id },
             )
         }
-    }
-
-    /** A backup written by a future build must be refused, not partially applied. */
-    @Test
-    fun aNewerBackupIsRefusedAndNothingIsApplied() = runBlocking {
-        makeItInteresting()
-        val before = repo().snapshot()!!
-        val newer = org.json.JSONObject(repo().export()!!)
-            .put("schemaVersion", AppBackup.SCHEMA_VERSION + 1).toString()
-        val result = repo().import(newer)
-        assertTrue(result is BackupRepository.ImportResult.Refused)
-        assertEquals(before.settings, repo().snapshot()!!.settings)
     }
 
     // ------------------------------------------------------------------ theme files
@@ -236,7 +215,7 @@ class BackupRepositoryTest {
         // can pass by the import having done nothing.
         prefs.setTheme("winter")
         prefs.setScrollSpeed(0.11f)
-        store.replaceAll(com.paperscrape.livewallpaper.engine.CustomThemeData.EMPTY)
+        store.replaceAll(CustomThemeData.EMPTY)
 
         val scope = CoroutineScope(Dispatchers.Default + Job())
         var importing: Job? = null
@@ -295,13 +274,6 @@ class BackupRepositoryTest {
         )
     }
 
-    /**
-     * [CancellingThemeStore], below with the process-kill tests, is a [CustomThemeStore] that cancels
-     * the importing job on its way into the write. It overrides `replaceAllJson`, the seam the import
-     * goes through (`replaceAll` delegates to it), which is `open` for this double and for
-     * [FailOnceThemeStore] and for nothing else -- see its own doc comment. There is no honest way to
-     * make a real DataStore fail, or to be cancelled at a chosen instant, from outside.
-     */
     // ------------------------------------------------------------------ process kill
 
     /**
@@ -311,9 +283,9 @@ class BackupRepositoryTest {
      * process being killed, and between the two writes the preferences are new while the saved
      * themes are still old -- which the staged document in the first store records.
      *
-     * The kill is injected the way the cancellation above is, at the only moment it matters: a store
-     * that throws a fatal-looking error on its way into the second write, leaving exactly the state
-     * a `SIGKILL` there would leave. Then [BackupRepository.finishPendingImport] runs, which is what
+     * The state such a kill leaves is planted: the preferences written with the document staged beside
+     * them, by the write the import makes first, and the themes not written. Then
+     * [BackupRepository.finishPendingImport] runs, which is what
      * the wallpaper service and the settings screen do at every start, and both stores must agree.
      */
     @Test
@@ -323,26 +295,15 @@ class BackupRepositoryTest {
 
         prefs.setTheme("winter")
         prefs.setScrollSpeed(0.11f)
-        store.replaceAll(com.paperscrape.livewallpaper.engine.CustomThemeData.EMPTY)
+        store.replaceAll(CustomThemeData.EMPTY)
 
-        // The import dies after the preferences (and the staged document) have landed and before
-        // the themes have.
-        val dying = FailOnceThemeStore(context)
-        val result = BackupRepository(prefs, dying, "test").import(file)
-        assertTrue(
-            "the import should have reported a rollback attempt, got $result",
-            result is BackupRepository.ImportResult.RolledBack || result is BackupRepository.ImportResult.Broken,
-        )
-
-        // A kill is not a rollback: put the half-applied state back the way a killed process leaves
-        // it, with the staged document still on disk.
         val fromFile = (parseAppBackup(file) as BackupParseResult.Ok).backup
         prefs.replaceAllStagingThemes(
             fromFile.settings,
             fromFile.themeCustomizations,
             fromFile.customThemeData.toJsonString(),
         )
-        store.replaceAll(com.paperscrape.livewallpaper.engine.CustomThemeData.EMPTY)
+        store.replaceAll(CustomThemeData.EMPTY)
         assertTrue("the staged document must be on disk", prefs.pendingImportThemes() != null)
 
         val finished = BackupRepository(prefs, store, "test").finishPendingImport()
@@ -353,21 +314,9 @@ class BackupRepositoryTest {
         assertEquals("the preferences came from the file", "beach", after.settings.themeId)
         assertEquals(0.42f, after.settings.scrollSpeed, 0.0001f)
         assertEquals(
-            "and so did the saved themes -- this is the half that used to be lost",
+            "and so did the saved themes",
             fromFile.customThemeData.overrides.keys,
             after.customThemeData.overrides.keys,
-        )
-    }
-
-    @Test
-    fun aCompletedImportLeavesNothingPending() = runBlocking {
-        makeItInteresting()
-        val file = repo().export()!!
-        repo().import(file)
-        assertEquals(
-            "a clean import must clear its own staging",
-            null,
-            prefs.pendingImportThemes(),
         )
     }
 
@@ -377,6 +326,12 @@ class BackupRepositoryTest {
         assertTrue("there was nothing to finish", !repo().finishPendingImport())
     }
 
+    /**
+     * A [CustomThemeStore] that cancels the importing job on its way into the write. It overrides `replaceAllJson`, the
+     * seam the import goes through (`replaceAll` delegates to it), which is `open` so a test can make a write fail -- see
+     * [CustomThemeStore.replaceAll]'s doc comment. There is no honest way to make a real DataStore fail, or to be
+     * cancelled at a chosen instant, from outside.
+     */
     private class CancellingThemeStore(
         context: android.content.Context,
         private val cancel: () -> Unit,

@@ -8,32 +8,27 @@ package com.paperscrape.livewallpaper.engine
  * silent. Two entries given overlapping rectangles do not throw — one sprite simply renders with
  * another's pixels inside it, in whichever scene happens to draw them in that order.
  *
- * ## Algorithm: a skyline, and why it replaced shelves
+ * ## Algorithm: a skyline
  *
  * Placement is bottom-left over a **skyline** — a run-length description of the lowest free y at
  * every column. Each entry is put at the position with the lowest resulting top edge, ties broken
  * leftwards, and the skyline is raised over the columns it covers.
  *
- * Until v4.29 this was a **shelf** packer: entries filled a row left to right until one did not
- * fit, then a new row opened below the tallest entry of the row just closed. Its own comment called
- * the extra waste "acceptable here and neither is worth the code it would take to fix", on the
- * grounds that "the set is small". **That was measured in v4.29 and it was wrong, by more than a
- * factor of two.** A shelf packer loses two things and reclaims neither:
+ * Why not rows ("shelves"), filled left to right with a new row opened below the tallest entry of
+ * the last: a shelf packer loses two things and reclaims neither,
  *
  * - **the tail of every closed row**, because only one shelf is ever open, and
- * - **the slack above every entry shorter than the tallest one in its row**.
+ * - **the slack above every entry shorter than the tallest one in its row**,
  *
- * Walking the twelve themes at their own defaults, clear weather, the shipped shelf packer consumed
- * **99 % of the atlas's 2 048 rows while holding 42 % of its area as content**, saturated on the
- * *fifth* theme, and spilled 25 sprites into standalone textures — each one a batch break per
- * frame, which is precisely what the atlas exists to prevent. At full density it spilled 34. `AtlasPackerTest`
- * replays a recorded insertion sequence so the improvement cannot regress unnoticed.
+ * and an entry that does not fit becomes a standalone texture, a batch break per frame — precisely
+ * what the atlas exists to prevent. The skyline reuses both. `AtlasPackerTest` replays an insertion
+ * sequence recorded off the device, the twelve themes at full density, and holds every entry of it
+ * inside the atlas.
  *
- * The skyline is what the shelf packer's comment assumed was not worth writing: about eighty lines,
- * no sorting, and no deferred upload. It is **online** — it takes entries in whatever order the
- * scenes ask for them, which matters because nothing here knows the working set in advance. Height
- * sorting would pack better still and is not available: the first upload of a sprite happens in the
- * frame that first draws it.
+ * It takes no sorting and no deferred upload. It is **online** — it takes entries in whatever order
+ * the scenes ask for them, which matters because nothing here knows the working set in advance.
+ * Height sorting would pack better still and is not available: the first upload of a sprite happens
+ * in the frame that first draws it.
  *
  * **Cost.** Each placement scans the skyline once per segment, so it is quadratic in the number of
  * segments — at the ~300 entries a long session reaches, tens of thousands of integer comparisons.
@@ -47,11 +42,11 @@ package com.paperscrape.livewallpaper.engine
  * up the sprite next to it. [contentX]/[contentY] report where the sprite's own top-left pixel goes;
  * the reserved rectangle around it is the packer's business.
  *
- * ## What it still does not do
+ * ## What it does not do
  *
- * It cannot reuse the space of an entry that is no longer wanted, and that is unchanged from the
- * shelf packer: [GlTextureCache] never evicts a single entry, and the whole atlas is discarded in
- * one go under memory pressure. A packer that could free one rectangle would have nothing to free.
+ * It cannot reuse the space of an entry that is no longer wanted: [GlTextureCache] never evicts a
+ * single atlas entry, and the whole atlas is discarded in one go (a memory trim while the wallpaper
+ * is hidden, a lost context). A packer that could free one rectangle would have nothing to free.
  */
 class AtlasPacker(
     private val width: Int,
@@ -96,12 +91,9 @@ class AtlasPacker(
     /**
      * The lowest y no placement has reached, in texels: the atlas's **consumed height**.
      *
-     * This is the number that says whether the atlas is big enough, and it is not the one the
-     * v4.28 diagnostics reported. Content area over allocated area — 27 % on the reference scene —
-     * counts the padded rectangles and is blind to every texel a packer has stranded. On that same
-     * scene the shelf packer had already consumed **55 %** of the rows. Reading the first as the
-     * second is how v4.28 concluded the atlas was "73 % empty" when it was closer to half full, which is why
-     * both numbers are reported side by side.
+     * This is the number that says whether the atlas is big enough. Content area over allocated
+     * area counts the padded rectangles and is blind to every texel a packer has stranded, so it
+     * reads an atlas as emptier than it is.
      */
     val occupiedHeight: Int
         get() {
@@ -135,22 +127,20 @@ class AtlasPacker(
 
         var bestIndex = -1
         var bestY = Int.MAX_VALUE
-        var bestX = Int.MAX_VALUE
         for (i in 0 until segmentCount) {
-            val y = spanTop(i, paddedWidth) ?: continue
-            if (y + paddedHeight > height) continue
-            val x = segmentX[i]
-            // Bottom-left: the lowest resting place wins, and among equals the leftmost does.
-            // Every candidate has the same height, so ordering on `y` orders on the resulting top
-            // edge too.
-            if (y < bestY || (y == bestY && x < bestX)) {
+            val y = spanTop(i, paddedWidth)
+            if (y < 0 || y + paddedHeight > height) continue
+            // Bottom-left: the lowest resting place wins, and among equals the leftmost does, the
+            // first met, since the segments are in order of x. Every candidate has the same height,
+            // so ordering on `y` orders on the resulting top edge too.
+            if (y < bestY) {
                 bestIndex = i
                 bestY = y
-                bestX = x
             }
         }
         if (bestIndex < 0) return false
 
+        val bestX = segmentX[bestIndex]
         contentX = bestX + padding
         contentY = bestY + padding
         raise(bestX, bestY + paddedHeight, paddedWidth)
@@ -159,19 +149,19 @@ class AtlasPacker(
     }
 
     /**
-     * The lowest y at which [paddedWidth] texels starting at segment [from] are all free, or null
+     * The lowest y at which [paddedWidth] texels starting at segment [from] are all free, or -1
      * when the span runs off the right edge of the atlas.
      *
      * The span is the highest skyline in it: an entry laid across several segments rests on the
      * tallest of them, not on the one it starts at.
      */
-    private fun spanTop(from: Int, paddedWidth: Int): Int? {
-        if (segmentX[from] + paddedWidth > width) return null
+    private fun spanTop(from: Int, paddedWidth: Int): Int {
+        if (segmentX[from] + paddedWidth > width) return -1
         var remaining = paddedWidth
         var top = 0
         var i = from
         while (remaining > 0) {
-            if (i >= segmentCount) return null
+            if (i >= segmentCount) return -1
             if (segmentY[i] > top) top = segmentY[i]
             remaining -= segmentWidth[i]
             i++

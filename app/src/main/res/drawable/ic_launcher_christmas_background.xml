@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Adaptive-icon background for the Christmas alias: sky, moon, hill, ground and road, in that
-     theme's own colours. Nothing here is invented for the icon: SceneTheme.CHRISTMAS.skyDusk for
+     theme's own colours. Nothing here is invented for the icon: ThemeCatalog.CHRISTMAS.skyDusk for
      the sky ramp. This is the evening scene, which is why there is a moon and not a sun;
      hillColorsDay[1] and [0] sit below it.
 

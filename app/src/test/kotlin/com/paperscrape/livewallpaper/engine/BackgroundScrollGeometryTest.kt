@@ -2,6 +2,7 @@ package com.paperscrape.livewallpaper.engine
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import kotlin.math.abs
 import kotlin.math.cos
@@ -9,17 +10,16 @@ import kotlin.math.cos
 /**
  * Tests for the two halves of the `scrollBackground` layer.
  *
- * The layer holds a tiled pattern (the star field) and a single object (the sun or the moon), and
- * the shipped code applied one wrapped shift to both. A wrap is seamless only for something that
- * is also tiled, so for the star field it opened a starless band up to a full screen wide, and for
- * the celestial body it produced a periodic disappearance followed by a pop back to the rest
- * position -- roughly every 18 minutes of visible uptime at default settings.
- *
- * The requirement is not symmetric between the two:
+ * The layer holds a tiled pattern (the star field) and a single object (the sun or the moon). A
+ * wrapped shift is seamless only for something that is also tiled: drawn once under it, the star
+ * field would open a starless band up to a full screen wide, and the celestial body would
+ * disappear and pop back to its rest position -- roughly every 18 minutes of visible uptime at
+ * default settings. So the two take geometry of their own, and the requirement is not symmetric
+ * between them:
  *
  *  - **The star field must never have a hole.** Every point of the viewport must be covered by
  *    some tile copy, at every reachable shift. Painting one copy more than strictly necessary
- *    costs a pass over 70 cached sprites; leaving one out is a visible band of empty sky.
+ *    costs a pass over the whole star field; leaving one out is a visible band of empty sky.
  *  - **The celestial body must never leave the viewport, at any input.** That is an invariant, not
  *    a tendency, so it is asserted over the whole reachable parameter space rather than at sample
  *    points.
@@ -61,9 +61,9 @@ class BackgroundScrollGeometryTest {
     // --- Viewport invariant -------------------------------------------------------------------
 
     /**
-     * The whole point of the change: over every screen width, every parallax strength, every
-     * position on the day arc, two full drift cycles and the entire swipe range, the disc's own
-     * edges stay inside the viewport.
+     * The body's invariant: over every screen width, every parallax strength, every position on
+     * the day arc, two full drift cycles and the entire swipe range, the disc's own edges stay
+     * inside the viewport.
      *
      * Two full drift cycles rather than one, so a failure that only appears after the sway has
      * wrapped once cannot hide.
@@ -82,18 +82,21 @@ class BackgroundScrollGeometryTest {
                         for (swipeStep in 0..4) {
                             val swipe = swipeStep / 4f
                             val cx = rest + offset(celestialX, screenWidth, parallax, accum, swipe)
-                            assertTrue(
-                                "left edge escaped: w=$screenWidth strength=$strength " +
-                                    "celestialX=$celestialX accum=$accum swipe=$swipe " +
-                                    "left=${cx - radius}",
-                                cx - radius >= -TOLERANCE_PX,
-                            )
-                            assertTrue(
-                                "right edge escaped: w=$screenWidth strength=$strength " +
-                                    "celestialX=$celestialX accum=$accum swipe=$swipe " +
-                                    "right=${cx + radius}",
-                                cx + radius <= screenWidth + TOLERANCE_PX,
-                            )
+                            // The message is built only on a failure: these are some 930 000 positions.
+                            if (!(cx - radius >= -TOLERANCE_PX)) {
+                                fail(
+                                    "left edge escaped: w=$screenWidth strength=$strength " +
+                                        "celestialX=$celestialX accum=$accum swipe=$swipe " +
+                                        "left=${cx - radius}",
+                                )
+                            }
+                            if (!(cx + radius <= screenWidth + TOLERANCE_PX)) {
+                                fail(
+                                    "right edge escaped: w=$screenWidth strength=$strength " +
+                                        "celestialX=$celestialX accum=$accum swipe=$swipe " +
+                                        "right=${cx + radius}",
+                                )
+                            }
                         }
                     }
                 }
@@ -131,7 +134,7 @@ class BackgroundScrollGeometryTest {
     // --- Seam continuity ----------------------------------------------------------------------
 
     /**
-     * The defect being closed is a discontinuity, so this asserts the absence of one directly:
+     * A pop is a discontinuity, so this asserts the absence of one directly:
      * across the drift seam the offset must be continuous in position *and* in slope.
      *
      * The sway is `(1 - cos(2*pi*parallax*accum)) / 2`, which is 0 with zero slope at phase 0 and
@@ -247,8 +250,8 @@ class BackgroundScrollGeometryTest {
 
     /**
      * Where the geometry allows it, a full swipe must move the body exactly as far as an
-     * unbounded parallax would have -- `parallax * screenWidth`. This is what keeps the fix from
-     * being a freeze: the response is unchanged over most of the day.
+     * unbounded parallax would have -- `parallax * screenWidth`. This is what keeps the bound from
+     * being a freeze: the response is the full parallax over most of the day.
      *
      * The slack runs out below `celestialX` of about 0.38 at `parallaxStrength` 1, which is the
      * declared cost of the bound; above it the response is full.
@@ -294,8 +297,8 @@ class BackgroundScrollGeometryTest {
     // --- Non-fixed motion ---------------------------------------------------------------------
 
     /**
-     * With no swipe at all the body must still move over a drift cycle, or the fix would have
-     * traded a disappearing sun for a pinned one.
+     * With no swipe at all the body must still move over a drift cycle, or the bound would trade
+     * a disappearing sun for a pinned one.
      *
      * The threshold is derived from the geometry rather than chosen: over half a cycle the sway
      * spans its full `0..1`, so the excursion must be half the travel the geometry allows.
@@ -445,9 +448,31 @@ class BackgroundScrollGeometryTest {
         assertTrue("largest star $largest within the reach", largest <= StarField.STAR_REACH_MAX_UNITS)
         assertEquals(StarField.STAR_REACH_MAX_UNITS + 1f, StarField.reachPx(720), 1e-4f)
         assertEquals(2f * StarField.STAR_REACH_MAX_UNITS + 1f, StarField.reachPx(1440), 1e-4f)
-        val renderer = java.io.File("src/main/kotlin/com/paperscrape/livewallpaper/engine/PaperRenderer.kt").readText()
-        assertTrue(renderer.contains("val reach = StarField.reachPx(screenWidth)"))
-        assertTrue(renderer.contains("val firstTile = firstStarTileOffset(bgShift, bgTileWidth, reach, reach)"))
+        // The renderer's lines, whole, comments off: the reach goes to both ends of the tile range.
+        val renderer = rendererCode()
+        val at = renderer.indexOf("val reach = StarField.reachPx(screenWidth)")
+        assertTrue("the renderer does not take the reach from StarField", at >= 0)
+        assertEquals(
+            listOf(
+                "val firstTile = firstStarTileOffset(bgShift, bgTileWidth, reach, reach)",
+                "val tileLimit = starTileOffsetLimit(bgShift, bgTileWidth, screenWidth.toFloat(), reach, reach)",
+            ),
+            renderer.subList(at + 1, minOf(at + 3, renderer.size)),
+        )
+    }
+
+    /** `PaperRenderer.kt`'s code lines, each trimmed and without its comment, the blank ones left out. */
+    private fun rendererCode(): List<String> {
+        val path = "src/main/kotlin/com/paperscrape/livewallpaper/engine/PaperRenderer.kt"
+        var dir: java.io.File? = java.io.File(".").absoluteFile
+        while (dir != null) {
+            for (prefix in listOf("", "app/")) {
+                val file = java.io.File(dir, prefix + path)
+                if (file.isFile) return file.readLines().map { it.substringBefore("//").trim() }.filter { it.isNotEmpty() }
+            }
+            dir = dir.parentFile
+        }
+        error("could not locate $path")
     }
 
     // --- The geometry the bound rests on --------------------------------------------------------

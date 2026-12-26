@@ -19,6 +19,7 @@ import com.paperscrape.livewallpaper.location.DeviceLocationAccess
 import com.paperscrape.livewallpaper.location.DeviceLocationFix
 import com.paperscrape.livewallpaper.location.DeviceLocationKind
 import com.paperscrape.livewallpaper.location.DeviceLocationProvider
+import com.paperscrape.livewallpaper.location.DeviceSourceChoice
 import com.paperscrape.livewallpaper.location.LocationRequestLock
 import com.paperscrape.livewallpaper.location.LocationRequestThrottle
 import com.paperscrape.livewallpaper.location.LocationSource
@@ -36,6 +37,7 @@ import com.paperscrape.livewallpaper.weather.LiveWeatherStatus
 import com.paperscrape.livewallpaper.weather.ShowingRefresh
 import com.paperscrape.livewallpaper.weather.WeatherFetchResult
 import com.paperscrape.livewallpaper.weather.HeldWeatherStore
+import com.paperscrape.livewallpaper.weather.HiddenWeather
 import com.paperscrape.livewallpaper.weather.HiddenWeatherJobService
 import com.paperscrape.livewallpaper.weather.WeatherRepository
 import kotlinx.coroutines.CancellationException
@@ -44,15 +46,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.TimeZone
 
-// ~30 fps, smooth enough for a slow scene. File-scoped, as TAG is: PaperEngine is an inner class
+// Logcat tag for the engine's own logs (the coroutine backstop handler, a failed weather pass).
+// File-scoped: PaperEngine is an inner class
 // (it needs the service's Context) and Kotlin allows no companion object inside one.
-private const val FRAME_INTERVAL_MS = 33L
-// Logcat tag for the engine's own backstop handler.
 private const val TAG = "PaperEngine"
 // Once an hour: the weather does not change faster, and a wallpaper runs all day, so more calls
 // would cost battery and data for nothing. `internal` so `BackgroundLocationContractTest` can
@@ -100,8 +100,8 @@ class PaperWallpaperService : WallpaperService() {
      * allows it ([LocationRequestThrottle]: an hour after a request that brought a position; 5, 15
      * and 30 minutes after the first, second and third in a row that did not, then the hour), unless
      * [force] says the user has just chosen this source. **[force] is read after the wait**, inside
-     * the lock: a caller that waited for a search which consulted the phone for the choice finds it
-     * spent, and does not ask the radio a second time.
+     * the lock: a caller that waited for a search which consulted the phone for the choice finds it spent, whichever engine
+     * made that search ([DeviceSourceChoice]), and does not ask the radio a second time.
      */
     private suspend fun deviceFix(kind: DeviceLocationKind, force: () -> Boolean): DeviceFixAnswer =
         LocationRequestLock.withLock { locationProvider().currentFix(kind, forceRequest = force()) }
@@ -144,6 +144,19 @@ class PaperWallpaperService : WallpaperService() {
         }
     }
 
+    /**
+     * **The screen going off puts the hidden hour's job back where an engine wants it** (decision 163,
+     * [PaperEngine.onScreenOff]): with the wallpaper hidden by the settings screen, where Live Weather was turned on, the
+     * fixed hour taken off or PaperScrape chosen as the wallpaper, and the screen turned off from there, no other call
+     * reaches the engine. Registered in code: a manifest receiver cannot have this broadcast. Delivered on the main thread,
+     * which owns the engines.
+     */
+    private val screenOffReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            for (engine in engines) engine.onScreenOff()
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         iconController = SeasonalIconController(applicationContext)
@@ -158,13 +171,18 @@ class PaperWallpaperService : WallpaperService() {
             },
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
+        // A protected system broadcast too.
+        ContextCompat.registerReceiver(this, screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
         // The update check is the job scheduler's (`UpdateCheckJobService`, `DESIGN_NOTES.md` §12, decision 72).
         // A force stop (the user's, or the BV6600 firmware's at every restart)
         // cancels the job, and the wallpaper's process starting again is one of the two moments the
         // app may put it back (the settings screen opening is the other). A pending job is kept.
         UpdateCheckJobs.reconcile(applicationContext)
-        // The hidden hour's weather (`HiddenWeatherJobService`, decision 99): not persisted, so put back at each start. Its
-        // kept answer is read and written by the showing too, from the first request of a process the job has not run in.
+        // The hidden hour's weather (`HiddenWeatherJobService`, decisions 99 and 163): not persisted, so put in the calendar at
+        // each start of the service unless it is there, and a job put in is due at once, run when there is a network (after
+        // a restart of the phone with the screen off too); a run that finds Live Weather off or at a fixed hour, or another
+        // wallpaper, takes it out. Its kept answer is read and written by the showing too, from the first request of a
+        // process the job has not run in.
         HeldWeatherStore.attach(applicationContext)
         HiddenWeatherJobService.reconcile(applicationContext)
     }
@@ -173,6 +191,7 @@ class PaperWallpaperService : WallpaperService() {
         iconController?.stop()
         iconController = null
         val _ = runCatching { unregisterReceiver(dateReceiver) }
+        val _ = runCatching { unregisterReceiver(screenOffReceiver) }
         super.onDestroy()
     }
 
@@ -277,10 +296,15 @@ class PaperWallpaperService : WallpaperService() {
         /**
          * How many times this engine has come on screen: the weather loop compares it with the count it last saw, so a
          * showing it slept through -- off and on again between two of its passes -- still counts
-         * ([LiveWeatherSchedule.dueOnShowing]). Written on the main thread, read by the loop.
+         * ([LiveWeatherSchedule.dueOnShowing]). Main thread, like every field of the loop.
          */
-        @Volatile
         private var showings = 0
+
+        /**
+         * What [showings] was when the weather loop last went off screen: while the two are equal the engine has not been on
+         * screen since, and its loop has no showing's pass to run. Main thread.
+         */
+        private var showingsAtPark = 0
 
         /** Whether the `Canvas` loop may run on this engine now: [GlLifecyclePolicy.canvasLoopMayRun]. */
         private fun canvasLoopMayRun(): Boolean =
@@ -339,15 +363,15 @@ class PaperWallpaperService : WallpaperService() {
         private var lastWeatherFetchElapsed: Long = Long.MIN_VALUE / 4
 
         /**
-         * Whether the next request is one the user asked for: *Update weather now*, or a new key or provider
-         * ([LiveWeatherInputs]). It asks the provider, never the answer the hidden hour's job kept ([HeldWeatherStore]),
-         * which may be the old key's or a few minutes old. Main thread, like every field of the loop.
+         * An answer the hidden hour's job or another engine kept ([HeldWeatherStore]) is taken only if it came after this, on
+         * the wall clock the answers carry: when the user last asked for the weather (*Update weather now*, a new key or
+         * provider: [LiveWeatherInputs]), or when a provider last refused this engine. So what the user asked for is asked of
+         * the provider until an answer has come, a first try that failed included. Main thread, like every field of the loop.
          */
-        private var weatherAskAnew = false
+        private var weatherKeptSince = 0L
         // The fix updateSunTimesFromLocation derived sunrise and sunset from, kept so the weather
         // loop asks WeatherRepository.fetchCurrentConditions for the same place without asking the
-        // phone again (DeviceLocationFix says why). Volatile for the reason [settings] is.
-        @Volatile
+        // phone again (DeviceLocationFix says why).
         private var lastLocationFix: DeviceLocationFix? = null
 
         /**
@@ -364,7 +388,6 @@ class PaperWallpaperService : WallpaperService() {
          * too (the retry ladder decides when to ask again), and [LiveWeatherSchedule.heldAfterFetch]
          * drops the previous place's conditions so they do not go on drawing.
          */
-        @Volatile
         private var lastWeatherFetchLocation: DeviceLocationFix? = null
 
         /**
@@ -373,18 +396,22 @@ class PaperWallpaperService : WallpaperService() {
          * authorises, so "what we have" and "what may be drawn" are two variables, and the main
          * thread never reads the renderer's.
          */
-        @Volatile
         private var lastWeatherSnapshot: LiveWeatherSnapshot? = null
 
         /** Where [lastWeatherSnapshot] was fetched for: see [LiveWeatherSchedule.heldAfterFetch]. */
-        @Volatile
         private var lastWeatherSnapshotLocation: DeviceLocationFix? = null
+
+        /**
+         * The wall clock less the monotonic one, read as [lastWeatherSnapshot] came: added to the monotonic clock it is the
+         * wall clock as nobody moves it, which the snapshot's age is read on. A date set by hand, or the network's time
+         * arriving late, does not age a forecast.
+         */
+        private var weatherWallOffset = 0L
 
         /**
          * How many transient failures in a row, feeding [LiveWeatherSchedule.nextAttemptDelayMillis].
          * Any other outcome resets it, returning the loop to its hourly cadence.
          */
-        @Volatile
         private var weatherTransientFailures = 0
 
         /**
@@ -408,7 +435,6 @@ class PaperWallpaperService : WallpaperService() {
          * is written only when it changes: every write re-emits the settings flow, and the loop
          * evaluates every two minutes.
          */
-        @Volatile
         private var publishedWeatherStatus: LiveWeatherStatus? = null
 
         /**
@@ -427,16 +453,6 @@ class PaperWallpaperService : WallpaperService() {
         private var locationSource: LocationSource = LocationSource.NONE
 
         /**
-         * The user has just picked GPS or Network: the phone is asked at once, past the throttle's wait
-         * ([LocationRequestThrottle]), until it has really been consulted for that choice
-         * ([DeviceFixAnswer.consulted]), so a choice made with location switched off is answered when it
-         * comes on. Set only by a change after this engine's first settings
-         * ([SolarDaySchedule.userChoseSource]), never by an engine starting. Main thread, like the
-         * collector that sets it and [refreshDeviceFix], which spends it.
-         */
-        private var userChoseDeviceSource = false
-
-        /**
          * The settings collector's search for the phone's position while none is held: one per choice of
          * source, never a second started by a store write that comes while the first runs
          * ([SearchPerChoice]). Main thread, like the collector.
@@ -447,9 +463,6 @@ class PaperWallpaperService : WallpaperService() {
         private var settingsApplied = false
         private var lastAppliedThemeId = "sunset"
 
-        /** The scene's day this engine's renderer draws ([SceneDay]), null until the first settings. Main thread. */
-        private var engineDay: Int? = null
-        private var engineMonth = 0
         private var lastAppliedCustomization: SceneCustomization = SceneCustomization.DEFAULT
 
         private val drawRunnable = Runnable { drawFrame() }
@@ -514,32 +527,23 @@ class PaperWallpaperService : WallpaperService() {
         }
 
         /**
-         * Hands the renderer the scene's day: the stored one, turned to today's date first when [allowTurn] (the engine
-         * becoming visible, [SceneDay.turn]), the turn written back to the store. Main thread.
+         * The screen has gone off (the service's [screenOffReceiver], main thread): an engine not on screen since its loop's
+         * last park puts the hidden hour's job back (decision 163). One shown since leaves it to that loop's next park, which
+         * comes after the showing's request.
          */
-        private fun refreshSceneDay(allowTurn: Boolean) {
-            val stored = SceneDay.Turn(settings.sceneDay, settings.sceneDayDate ?: Long.MIN_VALUE, settings.sceneMonth)
-            val turn = if (allowTurn) {
-                val turned = SceneDay.turn(
-                    settings.sceneDay, settings.sceneDayDate, java.time.LocalDate.now().toEpochDay(), settings.sceneMonth,
-                )
-                if (turned != stored && ::prefs.isInitialized) {
-                    scope.launch { val _ = runCatching { prefs.setSceneDay(turned.day, turned.date, turned.month) } }
-                }
-                turned
-            } else {
-                stored
-            }
-            val day = turn.day
-            val month = turn.month
-            if (day == engineDay && month == engineMonth) return
-            engineDay = day
-            engineMonth = month
-            onRenderThread {
-                renderer?.sceneDay = day
-                renderer?.sceneMonth = month
-                requestRedraw()
-            }
+        fun onScreenOff() {
+            if (showingsAtPark == showings) putHiddenWeatherBack()
+        }
+
+        /**
+         * **The hidden hour's job is put back** (decision 163), nothing done when it is there: by an engine that is not the
+         * picker's preview, with its first settings applied and Live Weather on at the real time, and only while PaperScrape
+         * is the wallpaper as the job's run reads it (`onlyAsTheWallpaper`): an engine of the lock screen alone, with another
+         * wallpaper on the home screen, puts in nothing. Called only off screen with no request of the engine's own in
+         * flight, so the job's run, due at once, finds kept the answer of any request the engine made before it.
+         */
+        private fun putHiddenWeatherBack() {
+            if (!isPreview && settingsApplied && HiddenWeather.wanted(settings)) HiddenWeatherJobService.reconcile(applicationContext, onlyAsTheWallpaper = true)
         }
 
         /**
@@ -549,28 +553,30 @@ class PaperWallpaperService : WallpaperService() {
          * changed, so the caller knows whether to force a redraw.
          */
         private fun applyEffectiveTheme(): Boolean {
-            val effectiveId = if (settings.autoThemeByDate) {
-                SeasonalThemeRules.themeForDate(calendar = settings.seasonalCalendar)
-                    ?: settings.themeId
+            // One read of the settings, which the main thread may replace while this runs on the render thread: a theme is
+            // never dressed in another's edits.
+            val current = settings
+            val effectiveId = if (current.autoThemeByDate) {
+                SeasonalThemeRules.themeForDate(calendar = current.seasonalCalendar)
+                    ?: ThemeCatalog.knownId(current.themeId)
             } else {
-                settings.themeId
+                ThemeCatalog.knownId(current.themeId)
             }
             // Dressed for today by the clothes calendar (decision 130): the service reads the date, the renderer is handed
             // the clothes. Run again at midnight with the theme by date ([dateReceiver]).
             val resolvedCustomization = dressedFor(
                 CustomThemeRegistry.resolveActiveCustomization(
                     themeId = effectiveId,
-                    pendingCustomization = settings.pendingCustomization,
-                    pendingThemeId = settings.pendingCustomizationThemeId,
-                    themeCustomizations = settings.themeCustomizations,
+                    pendingCustomization = current.pendingCustomization,
+                    pendingThemeId = current.pendingCustomizationThemeId,
+                    themeCustomizations = current.themeCustomizations,
                 ),
-                settings.clothesCalendar,
+                current.clothesCalendar,
                 java.time.MonthDay.from(java.time.LocalDate.now()),
             )
             val changed = effectiveId != lastAppliedThemeId || resolvedCustomization != lastAppliedCustomization
             renderer?.theme = ThemeCatalog.byId(effectiveId)
             renderer?.sceneCustomization = resolvedCustomization
-            renderer?.hillsVariation = resolvedCustomization.hillsVariation
             lastAppliedThemeId = effectiveId
             lastAppliedCustomization = resolvedCustomization
             return changed
@@ -620,6 +626,11 @@ class PaperWallpaperService : WallpaperService() {
                     // With a custom location that is the only prompt wake-up, as no GPS fix follows.
                     val previousSettings = settings
                     settings = newSettings
+                    // **The hidden hour's job leaves the calendar when the user turns Live Weather off or picks a fixed hour**
+                    // (decision 163). A change only: an engine's first settings "change" everything from the defaults.
+                    if (settingsApplied && HiddenWeather.wanted(previousSettings) && !HiddenWeather.wanted(newSettings)) {
+                        HiddenWeatherJobService.cancel(applicationContext, "Live Weather off or at a fixed hour")
+                    }
                     // Every input the next fetch would use: a new provider, or the key the selected
                     // one was waiting for, is as much a reason to re-check as the switch, because the
                     // answer on screen came from another service or from none. Another provider's key
@@ -629,7 +640,7 @@ class PaperWallpaperService : WallpaperService() {
                         // for the user's change, not for the engine's own start, which "turns on" Live Weather from the
                         // defaults: that first request may take the hidden hour's answer.
                         lastWeatherFetchElapsed = Long.MIN_VALUE / 4
-                        weatherAskAnew = settingsApplied
+                        if (settingsApplied) weatherKeptSince = System.currentTimeMillis()
                         forgetPublishedWeatherStatus()
                         weatherWakeUp.trySend(Unit)
                     }
@@ -645,13 +656,6 @@ class PaperWallpaperService : WallpaperService() {
                         renderer?.scrollSpeed = newSettings.scrollSpeed
                         if (changed) requestRedraw()
                     }
-                    // The scene's day: the first settings set it (turned at once if the wallpaper is already seen); a
-                    // day another engine turned reaches this one only while it is not seen, never under the eyes. Queued
-                    // before the gate opens, as the theme is, or the first frame would show day 0's street and sky.
-                    if (engineDay == null) refreshSceneDay(allowTurn = visible)
-                    else if (!visible && (newSettings.sceneDay != engineDay || newSettings.sceneMonth != engineMonth)) {
-                        refreshSceneDay(allowTurn = false)
-                    }
                     // After the update is queued, as with the saved themes above.
                     firstFrameGate.settingsArrived()
                     // **A fix belongs to the source it came from**: a change of source forgets the
@@ -662,8 +666,11 @@ class PaperWallpaperService : WallpaperService() {
                         // A source the user has just chosen is answered at once, whatever the wait
                         // says (`LocationRequestThrottle`), until the phone has really been consulted
                         // for it; with a fixed hour, once real time comes back. Not the engine's own
-                        // start, which "changes" the source from none (SolarDaySchedule.userChoseSource).
-                        userChoseDeviceSource = SolarDaySchedule.userChoseSource(settingsApplied, locationSource, requestedSource)
+                        // start, which "changes" the source from none (SolarDaySchedule.userChoseSource) and leaves
+                        // a choice still pending as it is.
+                        if (settingsApplied) {
+                            DeviceSourceChoice.pending = SolarDaySchedule.userChoseSource(settingsApplied, locationSource, requestedSource)
+                        }
                         locationSource = requestedSource
                         sunTimes = HeldSunTimes.NONE
                         lastLocationFix = null
@@ -679,11 +686,11 @@ class PaperWallpaperService : WallpaperService() {
                         // no position counts then, and the Location row is grey. **One search per
                         // choice**: a write while this one runs starts none (`SearchPerChoice`).
                         if (!solarDay.hasFix && newSettings.syncWithRealTime) {
-                            collectorSearch.startUnlessRunning(this, requestedSource) { refreshDeviceFix(requestedSource) }
+                            collectorSearch.startUnlessRunning(scope, requestedSource) {
+                                refreshDeviceFix(requestedSource)
+                                positionFoundOffScreen()
+                            }
                         }
-                    } else {
-                        sunTimes = HeldSunTimes.NONE
-                        if (!newSettings.useCustomLocation) lastLocationFix = null
                     }
                     // Exclusive with the phone path above (WallpaperPrefs enforces it too). A custom
                     // location is already known, so it is applied on every settings change.
@@ -707,10 +714,11 @@ class PaperWallpaperService : WallpaperService() {
                         val kind = requestedSource.deviceKind
                         if (kind != null && newSettings.syncWithRealTime && deviceAccess(kind).mayUsePosition) {
                             savedDeviceFix()?.let { updateSunTimesFromLocation(it) }
+                            positionFoundOffScreen()
                         }
                         lastWeatherFetchLocation = null
                         lastWeatherFetchElapsed = Long.MIN_VALUE / 4
-                        weatherAskAnew = true
+                        weatherKeptSince = System.currentTimeMillis()
                         weatherWakeUp.trySend(Unit)
                     }
                     settingsApplied = true
@@ -721,6 +729,13 @@ class PaperWallpaperService : WallpaperService() {
             // state; at once when a location first arrives or moves, sooner after a transient failure.
             scope.launch {
                 while (true) {
+                    // **The hidden hour's job is put back when the wallpaper hides after a showing** (decision 163): once,
+                    // before the first park after the showing, so after its pass: a request of the showing has its answer
+                    // kept before the job's run, due at once, reads it, and the two never ask together.
+                    if (!onScreen && showingsAtPark != showings) {
+                        showingsAtPark = showings
+                        putHiddenWeatherBack()
+                    }
                     // **An engine off screen does not poll**: it parks on the channel with no timeout,
                     // so with the screen off, or a second engine (the picker's preview) hidden, no
                     // tick and no fetch runs. A settings change, a location fix, visibility and a
@@ -768,7 +783,7 @@ class PaperWallpaperService : WallpaperService() {
                         // ([weatherInputsGeneration], decision 108).
                         val generationAtStart = weatherInputsGeneration
                         // Live Weather runs only over a scene that follows real time: a fixed hour has no
-                        // "now" to fetch for, as the settings screen says (`LiveWeatherUiState.canBeTurnedOn`).
+                        // "now" to fetch for, as the settings screen says (`LiveWeatherBlocker.FIXED_HOUR`).
                         val liveWeatherRuns = LiveWeatherSchedule.runs(settings.liveWeatherEnabled, settings.syncWithRealTime)
                         // The wait before another attempt: the hourly interval, or a bounded backoff while
                         // transient failures run (LiveWeatherSchedule.nextAttemptDelayMillis).
@@ -780,6 +795,36 @@ class PaperWallpaperService : WallpaperService() {
                         // whatever failed before; a request it makes that finds no network is retried within seconds while
                         // the wallpaper stays on screen (LiveWeatherSchedule.QUICK_RETRY_DELAYS_MILLIS).
                         val forShowing = showingRefresh.asks(SystemClock.elapsedRealtime(), showings, WEATHER_REFRESH_INTERVAL_MS)
+                        // **What is known already is drawn before the phone is asked where it is**, a wait of up to 20 s: the sun
+                        // times of a day or an offset that is over are worked out for the new one from the position held, so
+                        // the hour follows a journey or the change of the clocks at once; and a request that is due takes the
+                        // answer kept for that position ([HeldWeatherStore]) now. The phone is asked all the same, below, and
+                        // another place asks its own weather. **A showing after a refusal looks there too**, sending
+                        // nothing: the hidden hour's job may have been answered since.
+                        val written = source.deviceKind == null
+                        val dayIsStale = solarDayIsStale()
+                        val attemptDue = LiveWeatherSchedule.isAttemptDue(SystemClock.elapsedRealtime() - lastWeatherFetchElapsed, attemptDelay)
+                        // The outcome of an answer taken on *this* pass, or null when none was due
+                        // (the meaning LiveWeatherStatus.of gives the parameter).
+                        var result: WeatherFetchResult? = null
+                        val here = lastLocationFix?.takeIf { written || deviceAccess?.mayUsePosition == true }
+                        if (here != null && settings.syncWithRealTime) {
+                            if (!written && solarDay.hasFix && dayIsStale) updateSunTimesFromLocation(here)
+                            if (liveWeatherRuns && (forShowing || attemptDue || showingRefresh.shownAfterRefusal ||
+                                    LiveWeatherSchedule.movedToAnotherPlace(here, lastWeatherFetchLocation, written))
+                            ) {
+                                val kept = WeatherRepository.kept(
+                                    settings.weatherProvider, here.latitude, here.longitude, settings.apiKeyForWeatherProvider, weatherKeptSince,
+                                )
+                                if (kept != null) {
+                                    lastWeatherFetchElapsed = SystemClock.elapsedRealtime()
+                                    lastWeatherFetchLocation = here
+                                    result = kept.result
+                                    takeWeather(kept, here, forShowing, generationAtStart)
+                                    settleWeather(liveWeatherRuns, hasLocation = true, result = result)
+                                }
+                            }
+                        }
                         // The sunrise and sunset are decided on every pass, whatever the source and
                         // whether Live Weather is on (SolarDaySchedule.onTick). A weather refresh is a
                         // reason to ask the phone only if it would be sent: a provider waiting for its key
@@ -789,12 +834,11 @@ class PaperWallpaperService : WallpaperService() {
                             liveWeatherEnabled = LiveWeatherSchedule.wouldFetch(liveWeatherRuns, settings.weatherProvider, settings.apiKeyForWeatherProvider),
                             deviceSource = source.deviceKind != null,
                             devicePositionUsable = deviceAccess?.mayUsePosition == true,
-                            weatherAttemptDue = forShowing ||
-                                LiveWeatherSchedule.isAttemptDue(SystemClock.elapsedRealtime() - lastWeatherFetchElapsed, attemptDelay),
+                            weatherAttemptDue = forShowing || attemptDue,
                             hasPosition = solarDay.hasFix,
                             holdsDevicePosition = source.deviceKind != null && lastLocationFix != null,
-                            dayIsStale = solarDayIsStale(),
-                            userAskPending = userChoseDeviceSource,
+                            dayIsStale = dayIsStale,
+                            userAskPending = DeviceSourceChoice.pending,
                             deviceRetryDue = source.deviceKind != null && LocationRequestThrottle.shared.retryDue(),
                         )) {
                             SolarDaySchedule.Action.ASK_DEVICE -> refreshDeviceFix(source)
@@ -807,14 +851,12 @@ class PaperWallpaperService : WallpaperService() {
                         // Two reasons to fetch: the hourly timer (the conditions are stale), and another place
                         // (they are the wrong conditions): a written place moved at all, the phone's farther than
                         // LiveWeatherSchedule.SAME_PLACE_KM from the last fetch's. Closer is the same place, and waits.
-                        val movedSinceLastFetch = LiveWeatherSchedule.movedToAnotherPlace(fix, lastWeatherFetchLocation, written = source.deviceKind == null)
+                        val movedSinceLastFetch = LiveWeatherSchedule.movedToAnotherPlace(fix, lastWeatherFetchLocation, written)
                         val timerExpired = LiveWeatherSchedule.isAttemptDue(SystemClock.elapsedRealtime() - lastWeatherFetchElapsed, attemptDelay)
                         val provider = settings.weatherProvider
-                        // The outcome of a fetch made on *this* pass, or null when none was due
-                        // (the meaning LiveWeatherStatus.of gives the parameter).
-                        var result: WeatherFetchResult? = null
                         val inputsUnchanged = generationAtStart == weatherInputsGeneration
-                        if (liveWeatherRuns && inputsUnchanged && fix != null && (movedSinceLastFetch || timerExpired || forShowing)) {
+                        // A showing answered above by what was kept asks nothing more, unless the place has changed.
+                        if (liveWeatherRuns && inputsUnchanged && fix != null && (movedSinceLastFetch || timerExpired || (forShowing && result == null))) {
                             lastWeatherFetchElapsed = SystemClock.elapsedRealtime()
                             lastWeatherFetchLocation = fix
                             val fetched = WeatherRepository.fetchCurrentConditions(
@@ -822,49 +864,11 @@ class PaperWallpaperService : WallpaperService() {
                                 latitude = fix.latitude,
                                 longitude = fix.longitude,
                                 apiKey = settings.apiKeyForWeatherProvider,
-                                mayTakeHeld = !weatherAskAnew.also { weatherAskAnew = false },
+                                keptSinceMillis = weatherKeptSince,
                             )
                             result = fetched.result
-                            // An answer the hidden hour's job (or an earlier showing) kept counts from when it came.
-                            lastWeatherFetchElapsed -= fetched.heldAgeMillis
-                            // A failure keeps the previous snapshot, so one dropped request does not
-                            // revert the scene to the theme's own weather, for at most
-                            // LiveWeatherSchedule.SNAPSHOT_MAX_AGE_MILLIS and **only if it is this
-                            // place's**: after a move, a failure drops the old place's. **Not an answer about
-                            // inputs replaced while it was asked** ([weatherInputsGeneration]): the scene has
-                            // dropped their forecast ([forgetPublishedWeatherStatus]), and it is not taken back.
-                            if (generationAtStart == weatherInputsGeneration) {
-                                val (held, heldFor) = LiveWeatherSchedule.heldAfterFetch(
-                                    held = lastWeatherSnapshot,
-                                    heldFor = lastWeatherSnapshotLocation,
-                                    fetched = WeatherRepository.snapshotOf(result),
-                                    fetchedFor = fix,
-                                )
-                                lastWeatherSnapshot = held
-                                lastWeatherSnapshotLocation = heldFor
-                            }
-                            // Only a transient failure earns a faster retry. A missing or rejected key,
-                            // a spent quota and a refused request are answers: asking sooner changes
-                            // nothing, so the normal interval stands and the status says what is wrong.
-                            // A showing's request and its quick retries count as one failure, the burst's first.
-                            weatherTransientFailures = showingRefresh.answered(
-                                now = SystemClock.elapsedRealtime(),
-                                result = result,
-                                forShowing = forShowing,
-                                transientFailures = weatherTransientFailures,
-                            )
+                            takeWeather(fetched, fix, forShowing, generationAtStart)
                         }
-                        // **The single decision**: every pass, fetch or not, gets the status the settings
-                        // screen reads and the snapshot the renderer draws from one call, so they cannot
-                        // disagree (LiveWeatherSchedule.decide).
-                        val decision = LiveWeatherSchedule.decide(
-                            enabled = liveWeatherRuns,
-                            hasLocation = fix != null,
-                            result = result,
-                            snapshot = lastWeatherSnapshot,
-                            nowMillis = System.currentTimeMillis(),
-                            previous = publishedWeatherStatus ?: LiveWeatherStatus.OFF,
-                        )
                         if (!liveWeatherRuns) {
                             // Switched off, the feature forgets what was fetched: switched on again it
                             // fetches at once, for a fresh look at the sky.
@@ -878,10 +882,7 @@ class PaperWallpaperService : WallpaperService() {
                         // Not an answer about inputs replaced while this pass was fetching, to the scene nor to
                         // the settings screen: see [weatherInputsGeneration]. The next pass, due at once, answers
                         // for the new ones.
-                        if (generationAtStart == weatherInputsGeneration) {
-                            applyLiveWeather(decision.snapshotForScene, decision.lapsed)
-                            publishWeatherStatus(decision.status)
-                        }
+                        if (generationAtStart == weatherInputsGeneration) settleWeather(liveWeatherRuns, hasLocation = fix != null, result = result)
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (failure: Exception) {
@@ -926,13 +927,16 @@ class PaperWallpaperService : WallpaperService() {
                 // establishes the happens-before that publishes it safely; every mutation after
                 // that point goes through onRenderThread.
                 renderer = PaperRenderer(frame.width(), frame.height(), applicationContext).apply {
-                    parallaxStrength = settings.parallaxStrength
+                    // The picker's preview keeps nothing: its place would be written over the wallpaper's.
+                    keepsScene = !isPreview
+                    // The store's strength or none: the kept position was drifted under the store's, and the first strength a
+                    // renderer is given rescales nothing (`PaperRenderer.parallaxStrength`). Before the settings arrive this is
+                    // the default's, which the store's would then rescale the position from, a jump at every start.
+                    if (settingsApplied) parallaxStrength = settings.parallaxStrength
                     scrollBackground = settings.scrollBackground
                     swipeScrollEnabled = settings.swipeScroll
                     scrollSpeed = settings.scrollSpeed
                     paperGrain = settings.paperGrain
-                    sceneDay = engineDay ?: 0
-                    sceneMonth = engineMonth
                 }
                 applyEffectiveTheme()
             } else {
@@ -1013,12 +1017,11 @@ class PaperWallpaperService : WallpaperService() {
             // midnight reaches the icon and the theme through the service's [dateReceiver]; this
             // catches the case where it was not.
             if (visible) iconController?.refresh()
-            // **The scene's day turns here, and only here** ([SceneDay]): at the first showing on a new date, before the
-            // frame that shows it, so a new sky and a new street never come under the eyes.
-            if (visible && settingsApplied) refreshSceneDay(allowTurn = true)
             // **Nothing about the street changes here**: a building among the houses changes only by
             // scrolling (`DESIGN_NOTES.md` §12, decision 60), so coming back from an app or the screen
             // off shows the same ones (`StorefrontStreet`).
+            // Hidden, the scene's position is kept (decision 148): a restart goes on from here.
+            if (!visible) onRenderThread { renderer?.saveScenePosition() }
             val thread = glThread
             if (thread != null) {
                 if (visible) {
@@ -1088,11 +1091,15 @@ class PaperWallpaperService : WallpaperService() {
             engines.remove(this)
             handler.removeCallbacks(drawRunnable)
             handler.removeCallbacks(firstFrameWaitLimit)
-            glThread?.shutdown()
+            // Told it is hidden and destroyed in one go, the drawing thread may exit before it comes to the save queued by the
+            // first ([onVisibilityChanged]): it saves on its way out.
+            glThread?.shutdown(last = { renderer?.saveScenePosition() })
             glThread = null
+            // The stretches' builder serves every engine's street: this one's asks it for nothing more.
+            renderer?.retireStreet()
             engineJob.cancel()
-            // Nothing to unsubscribe from: a position request ends by itself, so cancelling the
-            // engine's job is the whole teardown.
+            // Nothing to unsubscribe from: a position request ends by itself, so with the street retired,
+            // cancelling the engine's job is the rest of the teardown.
         }
 
         /**
@@ -1134,7 +1141,11 @@ class PaperWallpaperService : WallpaperService() {
             if (!GlLifecyclePolicy.mayFallBackToCanvas(alreadyCanvas = canvasFallback, destroyed = destroyed)) return
             canvasFallback = true
             WallpaperEngineCensus.engineFellBackToCanvas()
-            glThread?.shutdown()
+            val gl = glThread
+            gl?.shutdown()
+            // While the thread still stands here: a redraw one of them asks for does nothing, and the Canvas's first frame
+            // comes below, with all of them applied.
+            gl?.runWhatIsLeft()
             glThread = null
             val frame = surfaceHolder.surfaceFrame
             renderer?.onSizeChanged(frame.width(), frame.height())
@@ -1183,12 +1194,12 @@ class PaperWallpaperService : WallpaperService() {
             }
             handler.removeCallbacks(drawRunnable)
             if (visible) {
-                // A compensated delay: a fixed FRAME_INTERVAL_MS on top of this frame's own cost would
-                // space the frames unevenly with the load, which reads as stutter on the fastest shapes
-                // (the sleigh) even though every animation moves by the measured deltaSeconds.
+                // A compensated delay, the render thread's sleep without a grid: a fixed 33 ms on top of this
+                // frame's own cost would space the frames unevenly with the load, which reads as stutter on the
+                // fastest shapes (the sleigh) even though every animation moves by the measured deltaSeconds.
                 // Subtracting the frame's cost keeps the schedule near a steady 33 ms.
                 val frameCostMs = (System.nanoTime() - frameStartNanos) / 1_000_000L
-                val nextDelayMs = (FRAME_INTERVAL_MS - frameCostMs).coerceIn(0L, FRAME_INTERVAL_MS)
+                val nextDelayMs = (FramePacing.FALLBACK_INTERVAL_MS - frameCostMs).coerceIn(0L, FramePacing.FALLBACK_INTERVAL_MS)
                 handler.postDelayed(drawRunnable, nextDelayMs)
             }
         }
@@ -1247,6 +1258,70 @@ class PaperWallpaperService : WallpaperService() {
                 if (SolarDaySchedule.workedOutForAnotherDay(held, now, zone)) weatherWakeUp.trySend(Unit)
             }
             return sceneHourValue
+        }
+
+        /**
+         * Takes in an answer about the weather at [fix], from the provider or kept ([WeatherRepository]), whose request, or
+         * reading, the loop has just stamped; [generation] is the inputs' it was asked with ([weatherInputsGeneration]).
+         *
+         * A failure keeps the previous snapshot, so one dropped request does not revert the scene to the theme's own weather,
+         * for at most [LiveWeatherSchedule.SNAPSHOT_MAX_AGE_MILLIS] and **only if it is this place's**: after a move, a failure
+         * drops the old place's. **Not an answer about inputs replaced while it was asked**: the scene has dropped their
+         * forecast ([forgetPublishedWeatherStatus]), and it is not taken back.
+         *
+         * Only a transient failure earns a faster retry. A missing or rejected key, a spent quota and a refused request are
+         * answers: asking sooner changes nothing, so the normal interval stands and the status says what is wrong. A showing's
+         * request and its quick retries count as one failure, the burst's first.
+         */
+        private fun takeWeather(fetched: WeatherRepository.Fetched, fix: DeviceLocationFix, forShowing: Boolean, generation: Int) {
+            // A kept answer counts from when it came.
+            lastWeatherFetchElapsed -= fetched.heldAgeMillis
+            if (generation == weatherInputsGeneration) {
+                val snapshot = WeatherRepository.snapshotOf(fetched.result)
+                if (snapshot != null) weatherWallOffset = System.currentTimeMillis() - SystemClock.elapsedRealtime()
+                val (held, heldFor) = LiveWeatherSchedule.heldAfterFetch(
+                    held = lastWeatherSnapshot,
+                    heldFor = lastWeatherSnapshotLocation,
+                    fetched = snapshot,
+                    fetchedFor = fix,
+                )
+                lastWeatherSnapshot = held
+                lastWeatherSnapshotLocation = heldFor
+            }
+            if (LiveWeatherSchedule.isRefusal(fetched.result)) weatherKeptSince = System.currentTimeMillis()
+            weatherTransientFailures = showingRefresh.answered(
+                now = SystemClock.elapsedRealtime(),
+                result = fetched.result,
+                forShowing = forShowing,
+                transientFailures = weatherTransientFailures,
+                heldAgeMillis = fetched.heldAgeMillis,
+            )
+        }
+
+        /**
+         * **The single decision** ([LiveWeatherSchedule.decide]): every pass, answered or not ([result] null), gets the status
+         * the settings screen reads and the snapshot the renderer draws from one call, so they cannot disagree.
+         */
+        private fun settleWeather(runs: Boolean, hasLocation: Boolean, result: WeatherFetchResult?) {
+            val decision = LiveWeatherSchedule.decide(
+                enabled = runs,
+                hasLocation = hasLocation,
+                result = result,
+                snapshot = lastWeatherSnapshot,
+                nowMillis = SystemClock.elapsedRealtime() + weatherWallOffset,
+                previous = publishedWeatherStatus ?: LiveWeatherStatus.OFF,
+            )
+            applyLiveWeather(decision.snapshotForScene, decision.lapsed)
+            publishWeatherStatus(decision.status)
+        }
+
+        /**
+         * A position has come while the settings screen covers the wallpaper, and the page still reads that the phone has not
+         * given one ([LiveWeatherStatus.NO_LOCATION]): that answer is forgotten, as at a change of source, so the page says the
+         * weather is on its way. On screen the loop's pass publishes what it finds.
+         */
+        private fun positionFoundOffScreen() {
+            if (!onScreen && lastLocationFix != null && publishedWeatherStatus == LiveWeatherStatus.NO_LOCATION) forgetPublishedWeatherStatus()
         }
 
         /**
@@ -1342,16 +1417,21 @@ class PaperWallpaperService : WallpaperService() {
                 forgetDevicePosition()
                 return
             }
-            val answer = deviceFix(kind) { userChoseDeviceSource }
+            val answer = deviceFix(kind) { DeviceSourceChoice.pending }
             // **An answer for a source left while it was asked is dropped**: the collector has already forgotten that
             // source's position, and the choice made meanwhile is answered by the next pass (decision 101).
             if (LocationSource.of(settings) != source) return
             // Spent only once the phone has really been consulted for the choice: a request the throttle or
             // a switched-off location did not let through leaves it waiting for the next pass.
-            if (answer.consulted) userChoseDeviceSource = false
+            if (answer.consulted) DeviceSourceChoice.pending = false
             val fix = answer.fix
             if (fix != null) {
-                updateSunTimesFromLocation(fix, deviceFixAgeMillis = answer.ageMillis)
+                // **The most recent of the two is where the phone is**: with nothing found, the answer is the last position this
+                // source had, of days ago maybe, and the one saved may be the other source's of ten minutes ago.
+                val newer = savedDeviceFix()?.takeIf {
+                    DeviceFixAnswer.savedIsNewer(settings.deviceFixTakenAtMillis, answer.ageMillis, System.currentTimeMillis())
+                }
+                if (newer != null) updateSunTimesFromLocation(newer) else updateSunTimesFromLocation(fix, deviceFixAgeMillis = answer.ageMillis)
                 return
             }
             // Nothing new: fall back to the saved position, once. A fix already held needs nothing,
@@ -1424,7 +1504,7 @@ class PaperWallpaperService : WallpaperService() {
             // wake-up the first fetch would wait out the loop's two-minute tick.
             weatherWakeUp.trySend(Unit)
             // Only a fresh device fix is saved, with the time the phone took it: a custom fix is already in
-            // the settings, and a saved fix written back would renew its timestamps and always look just taken.
+            // the settings, and a saved fix written back would renew its time and always look just taken.
             if (deviceFixAgeMillis != null) {
                 scope.launch { prefs.setResolvedGpsLocation(fix.latitude.toFloat(), fix.longitude.toFloat(), deviceFixAgeMillis) }
             }

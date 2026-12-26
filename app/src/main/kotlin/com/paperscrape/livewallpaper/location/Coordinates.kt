@@ -14,8 +14,8 @@ import java.util.Locale
  * A coordinate is a technical identifier rather than a quantity being reported, which is what makes
  * a fixed representation the right answer rather than a shortcut: it is the value a user copies
  * into a map, checks against a GPS reading, or reads out. The scene's own numbers are the opposite
- * case and are deliberately left alone -- a speed multiplier or a percentage is a quantity, it is
- * read as language, and `WorldSceneScreen`'s `"%.1fx"` must keep following the device's locale.
+ * case and are deliberately left alone -- a multiplier such as *Parallax strength*'s or a percentage
+ * is a quantity, read as language, and `WorldSceneScreen`'s `"%.1fx"` must keep following the device's locale.
  */
 object Coordinates {
 

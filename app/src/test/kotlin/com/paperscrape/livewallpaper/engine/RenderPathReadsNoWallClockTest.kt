@@ -57,8 +57,8 @@ class RenderPathReadsNoWallClockTest {
      * The calls that ask the platform what time it is now.
      *
      * `System.nanoTime` is deliberately absent: it is a monotonic stopwatch, not a date, and the
-     * two render loops (`GlRenderThread`, `VsyncGrid`) legitimately use it to pace frames and to
-     * measure how long one took.
+     * two render loops (`GlRenderThread`, `VsyncGrid`) use it to pace frames and to measure how long
+     * one took, as the instrumented tests' wait for the street does to time out.
      */
     private val wallClockReads = listOf(
         "System.currentTimeMillis",
@@ -71,6 +71,9 @@ class RenderPathReadsNoWallClockTest {
         "OffsetDateTime.now",
         "Instant.now",
         "Calendar.getInstance",
+        "GregorianCalendar(",
+        "java.util.Date",
+        "Clock.system",
         "SunPositionCalculator.moonPhase(",
     )
 
@@ -109,8 +112,8 @@ class RenderPathReadsNoWallClockTest {
         }
         assertEquals(
             "A frame has to be a function of what the renderer was handed, or a golden of it can go " +
-                "red on its own at three in the morning and green again by lunchtime -- which is what " +
-                "`moonPhase()` did from the renderer until v5.4G. Take the value as a parameter (the " +
+                "red on its own at three in the morning and green again by lunchtime, as `moonPhase()` " +
+                "called from the renderer would make it. Take the value as a parameter (the " +
                 "moon phase travels in SunPositionCalculator.DayPhase) and let PaperWallpaperService, " +
                 "which is where this app is allowed to read a clock, fill it in",
             emptyList<String>(),
@@ -134,7 +137,7 @@ class RenderPathReadsNoWallClockTest {
         assertEquals("every engine file but the boundary, plus the card painter", engine - boundary.size + 1, names.size)
     }
 
-    /** Checked in both directions: a boundary file that no longer reads a clock does not need to be one. */
+    /** Checked in both directions: a boundary file that reads no clock does not need to be one. */
     @Test
     fun everyBoundaryFileStillNeedsToBeOne() {
         for ((name, reason) in boundary) {
@@ -142,11 +145,11 @@ class RenderPathReadsNoWallClockTest {
             assertTrue("$name is declared a boundary and does not exist", file.isFile)
             assertTrue("$name's reason is too short to be a reason", reason.length > 60)
             val reads = codeLines(file).any { (_, code) -> wallClockReads.any { code.contains(it) } }
-            assertTrue("$name no longer reads a clock: take it off the boundary, so it is scanned", reads)
+            assertTrue("$name reads no clock: take it off the boundary, so it is scanned", reads)
         }
         for ((name, functions) in doors) {
             val text = moduleRoot().resolve("$ENGINE/$name").readText()
-            for (f in functions) assertTrue("$name no longer has $f: remove the door", text.contains(f))
+            for (f in functions) assertTrue("$name has no $f: remove the door", text.contains(f))
         }
     }
 
@@ -161,12 +164,12 @@ class RenderPathReadsNoWallClockTest {
         val functions = SunPositionCalculator::class.java.declaredMethods.map { it.name }.toSet()
         assertTrue("moonPhase is the door this class declares", "moonPhase" in functions)
         assertFalse(
-            "SunPositionCalculator answers the hour from the clock again: the frame's hour is the service's " +
+            "SunPositionCalculator answers the hour from the clock: the frame's hour is the service's " +
                 "(SolarDaySchedule.sceneHour), handed in",
             "currentHour24" in functions,
         )
         assertFalse(
-            "SunPositionCalculator has its own hour of an instant again, beside SolarDaySchedule.sceneHour's, which the app reads",
+            "SunPositionCalculator has its own hour of an instant, beside SolarDaySchedule.sceneHour's, which the app reads",
             "hourAt" in functions,
         )
     }
@@ -185,25 +188,6 @@ class RenderPathReadsNoWallClockTest {
         val hits = codeLines(planted).filter { (_, code) -> wallClockReads.any { code.contains(it) } }
         assertEquals("the planted read must be found, and only it", 1, hits.size)
         assertTrue(hits.single().second.contains("LocalDate.now"))
-    }
-
-    /**
-     * And the function the goldens call to describe a sky must not read a clock either --- it is
-     * the other half of the same rule, on the other side of the call.
-     */
-    @Test
-    fun computeDoesNotReachForAClockOfItsOwn() {
-        val body = moduleRoot().resolve("$ENGINE/SunPositionCalculator.kt").readText()
-            .substringAfter("    fun compute(")
-            .substringBefore("\n    /**")
-        for (read in wallClockReads) {
-            assertTrue(
-                "SunPositionCalculator.compute() reads '$read'. It is the one function every " +
-                    "golden scene builds its sky with, so a clock in it makes every golden " +
-                    "irreproducible at once.",
-                !body.contains(read),
-            )
-        }
     }
 
     private fun renderPath(): List<File> {

@@ -70,7 +70,7 @@ class RainToSnowTest {
         assertEquals(PrecipitationLook.SNOW, PrecipitationLook.kind(rainy(true).precipitation, drawn))
         // The sky as under real snow (decision 140): darkened by the clouds alone, as under a forecast of snow, the storm's
         // darkening gone with its lightning.
-        fun sky(f: com.paperscrape.livewallpaper.weather.LiveWeatherSnapshot) =
+        fun sky(f: LiveWeatherSnapshot) =
             StormAtmosphere.strength(f.precipitationType, f.precipitationIntensity, f.isThunderstorm, f.cloudCoverFraction)
         val realSnow = forecast(PrecipitationType.SNOW, storm = false)
         assertEquals(sky(realSnow), sky(drawn), 0f)
@@ -92,7 +92,7 @@ class RainToSnowTest {
         val forecast = lines.indexOf("var liveWeatherOverride: com.paperscrape.livewallpaper.weather.LiveWeatherSnapshot? = null")
         assertEquals(listOf("set(value) {", "forecastAsReported = value", "field = RainToSnow.forecast(value, sceneCustomization.rainToSnowEnabled)", "}"),
             lines.subList(forecast + 1, forecast + 5))
-        // Nothing else writes the backing fields.
+        // The settings go through the rule once.
         assertEquals(1, lines.count { it.startsWith("field = RainToSnow.scene(") })
     }
 

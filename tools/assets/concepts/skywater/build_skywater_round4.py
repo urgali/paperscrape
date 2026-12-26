@@ -13,7 +13,7 @@ economy only. Nothing is written outside that directory:
     puff_dove           cloud C1 "Puff"      (edge feathered 1.5 units) + bird A "Dove"
     vapour_gull         cloud C2 "Vapour"    (edge feathered 3 units)   + bird B "Soft gull"
 
-**No cut edges and no second sheet.** The cloud is one mass of four large round lobes that meet
+**No cut edges and no second sheet.** The cloud is one mass of five large round lobes that meet
 in shallow, rounded joints -- no cusps, no notches -- over a wide low lobe that gives it a soft,
 nearly flat base. Its tone is a *gradient inside the one shape*: one vertical ramp from white
 at the crown to a light grey at the base, shared by all the lobes so nothing reads as a seam or a
@@ -49,14 +49,14 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent.parent))
 
-from build_skywater_concepts import UNIT, Sprite, emit_svg, dolphin, hull, sail, CLOUD_W, CLOUD_H, NOTES  # noqa: E402
+from build_skywater_concepts import UNIT, emit_svg, dolphin, hull, sail, CLOUD_W, CLOUD_H, NOTES  # noqa: E402
 from paperscrape_assets import raster  # noqa: E402
 from paperscrape_assets.inventory import measure_raster  # noqa: E402
 
 RAMP_BOTTOM = "#DEDEDE"
 
 # ------------------------------------------------------------------------------ the cloud
-#: four lobes (cx, cy, r) in units on the 266x132 canvas, deep overlaps so the joints are shallow,
+#: five lobes (cx, cy, r) in units on the 266x132 canvas, deep overlaps so the joints are shallow,
 #: and a wide low lobe for the base.
 CLOUD_LOBES = [(62, 82, 42), (124, 58, 56), (190, 74, 48), (238, 98, 30), (30, 104, 26)]
 CLOUD_BASE = (134, 108, 118, 22)   # cx, cy, rx, ry
@@ -160,7 +160,7 @@ def build(combo: str) -> None:
             png, mean, mn, partial = clean_mask(png)
             stats = f" tint mean {mean:.1f} min {mn} partial-alpha {partial:.0%}"
         (out / f"{name}.png").write_bytes(png)
-        m = measure_raster(name, raster.render_svg(svg))
+        m = measure_raster(name, r)
         entries.append({"name": name, "category": category, "width": expected[0], "height": expected[1],
                         "contentBox": list(m.content_bbox), "scale": scale, "tint": tint, "usage": "concept",
                         "anchorRule": "PART_LOCAL", "anchor": [0, 0], "season": "all",

@@ -18,7 +18,7 @@ import org.junit.Test
 class ProviderLimitStatusTest {
 
     private val hour = WEATHER_REFRESH_INTERVAL_MS
-    private val limited = WeatherFetchResult.Failed(WeatherFailure.RATE_LIMITED, WeatherProviderId.WEATHER_API_COM)
+    private val limited = WeatherFetchResult.Failed(WeatherFailure.RATE_LIMITED)
 
     private fun snapshotAt(millis: Long) = LiveWeatherSnapshot(
         precipitationType = PrecipitationType.RAIN,
@@ -55,16 +55,8 @@ class ProviderLimitStatusTest {
     }
 
     @Test
-    fun `a limit is not tried again sooner than the hour`() {
-        assertFalse(LiveWeatherSchedule.isTransient(limited))
-    }
-
-    @Test
-    fun `the two statuses are stored and read back, and an older build reads them as off`() {
+    fun `the two statuses are stored under fixed ids`() {
         assertEquals("rate_limited", LiveWeatherStatus.RATE_LIMITED.storageId)
         assertEquals("rate_limited_stale", LiveWeatherStatus.RATE_LIMITED_STALE.storageId)
-        for (status in listOf(LiveWeatherStatus.RATE_LIMITED, LiveWeatherStatus.RATE_LIMITED_STALE)) {
-            assertEquals(status, LiveWeatherStatus.fromStorageId(status.storageId))
-        }
     }
 }

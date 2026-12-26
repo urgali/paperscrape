@@ -1,15 +1,14 @@
 package com.paperscrape.livewallpaper.engine
 
 /**
- * Holds an engine's first frame until the scene it would draw is the user's (v5.10B).
+ * Holds an engine's first frame until the scene it would draw is the user's.
  *
  * An engine starts with the settings of a fresh install -- Sunset, the real hour -- because its
- * preferences are read asynchronously, and the renderer is built as soon as the surface exists. Until
- * v5.10B the render thread drew from that at once: every start of the wallpaper (an update, a
- * reboot, a change of wallpaper) showed **Sunset for about a tenth of a second** before the user's
- * own theme, 5 starts out of 5 on the BV6600, and spent ~0.38 s decoding and uploading the artwork of
- * a scene it then threw away (v5.10A, filmed). The same held for a saved theme until the saved themes
- * had been read.
+ * preferences are read asynchronously, and the renderer is built as soon as the surface exists. A
+ * render thread that drew from that at once would show, at every start of the wallpaper (an update, a
+ * reboot, a change of wallpaper), **Sunset for about a tenth of a second** before the user's own
+ * theme, and spend ~0.38 s on the BV6600 decoding and uploading the artwork of a scene it then
+ * throws away. The same holds for a saved theme until the saved themes have been read.
  *
  * So nothing is drawn until **both** have arrived -- the settings and the saved themes, each on its
  * first emission -- or until the engine has waited [WAIT_LIMIT_MS] for them, the backstop for a store
@@ -52,8 +51,8 @@ internal class FirstFrameGate(private val onOpen: () -> Unit) {
     companion object {
         /**
          * How long an engine waits for its settings before drawing anyway. Both stores normally
-         * answer within tens of milliseconds of the engine's creation (v5.10A: the settings about
-         * 60 ms after the renderer was built); this only matters when one of them does not.
+         * answer within tens of milliseconds of the engine's creation (on the BV6600 the settings
+         * about 60 ms after the renderer is built); this only matters when one of them does not.
          */
         const val WAIT_LIMIT_MS = 2_000L
     }

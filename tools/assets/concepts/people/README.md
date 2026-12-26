@@ -12,8 +12,7 @@ environment ([Setup](../../README.md#setup)).
 - **`build_carry_sprites.py`** draws the carrying pose (the near arm raised to hold the umbrella)
   into `carry/`, with `carry/hands.json`, the grip `SceneObjectRenderer`'s `carryHandX`,
   `carryHandY` and `carryCrownY` are copied from. Each run first checks that it still reproduces
-  every shipped walk frame byte for byte; if that fails, stop and look. `build_carry_concepts.py`
-  drew the candidate poses in `carry_concepts/`; nothing uses it.
+  every shipped walk frame byte for byte; if that fails, stop and look.
 
 The wallpaper does not draw these PNGs. `tools/generate_people_layers.py` imports both scripts
 and writes every figure into `res/drawable-nodpi` as fixed art plus up to four region weight

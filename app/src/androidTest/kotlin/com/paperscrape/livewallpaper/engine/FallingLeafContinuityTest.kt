@@ -29,12 +29,13 @@ import kotlin.math.abs
  * The whole pipeline is driven end to end -- real [PaperRenderer], real
  * [SceneObjectRenderer], real layout resolution -- and only the rasteriser is swapped for a
  * recorder, so what is measured is what each backend is told to draw, not a re-derivation of the
- * formula. Two renders at the same clock differ in one thing: a second tree stands on the
- * screen. Every leaf the lone tree shed in the first render must be drawn at the identical spot
- * in the second, because a swipe is precisely "other trees enter and leave the view" and a leaf
- * that moves when that happens is the defect. Under an `i % count` rule the first render gives
- * the tree all the pool's leaves and the second deals half to the newcomer, so this fails loudly
- * against any slot-based deal -- it is not satisfiable by accident.
+ * formula. Two renders at the same clock, a step of scroll apart, keep one tree on the screen while
+ * another enters or leaves it. Every leaf the staying tree shed in the first render must be drawn at
+ * the identical spot, shifted with the street, in the second, because a swipe is precisely "other
+ * trees enter and leave the view" and a leaf that moves when that happens is the defect. Under an
+ * `i % count` rule the trees on the screen share the pool, and one entering or leaving deals the
+ * staying tree's leaves again, so this fails loudly against any slot-based deal -- it is not
+ * satisfiable by accident.
  *
  * A leaf is identified in the recording by its signature rather than by paint colour heuristics
  * on pixels: leaves are the only ovals the scene draws with the local rect (-4,-6,4,6). The tree
@@ -49,54 +50,82 @@ class FallingLeafContinuityTest {
 
     @Test
     fun aTreesLeavesSurviveAnotherTreeScrollingOffScreen() {
-        // The swipe, reduced to its essence: one layout, two scroll offsets. U stands near the
-        // left edge and the second offset carries it off screen; T stays on screen at both. The
-        // per-leaf allotment makes the leaf counts themselves a precondition check, so a wrong
-        // placement fails loudly here rather than weakening the real assertion below.
-        // A crown's leaf count is proportional to its drawn size (3..13) and to its kind's crown (decision 126: T and U
-        // may be an oak and a poplar), so each tree's count is measured off its lone render rather than taken from a
-        // constant or from the other.
-        val loneT = renderRecording(listOf(tree(T_FRACTION))).leaves
-        val perTree = streetLeaves(loneT).size
-        val perU = render(listOf(tree(U_FRACTION)), offset = 0f).size
-        assertTrue("a crown sheds a sane number of leaves, got $perTree", perTree in 3..14)
-        assertTrue("the other crown sheds a sane number of leaves, got $perU", perU in 3..14)
-        assertTrue("the tree's copy in the near row shed no leaf below the band", loneT.size > perTree)
-        val layout = listOf(tree(U_FRACTION), tree(T_FRACTION))
-        val both = render(layout, offset = 0f)
-        val uGone = render(layout, offset = 1f)
-        assertEquals("both trees shed at offset 0", perTree + perU, both.size)
-        assertEquals("U is off screen at offset 1, so only T sheds", perTree, uGone.size)
-
-        // The layer's parallax shift between the two offsets, measured from a lone T rather than
-        // assumed from the parallax constants: leaves pair one-to-one by their y (a leaf's fall is
-        // untouched by horizontal scroll), and every pair must agree on one x delta.
-        val loneT1 = render(listOf(tree(T_FRACTION)), offset = 0f)
-        val loneT2 = render(listOf(tree(T_FRACTION)), offset = 1f)
-        assertEquals("T sheds the same count at both offsets", loneT1.size, loneT2.size)
-        val deltas = loneT1.map { a ->
-            val b = loneT2.singleOrNull { abs(it.y - a.y) < EPSILON }
-            assertTrue("leaf at y=${a.y} lost its partner across the scroll", b != null)
-            b!!.x - a.x
+        // The swipe, reduced to its essence: one street of six trees, scrolled a step at a time, several on the screen at once. On the endless street
+        // (decision 143) each stretch lays its trees out itself, so which tree stands where is read off the crowns drawn, and
+        // every step of the walk that keeps a tree T on the screen is held, whatever the others do: the trees whose leaves the
+        // frame deals are those near the screen, in the order they are drawn, so a tree that comes or goes -- on the screen or
+        // just beyond its edge -- renumbers the others under a slot-based deal. The walk must see trees both leave and come.
+        val layout = WOOD.map { tree(it) }
+        var before = renderRecording(layout, offset = 0f)
+        var heldSteps = 0
+        var leavingSteps = 0
+        var enteringSteps = 0
+        for (step in 1..SCROLL_STEPS) {
+            val after = renderRecording(layout, offset = step * SCROLL_STEP)
+            val held = heldAcross(before, after, "step $step")
+            if (held != null) {
+                heldSteps++
+                if (held.first > 0) leavingSteps++
+                if (held.second > 0) enteringSteps++
+            }
+            before = after
         }
-        val delta = deltas.first()
-        assertTrue("the scroll is one rigid shift for the whole layer", deltas.all { abs(it - delta) < EPSILON })
-        assertTrue("the two offsets really scroll the scene", abs(delta) > 10f)
-
-        // **The assertion a slot-based deal fails.** T's own leaves at offset 0 are the cluster
-        // around T's anchor, away from U's. After the scroll they must be exactly that cluster,
-        // rigidly shifted -- same candidates, same phases, same fall. Under an `i % count` rule, or
-        // any slot-based assignment, U's exit re-deals T's candidate indices and the leaves land at
-        // other phases of other falls.
-        val tCluster = both.filter { abs(it.x - T_FRACTION * TILE_WIDTH) < CLUSTER_RADIUS }
-        assertEquals("T's own leaves are the cluster at its anchor", perTree, tCluster.size)
-        for (leaf in tCluster) {
-            assertTrue(
-                "T's leaf at (${leaf.x}, ${leaf.y}) was re-dealt when U scrolled off screen",
-                uGone.any { abs(it.x - (leaf.x + delta)) < EPSILON && abs(it.y - leaf.y) < EPSILON },
-            )
-        }
+        println("LEAF_CONTINUITY over $SCROLL_STEPS steps: $heldSteps held, $leavingSteps with a tree leaving, $enteringSteps with a tree coming")
+        assertTrue("no step kept a tree on the screen, with the street moved by the step's shift", heldSteps > 0)
+        assertTrue("no step held a tree while another left the screen", leavingSteps > 0)
+        assertTrue("no step held a tree while another came on the screen", enteringSteps > 0)
     }
+
+    /**
+     * How many trees left and came over the step from [before] to [after], if it keeps a tree T on the screen (null
+     * otherwise); for such a step, the assertion a slot-based deal fails, for every such T: every leaf T shed before the
+     * step is drawn after it at the identical spot, rigidly shifted -- same candidates, same phases, same fall. Under an
+     * `i % count` rule, or any slot-based assignment, a tree that came or went deals T's candidate indices again and the
+     * leaves land at other phases of other falls.
+     */
+    private fun heldAcross(before: Recording, after: Recording, label: String): Pair<Int, Int>? {
+        val leavesBefore = streetLeaves(before.leaves)
+        val leavesAfter = streetLeaves(after.leaves)
+        // The street's shift over the step: the scroll times its parallax (the hills' and the street's) times the strength,
+        // a screen's width each. A tree that stays is told by its crown, moved by that shift, never by its leaves, which a
+        // broken deal would move.
+        val delta = -SCROLL_STEP * PaperRenderer.HILL_PARALLAX * PARALLAX_STRENGTH * WIDTH
+
+        val crownsBefore = streetCrowns(before.crowns)
+        val crownsAfter = streetCrowns(after.crowns)
+        fun onScreen(r: RectF) = r.right > 0f && r.left < WIDTH
+        fun partner(x: Float, crowns: List<RectF>) = crowns.firstOrNull { abs(it.centerX() - x) < 1f }
+        val staying = crownsBefore.filter { onScreen(it) && partner(it.centerX() + delta, crownsAfter)?.let(::onScreen) == true }
+        val leaving = crownsBefore.count { onScreen(it) && partner(it.centerX() + delta, crownsAfter)?.let(::onScreen) != true }
+        val entering = crownsAfter.count { onScreen(it) && partner(it.centerX() - delta, crownsBefore)?.let(::onScreen) != true }
+
+        // Each leaf is its nearest crown's, by x: the crowns of one street stand apart, and a leaf falls under its own.
+        val byCrown = leavesBefore.groupBy { leaf -> crownsBefore.minBy { abs(it.centerX() - leaf.x) } }
+        // Every tree that stays and sheds whole on the screen after the step is held: which one a slot-based deal renumbers
+        // depends on the order the frame draws them in.
+        val held = staying.filter { crown ->
+            val own = byCrown[crown].orEmpty()
+            own.size >= 3 && own.all { it.x + delta in LEAF_MARGIN..WIDTH - LEAF_MARGIN }
+        }
+        if (held.isEmpty()) return null
+        for (t in held) {
+            val tLeaves = byCrown.getValue(t)
+            assertTrue("$label: a crown sheds a sane number of leaves, got ${tLeaves.size}", tLeaves.size in 3..14)
+            for (leaf in tLeaves) {
+                assertTrue(
+                    "$label: the leaf at (${leaf.x}, ${leaf.y}) of the tree at ${t.centerX()} was dealt again " +
+                        "($leaving tree(s) left the screen, $entering came)",
+                    leavesAfter.any { abs(it.x - (leaf.x + delta)) < EPSILON && abs(it.y - leaf.y) < EPSILON },
+                )
+            }
+        }
+        println("LEAF_CONTINUITY $label: ${held.size} tree(s) kept ${held.sumOf { byCrown.getValue(it).size }} leaves, $leaving left, $entering came, delta $delta")
+        return leaving to entering
+    }
+
+    /** The street row's crowns: above the object band's bottom, where the near row's never stand. */
+    private fun streetCrowns(crowns: List<RectF>): List<RectF> =
+        crowns.filter { it.centerY() < SceneSpace.OBJECT_BAND_BOTTOM_Y_FRACTION * HEIGHT }
 
     /**
      * **Zero leaves drawn on the crown's own paper.**
@@ -183,16 +212,18 @@ class FallingLeafContinuityTest {
      * palette at -3, an exception on the render thread that ends the wallpaper's process (twice in ten seconds, and
      * Android puts its own wallpaper back). A built-in theme stands a few dozen objects; an imported one or one saved
      * again and again has no limit. Drawn as the phone draws it -- Autumn with its fall colours, on a Canvas target, 150 frames
-     * -- and with a lone tree at the right edge of the tile too, whose copy a tile to the left is numbered -1.
+     * -- and with a lone tree on the stretch to the left of the start too, whose copy is numbered -1. A stretch lays its
+     * objects out itself (decision 143) and keeps the theme's 166 houses before its tree, so each is drawn where its stretch
+     * stands the tree ([offsetShowingLeaves]).
      */
     @Test
     fun aThemeOf167ObjectsShedsItsLeavesAndGoesOn() {
         val houses = (0 until 166).map { StaticSceneObject(SceneObjectType.HOUSE, 0.30f + it * 0.0001f, (it % 50) / 50f) }
         val layouts = listOf(
-            "a tree in front of 166 houses" to houses + StaticSceneObject(SceneObjectType.TREE, 0.95f, 0.5f),
-            "a lone tree at the right edge of the tile" to listOf(StaticSceneObject(SceneObjectType.TREE, 0.6f, 0.97f)),
+            Triple("a tree in front of 166 houses", houses + StaticSceneObject(SceneObjectType.TREE, 0.95f, 0.5f), 0),
+            Triple("a lone tree on the stretch left of the start", listOf(StaticSceneObject(SceneObjectType.TREE, 0.6f, 0.97f)), -1),
         )
-        for ((name, layout) in layouts) {
+        for ((name, layout, stretch) in layouts) {
             val theme = ThemeCatalog.byId(THEME_ID)
             val defaults = defaultCustomizationFor(THEME_ID)
             val customization = defaults.copy(
@@ -201,6 +232,8 @@ class FallingLeafContinuityTest {
             )
             assertTrue("Autumn sheds its leaves as it ships", customization.fallColorsEnabled)
             installLayout(layout, defaults)
+            val offset = offsetShowingLeaves(theme.copy(id = CUSTOM_ID), customization, stretch)
+            assertTrue("$name: no quarter of stretch $stretch shows the tree's leaves", offset != null)
             val bitmap = Bitmap.createBitmap(PHONE_WIDTH, PHONE_HEIGHT, Bitmap.Config.ARGB_8888)
             val target = CanvasSceneTarget()
             target.bind(android.graphics.Canvas(bitmap))
@@ -209,8 +242,8 @@ class FallingLeafContinuityTest {
                 renderer.theme = theme.copy(id = CUSTOM_ID)
                 renderer.sceneCustomization = customization
                 renderer.scrollSpeed = 0f
-                renderer.swipeScrollEnabled = false
-                renderer.homeScreenOffset = 0f
+                renderer.swipeScrollEnabled = true
+                renderer.homeScreenOffset = offset!!
                 renderer.lightningStrikesEnabled = false
                 val phase = SunPositionCalculator.compute(hour24 = 12f)
                 var clock = SceneTime(120.0)
@@ -220,7 +253,7 @@ class FallingLeafContinuityTest {
                 }
                 val recorder = RecordingSceneCanvas()
                 renderer.draw(recorder, phase, clock, 0f)
-                assertTrue("$name: no leaf drawn, so the frames above drew none either", recorder.leaves.isNotEmpty())
+                assertTrue("$name: no leaf drawn, so the frames above drew none either", streetLeaves(recorder.leaves, PHONE_HEIGHT).isNotEmpty())
             } finally {
                 target.unbind()
                 bitmap.recycle()
@@ -232,6 +265,29 @@ class FallingLeafContinuityTest {
     // ------------------------------------------------------------------ rendering
 
     private fun tree(xFraction: Float) = StaticSceneObject(SceneObjectType.TREE, TREE_DEPTH, xFraction)
+
+    /**
+     * The scroll that shows the street's tree on stretch [stretch] of the installed theme, on the phone's screen: the stretch's
+     * quarters one after another, until one draws leaves in the street's row; null if none does. On the endless street
+     * (decision 143) a stretch lays its objects out itself, so where the tree stands is read off a frame.
+     */
+    private fun offsetShowingLeaves(theme: SceneTheme, customization: SceneCustomization, stretch: Int): Float? {
+        for (quarter in 0 until 4) {
+            // X = U + (f + c) T, U = -s W p, T = 2W: the quarter's middle f of stretch c at the screen's middle.
+            val offset = ((stretch + 0.125f + quarter * 0.25f) * 2f - 0.5f) / PaperRenderer.HILL_PARALLAX
+            val renderer = PaperRenderer(PHONE_WIDTH, PHONE_HEIGHT, context)
+            renderer.theme = theme
+            renderer.sceneCustomization = customization
+            renderer.scrollSpeed = 0f
+            renderer.swipeScrollEnabled = true
+            renderer.homeScreenOffset = offset
+            renderer.lightningStrikesEnabled = false
+            val recorder = RecordingSceneCanvas()
+            renderer.draw(recorder, SunPositionCalculator.compute(hour24 = 12f), SceneTime(120.0), 0f)
+            if (streetLeaves(recorder.leaves, PHONE_HEIGHT).isNotEmpty()) return offset
+        }
+        return null
+    }
 
     /**
      * [layout] as a theme of the user's own, with [customization], so a renderer of [CUSTOM_ID] draws it: its trees as they
@@ -258,14 +314,13 @@ class FallingLeafContinuityTest {
     private fun render(
         layout: List<StaticSceneObject>,
         atSeconds: Double = AT_SECONDS,
-        offset: Float = 0f,
-    ): List<Leaf> = streetLeaves(renderRecording(layout, atSeconds, offset).leaves)
+    ): List<Leaf> = streetLeaves(renderRecording(layout, atSeconds).leaves)
 
     /** The leaves of the street row: above the object band's bottom, where the near row's never fall. */
-    private fun streetLeaves(leaves: List<Leaf>): List<Leaf> =
-        leaves.filter { it.y < SceneSpace.OBJECT_BAND_BOTTOM_Y_FRACTION * HEIGHT }
+    private fun streetLeaves(leaves: List<Leaf>, height: Int = HEIGHT): List<Leaf> =
+        leaves.filter { it.y < SceneSpace.OBJECT_BAND_BOTTOM_Y_FRACTION * height }
 
-    private class Recording(val leaves: List<Leaf>, val crowns: List<RectF>, val colors: List<Int>, val papers: List<CrownPaper>)
+    private class Recording(val leaves: List<Leaf>, val crowns: List<RectF>, val papers: List<CrownPaper>)
 
     private fun renderRecording(
         layout: List<StaticSceneObject>,
@@ -293,12 +348,11 @@ class FallingLeafContinuityTest {
             renderer.homeScreenOffset = offset
             renderer.swipeScrollEnabled = true
             renderer.scrollSpeed = 0f
-            // The strongest parallax the settings allow, so one page of swipe moves the object
-            // layer far enough to carry the edge tree off screen.
-            renderer.parallaxStrength = 2f
+            // The strongest parallax the settings allow: a step of the street walk moves the street far.
+            renderer.parallaxStrength = PARALLAX_STRENGTH
             val phase = SunPositionCalculator.compute(hour24 = 13f)
             renderer.draw(recorder, phase, SceneTime(atSeconds), 0f)
-            return Recording(recorder.leaves, recorder.crowns, recorder.colors, recorder.papers)
+            return Recording(recorder.leaves, recorder.crowns, recorder.papers)
         } finally {
             CustomThemeRegistry.update(CustomThemeData.EMPTY)
         }
@@ -306,13 +360,6 @@ class FallingLeafContinuityTest {
 
     private data class Leaf(val x: Float, val y: Float)
 
-    /**
-     * A [SceneCanvas] that rasterises nothing and records where the leaves go.
-     *
-     * Tracks the full transform stack the way a backend would, so the recorded point is the
-     * on-screen centre of each leaf's oval -- the number the defect is about -- and not its local
-     * coordinates, which are constant by construction.
-     */
     /**
      * A crown as it was blitted: the inverse of the transform it was drawn with, where its top-left went in that frame, and
      * its bitmap -- so a point of the screen can be asked whether the crown's own paper is there.
@@ -338,7 +385,14 @@ class FallingLeafContinuityTest {
         }
     }
 
-    private class RecordingSceneCanvas : SceneCanvas {
+    /**
+     * A [SceneCanvas] that rasterises nothing and records where the leaves go.
+     *
+     * Tracks the full transform stack the way a backend would ([MatrixTransformRecorder]), so the recorded point is the
+     * on-screen centre of each leaf's oval -- the number the defect is about -- and not its local
+     * coordinates, which are constant by construction.
+     */
+    private class RecordingSceneCanvas : MatrixTransformRecorder() {
         private val inks = HashMap<Int, RectF>()
 
         /** The box of [bitmap]'s opaque pixels, in its own pixels, measured once a drawing. */
@@ -358,30 +412,7 @@ class FallingLeafContinuityTest {
         val leaves = mutableListOf<Leaf>()
         val crowns = mutableListOf<RectF>()
         val papers = mutableListOf<CrownPaper>()
-        val colors = mutableListOf<Int>()
-        private val stack = ArrayDeque<Matrix>()
-        private var matrix = Matrix()
         private val point = FloatArray(2)
-
-        override fun save() {
-            stack.addLast(Matrix(matrix))
-        }
-
-        override fun restore() {
-            matrix = stack.removeLast()
-        }
-
-        override fun translate(dx: Float, dy: Float) {
-            matrix.preTranslate(dx, dy)
-        }
-
-        override fun scale(sx: Float, sy: Float) {
-            matrix.preScale(sx, sy)
-        }
-
-        override fun rotate(degrees: Float) {
-            matrix.preRotate(degrees)
-        }
 
         override fun drawOval(left: Float, top: Float, right: Float, bottom: Float, paint: Paint) {
             // The falling leaves are the only ovals drawn with this local rect; everything else
@@ -391,57 +422,8 @@ class FallingLeafContinuityTest {
                 point[1] = 0f
                 matrix.mapPoints(point)
                 leaves.add(Leaf(point[0], point[1]))
-                colors.add(paint.color)
             }
         }
-
-        override fun drawRect(left: Float, top: Float, right: Float, bottom: Float, paint: Paint) = Unit
-        override fun drawLine(startX: Float, startY: Float, stopX: Float, stopY: Float, paint: Paint) = Unit
-        override fun drawCircle(cx: Float, cy: Float, radius: Float, paint: Paint) = Unit
-        override fun drawDisc(resId: Int, source: SpriteSource, cx: Float, cy: Float, radius: Float, colour: Int, alpha: Int) = Unit
-        override fun drawWedge(
-            cx: Float,
-            cy: Float,
-            radius: Float,
-            startAngle: Float,
-            sweepAngle: Float,
-            paint: Paint,
-        ) = Unit
-
-        override fun drawShape(shape: SceneShape, paint: Paint) = Unit
-        override fun drawVerticalGradientShape(
-            shape: SceneShape,
-            gradientTopY: Float,
-            gradientBottomY: Float,
-            topColor: Int,
-            bottomColor: Int,
-            alpha: Int,
-        ) = Unit
-
-        override fun drawVerticalGradientRect(
-            left: Float,
-            top: Float,
-            right: Float,
-            bottom: Float,
-            topColor: Int,
-            bottomColor: Int,
-        ) = Unit
-
-        override fun drawRadialGlow(cx: Float, cy: Float, radius: Float, color: Int, centerAlpha: Int) = Unit
-        // A sprite cut to a box (a person walking out of a window) is recorded as the blit it is.
-        override fun drawSpriteClipped(
-            resId: Int,
-            source: SpriteSource,
-            left: Float,
-            top: Float,
-            tintColor: Int,
-            alpha: Int,
-            additive: Boolean,
-            clipLeft: Float,
-            clipTop: Float,
-            clipRight: Float,
-            clipBottom: Float,
-        ) = drawSprite(resId, source, left, top, tintColor, alpha, additive)
 
         override fun drawSprite(
             resId: Int,
@@ -482,27 +464,26 @@ class FallingLeafContinuityTest {
         const val AT_SECONDS = 50.0
         const val EPSILON = 0.01f
 
-        /** One depth, both trees: with a stable sort the first listed keeps the lower identity. */
+        /** One depth for every tree: with a stable sort the first listed keeps the lower identity. */
         const val TREE_DEPTH = 0.5f
 
-        /** The object layer tiles at twice the screen width, so a fraction maps to `f x 2W`. */
-        const val TILE_WIDTH = WIDTH * 2f
+        /** The strongest parallax the settings allow, so a step of scroll moves the street far. */
+        const val PARALLAX_STRENGTH = 2f
 
-        /**
-         * Wide enough to catch a crown's own leaves -- half a crown plus the full sway -- and
-         * far inside the two anchors' separation, so the clusters cannot be confused.
-         */
-        const val CLUSTER_RADIUS = 260f
+        /** A scroll step of the street walk: with [PARALLAX_STRENGTH] 81 px of a 1080 px screen, about half a crown. */
+        const val SCROLL_STEP = 0.25f
 
-        /** Mid-screen: on screen at both offsets. */
+        /** The steps the street walk may take before it gives up finding a tree that stays while another comes or goes. */
+        const val SCROLL_STEPS = 40
+
+        /** How far inside the screen the staying tree's leaves must land after the step, a leaf's own reach and more. */
+        const val LEAF_MARGIN = 16f
+
+        /** A lone tree, as the user's theme places it: a stretch lays it out again (decision 143). */
         const val T_FRACTION = 0.25f
 
-        /**
-         * Near the left edge: on screen at offset 0, carried off by offset 1's shift with
-         * parallaxStrength 2. The test's own leaf-count preconditions verify both placements
-         * rather than trusting this comment.
-         */
-        const val U_FRACTION = 0.01f
+        /** The six trees of the street walk, as the user's theme places them. */
+        val WOOD = listOf(0.01f, 0.25f, 0.42f, 0.58f, 0.75f, 0.9f)
 
         /** The crowns whose blits the recorder keeps: the three kinds of leafy tree (decision 126) and the palm's. */
         val CROWNS = setOf(

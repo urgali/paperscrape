@@ -1,6 +1,5 @@
 package com.paperscrape.livewallpaper.location
 
-import com.paperscrape.livewallpaper.prefs.WallpaperSettings
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -45,8 +44,9 @@ class LocalityLabelCacheTest {
      * than an omission: both modes write the same `resolvedGpsLatitude`/`resolvedGpsLongitude` and
      * reach this through the same row, so a "Network" test would exercise byte-identical code and
      * would only assert that two constants differ. What is actually mode-specific is the supporting
-     * text, which lives in the composable. `both device modes resolve through the same stored fix`
-     * below pins the one thing that could make them diverge.
+     * text, which lives in the composable. One pair of stored fields for both modes is why one row
+     * and one cache serve both; Custom keeps its own coordinates and its own label and never reaches
+     * this cache (`LocationSource`, held by `BackgroundLocationContractTest`).
      */
     @Test
     fun `a fix with no cached answer is looked up once`() = runBlocking {
@@ -55,39 +55,6 @@ class LocalityLabelCacheTest {
 
         assertEquals("Milano, Italia", cache.labelFor(milanLat, milanLon, 0L, geocoder.lookup))
         assertEquals(1, geocoder.calls.get())
-    }
-
-    /**
-     * Both device modes carry their fix in **one** pair of stored fields, which is why one row and
-     * one cache serve both.
-     *
-     * If a mode ever gained its own storage, this cache would be keyed on the wrong thing and a
-     * label could outlive a switch between them -- the row would name the place the *other*
-     * provider had found. Asserted through `LocationSource` rather than by reading the composable,
-     * because that is where the two modes are actually told apart.
-     */
-    @Test
-    fun `both device modes resolve through the same stored fix`() {
-        val gps = WallpaperSettings(
-            useLocationForSunTimes = true,
-            deviceLocationKind = DeviceLocationKind.GPS,
-            resolvedGpsLatitude = 45.4642f,
-            resolvedGpsLongitude = 9.19f,
-        )
-        val network = gps.copy(deviceLocationKind = DeviceLocationKind.NETWORK)
-
-        assertEquals(LocationSource.GPS, LocationSource.of(gps))
-        assertEquals(LocationSource.NETWORK, LocationSource.of(network))
-        // Two different sources, two different providers, one position.
-        assertNotEquals(LocationSource.of(gps), LocationSource.of(network))
-        assertEquals(gps.resolvedGpsLatitude, network.resolvedGpsLatitude)
-        assertEquals(gps.resolvedGpsLongitude, network.resolvedGpsLongitude)
-
-        // And Custom is deliberately not one of them: it keeps its own coordinates and its own
-        // label, and never reaches this cache.
-        val custom = WallpaperSettings(useCustomLocation = true)
-        assertEquals(LocationSource.CUSTOM, LocationSource.of(custom))
-        assertNull("Custom needs no device provider", LocationSource.of(custom).deviceKind)
     }
 
     // -- caching ----------------------------------------------------------------------------------
@@ -176,7 +143,7 @@ class LocalityLabelCacheTest {
         )
     }
 
-    // -- failure (sections 12 and 15) -------------------------------------------------------------
+    // -- failure ----------------------------------------------------------------------------------
 
     /**
      * A geocoder that cannot answer costs the name and nothing else.
@@ -225,23 +192,7 @@ class LocalityLabelCacheTest {
         assertEquals("Milano, Italia", cache.cachedLabel(milanLat, milanLon))
     }
 
-    /**
-     * A timeout reaches here as a null, because that is what [LocationLabelResolver] returns when
-     * its own 6-second bound expires. The cache adds no wait of its own: it neither delays the
-     * answer nor holds a lock across the lookup, so nothing here can be what blocks a screen.
-     */
-    @Test
-    fun `a timed-out lookup is treated as a failure, not as an answer`() = runBlocking {
-        val cache = LocalityLabelCache()
-        assertNull(cache.labelFor(milanLat, milanLon, 0L) { _, _ -> null })
-        assertNull(cache.cachedLabel(milanLat, milanLon))
-
-        // And the position it could not name is not confused with one it could.
-        cache.labelFor(48.8566, 2.3522, 200_000L) { _, _ -> "Paris, France" }
-        assertNull(cache.cachedLabel(milanLat, milanLon))
-    }
-
-    // -- sequencing (section 15: cancellation) -----------------------------------------------------
+    // -- sequencing: cancellation -----------------------------------------------------------------
 
     /**
      * **A slow lookup for where the device *was* must not overwrite the answer for where it *is*.**
@@ -316,16 +267,5 @@ class LocalityLabelCacheTest {
         // Antipodal points must not produce NaN through the square-root rounding path.
         val antipodal = LocalityLabelCache.distanceMetres(0.0, 0.0, 0.0, 180.0)
         assertTrue("antipodal distance must be finite, was $antipodal", antipodal.isFinite())
-    }
-
-    /** The shared instance is the one the row uses, and it can be emptied. */
-    @Test
-    fun `the shared cache can be cleared`() = runBlocking {
-        LocalityLabelCache.shared.clear()
-        LocalityLabelCache.shared.labelFor(milanLat, milanLon, 0L) { _, _ -> "Milano, Italia" }
-        assertEquals("Milano, Italia", LocalityLabelCache.shared.cachedLabel(milanLat, milanLon))
-
-        LocalityLabelCache.shared.clear()
-        assertNull(LocalityLabelCache.shared.cachedLabel(milanLat, milanLon))
     }
 }

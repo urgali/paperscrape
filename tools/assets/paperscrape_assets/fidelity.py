@@ -57,10 +57,6 @@ from dataclasses import asdict, dataclass
 
 import numpy as np
 
-#: Reported alongside every result as a shape-similarity figure. Deliberately not
-#: a gate -- see the module docstring.
-IOU_REPORTING_FLOOR = 0.999
-
 #: A pixel is "solid" at this alpha and "empty" at zero. Disagreement between the
 #: two is what `interior_alpha_mismatch` counts.
 SOLID_ALPHA = 255

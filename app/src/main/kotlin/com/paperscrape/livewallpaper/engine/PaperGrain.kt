@@ -81,21 +81,20 @@ internal object PaperGrain {
         }
     }
 
-    /** The Canvas's paint for one renderer: the tile repeated, smoothed, `OVERLAY`. Moved by [placeCanvasPaint]. */
+    /**
+     * The Canvas's paint for one renderer: the tile repeated [TILE_SCALE] times its size, smoothed, `OVERLAY`. The street's
+     * shift is the canvas's own translate, not the shader's: a `Shader` whose matrix changes is built again at its next
+     * draw, new objects at every frame of a street that scrolls.
+     */
     fun canvasPaint(): Paint {
         val n = PaperGrainTile.SIDE
         val bitmap = Bitmap.createBitmap(canvasPixels(), n, n, Bitmap.Config.ARGB_8888)
         return Paint().apply {
-            shader = BitmapShader(bitmap, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+            shader = BitmapShader(bitmap, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT).apply {
+                setLocalMatrix(Matrix().apply { setScale(TILE_SCALE.toFloat(), TILE_SCALE.toFloat()) })
+            }
             xfermode = PorterDuffXfermode(PorterDuff.Mode.OVERLAY)
             isFilterBitmap = true
         }
-    }
-
-    /** Puts [paint]'s tile at the street's [shift] (px) this frame, drawn [TILE_SCALE] times its size. */
-    fun placeCanvasPaint(paint: Paint, local: Matrix, shift: Float) {
-        local.setScale(TILE_SCALE.toFloat(), TILE_SCALE.toFloat())
-        local.postTranslate(shift, 0f)
-        paint.shader.setLocalMatrix(local)
     }
 }

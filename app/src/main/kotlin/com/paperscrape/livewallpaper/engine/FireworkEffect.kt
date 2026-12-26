@@ -530,7 +530,7 @@ internal class FireworkEffect {
 
         const val TWO_PI = (Math.PI * 2).toFloat()
 
-        /** The six colours of paper: gold, red, green, blue, pink, violet; off-tones, never pure (§7 rule 4). */
+        /** The six colours of paper: gold, red, green, blue, pink, violet; off-tones, never pure. */
         val PAPER = intArrayOf(
             0xFFF6C445.toInt(), 0xFFEE5D52.toInt(), 0xFF5FCB8E.toInt(), 0xFF5FA6EC.toInt(), 0xFFF28AC0.toInt(), 0xFFAA8CF0.toInt(),
         )

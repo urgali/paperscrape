@@ -88,17 +88,10 @@ class MoonAcrossTheClockChangeTest {
         assertTrue("the jump this repairs, about 0.072: $x0 -> $x1", abs(x1 - x0) > 0.06f)
     }
 
+    /** The hour itself, the clock's own in every zone, is `SunPositionCalculatorTest`'s. */
     @Test
-    fun `without a position the hour is the clock's own, in every zone, across the changes`() {
-        val zones = listOf("Europe/Rome", "America/New_York", "Australia/Lord_Howe", "Asia/Kathmandu", "UTC").map { TimeZone.getTimeZone(it) }
-        val instants = listOf(
-            "2026-10-25T00:59:00Z", "2026-10-25T01:00:00Z", "2026-10-25T01:01:00Z",
-            "2026-03-29T00:59:00Z", "2026-03-29T01:00:00Z", "2026-11-01T06:00:00Z", "2026-12-31T23:59:59Z",
-        ).map { ZonedDateTime.parse(it).toInstant().toEpochMilli() }
-        for (zone in zones) for (t in instants) {
-            assertEquals("${zone.id} at $t", calendarHour(t, zone), SolarDaySchedule.sceneHour(t, HeldSunTimes.NONE, zone), 0f)
-            assertFalse(SolarDaySchedule.workedOutForAnotherDay(HeldSunTimes.NONE, t, zone))
-        }
+    fun `without a position the times are never worked out for another day`() {
+        for (t in listOf(before, after)) assertFalse(SolarDaySchedule.workedOutForAnotherDay(HeldSunTimes.NONE, t, rome))
     }
 
     // ------------------------------------------------------------------ one reading of the clock

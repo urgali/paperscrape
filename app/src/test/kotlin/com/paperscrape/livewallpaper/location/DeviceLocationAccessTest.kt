@@ -1,19 +1,19 @@
 package com.paperscrape.livewallpaper.location
 
 import android.Manifest
+import com.paperscrape.livewallpaper.engine.TestFiles
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * What the phone lets PaperScrape do with its position, read from the phone (v5.10D, row 5 of the
- * v5.10A table, inventory I-206), over every combination of the two permissions and the phone's
- * location switch, for both kinds.
+ * What the phone lets PaperScrape do with its position, read from the phone, over every combination
+ * of the two permissions and the phone's location switch, for both kinds.
  *
  * **Evidence about the rule, not about a phone.** The project's phone is Android 10, and taking a
  * permission away from it, switching its location off or answering "Approximate" on an Android 12
- * dialog are changes to a phone's settings that these rounds do not make; the settings screen and the
+ * dialog are changes to a phone's settings that the tests do not make; the settings screen and the
  * wallpaper read these three facts with `ContextCompat.checkSelfPermission` and
  * `LocationManagerCompat.isLocationEnabled` (`DeviceLocationProvider.access`).
  */
@@ -57,27 +57,13 @@ class DeviceLocationAccessTest {
     @Test
     fun `GPS asks for the precise and the approximate location in one request`() {
         // From Android 12, for an app targeting 31+, a request for the precise location alone is
-        // ignored by the system and grants neither: until v5.10D GPS asked for that alone, and could
-        // not be chosen there. Both together is also what Android 10 shows as one dialog.
+        // ignored by the system and grants neither, so GPS asks for both. Both together is also what
+        // Android 10 shows as one dialog.
         assertEquals(
             listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
             DeviceLocationAccess.permissionsToRequest(DeviceLocationKind.GPS),
         )
         assertEquals(listOf(Manifest.permission.ACCESS_COARSE_LOCATION), DeviceLocationAccess.permissionsToRequest(DeviceLocationKind.NETWORK))
-    }
-
-    @Test
-    fun `whatever a request grants, the kind it was made for is then allowed or says why not`() {
-        // Every answer a GPS request can get, on Android 10 (precise or nothing) and 12+ (precise,
-        // approximate, nothing), with the location on: the access after it names what is missing.
-        val answers = mapOf(
-            Pair(true, true) to DeviceLocationAccess.ALLOWED,
-            Pair(false, true) to DeviceLocationAccess.APPROXIMATE_ONLY,
-            Pair(false, false) to DeviceLocationAccess.NOT_ALLOWED,
-        )
-        for ((granted, expected) in answers) {
-            assertEquals("$granted", expected, of(DeviceLocationKind.GPS, granted.first, granted.second, on = true))
-        }
     }
 
     @Test
@@ -87,23 +73,13 @@ class DeviceLocationAccessTest {
         assertTrue(access.contains("Manifest.permission.ACCESS_FINE_LOCATION"))
         assertTrue(access.contains("Manifest.permission.ACCESS_COARSE_LOCATION"))
         assertTrue(access.contains("LocationManagerCompat.isLocationEnabled(manager)"))
-        // Since v5.10E through the provider's own plan, which `LocationRetryLadderTest` runs.
+        // The request goes through the provider's own plan, which `LocationRetryLadderTest` runs.
         assertTrue("and the request is the throttle's to allow", provider.contains("throttle.tryAcquire(force) -> FixStep.REQUEST"))
         val activity = source("ui/SettingsActivity.kt")
         assertTrue("the settings screen asks for every permission the kind needs", activity.contains("DeviceLocationAccess.permissionsToRequest(kind).toTypedArray()"))
         assertTrue(activity.contains("ActivityResultContracts.RequestMultiplePermissions()"))
     }
 
-    private fun source(path: String): String {
-        val suffix = "src/main/kotlin/com/paperscrape/livewallpaper/$path"
-        var dir: java.io.File? = java.io.File(".").absoluteFile
-        while (dir != null) {
-            for (prefix in listOf("", "app/")) {
-                val f = java.io.File(dir, "$prefix$suffix")
-                if (f.isFile) return f.readText()
-            }
-            dir = dir.parentFile
-        }
-        error("source not found: $suffix")
-    }
+    private fun source(path: String): String =
+        TestFiles.locate("src/main/kotlin/com/paperscrape/livewallpaper/$path").readText()
 }

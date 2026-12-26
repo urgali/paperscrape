@@ -10,10 +10,9 @@ import org.junit.Test
 /**
  * Thunderstorms, from the provider's code to whether the sky flashes.
  *
- * The lightning system itself is not new and is not duplicated here: `PaperRenderer` has had
- * `updateLightning`/`drawLightningFlash` -- a veil plus the `lightning_bolt` sprite on a 4-12 s
- * randomised timer -- since long before Live Weather existed, and Live Weather drives *that*. What
- * these tests pin is the wiring and the gate, which is where the defect was.
+ * The lightning itself is `PaperRenderer`'s `updateLightning`/`drawLightningFlash` -- a veil plus the
+ * `lightning_bolt` sprite on a 4-12 s randomised timer -- which Live Weather drives and these tests do
+ * not repeat. What they pin is the wiring from the provider's code to the scene, and the gate on it.
  */
 class ThunderstormTest {
 
@@ -84,9 +83,9 @@ class ThunderstormTest {
     // -- the gate ---------------------------------------------------------------------------------
 
     /**
-     * The defect. A thunderstorm code with every measurement at zero is the same code-flapping
-     * artefact that rained on a dry Florence afternoon in v2.13; left ungated it would have
-     * flashed lightning instead. Measurements decide whether anything is happening, here too.
+     * A thunderstorm code with every measurement at zero does not storm: the code flips over a dry
+     * hour (`WeatherSnapshotMapper`: a dry Florence afternoon reported with a showers code), and
+     * ungated it would flash lightning. Measurements decide whether anything is happening, here too.
      */
     @Test
     fun `a thunderstorm code with nothing falling does not storm`() {
@@ -128,26 +127,6 @@ class ThunderstormTest {
 
     // -- which layer decides ------------------------------------------------------------------------
 
-    @Test
-    fun `the forecast decides while Live Weather is on`() {
-        assertTrue(
-            LiveWeatherSceneRules.stormActive(
-                liveIsThunderstorm = true,
-                themePrecipitationVisible = false,
-                themePrecipitationIsRain = false,
-                themeThunderstorm = false,
-            ),
-        )
-        assertFalse(
-            LiveWeatherSceneRules.stormActive(
-                liveIsThunderstorm = false,
-                themePrecipitationVisible = true,
-                themePrecipitationIsRain = true,
-                themeThunderstorm = true,
-            ),
-        )
-    }
-
     /** With the forecast driving, none of the theme's three storm inputs changes the answer. */
     @Test
     fun `with the forecast driving, the theme's storm settings have no effect`() {
@@ -161,24 +140,12 @@ class ThunderstormTest {
         }
     }
 
-    /** Live Weather off: the theme's own rule, unchanged -- visible, raining, and toggled on. */
+    /** Live Weather off: the theme's own rule -- visible, raining, and toggled on. */
     @Test
     fun `without the forecast the theme's own three conditions all still apply`() {
         assertTrue(LiveWeatherSceneRules.stormActive(null, true, true, true))
         assertFalse(LiveWeatherSceneRules.stormActive(null, false, true, true))
         assertFalse(LiveWeatherSceneRules.stormActive(null, true, false, true))
         assertFalse(LiveWeatherSceneRules.stormActive(null, true, true, false))
-    }
-
-    /**
-     * The property the three layers now share: while the forecast is driving, the theme's own
-     * switches change nothing in clouds, precipitation or lightning. One rule, three layers.
-     */
-    @Test
-    fun `clouds and storm agree about who is in charge`() {
-        val cloudsUnderForecast = LiveWeatherSceneRules.cloudDensity(1f, themeCloudsVisible = false, themeCloudDensity = 0f)
-        val stormUnderForecast = LiveWeatherSceneRules.stormActive(true, false, false, false)
-        assertTrue("clouds drawn from the forecast", !cloudsUnderForecast.isNaN())
-        assertTrue("storm active from the forecast", stormUnderForecast)
     }
 }

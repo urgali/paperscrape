@@ -41,25 +41,7 @@ class VehicleDrawOrderTest {
     }
 
     private fun recordedSpriteOrder(type: CarType): List<Int> {
-        val defaults = defaultCustomizationFor("sunset")
-        val customization = defaults.copy(
-            cars = defaults.cars.copy(visible = true, density = 1f),
-            people = defaults.people.copy(visible = false),
-        )
-        val layout = SceneObjectLayout(
-            staticObjects = emptyList(),
-            cars = listOf(
-                CarObject(
-                    laneYFraction = SceneSpace.ROAD_LANE_NEAR_Y_FRACTION,
-                    speedFraction = 0f,
-                    startDelaySeconds = -0.5f,
-                    color = 0xFFB4513C.toInt(),
-                    reverse = true,
-                    type = type,
-                ),
-            ),
-        )
-        val renderer = OneCarDeck.around(layout) { SceneObjectRenderer(layout, customization, context, "sunset") }
+        val renderer = OneCarDeck.stoppedCarRenderer(type, context)
         val recorder = SpriteOrderRecorder()
         renderer.draw(
             recorder, GroundGeometry(0f, 1080f), dayBlend = 1f,

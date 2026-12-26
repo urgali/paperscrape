@@ -21,7 +21,7 @@ class ShopPlanTableTest {
 
     @Test
     fun `the committed table is the plan the planner computes, bit for bit`() {
-        val planned = SceneObjectCatalog.planStreets()
+        val planned = PLANS
         val folder = File("build/shop-plan").apply { mkdirs() }
         val written = File(folder, "ShopPlanTable.kt")
         written.writeText(ShopPlanTableSource.render(planned))
@@ -55,55 +55,28 @@ class ShopPlanTableTest {
     }
 
     /**
-     * **The 29 other streets of each theme** ([SceneDay.STREETS], one a day) are the plans the planner computes for
-     * them, to the bit: [ShopPlanDays], written by this test to `app/build/shop-plan/ShopPlanDays.kt` when it is not.
-     * Street 0 is [ShopPlanTable], held above.
-     */
-    @Test
-    fun `the 29 other streets are the plans the planner computes, bit for bit`() {
-        // On every core: a street's plan reads nothing another street's writes, and the bits are held below anyway.
-        val rows = java.util.stream.IntStream.range(1, SceneDay.STREETS).parallel()
-            .mapToObj { ShopPlans.render(SceneObjectCatalog.planStreets(SceneDay.planSalt(it))) }
-            .collect(java.util.stream.Collectors.toList())
-        val unplanned = rows.withIndex().flatMap { (i, row) -> row.lines().filter { it.endsWith(";-") }.map { "street ${i + 1}: ${it.substringBefore(';')}" } }
-        assertEquals("every theme's street is placed by the plan, on every one of its streets", emptyList<String>(), unplanned)
-        val folder = File("build/shop-plan").apply { mkdirs() }
-        val written = File(folder, "ShopPlanDays.kt")
-        written.writeText(ShopPlanDaysSource.render(rows))
-        val problems = ArrayList<String>()
-        if (ShopPlanDays.STREETS.size != rows.size) problems += "the table has ${ShopPlanDays.STREETS.size} streets, the planner ${rows.size}"
-        for ((i, row) in rows.withIndex()) {
-            if (ShopPlanDays.STREETS.getOrNull(i) != row) problems += "street ${i + 1} is not the planner's"
-        }
-        // Read back, each row is the plan it was written from: the reader and the writer agree.
-        for ((i, row) in rows.withIndex()) {
-            assertEquals("street ${i + 1} read back", row, ShopPlans.render(ShopPlans.parse(row)))
-        }
-        if (problems.isNotEmpty()) {
-            fail(
-                "ShopPlanDays is not the plan (${problems.size}):\n" + problems.joinToString("\n") +
-                    "\nThe table it should be is in ${written.absolutePath}; copy it over " +
-                    "app/src/main/kotlin/com/paperscrape/livewallpaper/engine/ShopPlanDays.kt.",
-            )
-        }
-    }
-
-    /**
-     * The streets the app lays out from the table are the streets the planner would have laid out:
-     * every static object of every built-in theme, every field, in order. The positions above could
-     * agree while the table were applied to the wrong object; this is what would catch it. A layout is
-     * the street followed by the theme's decorations (`layoutFor` appends them), so the street is its
-     * first part.
+     * The streets the app lays out from the table are the streets the planner's plans lay out
+     * ([SceneObjectCatalog.streetLaidOutBy]): every static object of every built-in theme, every field, in order. The
+     * positions above could agree while the table were applied to the wrong object; this is what would catch it. A layout
+     * is the street followed by the theme's decorations (`layoutFor` appends them), so the street is its first part. A
+     * street the planner cannot place has no row in the table (the test above) and is skipped: the app and the planner
+     * both park its places by one call, [SceneObjectCatalog.separateShopFrontages].
      */
     @Test
     fun `every built-in street laid out from the table is the street the planner lays out`() {
-        val planned = SceneObjectCatalog.plannedStreets()
-        assertEquals(12, planned.size)
-        for ((id, objects) in planned) {
+        assertEquals(12, PLANS.size)
+        for ((id, plan) in PLANS) {
+            if (plan == null) continue
+            val objects = SceneObjectCatalog.streetLaidOutBy(id, plan) ?: throw AssertionError("$id: not a built-in street")
             val laidOut = SceneObjectCatalog.layoutFor(id, 0xFF8899AA.toInt()).staticObjects
             assertTrue("$id: a layout shorter than its street", laidOut.size >= objects.size)
             assertEquals("$id: the street laid out from ShopPlanTable", objects, laidOut.subList(0, objects.size))
         }
+    }
+
+    private companion object {
+        /** [SceneObjectCatalog.planStreets]'s answer, computed once for both tests: the planner takes seconds on the JVM. */
+        val PLANS: Map<String, SceneObjectCatalog.StreetPlan?> by lazy { SceneObjectCatalog.planStreets() }
     }
 }
 
@@ -144,35 +117,6 @@ internal object ShopPlanTableSource {
         appendLine("        val x = SHOP_X[id] ?: return null")
         appendLine("        return SceneObjectCatalog.StreetPlan(x, MOVED_INDEX.getValue(id), MOVED_X.getValue(id))")
         appendLine("    }")
-        appendLine("}")
-    }
-}
-
-/** The source of [ShopPlanDays] for the 29 rows: what the test above writes out. */
-internal object ShopPlanDaysSource {
-    fun render(rows: List<String>): String = buildString {
-        appendLine("package com.paperscrape.livewallpaper.engine")
-        appendLine()
-        appendLine("/**")
-        appendLine(" * The places among the houses of streets 1 to 29 of each built-in theme, and where each tree the plan moved")
-        appendLine(" * for them stands ([SceneObjectCatalog.planStreets] of each street; street 0 is [ShopPlanTable]). One string a street,")
-        appendLine(" * read by [ShopPlans.parse] when the scene first shows it: a theme a line, `id;places;moved indices;moved x`, each float")
-        appendLine(" * as its bits in hexadecimal, `id;-` for a street the plan could not place.")
-        appendLine(" *")
-        appendLine(" * **Generated by `ShopPlanTableTest`; do not edit by hand.** The test fails whenever this is not the planner's output to")
-        appendLine(" * the bit, and writes the table it should be to `app/build/shop-plan/ShopPlanDays.kt`.")
-        appendLine(" */")
-        appendLine("internal object ShopPlanDays {")
-        appendLine("    /** Which candidates (`SceneDay.candidateSalt`) streets 1 to 29 are: the first 29 that keep street 0's rules for the seven buildings. */")
-        appendLine("    val CANDIDATES: IntArray = intArrayOf(${ShopPlanDays.CANDIDATES.joinToString(", ")})")
-        appendLine()
-        appendLine("    val STREETS: Array<String> = arrayOf(")
-        for (row in rows) {
-            appendLine("        \"\"\"")
-            for (line in row.trimEnd('\n').split('\n')) appendLine(line)
-            appendLine("\"\"\".trimStart('\\n'),")
-        }
-        appendLine("    )")
         appendLine("}")
     }
 }

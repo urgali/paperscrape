@@ -9,12 +9,11 @@ import org.junit.Test
  *
  * ### Why a matrix and not more single cases
  *
- * v4.13 set the night factors from one colour -- a white Christmas hill -- and shipped a night
- * that was still too light everywhere else, because a factor tuned on one sample says nothing
- * about the rest of the space. The cases below are the kinds of surface the twelve built-in themes
- * actually contain: near-white snow, warm cream, foliage, a saturated red house, brick, glass,
- * asphalt, water, and the two achromatic ends. A factor that satisfies all of them at once is a
- * factor, not a fit.
+ * A factor tuned on one colour -- a white Christmas hill -- says nothing about the rest of the
+ * space, and can leave the night too light everywhere else. The cases below are kinds of surface
+ * the twelve built-in themes contain: near-white snow, warm cream, light and dark green, orange, a
+ * saturated red house, brick, yellow, sky blue, blue-grey and water, with white in a test of its
+ * own. A factor that satisfies all of them at once is a factor, not a fit.
  *
  * The bands are read off the themes' own authored night colours, which sit at L* 10.9 to 29.6, so
  * "believable night" here means literally "where the artist put it".
@@ -76,10 +75,10 @@ class DayNightMatrixTest {
 
     @Test
     fun `a colour loses saturation overnight, not only lightness`() {
-        // Mutation testing put this here: setting NIGHT_CHROMA_FACTOR to 1.0 left the whole matrix
-        // green. The reason is that the strongest colours are pulled back into gamut anyway on the
-        // way down, so the saturated cases hide the factor -- it is the *middling* ones, the ones
-        // that stay in gamut at their night lightness, that actually show whether it is applied.
+        // Without this test, NIGHT_CHROMA_FACTOR at 1.0 leaves the rest of the matrix green: the
+        // strongest colours are pulled back into gamut anyway on the way down, so the saturated
+        // cases hide the factor -- it is the *middling* ones, the ones that stay in gamut at their
+        // night lightness, that actually show whether it is applied.
         //
         // Night reads as night partly because colour vision gives out: a red roof at midnight is a
         // dark roof that is slightly red. Dropping L* alone leaves a fully saturated colour that
@@ -128,11 +127,8 @@ class DayNightMatrixTest {
     }
 
     @Test
-    fun `the two achromatic ends stay put`() {
-        // Black has nowhere to go and must not acquire a colour; white is the case that broke the
-        // first attempt at the reverse mapper in v4.13.
-        val black = DayNightColor.nightFromDay(0xFF000000.toInt())
-        assertTrue("black must stay black, got #%06X".format(black and 0xFFFFFF), black == 0xFF000000.toInt())
+    fun `white's night lands in the authored band`() {
+        // Black's night, which stays black, is `DayNightColorTest`'s (`black stays black in both directions`).
         val whiteNight = DayNightColor.lightnessOf(DayNightColor.nightFromDay(0xFFFFFFFF.toInt()))
         assertTrue("white's night at L* $whiteNight is outside the authored band", whiteNight in 8f..32f)
     }

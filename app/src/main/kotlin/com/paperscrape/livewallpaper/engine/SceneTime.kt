@@ -22,8 +22,8 @@ import kotlin.math.sin
  * Two families of consumer read this value:
  *
  *  - **Sinusoids**, `sin(t * rate + offset)`. A wrap at period `P` is seamless for these only if
- *    `P * rate` is a whole number of turns for every rate in use. Every rate in the renderer
- *    happens to be a multiple of `0.05`, so `P = 40π` would satisfy all of them.
+ *    `P * rate` is a whole number of turns for every rate in use. The rates have no common step (the
+ *    stars breathe at random ones), so no `P` satisfies them all.
  *  - **Linear cycles**, `(t * rate + offset) % 1`. These wrap seamlessly only if `P * rate` is a
  *    whole number. Their rates are **not** fixed constants: cloud drift, precipitation fall speed,
  *    bird drift and lake decoration speed all derive their rate from a per-candidate random value

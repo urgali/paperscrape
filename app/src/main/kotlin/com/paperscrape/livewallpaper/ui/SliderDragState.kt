@@ -27,10 +27,10 @@ package com.paperscrape.livewallpaper.ui
  * The float comparison is exact rather than approximate on purpose: when the caller writes the
  * committed `Float` unchanged it comes back through DataStore bit-identical, and an epsilon would
  * risk releasing early on a genuinely different nearby value. A caller that transforms the value
- * before writing it (the Sun/Cloud Height mapping, the quarter-hour business sliders) never gets
- * back what it committed, so `PreferenceSlider` awaits the transformed value (its `storedAs`);
- * until v5.8C it awaited the raw one, the local value was never released, and later changes to the
- * stored value were not shown until the slider left composition (v5.8B comment audit).
+ * before writing it (the Sun/Cloud Height mapping, the quarter-hour business sliders, the fixed
+ * hour's whole hour) never gets back what it committed, so `PreferenceSlider` awaits the
+ * transformed value (its `storedAs`): awaiting the raw one would never release the local value,
+ * and later changes to the stored value would not show until the slider left composition.
  */
 internal object SliderDragState {
 

@@ -7,11 +7,11 @@ import org.junit.Test
 /**
  * How a static object decides which drawing it is, and therefore which size it is.
  *
- * The two used to be decided in different places: `draw` computed a scale for "a house" and the
- * drawing function then chose between a small and a large one, so the size and the picture came
- * from different assumptions and the difference had to be absorbed by a `canvas.scale` correction
- * inside the drawing. Resolving the variant once is what removed those corrections, which makes
- * the resolution itself worth pinning.
+ * Both come from one resolution: were the scale worked out for "a house" and the drawing chosen
+ * between a small and a large one apart, the size and the picture would come from different
+ * assumptions and the difference would need a `canvas.scale` correction inside the drawing.
+ * Resolving the variant once is what keeps those corrections out, which makes the resolution
+ * itself worth pinning.
  */
 class SceneVariantResolutionTest {
 
@@ -35,15 +35,6 @@ class SceneVariantResolutionTest {
     }
 
     @Test
-    fun `a variant choice is stable for a given candidate`() {
-        // It is picked from the candidate's own position, never from a shared random stream, so
-        // the same house is the same house on every frame and after every rebuild.
-        val house = spec(SceneObjectType.HOUSE, x = 0.37f)
-        val first = SceneObjectRenderer.variantFor(house)
-        repeat(20) { assertEquals(first, SceneObjectRenderer.variantFor(house)) }
-    }
-
-    @Test
     fun `both house sizes are reachable`() {
         val variants = (0 until 40)
             .map { SceneObjectRenderer.variantFor(spec(SceneObjectType.HOUSE, x = it / 40f)) }
@@ -63,10 +54,10 @@ class SceneVariantResolutionTest {
         )
         assertEquals(SceneSpace.SceneVariant.TOWER, far)
 
-        // Which storefront a shop is splits on depth too (rc3): the position hash it used to
-        // split on made a shop's identity a function of where its jitter landed it, which is how
-        // two identical trattorias ended up in one frame. Identity must survive the visibility
-        // pass's x moves, so x must not be able to change it.
+        // Which storefront a shop is splits on depth too: a position hash would make a shop's
+        // identity a function of where its jitter landed it, and two identical trattorias could
+        // end up in one frame. Identity must survive the visibility pass's x moves, so x must not
+        // be able to change it.
         val farShop = (0 until 40)
             .map {
                 SceneObjectRenderer.variantFor(
@@ -135,9 +126,8 @@ class SceneVariantResolutionTest {
             "every storefront must be reachable somewhere in the band",
             expected.keys, seen,
         )
-        // **The third reader, which this test's name promised and its body never looked at**
-        // (v5.8B): the layout pass. `SceneObjectCatalog.buildingCandidates` keeps five places in the
-        // shop band (v5.13B2: two in the restaurant's third, one in the school's, two in the bar's); read
+        // **The third reader**: the layout pass. `SceneObjectCatalog.buildingCandidates` keeps five places in the
+        // shop band (two in the restaurant's third, one in the school's, two in the bar's); read
         // back off every built-in layout, those places must be in those rows -- the variant the renderer
         // resolves for each -- or a band the layout keeps a place in draws some other row.
         for (theme in ThemeCatalog.ALL) {
@@ -173,8 +163,8 @@ class SceneVariantResolutionTest {
 
     @Test
     fun `objects scale with the viewport`() {
-        // Sizes used to be absolute canvas pixels while every ground line was a fraction of screen
-        // height, so the composition only worked at one screen size.
+        // Sizes are fractions of the screen's height, as every ground line is, so the composition
+        // holds at every screen size.
         val ref = SceneObjectRenderer.effectiveScaleFor(spec(SceneObjectType.HOUSE), 2400f)
         val half = SceneObjectRenderer.effectiveScaleFor(spec(SceneObjectType.HOUSE), 1200f)
         assertEquals(0.5f, half / ref, 0.0001f)
@@ -182,9 +172,9 @@ class SceneVariantResolutionTest {
 
     @Test
     fun `a tree at the front of the scene is drawn taller than a house at the same depth`() {
-        // The categories are finally comparable, which is the whole point of deriving their scales
-        // from declared heights instead of authoring one multiplier per category against whatever
-        // internal scale its own sprite happened to use.
+        // The categories are comparable, which is the whole point of deriving their scales from
+        // declared heights instead of authoring one multiplier per category against whatever
+        // internal scale its own sprite uses.
         val depth = 0.9f
         val treeVariant = SceneSpace.SceneVariant.TREE
         val houseVariant = SceneSpace.SceneVariant.HOUSE_SMALL

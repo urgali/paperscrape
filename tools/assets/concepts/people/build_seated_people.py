@@ -97,6 +97,21 @@ def swim_parts(parts, kind: str, hip_y: float) -> list:
     return out
 
 
+def in_swimsuit(parts, kind, hip, seed):
+    """[parts] in the swimsuit [swim_parts] cuts, with the man's and the boy's trunks: over the legs, under the arm that hangs
+    in front of the hip."""
+    parts = swim_parts(parts, kind, hip)
+    if kind in ("man", "boy"):
+        def of_the_legs(p):
+            return p.piece.endswith(("L1N", "L2N"))
+        lx = [x for p in parts if of_the_legs(p) for x, y in p.points if y < hip + 6]
+        t = bpc.Sprite("t", 1, 1)
+        trunks(t, kind, min(lx) - 0.5, max(lx) + 0.5, hip - 4.0, hip + (9.0 if bpc.ADULT[kind] else 7.0), seed)
+        at = max(i for i, p in enumerate(parts) if of_the_legs(p)) + 1
+        parts[at:at] = t.parts
+    return parts
+
+
 def trunks(s, kind: str, x0: float, x1: float, y0: float, y1: float, seed: str) -> None:
     """His bathing trunks, in the trousers' colour (the bottom region): a band over the hips."""
     s.add(bpc.cut([(x0, y0), (x1, y0 + 0.5), (x1, y1), (x0, y1)], seed + "tL1"), bpc.SUMMER[kind]["bottom"])
@@ -118,17 +133,9 @@ def seated(kind: str, season: str, pose: int):
     thigh = 19.0 if adult else 14.0
     leg_w = 6.5 if adult else 5.5
     if pose == 2:
-        # Lying under the parasol on a towel: the standing figure turned a quarter, head to the left.
-        if swim:
-            w.parts = swim_parts(w.parts, kind, hip_old)
-            if kind in ("man", "boy"):
-                lx = [x for p in w.parts if p.piece.endswith(("L1N", "L2N")) for x, y in p.points if y < hip_old + 6]
-                t = bpc.Sprite(seed, 1, 1)
-                trunks(t, kind, min(lx) - 0.5, max(lx) + 0.5, hip_old - 4.0, hip_old + (9.0 if adult else 7.0), seed)
-                # Over the legs, under the arm that hangs in front of the hip.
-                at = max(i for i, p in enumerate(w.parts) if p.piece.endswith(("L1N", "L2N"))) + 1
-                w.parts[at:at] = t.parts
-        return lying(w, kind, season, seed)
+        # Lying under the parasol on a towel, in a swimsuit (no other season lies): the standing figure turned a quarter, head to the left.
+        w.parts = in_swimsuit(w.parts, kind, hip_old, seed)
+        return lying(w, seed)
     hip = ground - shin - 2
     drop = hip - hip_old
     # The back arm (A0, Hd0) and the front arm (A1, Hd1) are redrawn; the rest comes down onto the chair.
@@ -179,7 +186,7 @@ def seated(kind: str, season: str, pose: int):
     return s
 
 
-def lying(w, kind: str, season: str, seed: str):
+def lying(w, seed: str):
     """On a towel, on the back: the walker, legs as they stand, turned a quarter turn about its middle (head left)."""
     s = bpc.Sprite(seed, 96, 40)
     keep = [p for p in w.parts if p.opacity is None]
@@ -206,13 +213,7 @@ def swim_walker(kind: str, frame: int):
     w = bpc.walker_relief(kind, "summer", frame)
     legs = [p for p in w.parts if p.piece.endswith(("L1", "L2"))]
     hip = min(y for p in legs for _, y in p.points) + 2
-    w.parts = swim_parts(w.parts, kind, hip)
-    if kind in ("man", "boy"):
-        lx = [x for p in w.parts if p.piece.endswith(("L1N", "L2N")) for x, y in p.points if y < hip + 6]
-        t = bpc.Sprite("t", 1, 1)
-        trunks(t, kind, min(lx) - 0.5, max(lx) + 0.5, hip - 4.0, hip + (9.0 if bpc.ADULT[kind] else 7.0), f"person_{kind}_swim_walk{frame}")
-        at = max(i for i, p in enumerate(w.parts) if p.piece.endswith(("L1N", "L2N"))) + 1
-        w.parts[at:at] = t.parts
+    w.parts = in_swimsuit(w.parts, kind, hip, f"person_{kind}_swim_walk{frame}")
     w.name = f"person_{kind}_swim_walk{frame}"
     return w
 
